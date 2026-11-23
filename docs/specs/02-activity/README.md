@@ -21,99 +21,99 @@ status: draft
 
 **Activity**（運動紀錄）
 
-| 欄位 | 型別 | 說明 |
-| --- | --- | --- |
-| id | string（UUID） | |
-| userId | string | |
-| type | enum：walk / run / ride | 可編輯，改後重算 |
-| source | enum：web_gps / gpx / fit / healthkit / manual | 原型只用 gpx、manual |
-| status | enum：recording / ended / computed | 未滿 10 分鐘的紀錄不保留 |
-| endReason | enum：manual / idle_auto | idle_auto 時 endedAt 取閒置開始時間 |
-| startedAt / endedAt | number（epoch ms, UTC） | 裁切後的有效範圍 |
-| rawStartedAt / rawEndedAt | number（epoch ms） | 原始範圍，供還原裁切 |
-| timezone | string（IANA） | |
-| localDate | string（YYYY-MM-DD） | 依開始時間的當地日期，決定月曆與每日彙總歸屬 |
-| elapsedSec / movingSec | number | movingSec 扣掉閒置與暫停 |
-| distanceM | number | |
-| ascentM / descentM | number | 濾波後累計值 |
-| avgSpeedMps / maxSpeedMps | number | 平均 = distanceM ÷ movingSec |
-| kcal | number | 快取最新快照的熱量，前台核心指標 |
-| hasTrack | boolean | manual 為 false |
-| currentSnapshotId | string | 指向最新的 EffortSnapshot |
-| effort | number | 快取最新快照的努力值；只在後台使用，不回傳前台 |
-| note | string \| null | |
-| hidden | boolean | |
-| editedAt | number \| null | 有值就顯示「已編輯」 |
-| deletedAt | number \| null | 軟刪除，30 天後永久刪除 |
-| createdAt | number（epoch ms） | |
+| 欄位                      | 型別                                           | 說明                                           |
+| ------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| id                        | string（UUID）                                 |                                                |
+| userId                    | string                                         |                                                |
+| type                      | enum：walk / run / ride                        | 可編輯，改後重算                               |
+| source                    | enum：web_gps / gpx / fit / healthkit / manual | 原型只用 gpx、manual                           |
+| status                    | enum：recording / ended / computed             | 未滿 10 分鐘的紀錄不保留                       |
+| endReason                 | enum：manual / idle_auto                       | idle_auto 時 endedAt 取閒置開始時間            |
+| startedAt / endedAt       | number（epoch ms, UTC）                        | 裁切後的有效範圍                               |
+| rawStartedAt / rawEndedAt | number（epoch ms）                             | 原始範圍，供還原裁切                           |
+| timezone                  | string（IANA）                                 |                                                |
+| localDate                 | string（YYYY-MM-DD）                           | 依開始時間的當地日期，決定月曆與每日彙總歸屬   |
+| elapsedSec / movingSec    | number                                         | movingSec 扣掉閒置與暫停                       |
+| distanceM                 | number                                         |                                                |
+| ascentM / descentM        | number                                         | 濾波後累計值                                   |
+| avgSpeedMps / maxSpeedMps | number                                         | 平均 = distanceM ÷ movingSec                   |
+| kcal                      | number                                         | 快取最新快照的熱量，前台核心指標               |
+| hasTrack                  | boolean                                        | manual 為 false                                |
+| currentSnapshotId         | string                                         | 指向最新的 EffortSnapshot                      |
+| effort                    | number                                         | 快取最新快照的努力值；只在後台使用，不回傳前台 |
+| note                      | string \| null                                 |                                                |
+| hidden                    | boolean                                        |                                                |
+| editedAt                  | number \| null                                 | 有值就顯示「已編輯」                           |
+| deletedAt                 | number \| null                                 | 軟刪除，30 天後永久刪除                        |
+| createdAt                 | number（epoch ms）                             |                                                |
 
 **TrackPoint**（原始軌跡點）
 
-| 欄位 | 型別 | 說明 |
-| --- | --- | --- |
-| activityId | string | |
-| seq | number（整數） | 從 0 起算 |
-| t | number（epoch ms） | |
-| lat / lon | number（float64，度） | WGS84 |
-| altM | number \| null | 網頁 GPS 可能沒有 |
-| hAccM / vAccM | number \| null | GPX、FIT 沒有 |
-| speedMps | number \| null | 沒有時由前後點推算 |
+| 欄位          | 型別                  | 說明               |
+| ------------- | --------------------- | ------------------ |
+| activityId    | string                |                    |
+| seq           | number（整數）        | 從 0 起算          |
+| t             | number（epoch ms）    |                    |
+| lat / lon     | number（float64，度） | WGS84              |
+| altM          | number \| null        | 網頁 GPS 可能沒有  |
+| hAccM / vAccM | number \| null        | GPX、FIT 沒有      |
+| speedMps      | number \| null        | 沒有時由前後點推算 |
 
 裁切不刪除軌跡點，只改 Activity 的 startedAt / endedAt。每秒一點時，一小時約 3,600 點；原型把整條軌跡存成欄式陣列放進同一份 JSON，正式版再拆表或存成壓縮檔。
 
 **Segment**（計算區段）
 
-| 欄位 | 型別 | 說明 |
-| --- | --- | --- |
-| snapshotId | string | 區段隨快照重算，每份快照一組 |
-| idx | number（整數） | |
-| startT / endT | number（epoch ms） | |
-| durationSec / distanceM / ascentM | number | |
-| avgSpeedMps | number | 查 MET 與強度係數時換成 km/h |
-| status | enum：counted / idle / over_speed | 非 counted 在詳情頁顯示為灰色並附原因 |
-| coef | number | 非 counted 為 0 |
-| effort | number | durationSec ÷ 60 × coef |
+| 欄位                              | 型別                              | 說明                                  |
+| --------------------------------- | --------------------------------- | ------------------------------------- |
+| snapshotId                        | string                            | 區段隨快照重算，每份快照一組          |
+| idx                               | number（整數）                    |                                       |
+| startT / endT                     | number（epoch ms）                |                                       |
+| durationSec / distanceM / ascentM | number                            |                                       |
+| avgSpeedMps                       | number                            | 查 MET 與強度係數時換成 km/h          |
+| status                            | enum：counted / idle / over_speed | 非 counted 在詳情頁顯示為灰色並附原因 |
+| coef                              | number                            | 非 counted 為 0                       |
+| effort                            | number                            | durationSec ÷ 60 × coef               |
 
 **EffortSnapshot**（計算快照：熱量與努力值）：每次初次計算或編修都新增一份，不覆蓋。
 
-| 欄位 | 型別 | 說明 |
-| --- | --- | --- |
-| id | string（UUID） | |
-| activityId | string | |
-| paramsVersion | string | 對應 ParamSet.version |
-| reason | enum：initial / edit / recompute | recompute 用於批次重算，或同日較早紀錄被編修時 |
-| computedAt | number（epoch ms） | |
-| weightKgUsed | number | 計算熱量時使用的體重 |
-| kcal | number | counted 區段熱量加總，前台顯示這個值 |
-| kcalByMet | Record<string, number> | MET → 分鐘數，給熱量明細 |
-| effortFromSegments | number | counted 區段努力值加總（後台） |
-| ascentBonus | number | 每爬升 10 m +1（後台） |
-| effortRaw | number | 上面兩項相加（後台） |
-| dailyEffortBefore | number | 當日在這筆之前已累計，用來重現軟上限（後台） |
-| effortFinal | number | 套用每日軟上限後（後台） |
-| intensityMinutes | Record<string, number> | 強度係數 → 分鐘數，給強度分布圖 |
+| 欄位               | 型別                             | 說明                                           |
+| ------------------ | -------------------------------- | ---------------------------------------------- |
+| id                 | string（UUID）                   |                                                |
+| activityId         | string                           |                                                |
+| paramsVersion      | string                           | 對應 ParamSet.version                          |
+| reason             | enum：initial / edit / recompute | recompute 用於批次重算，或同日較早紀錄被編修時 |
+| computedAt         | number（epoch ms）               |                                                |
+| weightKgUsed       | number                           | 計算熱量時使用的體重                           |
+| kcal               | number                           | counted 區段熱量加總，前台顯示這個值           |
+| kcalByMet          | Record<string, number>           | MET → 分鐘數，給熱量明細                       |
+| effortFromSegments | number                           | counted 區段努力值加總（後台）                 |
+| ascentBonus        | number                           | 每爬升 10 m +1（後台）                         |
+| effortRaw          | number                           | 上面兩項相加（後台）                           |
+| dailyEffortBefore  | number                           | 當日在這筆之前已累計，用來重現軟上限（後台）   |
+| effortFinal        | number                           | 套用每日軟上限後（後台）                       |
+| intensityMinutes   | Record<string, number>           | 強度係數 → 分鐘數，給強度分布圖                |
 
 之後加回遊戲化時，另開獎勵結算表參照 snapshotId，不改這張表。匯入檔案的欄位對應見 [shared/import-mapping.md](../shared/import-mapping.md)；ParamSet 見 [shared/data-conventions.md](../shared/data-conventions.md)。
 
 ## 參數
 
-| 參數 | 暫定值 |
-| --- | --- |
-| MET 表 | 見 [消耗熱量](calories.md) |
-| 強度係數表 | 見 [努力值](effort.md) |
-| 計算區段長度 | 60 秒 |
-| 爬升加成 | 每 10 m +1 努力值 |
-| 每日軟上限 | 150 努力值，超出減半 |
-| 最短保留時間 | 10 分鐘 |
+| 參數         | 暫定值                          |
+| ------------ | ------------------------------- |
+| MET 表       | 見 [消耗熱量](calories.md)      |
+| 強度係數表   | 見 [努力值](effort.md)          |
+| 計算區段長度 | 60 秒                           |
+| 爬升加成     | 每 10 m +1 努力值               |
+| 每日軟上限   | 150 努力值，超出減半            |
+| 最短保留時間 | 10 分鐘                         |
 | 異常速度上限 | 健走 9、跑步 25、自行車 60 km/h |
-| 閒置速度門檻 | 1.5 km/h |
-| 閒置詢問 | 連續 30 分鐘 |
-| 自動結束 | 連續 60 分鐘 |
+| 閒置速度門檻 | 1.5 km/h                        |
+| 閒置詢問     | 連續 30 分鐘                    |
+| 自動結束     | 連續 60 分鐘                    |
 
 ## MVP 範圍
 
-| MVP | 後續版本 |
-| --- | --- |
+| MVP                                                | 後續版本                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
 | 手動輸入、GPX 匯入、熱量、努力值（後台）、異常區段 | 手機 GPS、閒置偵測、FIT／Apple Health／Google Fit／Strava 匯入、心率區間 |
 
 閒置偵測只有 GPS 即時紀錄才用得到，所以跟著手機 GPS 一起上。
