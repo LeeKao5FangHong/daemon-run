@@ -1,0 +1,16 @@
+# 統一使用 LF 換行，避免 Windows 與 macOS 互相改動整份檔案
+* text=auto eol=lf
+
+# 二進位檔不做換行轉換
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.mp3 binary
+*.mp4 binary
+*.gpx text eol=lf
+*.fit binary
