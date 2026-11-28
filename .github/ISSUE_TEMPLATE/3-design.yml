@@ -1,0 +1,67 @@
+name: 設計（design）
+description: 畫面、流程、圖示設計
+title: 'design(<模組>): '
+labels: [design]
+body:
+  - type: markdown
+    attributes:
+      value: '標題格式為 `design(<模組>): <描述>`。設計 issue 不開分支，完成後再開 feat issue 實作。'
+  - type: dropdown
+    id: module
+    attributes:
+      label: 模組
+      description: 與標題的模組代碼相同；開 issue 後請加上同名標籤
+      options:
+        - user 會員
+        - record 運動紀錄
+        - history 紀錄查閱
+        - edit 紀錄編修
+        - notify 通知
+        - badge 徽章
+        - common 共用
+    validations:
+      required: true
+  - type: input
+    id: subfeature
+    attributes:
+      label: 子功能
+      description: 見 docs/conventions/issue.md 第 3 節
+      placeholder: 例：紀錄方式與狀態
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 設計範圍
+      value: |
+        - 
+    validations:
+      required: true
+  - type: checkboxes
+    id: states
+    attributes:
+      label: 畫面狀態
+      description: 每個狀態都要有設計
+      options:
+        - label: 一般
+        - label: 空資料
+        - label: 載入中
+        - label: 錯誤
+  - type: input
+    id: feat
+    attributes:
+      label: 對應的 feat
+      placeholder: '#23'
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 驗收條件
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: input
+    id: design-link
+    attributes:
+      label: 設計稿連結
+      description: 完成時必填

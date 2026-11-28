@@ -1,0 +1,53 @@
+name: Epic
+description: 需要拆成多張 issue 的大項目
+title: 'epic(<模組>): '
+labels: [epic]
+body:
+  - type: markdown
+    attributes:
+      value: Epic 只負責追蹤，實際工作開在子 issue。子 issue 的順序：design → feat → 其他。
+  - type: dropdown
+    id: module
+    attributes:
+      label: 模組
+      options:
+        - user 會員
+        - record 運動紀錄
+        - history 紀錄查閱
+        - edit 紀錄編修
+        - notify 通知
+        - badge 徽章
+        - common 共用
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目標
+      description: 完成後使用者能做到什麼
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 對應規格
+      placeholder: 例：FR-REC-01..06
+    validations:
+      required: true
+  - type: textarea
+    id: children
+    attributes:
+      label: 子 issue
+      value: |
+        - [ ] #
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完成條件
+      value: |
+        - [ ] 所有子 issue 已關閉
+        - [ ] 已在實機走過一次完整流程
+    validations:
+      required: true
