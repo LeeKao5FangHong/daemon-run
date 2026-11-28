@@ -10,7 +10,7 @@ spec_dir: docs/spectra
 locale: tw
 
 # Workflow toggles
-# tdd: true
+tdd: true
 # audit: true
 
 # AI tools to generate instruction files for

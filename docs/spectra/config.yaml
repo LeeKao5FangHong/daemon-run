@@ -20,6 +20,14 @@ context: |
   - Component, hook and data-model names follow the component and data-model tables in docs/specs/.
   - Before finishing: npm run lint, npm run format:check, npm run typecheck.
 
+  Git conventions (docs/conventions/commit.md, git-workflow.md, issue.md):
+  - Commit message: "<type>(<scope>): <subject in Traditional Chinese>", header ≤ 72 chars, no trailing period. Never use a "spectra(<change>):" prefix.
+    type: feat fix refactor perf docs test build ci chore style revert
+    scope: user record history edit notify badge common deps (omit when spanning modules)
+    Body explains why and cites FR/AC IDs; footer "Closes #<issue>".
+  - One GitHub issue ↔ one change ↔ one branch. Change name "<issue-number>-<kebab-description>"; branch "<type>/<issue-number>-<kebab-description>", created from dev, squash-merged back to dev.
+  - Definition of Done includes /spectra-verify passing and the change being archived.
+
 # Per-artifact rules.
 rules:
   proposal:
