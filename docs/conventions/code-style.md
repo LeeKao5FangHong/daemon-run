@@ -4,7 +4,7 @@
 
 ## 第一次設定
 
-專案用 Vite 的 React + TypeScript 範本建立後：
+專案用 Vite 的 React + TypeScript 範本建立後：#6 pr測試
 
 1. 安裝格式化工具：`npm i -D prettier`（範本已內建 oxlint）。
 2. 在 `package.json` 的 `scripts` 加上：
