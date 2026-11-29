@@ -12,7 +12,7 @@ body
 footer
 ```
 
-- **Header**（第一行）必填；`scope` 可省略。
+- **Header**（第一行）必填；`scope` 可省略。1233
 - **Body** 與 **Footer** 選填。
 - Header 不超過 72 字元；中文約 36 字以內。
 
