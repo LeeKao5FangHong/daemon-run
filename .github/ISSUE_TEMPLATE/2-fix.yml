@@ -1,0 +1,100 @@
+name: 錯誤修正（fix）
+description: 回報並修正錯誤
+title: 'fix(<模組>): '
+labels: [fix]
+body:
+  - type: markdown
+    attributes:
+      value: '標題格式為 `fix(<模組>): <描述>`。重現步驟要讓組員照著做就能重現。'
+  - type: dropdown
+    id: module
+    attributes:
+      label: 模組
+      description: 與標題的模組代碼相同；開 issue 後請加上同名標籤
+      options:
+        - user 會員
+        - record 運動紀錄
+        - history 紀錄查閱
+        - edit 紀錄編修
+        - notify 通知
+        - badge 徽章
+        - common 共用
+    validations:
+      required: true
+  - type: input
+    id: subfeature
+    attributes:
+      label: 子功能
+      description: 見 docs/conventions/issue.md 第 3 節
+      placeholder: 例：紀錄方式與狀態
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 對應規格
+      description: 選填。違反了哪條 FR／AC
+      placeholder: 例：AC-KCAL-03
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟
+      value: |
+        1. 
+        2. 
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期結果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際結果
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 測試資料與環境
+      description: 帳號、紀錄、數值；裝置／OS；版本或 commit
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截圖／Log
+      description: 選填。Log 請貼文字
+      render: text
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 驗收條件
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: checkboxes
+    id: cross-module
+    attributes:
+      label: 跨模組影響
+      description: 每張都要填，沒有影響就勾「無」
+      options:
+        - label: 無
+        - label: user 會員
+        - label: record 運動紀錄
+        - label: history 紀錄查閱
+        - label: edit 紀錄編修
+        - label: notify 通知
+        - label: badge 徽章
+  - type: textarea
+    id: cross-module-detail
+    attributes:
+      label: 跨模組影響說明
+      description: 有勾選模組時，每個寫一句「受影響的功能 → 需處理／不需處理 → 處理方式」
+      placeholder: |
+        badge：距離類徽章 → 需處理 → 編輯後重新判定
+        history：趨勢圖 → 不需處理

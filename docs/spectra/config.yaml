@@ -1,0 +1,49 @@
+schema: spec-driven
+
+# Project context: shown to AI when creating artifacts.
+context: |
+  Product: 運動紀錄 Web App（健走、跑步、自行車）。前台以消耗熱量（kcal）為運動量指標；努力值（effort）只在後端計算與儲存，前台與 API 都不回傳。
+
+  Tech stack: Vite + React + TypeScript (strict). Lint: oxlint (.oxlintrc.json). Format: Prettier (.prettierrc.json).
+  Still undecided — do not choose on your own, ask first: CSS approach, backend (Supabase or not), npm vs pnpm, and the suggested libraries in docs/conventions/react-patterns.md (React Router, TanStack Query, React Hook Form, Zod, Recharts).
+
+  Source of truth for product requirements: docs/specs/ (Traditional Chinese, FR / NFR / AC tables with IDs such as FR-KCAL-02, AC-KCAL-01, NFR-COM-06).
+  - Start from docs/specs/INDEX.md and open only the files relevant to the change.
+  - docs/spectra/specs/ records implemented system behavior derived from docs/specs/. It never replaces docs/specs/.
+  - If docs/specs/ is missing, ambiguous, or contradicts the requested change, stop and report. Do not invent requirements and do not edit docs/specs/ inside a change.
+  - Only items marked MVP are in scope. Items marked 後續, 第二階段, 待討論 or 待決定 are out of scope unless the user explicitly asks.
+  - Shared NFRs: docs/specs/shared/nfr-common.md. Terms and code names: docs/specs/shared/glossary.md (use its English names).
+  - Data rules: docs/specs/shared/data-conventions.md — store metric units and UTC epoch ms; convert only for display; unit in field names (distanceM, movingSec, speedMps).
+
+  Coding conventions: docs/conventions/ (naming-and-structure.md, code-style.md, react-patterns.md).
+  - Feature code lives in src/features/<feature>/; cross-feature imports only through each feature's index.ts.
+  - Component, hook and data-model names follow the component and data-model tables in docs/specs/.
+  - Before finishing: npm run lint, npm run format:check, npm run typecheck.
+
+  Git conventions (docs/conventions/commit.md, git-workflow.md, issue.md):
+  - Commit message: "<type>(<scope>): <subject in Traditional Chinese>", header ≤ 72 chars, no trailing period. Never use a "spectra(<change>):" prefix.
+    type: feat fix refactor perf docs test build ci chore style revert
+    scope: user record history edit notify badge common deps (omit when spanning modules)
+    Body explains why and cites FR/AC IDs; footer "Closes #<issue>".
+  - One GitHub issue ↔ one change ↔ one branch. Change name "<issue-number>-<kebab-description>"; branch "<type>/<issue-number>-<kebab-description>", created from dev, squash-merged back to dev.
+  - Definition of Done includes /spectra-verify passing and the change being archived.
+
+# Per-artifact rules.
+rules:
+  proposal:
+    - 開頭列出這次涵蓋的 docs/specs 檔案與 FR / NFR / AC 編號；沒有對應編號的需求不寫進 proposal，先回報。
+    - 範圍只含 MVP；用到「後續」「待討論」的項目時列在 Non-goals，並說明原因。
+    - 列出跨模組影響（會員、運動紀錄、紀錄查閱、紀錄編修、通知、徽章），沒有就寫「無」。
+    - 規格不清楚或互相矛盾的地方列在 Open questions，不自行假設。
+  specs:
+    - Each Requirement cites the docs/specs IDs it implements, e.g. "(FR-KCAL-02)".
+    - 'Each Scenario maps to one AC row and starts its name with the AC ID, e.g. "Scenario: AC-KCAL-03 segment at exactly 5.0 km/h uses MET 4.3".'
+    - Keep the numbers, thresholds and wording of preconditions and expected results identical to the AC table; do not add behavior that docs/specs/ does not state.
+  design:
+    - 遵守 docs/conventions/ 的資料夾結構、命名與三層 API 寫法（元件 → Hook → api.ts → apiClient）。
+    - 元件與 Hook 名稱照 docs/specs 的「元件」表；表中沒有的新名稱要說明理由。
+    - 需要「待討論」的技術決定（CSS、後端、套件）時，列為 Open questions，不自行選定。
+  tasks:
+    - 每個任務標出它滿足的 AC 編號；每條 AC 至少有一個測試，測試名稱帶 AC 編號。
+    - 任務完成條件包含 npm run lint、npm run format:check、npm run typecheck 通過。
+    - 涉及 NFR-COM 的項目（無障礙、載入與錯誤提示、時區與單位）列為明確的檢查項。

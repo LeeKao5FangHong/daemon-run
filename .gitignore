@@ -26,3 +26,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.spectra/
+docs/spectra/.vector-search.db*
+.claude/skills/spectra*
+.agents/skills/spectra*

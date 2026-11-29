@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-ssr
+coverage
+*.local
+package-lock.json
+pnpm-lock.yaml
+docs/specs
+docs/spectra
