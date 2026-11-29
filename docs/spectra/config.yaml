@@ -37,7 +37,7 @@ rules:
     - 規格不清楚或互相矛盾的地方列在 Open questions，不自行假設。
   specs:
     - Each Requirement cites the docs/specs IDs it implements, e.g. "(FR-KCAL-02)".
-    - Each Scenario maps to one AC row and starts its name with the AC ID, e.g. "Scenario: AC-KCAL-03 segment at exactly 5.0 km/h uses MET 4.3".
+    - 'Each Scenario maps to one AC row and starts its name with the AC ID, e.g. "Scenario: AC-KCAL-03 segment at exactly 5.0 km/h uses MET 4.3".'
     - Keep the numbers, thresholds and wording of preconditions and expected results identical to the AC table; do not add behavior that docs/specs/ does not state.
   design:
     - 遵守 docs/conventions/ 的資料夾結構、命名與三層 API 寫法（元件 → Hook → api.ts → apiClient）。
