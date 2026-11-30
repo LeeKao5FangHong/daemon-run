@@ -30,3 +30,6 @@ dist-ssr
 docs/spectra/.vector-search.db*
 .claude/skills/spectra*
 .agents/skills/spectra*
+
+# Test coverage
+coverage
