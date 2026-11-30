@@ -27,6 +27,7 @@ src/
 ├─ types/                # 共用的資料模型型別（Activity、User…）
 ├─ locales/              # 介面文字（zh-TW.ts）
 ├─ styles/               # Tailwind 進入點與設計變數（index.css）
+├─ test/                 # 測試共用設定（setup.ts）
 └─ main.tsx
 ```
 
