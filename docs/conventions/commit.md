@@ -108,6 +108,24 @@ Refs #45, #67
 
 > 採用 squash merge 時，最終 commit 訊息來自 PR 標題與描述；`Closes #` 寫在 PR 描述即可。
 
+### 破壞性變更
+
+改動會讓其他組員必須跟著調整時（共用的介面或型別、資料庫欄位、環境變數、路由網址），標為破壞性變更：
+
+- header 的 type 或 scope 後面加 `!`，例如 `feat(user)!:`。
+- footer 寫 `BREAKING CHANGE: <說明>`，說明改了什麼、其他人要怎麼配合。
+- squash 合併時，PR 標題也要帶 `!`，PR 描述寫上同一段 `BREAKING CHANGE:`。
+
+```
+feat(user)!: 個人資料改用 weightKg 欄位
+
+原本的 weight 欄位單位不明，改為公斤。
+
+BREAKING CHANGE: profiles.weight 改名為 weightKg，
+本機資料庫需重新執行 migration
+Closes #42
+```
+
 ## 7. 其他原則
 
 1. **一個 commit 只做一件事**：不要把修錯誤和新功能混在同一個 commit。
@@ -117,15 +135,9 @@ Refs #45, #67
 
 ## 8. 自動檢查
 
-`commitlint.config.mjs` 定義了允許的 type、scope 與長度。專案初始化（有 `package.json`）後安裝：
+`commitlint.config.mjs` 定義了允許的 type、scope 與長度，由 husky 的 `.husky/commit-msg` hook 在每次 commit 時檢查。`npm install` 時會透過 `prepare` script 自動設定 hook，不需要另外安裝。
 
-```bash
-npm i -D @commitlint/cli @commitlint/config-conventional husky
-npx husky init
-echo "npx --no -- commitlint --edit \$1" > .husky/commit-msg
-```
-
-之後格式不符的 commit 會被擋下。不要用 `--no-verify` 略過檢查。
+格式不符的 commit 會被擋下。不要用 `--no-verify` 略過檢查。
 
 ## 9. 快速對照表
 
