@@ -68,7 +68,7 @@ Changes can be parked（暫存）— temporarily moved out of `docs/spectra/chan
 - 格式、Lint、TypeScript：[code-style.md](docs/conventions/code-style.md)
 - 元件、狀態、API、表單、錯誤處理：[react-patterns.md](docs/conventions/react-patterns.md)
 
-標為「待討論」或「待確認」的項目（例如 CSS 寫法、建議套件），不要自行選定，先回報。完成前執行 `npm run lint`、`npm run format:check`、`npm run typecheck`。
+技術選型見 [docs/conventions/README.md](docs/conventions/README.md)「技術選型」；不在其中的套件不要自行加入。標為「待討論」的項目（例如部署平台），不要自行選定，先回報。完成前執行 `npm run lint`、`npm run format:check`、`npm run typecheck`。
 
 ## Git、Commit 與 Issue
 

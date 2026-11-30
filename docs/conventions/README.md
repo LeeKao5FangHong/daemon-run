@@ -1,6 +1,6 @@
 # 開發慣例
 
-團隊開發的共同約定。技術選型：Vite + React + TypeScript。
+團隊開發的共同約定。
 
 | 檔案                                               | 內容                                                       | 何時讀                            |
 | -------------------------------------------------- | ---------------------------------------------------------- | --------------------------------- |
@@ -10,6 +10,19 @@
 | [git-workflow.md](git-workflow.md)                 | 分支一覽、命名、PR 審查與合併、發佈與 hotfix               | 開分支、開 PR、發佈前             |
 | [commit.md](commit.md)                             | Commit 訊息格式、type 與 scope                             | 每次 commit 前                    |
 | [issue.md](issue.md)                               | Issue 類型與模板、模組、跨模組影響、標籤、看板、完成的定義 | 開 issue 前                       |
+
+## 技術選型
+
+| 項目         | 採用                                                         | 寫法見                                                   |
+| ------------ | ------------------------------------------------------------ | -------------------------------------------------------- |
+| 框架         | Vite + React + TypeScript                                    | [code-style.md](code-style.md)                           |
+| 套件管理工具 | npm                                                          | 文件中的指令一律用 npm                                   |
+| 後端         | Supabase（Auth、資料庫、儲存），前端隔一層介面               | [react-patterns.md](react-patterns.md)「API 與資料取得」 |
+| 樣式         | Tailwind CSS                                                 | [react-patterns.md](react-patterns.md)「樣式」           |
+| 測試         | Vitest + Testing Library                                     | [react-patterns.md](react-patterns.md)「測試」           |
+| 其他套件     | React Router、TanStack Query、React Hook Form、Zod、Recharts | [react-patterns.md](react-patterns.md)「套件」           |
+
+將來可能從 Supabase 改為自建後端，所以元件與 Hook 不直接依賴 Supabase；換後端時只換各功能的 API 實作。
 
 ## 設定檔
 
@@ -32,12 +45,10 @@
 
 ## 待討論
 
-| 項目                                       | 影響                                      |
-| ------------------------------------------ | ----------------------------------------- |
-| CSS 寫法（Tailwind、CSS Modules、SCSS 等） | 樣式檔放哪、class 命名、設計變數          |
-| 後端是否使用 Supabase                      | API 層的寫法、型別產生方式                |
-| 套件管理工具（npm、pnpm）                  | 文件中的指令以 npm 為例，決定後統一       |
-| 下表「建議套件」是否採用                   | 見 [react-patterns.md](react-patterns.md) |
+| 項目                                 | 影響                          |
+| ------------------------------------ | ----------------------------- |
+| 部署平台與環境（預覽環境、正式環境） | CI／CD、環境變數、hotfix 流程 |
+| E2E 測試工具                         | 跨頁流程的驗收方式            |
 
 ## 修改慣例
 

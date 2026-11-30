@@ -4,8 +4,15 @@ schema: spec-driven
 context: |
   Product: 運動紀錄 Web App（健走、跑步、自行車）。前台以消耗熱量（kcal）為運動量指標；努力值（effort）只在後端計算與儲存，前台與 API 都不回傳。
 
-  Tech stack: Vite + React + TypeScript (strict). Lint: oxlint (.oxlintrc.json). Format: Prettier (.prettierrc.json).
-  Still undecided — do not choose on your own, ask first: CSS approach, backend (Supabase or not), npm vs pnpm, and the suggested libraries in docs/conventions/react-patterns.md (React Router, TanStack Query, React Hook Form, Zod, Recharts).
+  Tech stack (docs/conventions/README.md "技術選型"): Vite + React + TypeScript (strict), npm. Lint: oxlint (.oxlintrc.json). Format: Prettier (.prettierrc.json).
+  Styling: Tailwind CSS. Tests: Vitest + Testing Library. Libraries: React Router, TanStack Query, React Hook Form, Zod, Recharts. Do not add other libraries without asking.
+  Backend: Supabase (Auth, database, storage), possibly replaced by a self-hosted backend later. Keep components and hooks backend-agnostic:
+  - Each feature's api.ts defines the API interface and types and exports the active implementation; the Supabase implementation lives in api.supabase.ts.
+  - Only lib/supabase.ts, lib/auth.supabase.ts and api.supabase.ts files may import @supabase/supabase-js or @/lib/supabase. Hooks call the interface only.
+  - Interfaces use frontend types, not generated Supabase table types. Select explicit columns, never select('*'); effort is never returned to the frontend (FR-EFF-05).
+  - Where calories and effort are computed on Supabase (Postgres function, Edge Function) is a per-change design decision; list it under Open questions.
+  - Tests mock the API interface (vi.spyOn on the feature's xxxApi), never a real Supabase project.
+  Still undecided — do not choose on your own, ask first: deployment platform and environments, E2E test tool.
 
   Source of truth for product requirements: docs/specs/ (Traditional Chinese, FR / NFR / AC tables with IDs such as FR-KCAL-02, AC-KCAL-01, NFR-COM-06).
   - Start from docs/specs/INDEX.md and open only the files relevant to the change.
@@ -16,7 +23,7 @@ context: |
   - Data rules: docs/specs/shared/data-conventions.md — store metric units and UTC epoch ms; convert only for display; unit in field names (distanceM, movingSec, speedMps).
 
   Coding conventions: docs/conventions/ (naming-and-structure.md, code-style.md, react-patterns.md).
-  - Feature code lives in src/features/<feature>/; cross-feature imports only through each feature's index.ts.
+  - Feature code lives in src/features/<module>/ named by module code (user record history edit notify badge); cross-feature imports only through each feature's index.ts.
   - Component, hook and data-model names follow the component and data-model tables in docs/specs/.
   - Before finishing: npm run lint, npm run format:check, npm run typecheck.
 
@@ -40,9 +47,9 @@ rules:
     - 'Each Scenario maps to one AC row and starts its name with the AC ID, e.g. "Scenario: AC-KCAL-03 segment at exactly 5.0 km/h uses MET 4.3".'
     - Keep the numbers, thresholds and wording of preconditions and expected results identical to the AC table; do not add behavior that docs/specs/ does not state.
   design:
-    - 遵守 docs/conventions/ 的資料夾結構、命名與三層 API 寫法（元件 → Hook → api.ts → apiClient）。
+    - 遵守 docs/conventions/ 的資料夾結構、命名與 API 分層（元件 → Hook → api.ts 介面 → api.supabase.ts 實作）。
     - 元件與 Hook 名稱照 docs/specs 的「元件」表；表中沒有的新名稱要說明理由。
-    - 需要「待討論」的技術決定（CSS、後端、套件）時，列為 Open questions，不自行選定。
+    - 需要「待討論」的技術決定（部署平台、E2E 測試工具、技術選型以外的套件）或 Supabase 上的計算位置時，列為 Open questions，不自行選定。
   tasks:
     - 每個任務標出它滿足的 AC 編號；每條 AC 至少有一個測試，測試名稱帶 AC 編號。
     - 任務完成條件包含 npm run lint、npm run format:check、npm run typecheck 通過。

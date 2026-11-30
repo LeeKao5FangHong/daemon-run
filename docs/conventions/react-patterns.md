@@ -1,17 +1,17 @@
 # 元件、狀態與 API 寫法
 
-## 建議套件
+## 套件
 
-規格中的 Hook（`useActivities`、`useAuth` 等）與表單驗證需求，搭配以下套件最省事。**全部待團隊確認**，確認後把狀態改為「採用」。
-
-| 用途                               | 建議                             | 狀態   |
-| ---------------------------------- | -------------------------------- | ------ |
-| 路由                               | React Router                     | 待確認 |
-| 伺服器資料（取得、快取、重新整理） | TanStack Query                   | 待確認 |
-| 表單                               | React Hook Form                  | 待確認 |
-| 資料驗證（表單、API 回應）         | Zod                              | 待確認 |
-| 圖表                               | Recharts（規格的趨勢分析有提到） | 待確認 |
-| 樣式                               | —                                | 待討論 |
+| 用途                               | 套件                                  | 何時安裝                  |
+| ---------------------------------- | ------------------------------------- | ------------------------- |
+| 路由                               | React Router                          | 專案初始化                |
+| 伺服器資料（取得、快取、重新整理） | TanStack Query                        | 專案初始化                |
+| 樣式                               | Tailwind CSS                          | 專案初始化                |
+| 測試                               | Vitest、Testing Library               | 專案初始化                |
+| 表單                               | React Hook Form                       | 第一個有表單的功能        |
+| 資料驗證（表單、API 回應）         | Zod                                   | 第一個有表單或 API 的功能 |
+| 圖表                               | Recharts（每週熱量長條圖，FR-TRD-03） | 趨勢分析                  |
+| 後端                               | `@supabase/supabase-js`               | 第一個串接後端的功能      |
 
 新增其他套件前先在團隊群組提出，說明用途與替代方案。
 
@@ -65,27 +65,60 @@
 
 ## API 與資料取得
 
-分三層，元件只碰最上層的 Hook：
+後端目前用 Supabase，將來可能改為自建。為了換後端時不必改元件與 Hook，每個功能的 API 分成「介面」與「實作」：
 
 ```
-元件  →  Hook（features/x/hooks/）  →  API 函式（features/x/api.ts）  →  apiClient（lib/）
+元件  →  Hook（features/x/hooks/）  →  API 介面（features/x/api.ts）  →  實作（features/x/api.supabase.ts）  →  lib/supabase.ts
 ```
 
-1. **`lib/apiClient.ts`**：唯一直接發出請求的地方，處理 base URL、帶入登入憑證、把錯誤轉成統一格式。之後若改用 Supabase，只需要換這一層與 `api.ts`。
-2. **`features/x/api.ts`**：每個後端操作一個函式，輸入輸出都有型別。
+1. **`features/x/api.ts`**：定義這個功能的 API 介面與輸入輸出型別，並 export 目前使用的實作。Hook 只引用這個檔案。
 
    ```ts
-   export async function getActivities(params: GetActivitiesParams): Promise<ActivityPage> {
-     const data = await apiClient.get('/activities', { params });
-     return activityPageSchema.parse(data);
-   }
+   import { supabaseActivityApi } from './api.supabase';
+
+   export type ActivityApi = {
+     getActivities(params: GetActivitiesParams): Promise<ActivityPage>;
+     updateActivity(id: string, input: UpdateActivityInput): Promise<Activity>;
+   };
+
+   export const activityApi: ActivityApi = supabaseActivityApi;
    ```
 
-3. **`features/x/hooks/`**：用 TanStack Query 包裝，名稱照規格元件表（`useActivities`、`useUpdateActivity`）。
+2. **`features/x/api.supabase.ts`**：用 Supabase 實作上面的介面，負責查詢、把錯誤轉成 `ApiError`、用 Zod 驗證回應。
+
+   ```ts
+   import type { ActivityApi } from './api';
+   import { supabase, toApiError } from '@/lib/supabase';
+
+   export const supabaseActivityApi: ActivityApi = {
+     async getActivities(params) {
+       const { data, error } = await supabase
+         .from('activities')
+         .select(ACTIVITY_COLUMNS)
+         .eq('type', params.type);
+       if (error) throw toApiError(error);
+       return activityPageSchema.parse({ items: data });
+     },
+     // …
+   };
+   ```
+
+3. **`features/x/hooks/`**：用 TanStack Query 包裝 `activityApi`，名稱照規格元件表（`useActivities`、`useUpdateActivity`）。
+4. **`lib/supabase.ts`**：建立 Supabase client，並提供 `toApiError` 把 Supabase 的錯誤轉成 `ApiError`。
+5. **登入**：`lib/auth.ts` 定義 `AuthService` 介面（註冊、登入、登出、取得目前使用者），`lib/auth.supabase.ts` 用 Supabase Auth 實作。`AuthProvider` 與 `useAuth` 只引用 `lib/auth.ts`。
+
+**換成自建後端時**
+
+1. 各功能新增 `api.http.ts` 實作同一個介面，透過 `lib/apiClient.ts`（處理 base URL、登入憑證、錯誤轉換）發出請求。
+2. 把各功能 `api.ts` 的 `export const xxxApi = …` 改成新的實作，`lib/auth.ts` 同理。
+3. 元件、Hook、`queryKeys` 與測試不需要修改。
 
 **規則**
 
-- **必須**：元件裡不直接寫 `fetch`、`axios` 或 Supabase 呼叫。
+- **必須**：只有 `lib/supabase.ts`、`lib/auth.supabase.ts` 與各功能的 `api.supabase.ts` 可以 import `@supabase/supabase-js` 或 `@/lib/supabase`。元件與 Hook 裡不直接寫 `fetch`、`axios` 或 Supabase 呼叫。
+- **必須**：介面的輸入輸出用前端自己的型別（`types.ts`、`types/`），不直接使用 Supabase 產生的資料表型別，避免換後端時型別跟著改。
+- **必須**：查詢列出需要的欄位（`ACTIVITY_COLUMNS`），不寫 `select('*')`。前台 API 不回傳努力值（FR-EFF-05），實際限制要在資料庫權限設定，前端也不要主動查。
+- **必須**：Supabase 的 URL 與 anon key 放在 `.env.local`（`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`），不進版控；`.env.example` 列出變數名稱。`service_role` key 絕對不能放進前端。
 - **必須**：Query key 集中在各功能的 `queryKeys`，不在元件裡手寫字串陣列：
 
   ```ts
@@ -113,9 +146,36 @@
 
 - **必須**：載入超過 300 ms 顯示骨架或載入中；不要讓畫面空白。
 - **必須**：錯誤以一般用語說明並提供重試，不顯示錯誤碼或英文例外訊息給使用者。
-- **必須**：`apiClient` 把錯誤轉成統一的 `ApiError`（含 `status` 與給使用者看的訊息 key），元件只處理這一種錯誤。
+- **必須**：API 實作層（`api.supabase.ts` 透過 `toApiError`）把錯誤轉成統一的 `ApiError`（含 `status` 與給使用者看的訊息 key），元件只處理這一種錯誤。
 - **必須**：404 顯示「找不到」頁面，不透露資源是否屬於別人（NFR-COM-02）。
 - **建議**：在 `app/` 放一個最外層的 Error Boundary，避免單一元件錯誤讓整頁白屏。
+
+## 樣式
+
+使用 Tailwind CSS。
+
+- **必須**：樣式用 Tailwind class 寫在 JSX 的 `className`，不另建元件專屬的 CSS 檔。
+- **必須**：顏色、字級、間距等設計變數集中在 `src/styles/index.css` 的 `@theme`，元件用對應的 class（例如 `bg-primary`），不寫任意值（`bg-[#3b82f6]`）。
+- **必須**：`src/styles/index.css` 是唯一的全域樣式檔，在 `main.tsx` 引入。
+- **建議**：同一組 class 在多處重複時，抽成共用元件，不用 `@apply` 另寫 class。
+- 合併或條件組合 class 的工具（例如 `clsx`、`tailwind-merge`）尚未採用，需要時先在群組提出。
+
+## 測試
+
+使用 Vitest + Testing Library。規則依 AGENTS.md「實作規則」：每列 AC 至少一個測試。
+
+- **必須**：測試名稱以 AC 編號開頭，與規格的 AC 表對得上：
+
+  ```ts
+  it('AC-AUTH-04 體重未填或填 500 時「完成註冊」不可按並提示 20–300 kg', async () => {
+    // …
+  });
+  ```
+
+- **必須**：測試檔與被測檔放在同一資料夾，檔名加 `.test`（見 [naming-and-structure.md](naming-and-structure.md)）。
+- **必須**：元件測試用 Testing Library 的 `getByRole`、`getByLabelText` 等查詢，模擬使用者看得到的操作，不測內部 state。
+- **必須**：測試不連真正的 Supabase。Hook 與元件的測試用 `vi.spyOn(activityApi, 'getActivities')` 換掉 API 實作，這樣換後端時測試不用改。
+- **建議**：純函式（單位換算、配速格式）優先寫單元測試，不需要 render 元件。
 
 ## 效能
 
