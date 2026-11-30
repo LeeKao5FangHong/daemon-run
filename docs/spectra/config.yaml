@@ -5,7 +5,7 @@ context: |
   Product: 運動紀錄 Web App（健走、跑步、自行車）。前台以消耗熱量（kcal）為運動量指標；努力值（effort）只在後端計算與儲存，前台與 API 都不回傳。
 
   Tech stack (docs/conventions/README.md "技術選型"): Vite + React + TypeScript (strict), npm. Lint: oxlint (.oxlintrc.json). Format: Prettier (.prettierrc.json).
-  Styling: Tailwind CSS. Tests: Vitest + Testing Library. Libraries: React Router, TanStack Query, React Hook Form, Zod, Recharts. Do not add other libraries without asking.
+  Styling: Tailwind CSS. Tests: Vitest + Testing Library. Libraries: React Router, TanStack Query, React Hook Form, Zod, Recharts. Ask the user before adding other libraries; once approved, state their purpose and caveats in the PR and add them to the "套件" table in react-patterns.md.
   Backend: Supabase (Auth, database, storage), possibly replaced by a self-hosted backend later. Keep components and hooks backend-agnostic:
   - Each feature's api.ts defines the API interface and types and exports the active implementation; the Supabase implementation lives in api.supabase.ts.
   - Only lib/supabase.ts, lib/auth.supabase.ts and api.supabase.ts files may import @supabase/supabase-js or @/lib/supabase. Hooks call the interface only.
@@ -49,7 +49,7 @@ rules:
   design:
     - 遵守 docs/conventions/ 的資料夾結構、命名與 API 分層（元件 → Hook → api.ts 介面 → api.supabase.ts 實作）。
     - 元件與 Hook 名稱照 docs/specs 的「元件」表；表中沒有的新名稱要說明理由。
-    - 需要「待討論」的技術決定（部署平台、E2E 測試工具、技術選型以外的套件）或 Supabase 上的計算位置時，列為 Open questions，不自行選定。
+    - 需要「待討論」的技術決定（部署平台、E2E 測試工具）、技術選型以外的套件，或 Supabase 上的計算位置時，列為 Open questions，不自行選定。
   tasks:
     - 每個任務標出它滿足的 AC 編號；每條 AC 至少有一個測試，測試名稱帶 AC 編號。
     - 任務完成條件包含 npm run lint、npm run format:check、npm run typecheck 通過。
