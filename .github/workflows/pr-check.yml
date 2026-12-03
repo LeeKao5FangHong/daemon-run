@@ -1,0 +1,45 @@
+# PR 檢查：issue #4。job 名稱會被分支保護引用，改名要同步改 GitHub 設定。
+name: PR Check
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: lint / format / typecheck / build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+
+  pr-title:
+    name: PR title format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 標題走環境變數，避免標題內容被當成 shell 指令執行
+      - run: echo "$PR_TITLE" | npx --no -- commitlint
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
