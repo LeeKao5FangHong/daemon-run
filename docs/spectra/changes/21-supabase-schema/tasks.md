@@ -53,4 +53,4 @@
 
 ## 8. 規格差異回報
 
-- [ ] 8.1 用 `/create-issue` 開一張 docs(common) issue（建立前先取得使用者同意），記錄 design.md Open Questions「規格差異」的每一項。完成條件：issue 已建立，並在本 change 的 PR 說明中連結。
+- [x] 8.1 用 `/create-issue` 開一張 docs(common) issue（建立前先取得使用者同意），記錄 design.md Open Questions「規格差異」的每一項。完成條件：issue 已建立，並在本 change 的 PR 說明中連結。
