@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+/* 設計變數（顏色、字級、間距）集中在這裡，元件用對應的 class，例如 bg-primary。
+   實際數值等設計 issue 決定後補上。 */
+@theme {
+}

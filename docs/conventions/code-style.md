@@ -29,7 +29,7 @@
    }
    ```
 
-5. 設定 `@/` 別名：`tsconfig.app.json` 的 `compilerOptions.paths` 加 `"@/*": ["./src/*"]`，`vite.config.ts` 的 `resolve.alias` 加 `'@': path.resolve(__dirname, 'src')`。
+5. 設定 `@/` 別名：`tsconfig.app.json` 的 `compilerOptions.paths` 加 `"@/*": ["./src/*"]`，`vite.config.ts` 的 `resolve.alias` 加 `'@': path.resolve(import.meta.dirname, 'src')`。
 
 **開 PR 前必須通過**：`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build`。之後可以放進 CI 自動檢查。
 
