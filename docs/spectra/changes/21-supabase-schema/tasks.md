@@ -47,7 +47,7 @@
 
 ## 7. 收尾檢查
 
-- [ ] 7.1 [after: 4.1, 4.2, 6.4, 6.6, 6.7, 6.8] 確認 migration 可在乾淨的資料庫從頭跑完：在驗證用專案執行 `npx supabase db reset --remote`，重新套用全部 migration 與 seed，再對驗證用專案跑全部測試。完成條件：重設、`npm run test` 與 `npm run test:db`（指向驗證用專案）都沒有錯誤。
+- [x] 7.1 [after: 4.1, 4.2, 6.4, 6.6, 6.7, 6.8] 確認 migration 可在乾淨的資料庫從頭跑完：在驗證用專案執行 `npx supabase db reset --remote`，重新套用全部 migration 與 seed，再對驗證用專案跑全部測試。完成條件：重設、`npm run test` 與 `npm run test:db`（指向驗證用專案）都沒有錯誤。
 - [ ] 7.2 [after: 7.1] 撰寫連線說明：取得 dev 專案金鑰並填 `.env.local`、連結專案、只在 PR 合併後由一位組員 `db push` 的流程、驗證用專案的用途、部署 Edge Function、跑測試的步驟，並列出各端點與錯誤代碼給前端 issue 參考。完成條件：一位組員照說明在自己的電腦連上 dev 資料庫並跑過全部測試。
 - [ ] 7.3 [after: 7.2] 最終檢查。完成條件：`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test`、`npm run test:db` 通過。
 
