@@ -7,3 +7,7 @@ package-lock.json
 pnpm-lock.yaml
 docs/specs
 docs/spectra
+
+# Supabase CLI 的本機暫存（已在 supabase/.gitignore 排除）
+supabase/.temp
+supabase/.branches
