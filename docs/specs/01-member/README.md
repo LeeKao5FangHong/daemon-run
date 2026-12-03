@@ -28,7 +28,9 @@ status: draft
 | emailVerifiedAt     | number \| null          | 未驗證不發 Email 通知         |
 | passwordHash        | string                  | 加鹽雜湊                      |
 | nickname            | string                  |                               |
-| weightKg            | number                  | 估算熱量用，註冊時必填        |
+| gender              | enum：male / female / undisclosed | 註冊時必填 |
+| heightCm            | number                  | 註冊時必填，100–250           |
+| weightKg            | number                  | 估算熱量用，註冊時必填，20–200 |
 | timezone            | string（IANA）          | 例如 Asia/Taipei              |
 | unitSystem          | enum：metric / imperial | 只影響顯示                    |
 | defaultActivityType | enum：walk / run / ride |                               |
