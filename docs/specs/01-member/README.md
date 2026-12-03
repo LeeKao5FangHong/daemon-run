@@ -21,21 +21,20 @@ status: draft
 
 **User**（會員）
 
-| 欄位                 | 型別                    | 說明                          |
-| -------------------- | ----------------------- | ----------------------------- |
-| id                   | string（UUID）          |                               |
-| email                | string                  | 唯一，小寫儲存                |
-| emailVerifiedAt      | number \| null          | 未驗證不發 Email 通知         |
-| passwordHash         | string                  | 加鹽雜湊                      |
-| nickname / avatarUrl | string / string \| null |                               |
-| weightKg             | number                  | 估算熱量用，註冊時必填        |
-| birthYear            | number \| null          |                               |
-| timezone             | string（IANA）          | 例如 Asia/Taipei              |
-| unitSystem           | enum：metric / imperial | 只影響顯示                    |
-| defaultActivityType  | enum：walk / run / ride |                               |
-| weeklyGoalCount      | number（整數）          | 每週至少運動次數，預設 3      |
-| createdAt            | number（epoch ms）      |                               |
-| deletionRequestedAt  | number \| null          | 待刪除期起點，30 天後永久刪除 |
+| 欄位                | 型別                    | 說明                          |
+| ------------------- | ----------------------- | ----------------------------- |
+| id                  | string（UUID）          |                               |
+| email               | string                  | 唯一，小寫儲存                |
+| emailVerifiedAt     | number \| null          | 未驗證不發 Email 通知         |
+| passwordHash        | string                  | 加鹽雜湊                      |
+| nickname            | string                  |                               |
+| weightKg            | number                  | 估算熱量用，註冊時必填        |
+| timezone            | string（IANA）          | 例如 Asia/Taipei              |
+| unitSystem          | enum：metric / imperial | 只影響顯示                    |
+| defaultActivityType | enum：walk / run / ride |                               |
+| weeklyGoalCount     | number（整數）          | 每週至少運動次數，預設 3      |
+| createdAt           | number（epoch ms）      |                               |
+| deletionRequestedAt | number \| null          | 待刪除期起點，30 天後永久刪除 |
 
 **UserSession**（登入裝置）：id、userId、deviceLabel、createdAt、lastSeenAt、expiresAt、revokedAt。
 
