@@ -17,7 +17,7 @@ const COLOR_CLASS = {
 export function ActivityTag({ type }: ActivityTagProps) {
   return (
     <span
-      className={`inline-flex h-8.5 items-center gap-1 rounded-full border-thin border-primary px-3 text-small font-bold text-primary ${COLOR_CLASS[type]}`}
+      className={`inline-flex h-8.5 items-center gap-1 rounded-full border-2 border-primary px-3 text-small font-bold text-primary ${COLOR_CLASS[type]}`}
     >
       <ActivityIcon type={type} />
       {zhTW.activityType[type]}

@@ -100,7 +100,7 @@
   max-width: calc(100% - 2rem);
 }
 
-/* 小膠囊、開關用的 1.5 px 描邊 */
+/* 開關用的 1.5 px 描邊，其他元件一律 2 px */
 @utility border-thin {
   border-style: solid;
   border-width: 1.5px;

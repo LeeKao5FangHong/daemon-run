@@ -7,10 +7,10 @@ type StatusIconProps = {
 };
 
 const STATUS = {
-  warning: { className: 'bg-yellow', Glyph: AlertIcon },
-  delete: { className: 'bg-rose', Glyph: TrashIcon },
-  success: { className: 'bg-lime', Glyph: CheckIcon },
-  error: { className: 'bg-error-soft', Glyph: AlertIcon },
+  warning: { className: 'bg-error text-surface', Glyph: AlertIcon },
+  delete: { className: 'bg-rose text-surface', Glyph: TrashIcon },
+  success: { className: 'bg-lime text-primary', Glyph: CheckIcon },
+  error: { className: 'bg-error text-surface', Glyph: AlertIcon },
 };
 
 // 純裝飾，意思由旁邊的標題文字表達
@@ -21,7 +21,7 @@ export function StatusIcon({ tone }: StatusIconProps) {
     <span
       className={`inline-flex size-15 shrink-0 items-center justify-center rounded-full border-2 border-primary ${className}`}
     >
-      <Glyph className="size-8 text-primary" />
+      <Glyph className="size-8" />
     </span>
   );
 }

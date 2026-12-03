@@ -17,11 +17,11 @@ export function NotificationLink({ to, unreadCount }: NotificationLinkProps) {
       aria-label={unreadCount > 0 ? zhTW.nav.unread(unreadCount) : zhTW.nav.notifications}
       className="focus-ring relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
     >
-      <BellIcon className="size-6" />
+      <BellIcon className={`size-6 ${unreadCount > 0 ? 'fill-yellow' : ''}`} />
       {unreadCount > 0 && (
         <span
           aria-hidden="true"
-          className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full border-thin border-primary bg-pink px-1 text-center text-micro font-bold"
+          className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full border-2 border-primary bg-pink px-1 text-center text-micro font-bold"
         >
           {unreadCount > 99 ? '99+' : unreadCount}
         </span>

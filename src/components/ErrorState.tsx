@@ -20,7 +20,7 @@ export function ErrorState({
       <StatusIcon tone="error" />
       <h2 className="text-title">{title}</h2>
       <p className="text-body text-muted">{description}</p>
-      <Button size="l" onClick={onRetry} className="mt-3">
+      <Button variant="secondary" size="l" onClick={onRetry} className="mt-3">
         {zhTW.state.retry}
       </Button>
     </div>

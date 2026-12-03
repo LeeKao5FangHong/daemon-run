@@ -36,7 +36,7 @@ export function SelectField({
           id={selectId}
           aria-invalid={error ? true : undefined}
           aria-describedby={[describedBy, error && errorId].filter(Boolean).join(' ') || undefined}
-          className={`peer focus-ring h-13 w-full cursor-pointer appearance-none rounded-input border-2 pr-12 pl-4 text-input text-input-text disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${error ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover'}`}
+          className={`peer h-13 w-full cursor-pointer appearance-none rounded-input border-2 focus:outline-hidden enabled:focus:border-green pr-12 pl-4 text-input text-input-text disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${error ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'}`}
           {...props}
         >
           {placeholder !== undefined && (
