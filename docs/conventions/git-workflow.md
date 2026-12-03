@@ -31,7 +31,7 @@
 | `revert/`   | 還原 `dev` 上已合併的變更（可不開 issue） | `dev`    | `dev`                            | squash   |
 | `hotfix/`   | 緊急修正 `main` 上的問題（P0）            | `main`   | `main`，之後 `main` 再合回 `dev` | squash   |
 
-- `design` 類 issue 沒有分支；設計稿在 Figma。需要進 repo 的圖檔或設計文件用 `docs/` 或 `chore/`。
+- `design` 類 issue 沒有分支；設計稿在 Penpot，完成時把連結填進 issue。所有設計完成後，另開 `docs` issue 把設計稿整理成文字檔 `docs/design/README.md`，給開發與 AI 閱讀。
 - 不設 `release/`。之後需要邊測發佈版本、邊繼續開發時再加。
 
 ```
