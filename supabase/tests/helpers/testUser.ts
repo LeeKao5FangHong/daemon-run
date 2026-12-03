@@ -33,6 +33,8 @@ export function createAnonClient(): SupabaseClient {
 export interface TestUser {
   id: string;
   email: string;
+  /** 隨機產生的密碼，只在測試中使用 */
+  password: string;
   /** 已用前端金鑰登入這個帳號的 client */
   client: SupabaseClient;
   /** 刪除帳號；資料表的外鍵會連帶刪除這個帳號的所有資料 */
@@ -60,5 +62,5 @@ export async function createTestUser(): Promise<TestUser> {
     throw signedIn.error;
   }
 
-  return { id, email, client, cleanup };
+  return { id, email, password, client, cleanup };
 }

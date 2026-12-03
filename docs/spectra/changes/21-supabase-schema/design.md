@@ -90,6 +90,7 @@
 | not_found | 404 | 紀錄不存在、不屬於本人，或刪除已滿 30 天 |
 | invalid_password | 401 | 刪除帳號時密碼錯誤 |
 | unauthorized | 401 | 沒有登入 |
+| invalid_request | 400 | 請求格式錯誤或缺少必填欄位（前端表單已先驗證，正常操作不會出現） |
 
 ### 用 version 欄位防止併發覆蓋
 
@@ -139,7 +140,26 @@ Edge Function 透過 API 只能讀到對外開放的 schema，所以另加一支
 
 整條軌跡存成一份欄式 JSON（`{ t: [], lat: [], lon: [], altM: [], hAccM: [], vAccM: [], speedMps: [] }`），放在 `activity_tracks(activity_id 主鍵, points jsonb)`，與 `activities` 分表，一筆紀錄一列。MVP 只在匯入時整條寫入、重算時整條讀出；詳情頁的明細來自 segments，不讀軌跡。這樣能和其他表一起放進 `save_activity_results` 的交易，並沿用 RLS 與連帶刪除。
 
-一小時軌跡約 100–200 KB（推估，以每點 7 個數值估算，未實測）。匯入一份一小時 GPX 後查 `pg_column_size(points)` 可以確認；6.3 的 20 MB 實測時一併記錄。
+一小時軌跡（3,601 點）實測：JSON 文字 202,520 bytes，`pg_column_size(points)` 為 28,463 bytes（資料庫自動壓縮）。
+
+### GPX 匯入不用 XML 套件，實測上傳大小與時間
+
+狀態：6.3 實測中，20 MB 尚未通過。
+
+解析：`supabase/functions/_shared/gpx.ts` 只掃描 `<trkpt>` 的經緯度、`<ele>` 與 `<time>`，遇到 `<!DOCTYPE` 或 `<!ENTITY` 直接回傳 `invalid_gpx`，所以不會解析外部實體（NFR-REC-03），也不必新增 XML 套件。不是以 `<` 開頭的內容回傳 `invalid_file_type`；沒有 `</gpx>` 結尾（例如檔案被截斷）回傳 `invalid_gpx`。
+
+端點測試方式：每個端點的處理邏輯寫在 `handler.ts`，`index.ts` 只用 `Deno.serve` 包一層。`npm run test:db` 在 Node 直接執行 `handler.ts` 並連 dev 專案，與部署後走同一段程式，所以端點測試不必每次部署；部署後另做一次實際呼叫確認。
+
+實測（2026-12-03，dev 專案，從台灣上傳，每秒一點的跑步軌跡）：
+
+| 檔案 | 結果 | 從上傳到回應 |
+| --- | --- | --- |
+| 1 小時（0.35 MB） | 200 | 冷啟動 3.3 秒；之後 0.5、0.6、1.4 秒 |
+| 5 MB | 200 | 1.9 秒 |
+| 10 MB | 200 | 4.9 秒 |
+| 16.2 MB | 500（端點捕捉到的例外） | 13 秒 |
+
+同一份 16.2 MB 檔案在 Node 直接執行 `handler.ts` 連 dev 專案可以成功（解析 0.3 秒，寫入約 7.9 MB 的軌跡 JSON，整體 11 秒），所以失敗與 Edge Function 的執行環境有關，原因要看 dev 專案後台的函式 log。NFR-REC-01（1 小時軌跡 3 秒內）在暖機後符合，冷啟動略超過。
 
 替代方案：
 - 一個點一列：MVP 用不到逐點查詢，資料列最多、寫入最慢。
@@ -283,7 +303,14 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
   - 04-record-edit/record-edit.md「可編輯的欄位」表寫隱藏「不會重算熱量與努力值」，與 FR-EFF-04 的「隱藏時重算當日後續紀錄」看起來矛盾；本 change 解讀為被隱藏的那筆本身不重算，後續紀錄要重算。
   - docs/conventions 沒有規定跨功能共用的 Zod schema 放哪裡；本 change 用 `src/types/enums.ts`。
   - docs/spectra/config.yaml 仍寫後端未定（PR #17 已合併，待更新）。
-  - AC-PROF-06 要求改每週目標後「上週仍算達成」，計算連續運動週數需要每週當時的目標次數，但 User 只存目前的 weeklyGoalCount；6.7 實作前要決定是否新增目標變更紀錄。
+  - AC-PROF-06 要求改每週目標後「上週仍算達成」，計算連續運動週數需要每週當時的目標次數，但 User 只存目前的 weeklyGoalCount。6.7 先用目前的目標判斷每一週，要符合 AC-PROF-06 需另加目標變更紀錄。
   - 02-activity/README.md 的 distanceM、ascentM 型別為 number，但手動輸入可不填（FR-REC-01）；資料庫存 null。
   - 01-member/README.md 的 defaultActivityType 沒有預設值，註冊流程不填；資料庫預設 walk。
   - react-patterns.md「測試不連真正的 Supabase」只涵蓋前端測試；資料庫整合測試另用 `npm run test:db`，需在慣例補註。
+  - FR-TRD-04 的「最快 5 公里（跑步）」沒有定義算法；本 change 以距離至少 5 公里的跑步的平均配速換算（移動時間 × 5000 ÷ 距離），不找軌跡中最快的 5 公里區段。
+  - FR-TRD-05 沒有定義第一筆紀錄是否算破紀錄；本 change 只在原本已有紀錄且新紀錄嚴格較好時回報。
+  - 隱藏中的紀錄修改類型或時間時，本 change 不產生新快照，等取消隱藏時再重算；規格沒有寫這個情況。
+  - 隱藏與刪除也寫進 ActivityEdit（欄位 hidden、deletedAt），FR-EDIT-05 只寫「每次修改」。
+  - FR-ACC-03 的通知信、NFR-ACC-03 期滿後永久刪除，以及刪除滿 30 天紀錄的永久清除，都需要排程，不在本 change；本 change 只讓滿 30 天的紀錄從最近刪除消失且不可還原。
+  - 新增錯誤代碼 invalid_request（400）給格式錯誤的請求；規格沒有列出。
+  - 重算時用目前的 ParamSet，不沿用紀錄原本快照的版本；規格沒有寫重算該用哪一版參數。

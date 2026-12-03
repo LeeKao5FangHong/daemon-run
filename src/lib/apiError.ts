@@ -13,6 +13,7 @@ export type ApiErrorCode =
   | 'not_found'
   | 'invalid_password'
   | 'unauthorized'
+  | 'invalid_request'
   | 'forbidden'
   | 'network'
   | 'unknown';
@@ -28,6 +29,7 @@ const ENDPOINT_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'not_found',
   'invalid_password',
   'unauthorized',
+  'invalid_request',
 ]);
 
 export class ApiError extends Error {
