@@ -312,7 +312,7 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 ## Open Questions
 
-- **規格差異（另開 docs PR，不在本 change 修改 docs/specs）**：
+- **規格差異（另開 docs PR，不在本 change 修改 docs/specs；已回報於 #54）**：
   - shared/data-conventions.md 寫「epoch 毫秒（UTC）」，資料庫改用 `timestamptz`。
   - 01-member/README.md 的 User.passwordHash 與 UserSession 由 Supabase Auth 管理。
   - Activity 新增併發控制用的 `version` 欄位（NFR-EDIT-02）。
