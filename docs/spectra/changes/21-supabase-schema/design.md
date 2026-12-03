@@ -142,9 +142,15 @@ Edge Function 透過 API 只能讀到對外開放的 schema，所以另加一支
 
 一小時軌跡（3,601 點）實測：JSON 文字 202,520 bytes，`pg_column_size(points)` 為 28,463 bytes（資料庫自動壓縮）。
 
+替代方案：
+- 一個點一列：MVP 用不到逐點查詢，資料列最多、寫入最慢。
+- Supabase Storage 檔案：不能和資料庫寫入放在同一個交易，要另管權限與孤兒檔案。資料量變大時再把舊軌跡搬過去。
+- PostGIS 路線：做路線地圖或「分享時隱藏起訖點」時再加一欄，不取代 JSON。
+- 壓縮的二進位欄位：最省空間，但要自寫編碼，資料庫裡看不懂內容。
+
 ### GPX 匯入不用 XML 套件，實測上傳大小與時間
 
-狀態：6.3 實測中，20 MB 尚未通過。
+狀態：已確認（6.3 實測後由使用者選定放寬 service_role 查詢時限）。
 
 解析：`supabase/functions/_shared/gpx.ts` 只掃描 `<trkpt>` 的經緯度、`<ele>` 與 `<time>`，遇到 `<!DOCTYPE` 或 `<!ENTITY` 直接回傳 `invalid_gpx`，所以不會解析外部實體（NFR-REC-03），也不必新增 XML 套件。不是以 `<` 開頭的內容回傳 `invalid_file_type`；沒有 `</gpx>` 結尾（例如檔案被截斷）回傳 `invalid_gpx`。
 
@@ -159,13 +165,24 @@ Edge Function 透過 API 只能讀到對外開放的 schema，所以另加一支
 | 10 MB | 200 | 4.9 秒 |
 | 16.2 MB | 500（端點捕捉到的例外） | 13 秒 |
 
-同一份 16.2 MB 檔案在 Node 直接執行 `handler.ts` 連 dev 專案可以成功（解析 0.3 秒，寫入約 7.9 MB 的軌跡 JSON，整體 11 秒），所以失敗與 Edge Function 的執行環境有關，原因要看 dev 專案後台的函式 log。NFR-REC-01（1 小時軌跡 3 秒內）在暖機後符合，冷啟動略超過。
+NFR-REC-01（1 小時軌跡 3 秒內）在暖機後符合，冷啟動略超過。
+
+16.2 MB 失敗的原因：dev 專案後台的函式 log 是 `57014 canceling statement due to statement timeout`。逾時的是最後一步 `save_activity_results` 寫入軌跡，不是 Edge Function 的上傳或 CPU 限制。`service_role` 沒有自己的查詢時限，經由 API 呼叫時沿用 `authenticator` 的 `statement_timeout=8s`（`authenticated` 也是 8s、`anon` 3s）。單獨量測 `save_activity_results`（從台灣呼叫 dev 專案）：
+
+| 軌跡點數 | 寫入資料量 | 耗時 |
+| --- | --- | --- |
+| 3,601 | 0.2 MB | 0.65 秒 |
+| 52,000 | 2.4 MB | 2.4 秒 |
+| 104,000 | 4.9 MB | 8.3 秒（通過） |
+| 168,000 | 7.9 MB | 逾時 |
+
+決定（取代原本「超過限制時改為先上傳 Supabase Storage 再解析」的備案）：維持 FR-REC-02 的 20 MB 上限，新增 migration 把 `service_role` 的 `statement_timeout` 設為 60 秒。Storage 解決不了寫入逾時（軌跡最後仍要寫進資料庫），所以不做。實測（2026-12-04，60 秒時限，經由部署在 dev 專案的 `activities-import-gpx`）：16.2 MB（168,000 點）200、29 秒；19.9 MB（207,000 點）200、31 秒。超大檔從上傳到完成約 30 秒；前端要在大檔時提示使用者，這屬於 GPX 匯入前端的 issue，不在本 change，會在該 issue 留言提出。
 
 替代方案：
-- 一個點一列：MVP 用不到逐點查詢，資料列最多、寫入最慢。
-- Supabase Storage 檔案：不能和資料庫寫入放在同一個交易，要另管權限與孤兒檔案。資料量變大時再把舊軌跡搬過去。
-- PostGIS 路線：做路線地圖或「分享時隱藏起訖點」時再加一欄，不取代 JSON。
-- 壓縮的二進位欄位：最省空間，但要自寫編碼，資料庫裡看不懂內容。
+- 減少寫入量（軌跡另傳一個參數、時間改存相對秒數）：能縮短所有大小的寫入時間，但不保證 20 MB 在 8 秒內，留到有效能需求時再做。
+- 調低規格上限或超過點數時抽稀：要先改 docs/specs，屬於產品決定。
+- 只給 service_role 60 秒的代價：後台的查詢不再被 8 秒擋下；service_role 只有 Edge Function 使用，前端的 anon、authenticated 時限不變。
+
 
 ### 資料庫欄位用 snake_case，前端型別用規格的 camelCase
 
@@ -276,7 +293,7 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 - [PR #17、#18 尚未合併] → 先做 migration、資料庫函式；需要 npm、Vitest、supabase-js、Zod 的工作等兩個 PR 合併、本分支 rebase 後再做。
 - [範圍大，PR 需要 4 位組員審查] → 依任務分組，每組完成就推上 Draft PR 讓組員分段看。
-- [20 MB GPX 可能超過 Edge Function 的 2 秒 CPU 時間或請求大小限制（推估，未實測）] → 第一個匯入任務先用 20 MB 檔案實測；超過時改為先上傳 Supabase Storage，再由 Edge Function 讀檔。
+- [約 10 萬點以上的 GPX 寫入超過預設 8 秒查詢時限（已實測，見「GPX 匯入不用 XML 套件，實測上傳大小與時間」）] → service_role 的查詢時限放寬為 60 秒；超大檔要等 30 秒以上，前端提示另在 GPX 匯入前端的 issue 處理。
 - [暫時計算實作回傳固定值，端點測試無法驗證熱量數字] → 熱量數字的 AC（AC-REC-01、AC-KCAL-*、AC-EFF-01..04 的數值部分）留給 #29 測試；本 change 的測試只驗證流程、狀態與彙總一致。
 - [一次建 13 個實體，之後可能要改欄位] → 欄位變動一律另開 migration。
 - [規格寫 epoch 毫秒、資料庫用 timestamptz] → API 層統一轉換，另開 PR 補註規格。
