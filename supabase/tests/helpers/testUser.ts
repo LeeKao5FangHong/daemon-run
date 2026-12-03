@@ -1,0 +1,64 @@
+// npm run test:db 的共用工具：每個測試建立自己的測試帳號，結束時刪除。
+// 共用的 dev 專案上不假設資料庫是空的，斷言只看自己帳號的資料。
+import { randomUUID } from 'node:crypto';
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `缺少 ${name}：請把 .env.test.example 複製成 .env.test.local 並填入 dev 專案的值`,
+    );
+  }
+  return value;
+}
+
+const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
+
+/** 用 service role 連線，能略過 RLS；只用來準備資料與清除，不拿來驗證權限 */
+export function createAdminClient(): SupabaseClient {
+  return createClient(
+    requireEnv('SUPABASE_URL'),
+    requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
+    clientOptions,
+  );
+}
+
+/** 用前端金鑰（anon key）連線，和瀏覽器走同一條路徑 */
+export function createAnonClient(): SupabaseClient {
+  return createClient(requireEnv('SUPABASE_URL'), requireEnv('SUPABASE_ANON_KEY'), clientOptions);
+}
+
+export interface TestUser {
+  id: string;
+  email: string;
+  /** 已用前端金鑰登入這個帳號的 client */
+  client: SupabaseClient;
+  /** 刪除帳號；資料表的外鍵會連帶刪除這個帳號的所有資料 */
+  cleanup: () => Promise<void>;
+}
+
+export async function createTestUser(): Promise<TestUser> {
+  const admin = createAdminClient();
+  const email = `test-${randomUUID()}@example.com`;
+  const password = randomUUID();
+
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error) throw created.error;
+  const id = created.data.user.id;
+
+  const cleanup = async () => {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) throw error;
+  };
+
+  const client = createAnonClient();
+  const signedIn = await client.auth.signInWithPassword({ email, password });
+  if (signedIn.error) {
+    await cleanup();
+    throw signedIn.error;
+  }
+
+  return { id, email, client, cleanup };
+}
