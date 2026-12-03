@@ -1,0 +1,31 @@
+import { Link } from 'react-router';
+
+import { zhTW } from '@/locales/zh-TW';
+
+import { BellIcon } from './icons/BellIcon';
+
+type NotificationLinkProps = {
+  to: string;
+  unreadCount: number;
+};
+
+// 未讀數 0 不顯示，超過 99 顯示 99+（FR-NOTI-01）
+export function NotificationLink({ to, unreadCount }: NotificationLinkProps) {
+  return (
+    <Link
+      to={to}
+      aria-label={unreadCount > 0 ? zhTW.nav.unread(unreadCount) : zhTW.nav.notifications}
+      className="focus-ring relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
+    >
+      <BellIcon className="size-6" />
+      {unreadCount > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full border-thin border-primary bg-pink px-1 text-center text-micro font-bold"
+        >
+          {unreadCount > 99 ? '99+' : unreadCount}
+        </span>
+      )}
+    </Link>
+  );
+}

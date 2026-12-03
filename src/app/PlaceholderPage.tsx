@@ -4,7 +4,7 @@ import { zhTW } from '@/locales/zh-TW';
 export function PlaceholderPage() {
   return (
     <main className="p-6">
-      <h1 className="text-2xl font-bold">{zhTW.app.name}</h1>
+      <h1 className="text-title">{zhTW.app.name}</h1>
       <p className="mt-2">{zhTW.app.placeholder}</p>
     </main>
   );
