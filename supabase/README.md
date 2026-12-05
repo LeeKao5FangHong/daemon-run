@@ -1,6 +1,6 @@
 # 後端（Supabase）
 
-資料表、權限、資料庫函式與 Edge Function 都在這個資料夾。設計理由見 `docs/spectra/changes/21-supabase-schema/design.md`（封存後在 `docs/spectra/specs/`）。
+資料表、權限、資料庫函式與 `/api/v1` 的 Edge Function 都在這個資料夾。設計理由見 `docs/spectra/changes/21-supabase-schema/design.md`（封存後在 `docs/spectra/specs/`）。
 
 團隊不使用 Docker，所有人連同一組雲端專案。Supabase CLI 已固定為 devDependency，指令一律用 `npx supabase`。
 
@@ -18,21 +18,24 @@
 1. `npm install`
 2. 登入 CLI：`npx supabase login`
 3. 連結驗證用專案：`npx supabase link --project-ref qsccqyhvgoxvnzhtsonk`
-4. 前端金鑰：把 `.env.example` 複製成 `.env.local`，填入 dev 專案的 URL 與 anon key（後台 **Project Settings → API Keys**）。
-5. 測試金鑰：把 `.env.test.example` 複製成 `.env.test.local`，填入 dev 專案的 URL、anon key 與 service_role key。
+4. 開發轉發：把 `.env.example` 複製成 `.env.local`，填 `API_PROXY_TARGET=https://xxvzvihyaqmjwamtwdwa.supabase.co`（dev 專案的網址，不是金鑰）。`npm run dev` 會把 `/api/` 轉到這個專案的 `api` 函式。前端不需要任何 Supabase 金鑰。
+5. 測試金鑰：把 `.env.test.example` 複製成 `.env.test.local`，填入 dev 專案的 URL、anon key 與 service_role key（後台 **Project Settings → API Keys**）。
    要對驗證用專案跑測試時，另外複製一份 `.env.verify.local`，填驗證用專案的值。
 
 `*.local` 都不進版控。service_role key 能略過所有權限，只放在自己的電腦，組員之間用密碼管理工具分享，不貼在 issue、PR 或聊天室。
 
 ## 測試
 
-| 指令                               | 內容                                                             | 需要                |
-| ---------------------------------- | ---------------------------------------------------------------- | ------------------- |
-| `npm run test`                     | 前端測試與 `supabase/functions/_shared` 的純計算模組，不連資料庫 | 無                  |
-| `npm run test:db`                  | `supabase/tests/`：權限、資料庫函式、端點，連 dev 專案           | `.env.test.local`   |
-| `npm run test:db -- --mode verify` | 同上，改連驗證用專案                                             | `.env.verify.local` |
+| 指令                               | 內容                                                             | 需要                             |
+| ---------------------------------- | ---------------------------------------------------------------- | -------------------------------- |
+| `npm run test`                     | 前端測試與 `supabase/functions/_shared` 的純計算模組，不連資料庫 | 無                               |
+| `npm run test:db`                  | `supabase/tests/`：權限、資料庫函式、端點，連 dev 專案           | `.env.test.local`                |
+| `npm run test:db -- --mode verify` | 同上，改連驗證用專案                                             | `.env.verify.local`              |
+| `npm run smoke:api`                | 部署後經由 Vite proxy 走一次註冊、登入、新增、列表、登出         | `npm run dev`、`.env.test.local` |
 
-每個測試自己建立隨機 email 的測試帳號，結束時刪除；刪除帳號會連帶刪除該帳號的資料。端點測試在 Node 直接執行各函式的 `handler.ts`，與部署後走同一段程式，不必先部署。
+每個測試自己建立隨機 email 的測試帳號，結束時刪除；刪除帳號會連帶刪除該帳號的資料（頭像檔案除外，測試自己刪）。API 測試在 Node 直接呼叫 `api` 函式的 Hono app（`app.request()`），與部署後走同一段程式，不必先部署。會寄信的操作（忘記密碼、修改 Email）在測試中換成記錄呼叫，不寄出真的信。
+
+注意：Supabase Auth 依 IP 限制登入次數（實測連續約 35 次後回傳 429）。`test:db` 一次跑完全部檔案時可能碰到，API 會回傳 `rate_limited`；隔幾分鐘再跑即可。
 
 ## 修改資料表（migration）
 
@@ -58,64 +61,71 @@
 
 ## 部署 Edge Function
 
+只有一支 `api` 函式，提供全部 `/api/v1` 路由：
+
 ```bash
-npx supabase functions deploy <函式名稱> --use-api --project-ref xxvzvihyaqmjwamtwdwa
+npx supabase functions deploy api --use-api --project-ref xxvzvihyaqmjwamtwdwa
 ```
 
-每個函式資料夾有 `index.ts`（只負責 `Deno.serve`）、`handler.ts`（處理邏輯）與 `deno.json`（`zod`、`@supabase/supabase-js` 的版本，與 `package.json` 相同）。函式可以匯入 `src/types/enums.ts`；被匯入的檔案不能用 Vite 專屬語法或瀏覽器 API。
+部署後執行 `npm run smoke:api` 確認。`supabase/config.toml` 的 `[functions.api] verify_jwt = false`：登入前的請求沒有 JWT，登入檢查由函式自己做。
 
-## 前端可用的 API
+函式資料夾：`index.ts`（只負責 `Deno.serve`）、`app.ts`（Hono app）、`routes/`（每條路由的定義與 OpenAPI 說明）、`services/`（處理邏輯）、`deno.json`（套件版本，與 `package.json` 相同）。函式可以匯入 `src/types/`；被匯入的檔案不能用 Vite 專屬語法或瀏覽器 API，檔案之間的 import 要寫 `.ts` 副檔名。
 
-前端只用 anon key 與使用者的登入 session，透過 `src/lib/supabase.ts` 呼叫。時間欄位在資料庫是 `timestamptz`，端點的請求與回應用 epoch 毫秒。
+## Auth 設定（尚未套用到 dev 專案）
 
-### 直接查表（RLS 只回傳本人的列）
+`supabase/config.toml` 已寫好重設密碼信的範本（`supabase/templates/recovery.html`，連到前端 `/reset-password?token_hash=...`）與 30 分鐘的連結有效時間（FR-AUTH-09）。`npx supabase config push` 會把整份 `config.toml` 的 Auth 設定推上去，其中 `site_url` 等仍是本機預設值，直接推會覆蓋 dev 專案的設定。套用前要先決定 dev 專案的 `site_url`（例如 `http://localhost:5173`），或改在後台 **Authentication → Emails** 手動修改範本、在 **Authentication → Providers → Email** 把 Email OTP Expiration 改成 1800 秒。
 
-| 資料                     | 表                                                                                | 可寫入                                             |
-| ------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------- |
-| 個人資料                 | `profiles`                                                                        | 新增、修改自己的列（`deletion_requested_at` 除外） |
-| 紀錄列表、詳情、最近刪除 | `activities`、`effort_snapshots`、`segments`、`activity_edits`、`activity_tracks` | 否，走端點。刪除滿 30 天的紀錄不會回傳             |
-| 每日彙總                 | `daily_summaries`                                                                 | 否                                                 |
-| 通知                     | `notifications`                                                                   | 只能改 `read_at`                                   |
-| 通知設定                 | `notification_prefs`                                                              | 新增、修改                                         |
-| 徽章                     | `badges`（只有 active）、`user_badges`                                            | 否                                                 |
+## 前端怎麼呼叫 API
 
-努力值不在任何前端讀得到的表（FR-EFF-05）。
+前端只呼叫同源的 `/api/v1/...`，透過 `src/lib/apiClient.ts`（見 `docs/conventions/react-patterns.md`「API 與資料取得」）。
 
-### 資料庫函式（`supabase.rpc`）
+- **文件**：`npm run dev` 後開 <http://localhost:5173/api-docs/index.html>（Swagger UI）。文件由 `/api/v1/openapi.json` 產生，和實際的驗證規則是同一份定義。
+  在 Swagger UI 試打要登入的路由：先用 `POST /auth/login` 登入（瀏覽器會存 Cookie），或在 **Authorize** 填 access token。
+- **型別**：請求與回應的 Zod schema 在 `src/types/api/`，前端直接使用。
+- **時間**：時間點一律 epoch 毫秒（UTC）；日期是使用者時區的 `YYYY-MM-DD`。
+- **登入**：`POST /auth/login` 成功後，API 設定 `dr_access`、`dr_refresh` 兩個 HttpOnly Cookie（30 天），過期時 API 自動換新；前端讀不到也不用處理 token。
+- **跨站請求防護**：POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`（`apiClient` 會自動加），缺少時回傳 `csrf_rejected`。
+- **版本**：`/api/v1` 內只做相容的變更（新增路由、回應新增欄位、請求新增選填欄位）；不相容的變更開 `/api/v2`，`v1` 保留到前端全部改完。
+- **並行修改**：編修、隱藏、刪除、還原要帶讀到的 `version`；別人先改過時回傳 `conflict`，請重新讀取。
 
-| 函式                      | 參數                                           | 回傳                                                              |
-| ------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
-| `get_trend_summary`       | `p_period`（`week`／`month`）、`p_anchor_date` | 本期與上期的熱量、運動時間、次數、運動天數、各類型距離            |
-| `get_weekly_kcal`         | `p_from_date`、`p_to_date`                     | 每週（週一開始）各類型熱量與合計                                  |
-| `get_personal_records`    | 無                                             | 最長距離、最長時間、最大爬升、最快 5 公里跑步、目前與最長連續週數 |
-| `cancel_account_deletion` | 無                                             | `{ cancelled }`                                                   |
+### 轉發
 
-### Edge Function（`supabase.functions.invoke`）
+- 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
+- 正式環境：部署平台尚未確定，先假設 Vercel。前端專案根目錄的 `vercel.json` 加上（**尚未建立，部署平台確定後再加**）：
 
-| 函式                       | 請求                                                                                                | 回應                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `activities-create-manual` | `{ type, startedAt, elapsedSec, distanceM?, ascentM?, note? }`                                      | `{ activityId, version, kcal, brokenRecords, badges }` |
-| `activities-import-gpx`    | multipart：`file`、`type`、`confirmDuplicate`（`"true"`）                                           | 同上                                                   |
-| `activities-update`        | `{ activityId, version, changes: { type?, startedAt?, elapsedSec?, distanceM?, ascentM?, note? } }` | `{ activityId, version, kcal, badges }`                |
-| `activities-set-state`     | `{ activityId, version, action: hide／unhide／delete／restore }`                                    | 同上                                                   |
-| `account-delete`           | `{ password }`                                                                                      | `{ deletionRequestedAt, deletionScheduledAt }`         |
+  ```json
+  {
+    "rewrites": [
+      {
+        "source": "/api/:path*",
+        "destination": "https://<正式專案 ref>.supabase.co/functions/v1/api/:path*"
+      }
+    ]
+  }
+  ```
 
-`version` 是讀到的紀錄版本；別人（或另一個分頁）先改過時回傳 `conflict`，請重新讀取。
+  Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 
 ### 錯誤代碼
 
-端點失敗時回傳 `{ "error": { "code" } }`，`src/lib/apiError.ts` 的 `fromFunctionResponse` 會轉成 `ApiError`。
+失敗時回傳 `{ "error": { "code" } }`，`apiClient` 會轉成 `ApiError`。代碼清單在 `src/types/api/errors.ts`，每條路由可能的代碼列在 Swagger UI。
 
-| code                 | HTTP | 情況                                                     |
-| -------------------- | ---- | -------------------------------------------------------- |
-| `duration_too_short` | 422  | 時長未滿 10 分鐘                                         |
-| `invalid_file_type`  | 422  | 上傳的不是 GPX                                           |
-| `invalid_gpx`        | 422  | GPX 毀損或含外部實體參照                                 |
-| `file_too_large`     | 413  | 檔案超過 20 MB                                           |
-| `possible_duplicate` | 409  | 匯入時間與既有紀錄重疊；確認後帶 `confirmDuplicate` 重送 |
-| `field_read_only`    | 422  | GPS／匯入紀錄修改時間、距離、爬升                        |
-| `conflict`           | 409  | 依據的版本已過期                                         |
-| `not_found`          | 404  | 紀錄不存在、不屬於本人，或刪除已滿 30 天                 |
-| `invalid_password`   | 401  | 刪除帳號時密碼錯誤                                       |
-| `unauthorized`       | 401  | 沒有登入                                                 |
-| `invalid_request`    | 400  | 請求格式錯誤                                             |
+| code                  | HTTP | 情況                                                     |
+| --------------------- | ---- | -------------------------------------------------------- |
+| `duration_too_short`  | 422  | 時長未滿 10 分鐘                                         |
+| `invalid_file_type`   | 422  | 上傳的不是 GPX，或頭像不是 JPG／PNG                      |
+| `invalid_gpx`         | 422  | GPX 毀損或含外部實體參照                                 |
+| `file_too_large`      | 413  | GPX 超過 20 MB，或頭像超過 5 MB                          |
+| `possible_duplicate`  | 409  | 匯入時間與既有紀錄重疊；確認後帶 `confirmDuplicate` 重送 |
+| `field_read_only`     | 422  | GPS／匯入紀錄修改時間、距離、爬升                        |
+| `conflict`            | 409  | 依據的版本已過期                                         |
+| `not_found`           | 404  | 紀錄不存在、不屬於本人，或刪除已滿 30 天；路徑不存在     |
+| `invalid_password`    | 401  | 刪除帳號、修改 Email 或密碼時，目前密碼錯誤              |
+| `unauthorized`        | 401  | 沒有登入，或登入已失效                                   |
+| `invalid_request`     | 400  | 請求格式錯誤                                             |
+| `invalid_credentials` | 401  | 登入時 Email 或密碼不正確                                |
+| `account_locked`      | 429  | 連續 5 次登入失敗，15 分鐘內不可登入                     |
+| `email_taken`         | 409  | 註冊或修改 Email 時，該 Email 已有帳號                   |
+| `reset_link_invalid`  | 410  | 重設密碼連結已過期或已使用                               |
+| `csrf_rejected`       | 403  | 寫入請求缺少 `X-Requested-With`                          |
+| `rate_limited`        | 429  | Supabase Auth 的頻率限制，稍後再試                       |

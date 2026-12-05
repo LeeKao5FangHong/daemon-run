@@ -100,8 +100,9 @@
 | email_taken | 409 | 註冊或修改 Email 時，該 Email 已有帳號（FR-AUTH-04） |
 | reset_link_invalid | 410 | 重設密碼連結已過期或已使用（AC-AUTH-12） |
 | csrf_rejected | 403 | 用 Cookie 登入的寫入請求缺少 `X-Requested-With` 標頭 |
+| rate_limited | 429 | Supabase Auth 的頻率限制（登入、註冊、確認密碼、換新憑證時），不算密碼錯誤，也不計入鎖定次數 |
 
-2026-12-05 起最後五列由 `/api/v1` 的登入相關端點新增；錯誤格式不變。
+2026-12-05 起最後六列由 `/api/v1` 的登入相關端點新增；錯誤格式不變。`rate_limited` 是實作時實測到 Supabase 的頻率限制後加上的（見 Risks）。
 
 ### 用 version 欄位防止併發覆蓋
 
@@ -287,6 +288,12 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 替代方案：登入回應帶 token、前端存 localStorage。實作較簡單，但網頁被植入惡意程式（XSS）時 token 會被偷走，也違反 NFR-AUTH-04。
 
+### 修改密碼後換發目前裝置的登入憑證
+
+狀態：2026-12-05 實作時決定（NFR-ACC-02）。
+
+實測 Supabase Auth 以 admin 修改密碼時，會撤銷這個使用者全部的 session（包括正在操作的這個）。NFR-ACC-02 只要求「其他裝置」失效，所以 `PUT /me/password` 先登出其他 session、再改密碼，最後用新密碼登入一次並回寫 Cookie，讓目前裝置維持登入。用 Bearer 呼叫的用戶端（測試、Swagger UI）在改密碼後要重新取得 token。
+
 ### 登入失敗鎖定在 API 計算
 
 狀態：本 change 決定（NFR-AUTH-03）。
@@ -307,7 +314,7 @@ Supabase Auth 只有依 IP 的頻率限制，沒有依帳號的鎖定。新增 `
 狀態：已確認（2026-12-05 使用者同意新增 hono、@hono/zod-openapi、@hono/swagger-ui；同日實測後改用前端靜態頁，不用 @hono/swagger-ui）。
 
 - 每條路由用 `@hono/zod-openapi` 的 `createRoute` 定義：路徑、方法、請求 schema、各狀態碼的回應 schema、說明與範例。驗證和文件出自同一份定義，不會不一致。
-- `GET /api/v1/openapi.json` 回傳 OpenAPI 3.1 文件；Swagger UI 是前端網站的靜態頁 `/api-docs`（`public/api-docs/index.html`），從 jsDelivr 載入固定版本的 swagger-ui-dist 並加上 integrity 檢查，讀取 `/api/v1/openapi.json`，試打時自動帶 `X-Requested-With`。兩者不需登入，正式環境也開放（API 的路徑與格式不是秘密，資料仍受登入與 RLS 保護）。
+- `GET /api/v1/openapi.json` 回傳 OpenAPI 3.1 文件；Swagger UI 是前端網站的靜態頁 `/api-docs/index.html`（`public/api-docs/index.html`；Vite 開發伺服器不會把 `/api-docs/` 對應到 index.html，所以網址寫完整檔名。Vite proxy 的規則是 `/api/`，避免把 `/api-docs` 也轉走），從 jsDelivr 載入固定版本的 swagger-ui-dist 並加上 integrity 檢查，讀取 `/api/v1/openapi.json`，試打時自動帶 `X-Requested-With`。兩者不需登入，正式環境也開放（API 的路徑與格式不是秘密，資料仍受登入與 RLS 保護）。
 - 請求與回應 schema 放在 `src/types/api/`，依模組分檔（`activities.ts`、`auth.ts`…），前端的 `api.http.ts` 用同一份 schema 驗證回應、推導型別。
 - 實測（2026-12-05，任務 9.1）：
   - 版本固定為 hono 4.13.19、@hono/zod-openapi 1.6.3（peer：zod ^4、hono >=4.10），都選發布滿兩週的版本；swagger-ui-dist 5.35.0（只從 CDN 載入，不裝套件）。
@@ -422,9 +429,9 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
 - [免費方案最多 2 個專案，閒置一週會暫停] → dev 與驗證用專案剛好用完額度；驗證前先到後台恢復驗證用專案。
 - [沒有 Docker，Edge Function 無法在本機執行（1.3 已實測）] → 端點部署到 dev 專案再測，每次修改都要重新部署，開發循環較慢；邏輯盡量放在可本機測試的純 TypeScript 模組。
 - [範圍在 2026-12-05 擴大：新增約 25 條路由（估計，以 Implementation Contract 的路由表計算）、登入流程與 Swagger] → PR #55 延後合併，前端 issue 要等更久才能串接。依任務分組推上 PR，讓組員分段審查。
-- [所有登入請求都從 Edge Function 發到 Supabase Auth，Supabase 依 IP 的頻率限制可能把所有使用者算成同一個來源（未查證）] → 登入相關任務實測連續請求的行為；會被擋時回報，再決定是否轉送使用者 IP 或調整專案的頻率限制。
-- [同一個 refresh token 被兩個同時送出的請求換新，可能被 Supabase 視為重複使用而撤銷登入（未實測）] → Cookie 換新的任務以兩個並行請求實測；會失敗時回報再決定做法。
-- [每次讀取多一次 Edge Function 呼叫與轉發，延遲增加（未量測）] → 讀取端點的任務量測紀錄列表的回應時間並寫進本文件；NFR-AUTH-05 要求註冊、登入 p95 小於 1 秒，由登入任務量測。
+- [所有登入請求都從 Edge Function 發到 Supabase Auth，Supabase 依 IP 的頻率限制會把所有使用者算成同一個來源] → **2026-12-05 實測成立**：經由部署在 dev 專案的 `api` 連續登入 40 次，第 36 次起開始回傳 429（`over_request_rate_limit`），API 轉成 `rate_limited`。上線後全站共用這個額度，需要團隊決定：調高專案的 Auth 頻率限制、轉送使用者 IP，或在 API 自己做頻率限制（見 Open Questions）。`npm run test:db` 一次跑完全部檔案（約 60 次登入）也會碰到，個別檔案單獨執行都通過。
+- [同一個 refresh token 被兩個同時送出的請求換新，可能被 Supabase 視為重複使用而撤銷登入] → 2026-12-05 實測（`apiGateway.test.ts` 的 `two concurrent requests can renew the same refresh cookie`）：兩個請求都回傳 200，兩組新 Cookie 之後都能使用，不會被登出。
+- [每次讀取多一次 Edge Function 呼叫與轉發，延遲增加] → 2026-12-05 量測（從台灣）：Node 直接呼叫 Hono app 查 20 筆紀錄列表約 220 ms；經 Vite proxy 呼叫部署在 dev 專案的 `api`，列表 527 ms、新增手動紀錄 636 ms、註冊 4.1 秒（含冷啟動）。登入 39 次的 p50 314 ms、p95 412 ms，符合 NFR-AUTH-05（p95 < 1 秒）。
 - [單一函式出錯會讓全部 API 失效] → 部署前跑完 `test:db`；部署後 README 列出的冒煙測試要涵蓋 `/auth/session` 與一條寫入路由。
 - [Vercel 是假設，部署平台尚未確認] → 只寫 README 範例，不建立設定檔；改用其他平台時只需換轉發設定，API 路徑不變。
 
@@ -456,6 +463,12 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
   - FR-ACC-03 的通知信、NFR-ACC-03 期滿後永久刪除，以及刪除滿 30 天紀錄的永久清除，都需要排程，不在本 change；本 change 只讓滿 30 天的紀錄從最近刪除消失且不可還原。
   - 新增錯誤代碼 invalid_request（400）給格式錯誤的請求；規格沒有列出。
   - 重算時用目前的 ParamSet，不沿用紀錄原本快照的版本；規格沒有寫重算該用哪一版參數。
+- **2026-12-05 實作 /api/v1 時發現、需要團隊決定的事（尚未回報）**：
+  - **Supabase Auth 的頻率限制全站共用**：所有登入、註冊都由 `api` 函式發出，Supabase 依 IP 計算，實測連續約 35 次登入後回傳 429。上線前要決定：調高專案的頻率限制（後台 **Authentication → Rate Limits**）、改由 API 自己依使用者 IP 限制，或其他做法。dev 專案也建議調高，否則 `npm run test:db` 一次跑完會失敗。
+  - **Auth 設定還沒套用到 dev 專案**：重設信範本與 30 分鐘有效時間寫在 `supabase/config.toml`，但 `supabase config push` 會一併覆蓋 `site_url` 等設定，沒有執行。要先決定 dev 專案的 `site_url`，再推送或在後台手動修改（任務 12.2 因此未完成）。
+  - **頭像不會隨帳號刪除**：Storage 的檔案沒有外鍵，刪除帳號時不會連帶刪除。期滿永久刪除帳號的排程（FR-ACC-05）要一併刪除 `avatars/<user_id>/`。
+  - **NFR-ACC-04 的時間紀錄**：Email、密碼變更與刪除申請、取消要「留下時間紀錄」。目前只有 Supabase Auth 自己的稽核紀錄（後台 **Authentication → Logs**），`profiles` 只記刪除申請時間。是否需要自己的紀錄表要決定。
+  - **寄信相關的驗收只測到 API 轉交**：AC-AUTH-11（只有已註冊者收到信）、AC-ACC-02（新舊信箱的通知）的寄信由 Supabase Auth 負責；`test:db` 把寄信換成記錄呼叫，沒有驗證實際收信。要用真實信箱手動確認一次（Supabase 內建寄信服務每小時只能寄少量信件、只寄給專案成員）。
 - **2026-12-05 改為自訂 API 後發現的規格差異（尚未回報，完成後補在 #54）**：
   - **Email 驗證信（FR-AUTH-03、AC-AUTH-05、06）**：規格要求「註冊後自動登入、寄驗證信、未驗證也能照常使用」。Supabase Auth 開啟 Email 驗證時，未驗證的帳號不能登入；關閉時不會寄驗證信。要符合規格，需要自己產生驗證連結並另用寄信服務寄出（寄信服務尚未選定，與 #40 相關）。本 change 不做，需要團隊決定做法與負責的 issue。
   - **登入狀態保持 30 天的算法（FR-AUTH-07、AC-AUTH-07）**：規格沒寫是「登入後 30 天」還是「最後一次使用後 30 天」。本 change 採最後一次使用後 30 天（每次換新憑證時延長 Cookie）。
