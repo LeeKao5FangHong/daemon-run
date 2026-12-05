@@ -240,7 +240,8 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# FR-AUTH-09：重設密碼連結 30 分鐘內有效（同時套用到其他 Email OTP）
+otp_expiry = 1800
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -251,6 +252,12 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# 重設密碼信連到前端 /reset-password，信中不出現 supabase.co（21-supabase-schema 任務 12.2）。
+# 套用到雲端專案前先檢查 site_url 等其他設定，見 supabase/README.md「Auth 設定」。
+[auth.email.template.recovery]
+subject = "重設 daemon run 的密碼"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
