@@ -1,8 +1,7 @@
 // 6.8：刪除帳號與取消刪除
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { requestAccountDeletion } from '../functions/account-delete/handler.ts';
-import { callEndpoint } from './helpers/endpoint.ts';
+import { callEndpoint, requestAccountDeletion } from './helpers/endpoint.ts';
 import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import {
   createAdminClient,

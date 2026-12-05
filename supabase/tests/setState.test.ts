@@ -1,8 +1,8 @@
 // 6.6：隱藏、取消隱藏、刪除、還原端點
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { setActivityState } from '../functions/activities-set-state/handler.ts';
-import { callEndpoint } from './helpers/endpoint.ts';
+import { callApi } from './helpers/api.ts';
+import { callEndpoint, setActivityState } from './helpers/endpoint.ts';
 import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -102,30 +102,23 @@ describe('activities-set-state', () => {
 
   it('AC-EDIT-06 a deleted record can be restored', async () => {
     const id = await insertRecord(user.id, { localDate: '2026-10-10' });
+    // 11.1：列表與最近刪除改走 /api/v1
     const listed = async () => {
-      const { data } = await user.client
-        .from('activities')
-        .select('id')
-        .is('deleted_at', null)
-        .eq('id', id);
-      return data!.length;
+      const response = await callApi<{ items: { id: string }[] }>('GET /activities', { user });
+      return response.body.items.filter((item) => item.id === id).length;
     };
     const recentlyDeleted = async () => {
-      const { data } = await user.client
-        .from('activities')
-        .select('id, deleted_at')
-        .not('deleted_at', 'is', null)
-        .eq('id', id);
-      return data!;
+      const response = await callApi<{ items: { id: string; remainingDays: number }[] }>(
+        'GET /activities/deleted',
+        { user },
+      );
+      return response.body.items.filter((item) => item.id === id);
     };
 
     await setState(id, 'delete');
     expect(await listed()).toBe(0);
     const [deleted] = await recentlyDeleted();
-    const remainingDays = Math.ceil(
-      (Date.parse(deleted.deleted_at) + 30 * 86_400_000 - Date.now()) / 86_400_000,
-    );
-    expect(remainingDays).toBe(30);
+    expect(deleted?.remainingDays).toBe(30);
 
     await setState(id, 'restore');
     expect(await listed()).toBe(1);
@@ -141,10 +134,10 @@ describe('activities-set-state', () => {
       .eq('id', id);
     if (error) throw error;
 
-    const { data } = await user.client.from('activities').select('id').eq('id', id);
+    const deleted = await callApi<{ items: { id: string }[] }>('GET /activities/deleted', { user });
     const response = await setState(id, 'restore');
 
-    expect(data).toEqual([]);
+    expect(deleted.body.items.map((item) => item.id)).not.toContain(id);
     expect(response).toEqual({ status: 404, body: { error: { code: 'not_found' } } });
   });
 });

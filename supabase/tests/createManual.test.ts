@@ -1,8 +1,7 @@
 // 6.2：新增手動紀錄端點
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createManualActivity } from '../functions/activities-create-manual/handler.ts';
-import { callEndpoint, countActivities } from './helpers/endpoint.ts';
+import { callEndpoint, countActivities, createManualActivity } from './helpers/endpoint.ts';
 import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -83,11 +82,13 @@ describe('activities-create-manual', () => {
   });
 
   it('rejects a request without a session or with an invalid body', async () => {
-    const anonymous = await callEndpoint(createManualActivity, null, {
-      type: 'walk',
-      startedAt: 0,
-      elapsedSec: 900,
-    });
+    // 帶上跨站請求防護的標頭，確認擋下的原因是沒有登入
+    const anonymous = await callEndpoint(
+      createManualActivity,
+      null,
+      { type: 'walk', startedAt: 0, elapsedSec: 900 },
+      { 'X-Requested-With': 'daemon-run' },
+    );
     const invalid = await callEndpoint(createManualActivity, user, { type: 'swim' });
 
     expect(anonymous.body).toEqual({ error: { code: 'unauthorized' } });

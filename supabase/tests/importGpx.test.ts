@@ -1,8 +1,7 @@
 // 6.4：匯入 GPX 端點
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { importGpxActivity } from '../functions/activities-import-gpx/handler.ts';
-import { callEndpoint, countActivities } from './helpers/endpoint.ts';
+import { callEndpoint, countActivities, importGpxActivity } from './helpers/endpoint.ts';
 import { gpxForm, insertProfile, sampleGpx } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 

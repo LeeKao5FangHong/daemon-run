@@ -3,8 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type * as ComputeModule from '../functions/_shared/compute.ts';
 import { evaluateBadges } from '../functions/_shared/compute.ts';
-import { updateActivity } from '../functions/activities-update/handler.ts';
-import { callEndpoint } from './helpers/endpoint.ts';
+import { callEndpoint, updateActivity } from './helpers/endpoint.ts';
 import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 

@@ -1,6 +1,7 @@
 // 6.7：趨勢與個人紀錄的查詢函式。每個情境用自己的測試帳號，避免資料互相影響。
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { callApi } from './helpers/api.ts';
 import { addDays, insertProfile, insertRecord, mondayOf, taipeiToday } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -18,14 +19,20 @@ afterAll(async () => {
   for (const user of users) await user.cleanup();
 });
 
+/** 11.2：趨勢改走 /api/v1/trends；保留原本的函式名稱與參數，讓情境寫法不變 */
 async function rpc<T>(
   user: TestUser,
   name: string,
   args: Record<string, unknown> = {},
 ): Promise<T> {
-  const { data, error } = await user.client.rpc(name, args);
-  if (error) throw error;
-  return data as T;
+  const routes: Record<string, string> = {
+    get_trend_summary: `GET /trends/summary?period=${String(args.p_period)}&anchorDate=${String(args.p_anchor_date)}`,
+    get_weekly_kcal: `GET /trends/weekly-kcal?from=${String(args.p_from_date)}&to=${String(args.p_to_date)}`,
+    get_personal_records: 'GET /trends/personal-records',
+  };
+  const response = await callApi<Record<string, unknown>>(routes[name]!, { user });
+  if (response.status !== 200) throw new Error(`${name}: ${JSON.stringify(response.body)}`);
+  return (name === 'get_weekly_kcal' ? response.body.weeks : response.body) as T;
 }
 
 interface PeriodTotals {

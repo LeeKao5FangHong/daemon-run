@@ -15,10 +15,17 @@ export const errorCodeSchema = z.enum([
   'invalid_password',
   'unauthorized',
   'invalid_request',
+  'invalid_credentials',
+  'account_locked',
+  'email_taken',
+  'reset_link_invalid',
+  'csrf_rejected',
+  'rate_limited',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
-export const errorResponseSchema = z.object({
-  error: z.object({ code: errorCodeSchema }),
-});
+// meta 的 id 讓 OpenAPI 文件把它列成共用元件（components.schemas.ErrorResponse）
+export const errorResponseSchema = z
+  .object({ error: z.object({ code: errorCodeSchema }) })
+  .meta({ id: 'ErrorResponse' });
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;

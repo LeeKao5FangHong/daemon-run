@@ -1,0 +1,109 @@
+// 登入憑證與跨站請求防護（21-supabase-schema design.md「登入憑證存在 HttpOnly Cookie，API 自動換新」）。
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type { Context, MiddlewareHandler } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+
+import { EndpointError } from '../_shared/errors.ts';
+import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
+
+export const ACCESS_COOKIE = 'dr_access';
+export const REFRESH_COOKIE = 'dr_refresh';
+export const CSRF_HEADER = 'X-Requested-With';
+export const CSRF_VALUE = 'daemon-run';
+/** FR-AUTH-07：登入狀態保持 30 天，每次換新憑證時重新計算 */
+export const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
+
+export interface SessionInfo {
+  userId: string;
+  email: string;
+  emailVerified: boolean;
+  accessToken: string;
+  /** 以使用者 token 建立、受 RLS 限制的 client */
+  db: SupabaseClient;
+}
+
+export interface ApiEnv {
+  Variables: { session: SessionInfo };
+}
+
+const cookieOptions = {
+  path: '/api',
+  httpOnly: true,
+  secure: true,
+  sameSite: 'Lax',
+  maxAge: SESSION_MAX_AGE_SEC,
+} as const;
+
+export function setSessionCookies(c: Context, session: Session): void {
+  setCookie(c, ACCESS_COOKIE, session.access_token, cookieOptions);
+  setCookie(c, REFRESH_COOKIE, session.refresh_token, cookieOptions);
+}
+
+export function clearSessionCookies(c: Context): void {
+  deleteCookie(c, ACCESS_COOKIE, { path: cookieOptions.path, secure: true });
+  deleteCookie(c, REFRESH_COOKIE, { path: cookieOptions.path, secure: true });
+}
+
+function bearerToken(c: Context): string | undefined {
+  return c.req.header('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * 會改變資料的請求要帶 X-Requested-With：其他網站的表單或 fetch 不能自訂這個標頭（不經 CORS 預檢就送不出），
+ * 所以擋得下跨站請求。用 Bearer 的請求沒有 Cookie 可被冒用，不檢查。
+ */
+export const csrfGuard: MiddlewareHandler = async (c, next) => {
+  if (SAFE_METHODS.has(c.req.method) || bearerToken(c)) return next();
+  if (c.req.header(CSRF_HEADER) !== CSRF_VALUE) throw new EndpointError('csrf_rejected');
+  return next();
+};
+
+/**
+ * 需要登入的路由：先用 Bearer 或 access cookie；無效時用 refresh cookie 換新並回寫 Cookie。
+ * 用 auth.getUser 向 Supabase Auth 確認，所以登出或改密碼撤銷的 session 會立即失效（AC-AUTH-10、AC-ACC-03）。
+ */
+export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    const bearer = bearerToken(c);
+    const token = bearer ?? getCookie(c, ACCESS_COOKIE);
+
+    if (token) {
+      const { data, error } = await deps.admin.auth.getUser(token);
+      if (!error && data.user) {
+        c.set('session', {
+          userId: data.user.id,
+          email: data.user.email ?? '',
+          emailVerified: Boolean(data.user.email_confirmed_at),
+          accessToken: token,
+          db: createUserClient(deps, token),
+        });
+        return next();
+      }
+    }
+
+    const refreshToken = bearer ? undefined : getCookie(c, REFRESH_COOKIE);
+    if (refreshToken) {
+      const { data, error } = await createAuthClient(deps).auth.refreshSession({
+        refresh_token: refreshToken,
+      });
+      // 頻率限制時保留 Cookie，稍後重試仍可換新，不把使用者登出
+      if (error?.status === 429) throw new EndpointError('rate_limited');
+      if (!error && data.session && data.user) {
+        setSessionCookies(c, data.session);
+        c.set('session', {
+          userId: data.user.id,
+          email: data.user.email ?? '',
+          emailVerified: Boolean(data.user.email_confirmed_at),
+          accessToken: data.session.access_token,
+          db: createUserClient(deps, data.session.access_token),
+        });
+        return next();
+      }
+    }
+
+    if (!bearer) clearSessionCookies(c);
+    throw new EndpointError('unauthorized');
+  };
+}
