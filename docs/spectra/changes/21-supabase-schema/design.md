@@ -466,7 +466,7 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
 - **2026-12-05 實作 /api/v1 時發現、需要團隊決定的事（尚未回報）**： 頻率限制與 dev 專案的 `site_url` 需要較多討論，先擱置。
   - **Supabase Auth 的頻率限制全站共用**：所有登入、註冊都由 `api` 函式發出，Supabase 依 IP 計算，實測連續約 35 次登入後回傳 429。上線前要決定：調高專案的頻率限制（後台 **Authentication → Rate Limits**）、改由 API 自己依使用者 IP 限制，或其他做法。dev 專案也建議調高，否則 `npm run test:db` 一次跑完會失敗。
   - **Auth 設定還沒套用到 dev 專案**：重設信範本與 30 分鐘有效時間寫在 `supabase/config.toml`，但 `supabase config push` 會一併覆蓋 `site_url` 等設定，沒有執行。要先決定 dev 專案的 `site_url`，再推送或在後台手動修改（任務 12.2 因此未完成）。
-  - **頭像不會隨帳號刪除**：Storage 的檔案沒有外鍵，刪除帳號時不會連帶刪除。期滿永久刪除帳號的排程（FR-ACC-05）要一併刪除 `avatars/<user_id>/`。 **決定（2026-12-05）**：頭像要跟著帳號刪除，由負責期滿永久刪除的 issue 處理；目前前端還不提供更換頭像。
+  - **頭像不會隨帳號刪除**：Storage 的檔案沒有外鍵，刪除帳號時不會連帶刪除。期滿永久刪除帳號的排程（FR-ACC-05）要一併刪除 `avatars/<user_id>/`。 **決定（2026-12-05）**：頭像要跟著帳號刪除，由負責期滿永久刪除的 issue 處理。目前前端還不提供更換頭像的畫面，但 `PUT /me/avatar`、`GET /me/avatar` 與 `avatars` bucket 保留（FR-PROF-02 仍是 MVP）。
   - **NFR-ACC-04 的時間紀錄**：Email、密碼變更與刪除申請、取消要「留下時間紀錄」。目前只有 Supabase Auth 自己的稽核紀錄（後台 **Authentication → Logs**），`profiles` 只記刪除申請時間。是否需要自己的紀錄表要決定。 **決定（2026-12-05）**：先不另外建表。
   - **寄信相關的驗收只測到 API 轉交**：AC-AUTH-11（只有已註冊者收到信）、AC-ACC-02（新舊信箱的通知）的寄信由 Supabase Auth 負責；`test:db` 把寄信換成記錄呼叫，沒有驗證實際收信。要用真實信箱手動確認一次（Supabase 內建寄信服務每小時只能寄少量信件、只寄給專案成員）。 **決定（2026-12-05）**：之後實作寄信的 issue 再完整做完這些驗收。
 - **2026-12-05 改為自訂 API 後發現的規格差異（尚未回報，完成後補在 #54）**：
