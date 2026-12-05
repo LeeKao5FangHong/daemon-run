@@ -40,7 +40,7 @@
   - 讀取：紀錄列表（分頁、類型篩選、顯示已隱藏）、詳情（含熱量明細、區段、編修紀錄）、最近刪除、趨勢、每週熱量、個人紀錄、通知與未讀數、通知設定、徽章列表、個人資料。
   - 帳號與登入：註冊、登入（連續失敗鎖定）、登出、取得目前登入狀態、忘記密碼、重設密碼、修改 Email、修改密碼、刪除帳號與取消刪除、上傳頭像。
   - 登入憑證以 HttpOnly、Secure、SameSite=Lax Cookie 保存，API 在憑證過期時自動換新；會改變資料的請求要帶自訂標頭，擋下跨站請求。
-  - OpenAPI 文件與 Swagger UI：`/api/v1/openapi.json`、`/api/v1/docs`，由路由的 Zod 定義產生，與實際驗證規則一致。
+  - OpenAPI 文件與 Swagger UI：文件在 `/api/v1/openapi.json`，由路由的 Zod 定義產生；Swagger UI 頁面放在前端網站的 `/api-docs`（Supabase 會把函式回應的 HTML 改成純文字），與實際驗證規則一致。
   - 版本規則：`/api/v1` 內只做相容的變更（新增欄位、新增路由）；不相容時新開 `/api/v2`。
 - **BREAKING**（只影響本分支，尚未有前端使用）：原本 5 支各自部署的 Edge Function（`activities-create-manual` 等）合併進 `api`，並從 dev 專案移除；趨勢與取消刪除的 Postgres function 改為只由 API 呼叫。
 - 前後端共用的請求與回應 Zod schema 放在 `src/types/api/`；前端以 `src/lib/apiClient.ts` 呼叫 API，不再直接使用 supabase-js。原本的 `src/lib/supabase.ts` 移除。
@@ -76,7 +76,7 @@
   - 徽章：列表 API 由本 change 提供，進度欄位等 #38 填入；判斷呼叫點已預留。
 - 新增檔案：supabase/config.toml、supabase/migrations/ 下的 migration、supabase/seed.sql、supabase/functions/api/ 與共用模組、src/types/enums.ts、src/types/api/、src/lib/apiClient.ts、.env.example，以及 Vitest 資料權限與 API 測試。
 - 移除：supabase/functions/ 下原本 5 支單獨的函式資料夾、src/lib/supabase.ts。
-- 新增依賴：@supabase/supabase-js（Edge Function 與測試使用，前端不再 import）、zod、supabase（CLI，devDependency）、hono、@hono/zod-openapi、@hono/swagger-ui。都已取得使用者同意。不加 pgTAP，不加 Prisma。
+- 新增依賴：@supabase/supabase-js（Edge Function 與測試使用，前端不再 import）、zod、supabase（CLI，devDependency）、hono、@hono/zod-openapi（使用者原本同意三個套件；@hono/swagger-ui 因 Supabase 不能回傳 HTML 而不用）。都已取得使用者同意。不加 pgTAP，不加 Prisma。
 - 修改慣例：docs/conventions/react-patterns.md「API 與資料取得」改為各功能以 `api.http.ts` 透過 `lib/apiClient.ts` 實作，`lib/auth.ts` 同理；「套件」表加上 hono 相關套件。
 - 外部系統：
   - 使用者在 Supabase 後台建立 dev 專案與驗證用專案，dev 專案關閉「註冊需驗證 email」。

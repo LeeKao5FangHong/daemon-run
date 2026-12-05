@@ -38,7 +38,7 @@ A POST, PUT, PATCH or DELETE request authenticated by cookie SHALL carry the hea
 
 ### Requirement: The API documents itself with OpenAPI and Swagger UI
 
-The API SHALL serve an OpenAPI 3.1 document at /api/v1/openapi.json and Swagger UI at /api/v1/docs without sign-in. The document SHALL be generated from the same schemas the routes use to validate requests, and SHALL list every route with its request schema, its success response schema and its error codes.
+The API SHALL serve an OpenAPI 3.1 document at /api/v1/openapi.json and Swagger UI at /api-docs on the frontend site, both without sign-in. Swagger UI is a static frontend page because Supabase Edge Functions rewrite HTML responses to plain text. The document SHALL be generated from the same schemas the routes use to validate requests, and SHALL list every route with its request schema, its success response schema and its error codes.
 
 #### Scenario: the document lists every route
 
@@ -47,5 +47,5 @@ The API SHALL serve an OpenAPI 3.1 document at /api/v1/openapi.json and Swagger 
 
 #### Scenario: Swagger UI is reachable without signing in
 
-- **WHEN** /api/v1/docs is requested without a session
-- **THEN** the response is HTTP 200 with the Swagger UI page that loads /api/v1/openapi.json
+- **WHEN** /api-docs/ is opened on the frontend site without a session
+- **THEN** the Swagger UI page loads /api/v1/openapi.json and lists its routes

@@ -304,12 +304,16 @@ Supabase Auth 只有依 IP 的頻率限制，沒有依帳號的鎖定。新增 `
 
 ### OpenAPI 文件與 Swagger UI 由路由定義產生
 
-狀態：已確認（2026-12-05 使用者同意新增 hono、@hono/zod-openapi、@hono/swagger-ui）。
+狀態：已確認（2026-12-05 使用者同意新增 hono、@hono/zod-openapi、@hono/swagger-ui；同日實測後改用前端靜態頁，不用 @hono/swagger-ui）。
 
 - 每條路由用 `@hono/zod-openapi` 的 `createRoute` 定義：路徑、方法、請求 schema、各狀態碼的回應 schema、說明與範例。驗證和文件出自同一份定義，不會不一致。
-- `GET /api/v1/openapi.json` 回傳 OpenAPI 3.1 文件；`GET /api/v1/docs` 是 Swagger UI。兩者不需登入，正式環境也開放（API 的路徑與格式不是秘密，資料仍受登入與 RLS 保護）。
+- `GET /api/v1/openapi.json` 回傳 OpenAPI 3.1 文件；Swagger UI 是前端網站的靜態頁 `/api-docs`（`public/api-docs/index.html`），從 jsDelivr 載入固定版本的 swagger-ui-dist 並加上 integrity 檢查，讀取 `/api/v1/openapi.json`，試打時自動帶 `X-Requested-With`。兩者不需登入，正式環境也開放（API 的路徑與格式不是秘密，資料仍受登入與 RLS 保護）。
 - 請求與回應 schema 放在 `src/types/api/`，依模組分檔（`activities.ts`、`auth.ts`…），前端的 `api.http.ts` 用同一份 schema 驗證回應、推導型別。
-- `@hono/zod-openapi` 要和 Zod 4 相容；4 開頭的任務先實測安裝版本能從 `src/types/api/` 的 schema 產生文件，不行時回報再決定。
+- 實測（2026-12-05，任務 9.1）：
+  - 版本固定為 hono 4.13.19、@hono/zod-openapi 1.6.3（peer：zod ^4、hono >=4.10），都選發布滿兩週的版本；swagger-ui-dist 5.35.0（只從 CDN 載入，不裝套件）。
+  - `src/types/api/errors.ts` 用一般的 `zod` 定義，以 `openAPIRegistry.register` 登記後能產生 OpenAPI 3.1 的 components，不必改用 `@hono/zod-openapi` 匯出的 `z`。
+  - 部署到 dev 專案後，不帶金鑰呼叫 `/functions/v1/api/v1/openapi.json` 回傳 200（`verify_jwt = false` 生效），函式收到的路徑是 `/api/v1/...`。
+  - 同一函式回傳的 Swagger UI HTML 被改成 `text/plain`，瀏覽器不會顯示頁面。Supabase 文件寫明 Edge Function 的 GET 回應若是 `text/html` 會被改成 `text/plain`；轉發也不會改變這個標頭。所以改成前端靜態頁 `/api-docs`，不用 @hono/swagger-ui。
 
 ### 頭像存在 Supabase Storage
 
@@ -377,7 +381,6 @@ Supabase Auth 只有依 IP 的頻率限制，沒有依帳號的鎖定。新增 `
 | POST /notifications/read-all | 是 | 無 | 204 | FR-NOTI-03 |
 | GET /badges | 是 | query：q?（名稱搜尋） | active 徽章、已取得時間、progress（#38 前為 null） | FR-BADGE-01..03 |
 | GET /openapi.json | 否 | 無 | OpenAPI 3.1 文件 | — |
-| GET /docs | 否 | 無 | Swagger UI | — |
 
 Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`get_personal_records`、`cancel_account_deletion` 仍授權給 authenticated，改由 `api` 函式以使用者 token 呼叫，函式內仍只查 `auth.uid()`；`get_compute_context`、`save_activity_results` 仍只限 service_role。
 

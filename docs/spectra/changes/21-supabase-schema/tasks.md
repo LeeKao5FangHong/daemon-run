@@ -48,21 +48,21 @@
 ## 7. 收尾檢查
 
 - [x] 7.1 [after: 4.1, 4.2, 6.4, 6.6, 6.7, 6.8] 確認 migration 可在乾淨的資料庫從頭跑完：在驗證用專案執行 `npx supabase db reset --remote`，重新套用全部 migration 與 seed，再對驗證用專案跑全部測試。完成條件：重設、`npm run test` 與 `npm run test:db`（指向驗證用專案）都沒有錯誤。
-- [ ] 7.2 [after: 7.1, 13.3] 一位組員照 `supabase/README.md` 在自己的電腦完成設定：填 `.env.local`、`.env.test.local`、連結專案、用 Vite proxy 開啟 `/api/v1/docs`，並跑完全部測試。完成條件：該組員回報 `npm run test`、`npm run test:db` 通過，且能在 Swagger UI 用自己的測試帳號登入後呼叫 `GET /api/v1/activities`。
+- [ ] 7.2 [after: 7.1, 13.3] 一位組員照 `supabase/README.md` 在自己的電腦完成設定：填 `.env.local`、`.env.test.local`、連結專案、用 Vite proxy 開啟 `/api-docs`，並跑完全部測試。完成條件：該組員回報 `npm run test`、`npm run test:db` 通過，且能在 Swagger UI 用自己的測試帳號登入後呼叫 `GET /api/v1/activities`。
 - [ ] 7.3 [after: 7.2] 最終檢查。完成條件：`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build`、`npm run test`、`npm run test:db` 通過；驗證用專案重設後從頭套用全部 migration 再跑一次 `npm run test:db -- --mode verify`。
 
 ## 8. 規格差異回報
 
 - [x] 8.1 用 `/create-issue` 開一張 docs(common) issue（建立前先取得使用者同意），記錄 design.md Open Questions「規格差異」的每一項。完成條件：issue 已建立，並在本 change 的 PR 說明中連結。
-- [ ] 8.2 [after: 13.3] 把 design.md Open Questions「2026-12-05 改為自訂 API 後發現的規格差異」的每一項補到 #54（留言前取得使用者同意），並在 PR #55 的說明更新路由、套件與規格差異。完成條件：#54 有這則留言，PR 說明列出 `/api/v1` 路由與新增的三個套件。
+- [ ] 8.2 [after: 13.3] 把 design.md Open Questions「2026-12-05 改為自訂 API 後發現的規格差異」的每一項補到 #54（留言前取得使用者同意），並在 PR #55 的說明更新路由、套件與規格差異。完成條件：#54 有這則留言，PR 說明列出 `/api/v1` 路由與新增的兩個套件。
 
 ## 9. API 入口（單一 api 函式）
 
 2026-12-05 使用者決定：前端一律呼叫 `/api/v1`（見 design.md「前端一律呼叫 /api/v1，由單一 Edge Function api 提供」）。
 
-- [ ] 9.1 [after: 6.8] 安裝 `hono`、`@hono/zod-openapi`、`@hono/swagger-ui`（使用者已同意），並在 `supabase/functions/api/deno.json` 對應相同版本；建立 `api` 函式（`index.ts` 只有 `Deno.serve(app.fetch)`，`app.ts` 匯出 Hono app，`basePath('/api/v1')`），先只有 `GET /openapi.json` 與 `GET /docs`；`supabase/config.toml` 加 `[functions.api] verify_jwt = false`。實測 `@hono/zod-openapi` 能從 `src/types/api/` 的 Zod 4 schema 產生文件，不行時停下回報。完成條件：部署到 dev 專案後 `GET <dev>/functions/v1/api/v1/openapi.json` 回傳 200 且 `openapi` 為 3.1.x；`/api/v1/docs` 回傳 Swagger UI；三個套件的版本與實測結果寫進 design.md「OpenAPI 文件與 Swagger UI 由路由定義產生」；lint、format:check、typecheck 通過。
+- [x] 9.1 [after: 6.8] 安裝 `hono`、`@hono/zod-openapi`（使用者已同意；@hono/swagger-ui 實測不能用，見下），並在 `supabase/functions/api/deno.json` 對應相同版本；建立 `api` 函式（`index.ts` 只有 `Deno.serve(app.fetch)`，`app.ts` 匯出 Hono app，`basePath('/api/v1')`），先只有 `GET /openapi.json`；Swagger UI 放在前端的 `public/api-docs/index.html`（2026-12-05 實測 Supabase 會把函式回應的 HTML 改成 text/plain）；`supabase/config.toml` 加 `[functions.api] verify_jwt = false`。實測 `@hono/zod-openapi` 能從 `src/types/api/` 的 Zod 4 schema 產生文件，不行時停下回報。完成條件：部署到 dev 專案後不帶任何金鑰呼叫 `GET <dev>/functions/v1/api/v1/openapi.json` 回傳 200 且 `openapi` 為 3.1.x；Vitest 測試 `serves an OpenAPI 3.1 document generated from src/types/api` 通過；套件版本與實測結果寫進 design.md「OpenAPI 文件與 Swagger UI 由路由定義產生」；lint、format:check、typecheck 通過。
 - [ ] 9.2 [after: 9.1] 在 `api` 函式加上共通中介層，落實「Signed-in requests are authenticated from the session cookie and renewed transparently」「Cookie-authenticated writes require the anti-forgery header」與「Every frontend operation is served under a versioned /api/v1 path」，以及 design.md「登入憑證存在 HttpOnly Cookie，API 自動換新」：Cookie 或 Bearer 驗證、access token 過期時用 refresh cookie 換新並回寫 Cookie、寫入請求檢查 `X-Requested-With`、Zod 驗證失敗轉 `invalid_request`、未知路徑轉 `not_found`、`EndpointError` 依 design.md 錯誤代碼表回應；提供以使用者 token 建立 supabase client 的工具。用兩個並行請求實測同一個 refresh cookie 換新，結果寫進 design.md Risks。完成條件：`npm run test:db` 中 api-gateway 的四個情境（`a request without a session is rejected`、`an expired access cookie is renewed from the refresh cookie`、`a cookie write without the header changes nothing`、`an unknown v1 path returns not_found in the standard error format`）通過；lint、format:check、typecheck 通過。
-- [ ] 9.3 [after: 9.1] 新增 `src/lib/apiClient.ts`：所有請求加 `X-Requested-With: daemon-run`、`credentials: 'same-origin'`，失敗時用 `fromFunctionResponse` 轉成 `ApiError`；`vite.config.ts` 的 `server.proxy` 把 `/api` 轉到 `API_PROXY_TARGET`（不加 `VITE_` 前綴，不打包進前端），`.env.example` 列出這個變數。完成條件：Vitest 測試 `apiClient sends the anti-forgery header and maps errors to ApiError`（mock fetch）通過；`npm run dev` 後瀏覽器開 `http://localhost:5173/api/v1/docs` 看到 Swagger UI；lint、format:check、typecheck 通過。
+- [ ] 9.3 [after: 9.1] 新增 `src/lib/apiClient.ts`：所有請求加 `X-Requested-With: daemon-run`、`credentials: 'same-origin'`，失敗時用 `fromFunctionResponse` 轉成 `ApiError`；`vite.config.ts` 的 `server.proxy` 把 `/api` 轉到 `API_PROXY_TARGET`（不加 `VITE_` 前綴，不打包進前端），`.env.example` 列出這個變數。完成條件：Vitest 測試 `apiClient sends the anti-forgery header and maps errors to ApiError`（mock fetch）通過；`npm run dev` 後瀏覽器開 `http://localhost:5173/api-docs/` 看到 Swagger UI，並列出 `/api/v1/openapi.json` 的內容；lint、format:check、typecheck 通過。
 
 ## 10. 搬移既有寫入端點
 
@@ -86,5 +86,5 @@
 
 - [ ] 13.1 [after: 10.2, 11.1, 11.2, 11.3, 11.4, 12.2, 12.3] 落實「The API documents itself with OpenAPI and Swagger UI」：每條路由補上說明、範例與錯誤代碼。完成條件：測試 `the document lists every route`（比對 design.md 路由表與 `openapi.json` 的 paths，並確認沒有任何回應 schema 含 effort 欄位）與 `Swagger UI is reachable without signing in` 通過；lint、format:check、typecheck 通過。
 - [ ] 13.2 [after: 13.1] 部署 `api` 到 dev 專案並做冒煙測試：經 Vite proxy 依序呼叫註冊、登入、`GET /auth/session`、新增手動紀錄、列表、登出，並刪除測試帳號。完成條件：每一步回傳預期狀態碼，冒煙腳本放在 `supabase/tests/smoke/` 並寫進 README。
-- [ ] 13.3 [after: 13.2] 收尾前端銜接：刪除 `src/lib/supabase.ts` 與 `.env.example` 的 `VITE_SUPABASE_*`（確認 `src/` 已無任何 `@supabase/supabase-js` 的 import）；更新 `docs/conventions/react-patterns.md`「API 與資料取得」為 `api.http.ts` 與 `lib/apiClient.ts`、`lib/auth.http.ts`，「套件」表加入三個 hono 套件；改寫 `supabase/README.md` 的 API 段為 Swagger 的網址、`/api/v1` 版本規則、Vite proxy 與 Vercel rewrites 範例（不建立 `vercel.json`）。完成條件：`grep -r "@supabase/supabase-js" src` 沒有結果；`npm run build` 通過；lint、format:check、typecheck 通過。
+- [ ] 13.3 [after: 13.2] 收尾前端銜接：刪除 `src/lib/supabase.ts` 與 `.env.example` 的 `VITE_SUPABASE_*`（確認 `src/` 已無任何 `@supabase/supabase-js` 的 import）；更新 `docs/conventions/react-patterns.md`「API 與資料取得」為 `api.http.ts` 與 `lib/apiClient.ts`、`lib/auth.http.ts`，「套件」表加入 hono 與 @hono/zod-openapi；改寫 `supabase/README.md` 的 API 段為 Swagger 的網址、`/api/v1` 版本規則、Vite proxy 與 Vercel rewrites 範例（不建立 `vercel.json`）。完成條件：`grep -r "@supabase/supabase-js" src` 沒有結果；`npm run build` 通過；lint、format:check、typecheck 通過。
 
