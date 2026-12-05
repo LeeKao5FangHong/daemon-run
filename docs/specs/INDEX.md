@@ -40,7 +40,7 @@ status: draft
 | 檔案                                                   | 涵蓋內容                                 | 編號範圍                                                                      | 相依                                                        | 何時讀           |
 | ------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------- |
 | [03-record-view/README.md](03-record-view/README.md)   | 模組概述、DailySummary、參數、MVP        | —                                                                             | 02-activity/README                                          | 做任何查閱功能前 |
-| [03-record-view/history.md](03-record-view/history.md) | 歷史列表、月曆、篩選（含標籤）、紀錄詳情 | FR-HIST-01..09、FR-DTL-01..06、NFR-HIST-01..02、AC-HIST-01..06、AC-DTL-01..04 | 03-record-view/README、02-activity/calories、04-record-edit | 做列表或詳情頁   |
+| [03-record-view/history.md](03-record-view/history.md) | 歷史列表、月曆、篩選（含標籤）、紀錄詳情 | FR-HIST-01..11、FR-DTL-01..06、NFR-HIST-01..02、AC-HIST-01..08、AC-DTL-01..04 | 03-record-view/README、02-activity/calories、04-record-edit | 做列表或詳情頁   |
 | [03-record-view/trends.md](03-record-view/trends.md)   | 週、月、年趨勢、個人紀錄                 | FR-TRD-01..08、NFR-TRD-01..03、AC-TRD-01..07                                  | 03-record-view/README                                       | 做趨勢圖表       |
 
 ## 04 紀錄編修
