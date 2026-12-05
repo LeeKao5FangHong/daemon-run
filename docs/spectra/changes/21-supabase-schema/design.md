@@ -1,7 +1,7 @@
 ## Context
 
-- 後端採 Supabase（Auth、資料庫、儲存），前端透過各功能的 `api.ts` 介面存取，Supabase 實作放在 `api.supabase.ts`。這是 #16 的決定，文件在 PR #17，尚未合併進 `dev`。
-- `dev` 目前沒有 Vite 專案（PR #18 尚未合併），也還沒有 `supabase/` 資料夾。
+- 後端採 Supabase（Auth、資料庫、儲存），前端透過各功能的 `api.ts` 介面存取（#16，PR #17 已合併）。react-patterns.md 原本讓實作放在 `api.supabase.ts` 直接用 supabase-js，並預留「換成自建後端時改用 `api.http.ts` 與 `lib/apiClient.ts`」。2026-12-05 使用者決定前端一律呼叫自訂的 `/api/v1` API，所以直接採用 `api.http.ts` 這條路。
+- PR #17、#18 已合併，本分支已 rebase；資料表、資料庫函式與 5 支寫入端點已完成（任務 1–6）。
 - 各實體欄位以 docs/specs 各模組的資料模型表為準：01-member/README.md、02-activity/README.md、03-record-view/README.md、04-record-edit/record-edit.md、05-notification/notification.md、06-badge/badge.md；實體關聯與 ParamSet 見 shared/data-conventions.md。
 - 技術選擇已全部和使用者確認（原 Q1–Q7）。Open Questions 只剩要另開 PR 回報的規格差異。
 - 團隊沒有使用 Docker，開發與測試都連共用的雲端 Supabase 專案。
@@ -15,6 +15,8 @@
 - 前端金鑰查不到任何努力值欄位（FR-EFF-05）。
 - ParamSet 有初版 seed，數值與 docs/specs 的參數表一致（FR-KCAL-06）。
 - 完成紀錄寫入、趨勢讀取、帳號刪除的後端端點，錯誤代碼統一，前端各功能可以直接串接。
+- 前端需要的每個操作（含讀取與登入）都有 `/api/v1` 下的端點，請求與回應格式都列在 Swagger UI，前端不必知道 Supabase 的網址、表名或查詢語法。
+- 登入憑證存在 HttpOnly、Secure Cookie（NFR-AUTH-04），前端 JavaScript 讀不到。
 - 計算模組介面定好，#29、#38 只要填入實作，不必改端點。
 - 組員照說明能連到 dev 資料庫，金鑰不進版控。
 
@@ -22,11 +24,13 @@
 
 - 熱量與努力值的計算公式（kcalCalculator、區段切分、強度係數、軟上限）：屬於 #29。本 change 只放回傳固定值的暫時實作。
 - 徽章的判斷與發放規則：屬於 #38。本 change 只在端點預留呼叫點，暫時實作不發放任何徽章。
-- 各功能前端的 `api.ts`、`api.supabase.ts`、Hook 與畫面：屬於各前端 issue。
-- 通知相關端點、Email 寄送（含帳號安全通知信、每週摘要）：屬於 #37、#40。
+- 各功能前端的 `api.ts`、`api.http.ts`、Hook 與畫面：屬於各前端 issue。本 change 只提供 `src/lib/apiClient.ts` 與共用型別。
+- 產生通知、Email 寄送（含帳號安全通知信 FR-AUTH-10、每週摘要）：屬於 #37、#40。本 change 只提供通知的讀取、標為已讀與設定 API。
+- Email 驗證信與重寄（FR-AUTH-03、AC-AUTH-05、06）：規格要求「未驗證也能照常使用」，Supabase Auth 開啟驗證時未驗證帳號無法登入、關閉驗證時又不寄信，兩者都不符合。做法待決定（見 Open Questions），本 change 不做。
+- 徽章進度的計算：屬於 #38。徽章列表 API 先回傳 `progress: null`。
+- 正式環境的部署設定（`vercel.json`、網域、正式 Supabase 專案）：部署平台仍待團隊確認，本 change 只在 README 寫轉發設定範例。
+- Prisma：不導入（2026-12-05 使用者決定）。
 - 軟刪除 30 天後永久刪除、帳號待刪除期滿後永久刪除（AC-ACC-06）、通知 90 天後清除的排程：屬於 #36、#37、#39。
-- 列表、詳情、通知、徽章列表等單表讀取：前端依 RLS 直接查表，不另寫端點。
-- 註冊、登入、改 Email、改密碼：直接使用 Supabase Auth。
 - 期間限定徽章、徽章管理後台、裝置管理、Google／Apple 登入：規格標為「後續」或「待決定」。
 - 隱藏、刪除、還原加上時間限制：使用者討論過，不做。
 - 凍結已結算的努力值：要做，但不在本 change。需求先加進 docs/specs，再另開 issue；屆時在 `recomputeDay` 加凍結判斷，並另開 migration 加欄位（例如 `internal.daily_effort_summaries.frozen_at`）。
@@ -39,7 +43,7 @@
 
 狀態：已確認。
 
-所有時間點欄位在資料庫用 `timestamptz`，以 UTC 儲存，欄位名稱以 `_at` 結尾；`api.supabase.ts` 讀寫時與 epoch 毫秒互轉，前端型別仍是 `number`。`localDate` 用 `date`，`quietStart`／`quietEnd` 用 `time`。
+所有時間點欄位在資料庫用 `timestamptz`，以 UTC 儲存，欄位名稱以 `_at` 結尾；`/api/v1` 的請求與回應一律用 epoch 毫秒，由 API 轉換，前端型別仍是 `number`。`localDate` 用 `date`，`quietStart`／`quietEnd` 用 `time`。
 
 替代方案：`bigint` 存 epoch 毫秒。與規格字面一致，但 SQL 裡做日期運算、時區換算與排程都要自己換算。
 
@@ -88,9 +92,16 @@
 | field_read_only | 422 | 非手動紀錄修改距離、爬升、時間 |
 | conflict | 409 | 依據的版本已過期 |
 | not_found | 404 | 紀錄不存在、不屬於本人，或刪除已滿 30 天 |
-| invalid_password | 401 | 刪除帳號時密碼錯誤 |
-| unauthorized | 401 | 沒有登入 |
+| invalid_password | 401 | 刪除帳號、修改 Email 或密碼時，目前密碼錯誤 |
+| unauthorized | 401 | 沒有登入，或登入憑證無法換新 |
 | invalid_request | 400 | 請求格式錯誤或缺少必填欄位（前端表單已先驗證，正常操作不會出現） |
+| invalid_credentials | 401 | 登入時 Email 或密碼不正確（不區分是哪一個，NFR-AUTH-02） |
+| account_locked | 429 | 連續 5 次登入失敗，15 分鐘內不可登入（NFR-AUTH-03） |
+| email_taken | 409 | 註冊或修改 Email 時，該 Email 已有帳號（FR-AUTH-04） |
+| reset_link_invalid | 410 | 重設密碼連結已過期或已使用（AC-AUTH-12） |
+| csrf_rejected | 403 | 用 Cookie 登入的寫入請求缺少 `X-Requested-With` 標頭 |
+
+2026-12-05 起最後五列由 `/api/v1` 的登入相關端點新增；錯誤格式不變。
 
 ### 用 version 欄位防止併發覆蓋
 
@@ -188,7 +199,7 @@ NFR-REC-01（1 小時軌跡 3 秒內）在暖機後符合，冷啟動略超過�
 
 狀態：已確認（原 Q4）。
 
-資料庫欄位用 snake_case 並保留單位（`distance_m`、`moving_sec`、`avg_speed_mps`），表名用複數 snake_case。`api.supabase.ts` 在 select 中直接改名（例如 `.select('id, distanceM:distance_m')`）取得 camelCase；Edge Function 與 Postgres function 的回應以 camelCase 鍵名組 JSON。不另裝轉換套件。
+資料庫欄位用 snake_case 並保留單位（`distance_m`、`moving_sec`、`avg_speed_mps`），表名用複數 snake_case。`api` 函式查表時在 select 中直接改名（例如 `.select('id, distanceM:distance_m')`）取得 camelCase；Postgres function 的回應以 camelCase 鍵名組 JSON。不另裝轉換套件。
 
 替代方案：加引號的 camelCase 欄位名，migration、RLS、函式與測試的每個欄位都要加引號，忘了就報「欄位不存在」；前端也用 snake_case，會和規格與 glossary 的名稱對不上。
 
@@ -231,6 +242,83 @@ Zod 已在 PR #17 定案（react-patterns.md「套件」）。`src/types/enums.t
 
 RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`（自己那一列）、`notification_prefs`（自己那一列）、`notifications.read_at`（自己的通知）。紀錄的新增、編修、隱藏、刪除、還原一律走 Edge Function。`badges` 所有登入者可讀 `status = 'active'` 的列；`badge_grant_logs` 前端不可讀寫。
 
+2026-12-05 起前端不再直接查表或寫入（見「前端一律呼叫 /api/v1」）。這組 RLS 政策保留不動：`api` 函式讀取與寫入個人設定時用使用者自己的 token 建立 client，仍受同一組政策限制，作為第二道防線。
+
+### 前端一律呼叫 /api/v1，由單一 Edge Function api 提供
+
+狀態：已確認（2026-12-05 使用者決定）。
+
+取代（Supersedes）：Non-Goals 原本的「列表、詳情、通知、徽章列表等單表讀取：前端依 RLS 直接查表，不另寫端點」與「註冊、登入、改 Email、改密碼：直接使用 Supabase Auth」；以及「端點測試方式」中每支端點各自一個 Edge Function 的做法。
+
+- 所有前端請求都走 `/api/v1/...`，路徑與格式由我們定義，前端不知道 Supabase 的網址、表名與查詢語法。換後端時前端不必改。
+- Supabase 以函式名稱決定網址（`/functions/v1/<名稱>`），名稱不能含 `/`。所以只部署一支名為 `api` 的 Edge Function，函式收到的路徑是 `/api/v1/...`，在函式內用 Hono 依路徑分派。
+- 轉發：
+  - 開發：`vite.config.ts` 的 `server.proxy` 把 `/api` 轉到 `<dev 專案>/functions/v1/api`，前端與 API 同源。
+  - 正式：先假設部署在 Vercel，以 rewrites 把 `/api/:path*` 轉到 `<正式專案>/functions/v1/api/:path*`（只寫在 README，不建立 `vercel.json`；部署平台仍待團隊確認）。
+- `supabase/config.toml` 的 `[functions.api]` 設 `verify_jwt = false`：登入前的請求沒有 JWT，也不帶 Authorization 標頭；登入檢查由函式自己做。
+- 原本 5 支函式的 `handler.ts` 邏輯搬進 `supabase/functions/api/routes/`，請求格式不變；`index.ts` 只負責 `Deno.serve(app.fetch)`。舊的 5 支函式資料夾刪除，並從 dev 專案移除部署。
+- 端點測試仍在 Node 直接呼叫 Hono app 的 `app.request()`，連 dev 專案，不必先部署。
+- 讀取端點用使用者 token 建立的 supabase client 查表（受 RLS 限制）；寫入紀錄仍用 service role 呼叫 `save_activity_results`；趨勢與取消刪除照舊呼叫 Postgres function。
+
+替代方案：
+- 函式名稱加版本後綴（`activities-create-manual-v1`）：版本不在路徑上，也做不到讀取與登入的自訂路徑。
+- Vercel 只換網域、路徑仍是 Supabase 的：路徑與查詢語法還是 Supabase 的，Swagger 無法涵蓋。
+- Prisma 管理資料表：RLS、權限、plpgsql 函式、internal schema 都要寫原生 SQL，會有兩套 migration 紀錄；Prisma Client 以擁有者身分連線會繞過 RLS。使用者決定不導入。
+
+### API 版本規則
+
+狀態：已確認（2026-12-05）。
+
+- 路徑以 `/api/v1` 開頭。`v1` 內只做相容的變更：新增路由、回應新增欄位、請求新增選填欄位。
+- 不相容的變更（刪除或改名欄位、改變型別或錯誤代碼的意義、請求新增必填欄位）要新開 `/api/v2` 的路由，`v1` 保留到前端全部改用新版。
+- Supabase 網址裡的 `v1`（`/functions/v1`）是 Supabase 平台的版本，與我們的 API 版本無關。
+
+### 登入憑證存在 HttpOnly Cookie，API 自動換新
+
+狀態：已確認（2026-12-05 使用者選定，也符合 NFR-AUTH-04）。
+
+- 登入成功時，API 用 Supabase Auth 取得 access token 與 refresh token，以兩個 Cookie 回傳：`dr_access`、`dr_refresh`，屬性 `HttpOnly; Secure; SameSite=Lax; Path=/api`。前端 JavaScript 讀不到。
+- `dr_refresh` 的有效期間是 30 天，每次換新時重新計算（FR-AUTH-07，見 Open Questions「登入狀態保持 30 天的算法」）。
+- 每個需要登入的請求：先用 `dr_access` 驗證；過期時用 `dr_refresh` 換新、回寫兩個 Cookie 後繼續處理，前端不必自己換。換新失敗回傳 `unauthorized` 並清除 Cookie。
+- 也接受 `Authorization: Bearer <access token>`，給 `test:db` 與 Swagger UI 的「Authorize」使用。兩者都有時以 Bearer 為準。
+- 跨站請求防護（CSRF）：`SameSite=Lax` 已擋下其他網站的 POST；另外要求 POST、PUT、PATCH、DELETE 帶 `X-Requested-With: daemon-run` 標頭，缺少時回傳 `csrf_rejected`（403）。用 Bearer 的請求不檢查。
+- 開發時 `http://localhost` 被瀏覽器視為安全環境，可以設定 `Secure` Cookie。
+- 前端的 `src/lib/apiClient.ts` 統一加上這個標頭、`credentials: 'same-origin'`，並把錯誤轉成 `ApiError`。
+
+替代方案：登入回應帶 token、前端存 localStorage。實作較簡單，但網頁被植入惡意程式（XSS）時 token 會被偷走，也違反 NFR-AUTH-04。
+
+### 登入失敗鎖定在 API 計算
+
+狀態：本 change 決定（NFR-AUTH-03）。
+
+Supabase Auth 只有依 IP 的頻率限制，沒有依帳號的鎖定。新增 `internal.login_attempts(email_hash, failed_count, locked_until, updated_at)`：同一 Email 連續 5 次失敗後鎖定 15 分鐘，鎖定期間即使密碼正確也回傳 `account_locked`（429）；成功登入時歸零。Email 用小寫後的 SHA-256 存，不存明文。不存在的 Email 也計數，所以回應不透露帳號是否存在（NFR-AUTH-02）。
+
+### 註冊與密碼相關流程
+
+狀態：本 change 決定。
+
+- 註冊（FR-AUTH-01、02、04）：`POST /auth/signup` 一次送 Email、密碼、暱稱、體重、時區；建立帳號、建立 `profiles` 並設定 Cookie（AC-AUTH-05 的「自動登入」）。Email 已存在回傳 `email_taken`（409，AC-AUTH-03 規格要求提示已註冊）。前端兩步驟的表單在送出前只做前端驗證。
+- 忘記密碼（FR-AUTH-09、NFR-AUTH-02）：`POST /auth/password/forgot` 不論 Email 是否存在都回傳 204。Supabase 寄出的重設信，連結改成前端網址 `/reset-password?token_hash=...`（修改 dev 專案的信件範本，信中不出現 supabase.co），有效時間設為 30 分鐘。
+- 重設密碼：`POST /auth/password/reset` 帶 `tokenHash` 與新密碼；連結過期或用過回傳 `reset_link_invalid`（410，AC-AUTH-12）。
+- 修改 Email（FR-ACC-01）、修改密碼（FR-ACC-02）、刪除帳號（FR-ACC-03）都先驗證目前密碼，錯誤回傳 `invalid_password`。修改 Email 交給 Supabase Auth 的確認流程（新 Email 確認後才生效）。
+
+### OpenAPI 文件與 Swagger UI 由路由定義產生
+
+狀態：已確認（2026-12-05 使用者同意新增 hono、@hono/zod-openapi、@hono/swagger-ui）。
+
+- 每條路由用 `@hono/zod-openapi` 的 `createRoute` 定義：路徑、方法、請求 schema、各狀態碼的回應 schema、說明與範例。驗證和文件出自同一份定義，不會不一致。
+- `GET /api/v1/openapi.json` 回傳 OpenAPI 3.1 文件；`GET /api/v1/docs` 是 Swagger UI。兩者不需登入，正式環境也開放（API 的路徑與格式不是秘密，資料仍受登入與 RLS 保護）。
+- 請求與回應 schema 放在 `src/types/api/`，依模組分檔（`activities.ts`、`auth.ts`…），前端的 `api.http.ts` 用同一份 schema 驗證回應、推導型別。
+- `@hono/zod-openapi` 要和 Zod 4 相容；4 開頭的任務先實測安裝版本能從 `src/types/api/` 的 schema 產生文件，不行時回報再決定。
+
+### 頭像存在 Supabase Storage
+
+狀態：本 change 決定（FR-PROF-02）。
+
+新增私有 bucket `avatars`，路徑 `<user_id>/avatar`。`PUT /api/v1/me/avatar` 收 multipart 的 JPG 或 PNG，最大 5 MB，不符時回傳 `invalid_file_type` 或 `file_too_large`；裁成正方形由前端在上傳前完成。`profiles.avatar_url` 存 Storage 路徑。`GET /api/v1/me/avatar` 由 API 讀出圖片回傳（`Cache-Control: private, max-age=3600`），沒有頭像時回傳 `not_found`，所以前端的圖片網址也是 `/api/v1/...`。MVP 只有本人會看到自己的頭像，每次載入多一次函式呼叫可以接受。
+
+替代方案：回傳 Storage 的簽名網址，省去函式呼叫，但前端會看到 supabase.co 的網址，與「前端不接觸 Supabase 網址」不符。
+
 ## Implementation Contract
 
 **資料表（public）**
@@ -252,21 +340,48 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 `internal` schema 的表見「努力值欄位放在前端讀不到的 internal schema」。所有外鍵在使用者刪除時連帶刪除。欄位名稱、型別與可否為 null 以各模組資料模型表為準。
 
-**端點**
+**API 路由（全部在 `/api/v1` 之下；「登入」欄為否的路由不需要登入）**
 
-| 端點 | 種類 | 輸入 | 成功回應 | 對應需求 |
+已完成的 5 支端點（任務 6.2–6.8）的請求與回應格式不變，只換路徑；2026-12-05 以前的函式名稱寫在括號內。
+
+| 方法與路徑 | 登入 | 請求 | 成功回應 | 對應需求 |
 | --- | --- | --- | --- | --- |
-| activities-create-manual | Edge Function | type、startedAt、durationSec、distanceM?、ascentM?、note? | 紀錄摘要、kcal、brokenRecords、grantedBadges | FR-REC-01、04、06、FR-TRD-05 |
-| activities-import-gpx | Edge Function | multipart：file、type、confirmDuplicate? | 同上 | FR-REC-02、03、04、FR-TRD-05 |
-| activities-update | Edge Function | activityId、version、變更欄位 | 更新後的紀錄、version | FR-EDIT-01..06 |
-| activities-set-state | Edge Function | activityId、version、action（hide／unhide／delete／restore） | 更新後的紀錄、version | FR-EDIT-07、08、FR-EFF-04 |
-| account-delete | Edge Function | password | deletionScheduledAt | FR-ACC-03 |
-| cancel_account_deletion | Postgres function（authenticated） | 無 | 無 | FR-ACC-04 |
-| get_trend_summary、get_weekly_kcal、get_personal_records | Postgres function（authenticated） | 見 Decisions | 見 Decisions | FR-TRD-01..06 |
-| get_compute_context | Postgres function（只限 service_role） | user_id、local_date | ParamSet 與當日各紀錄的努力值 | FR-EFF-04、FR-EFF-05 |
-| save_activity_results | Postgres function（只限 service_role） | 計算結果 | 無 | 交易寫入 |
+| POST /auth/signup | 否 | email、password、nickname、weightKg、timezone | 201 目前使用者，設定 Cookie | FR-AUTH-01、02、04 |
+| POST /auth/login | 否 | email、password | 200 目前使用者，設定 Cookie | FR-AUTH-06、07、NFR-AUTH-02、03 |
+| POST /auth/logout | 是 | 無 | 204，清除 Cookie 並撤銷 refresh token | FR-AUTH-08 |
+| GET /auth/session | 否 | 無 | 200 目前使用者，未登入時回傳 `unauthorized` | AC-AUTH-07 |
+| POST /auth/password/forgot | 否 | email | 204（不論 Email 是否存在） | FR-AUTH-09、NFR-AUTH-02 |
+| POST /auth/password/reset | 否 | tokenHash、password | 204 | FR-AUTH-09、AC-AUTH-12 |
+| PUT /me/email | 是 | password、newEmail | 202（新 Email 確認後才生效） | FR-ACC-01 |
+| PUT /me/password | 是 | currentPassword、newPassword | 204 | FR-ACC-02 |
+| GET /me/profile | 是 | 無 | 個人資料（camelCase，不含努力值） | FR-PROF-01、04..07 |
+| PATCH /me/profile | 是 | 可改欄位的部分集合 | 更新後的個人資料 | FR-PROF-01、03..07 |
+| PUT /me/avatar | 是 | multipart：file（JPG／PNG，≤ 5 MB） | 204 | FR-PROF-02 |
+| GET /me/avatar | 是 | 無 | 圖片 | FR-PROF-02 |
+| POST /me/deletion（原 account-delete） | 是 | password | deletionRequestedAt、deletionScheduledAt | FR-ACC-03 |
+| DELETE /me/deletion（原 cancel_account_deletion） | 是 | 無 | `{ cancelled }` | FR-ACC-04 |
+| GET /me/notification-prefs | 是 | 無 | 通知設定 | FR-NOTI-04、05 |
+| PUT /me/notification-prefs | 是 | 通知設定（帳號安全不可關） | 更新後的通知設定 | FR-NOTI-04、05 |
+| GET /activities | 是 | query：type?、includeHidden?、cursor?、limit（預設 20） | items、nextCursor | FR-HIST-01..04 |
+| GET /activities/deleted | 是 | 無 | 30 天內刪除的紀錄與剩餘天數 | FR-EDIT-08、AC-EDIT-06、07 |
+| GET /activities/{id} | 是 | 無 | 紀錄、目前快照（熱量明細）、區段、編修紀錄 | FR-DTL-01..04 |
+| POST /activities/manual（原 activities-create-manual） | 是 | type、startedAt、elapsedSec、distanceM?、ascentM?、note? | activityId、version、kcal、brokenRecords、badges | FR-REC-01、04、06、FR-TRD-05 |
+| POST /activities/import-gpx（原 activities-import-gpx） | 是 | multipart：file、type、confirmDuplicate? | 同上 | FR-REC-02、03、04、FR-TRD-05 |
+| PATCH /activities/{id}（原 activities-update） | 是 | version、changes | activityId、version、kcal、badges | FR-EDIT-01..06 |
+| POST /activities/{id}/hide、/unhide、/delete、/restore（原 activities-set-state） | 是 | version | 同上 | FR-EDIT-07、08、FR-EFF-04 |
+| GET /trends/summary | 是 | query：period、anchorDate | 本期與上期總量 | FR-TRD-01、02 |
+| GET /trends/weekly-kcal | 是 | query：from、to | 每週各類型熱量 | FR-TRD-03 |
+| GET /trends/personal-records | 是 | 無 | 個人紀錄與連續週數 | FR-TRD-04、06 |
+| GET /notifications | 是 | query：cursor?、limit（預設 20） | items、nextCursor、unreadCount | FR-NOTI-01 |
+| POST /notifications/{id}/read | 是 | 無 | 204 | FR-NOTI-02 |
+| POST /notifications/read-all | 是 | 無 | 204 | FR-NOTI-03 |
+| GET /badges | 是 | query：q?（名稱搜尋） | active 徽章、已取得時間、progress（#38 前為 null） | FR-BADGE-01..03 |
+| GET /openapi.json | 否 | 無 | OpenAPI 3.1 文件 | — |
+| GET /docs | 否 | 無 | Swagger UI | — |
 
-「最近刪除」清單由前端直接查 `activities`：`deleted_at` 在 30 天內的列；滿 30 天的列不回傳也不可還原，即使尚未被排程清除。
+Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`get_personal_records`、`cancel_account_deletion` 仍授權給 authenticated，改由 `api` 函式以使用者 token 呼叫，函式內仍只查 `auth.uid()`；`get_compute_context`、`save_activity_results` 仍只限 service_role。
+
+「最近刪除」清單：`deleted_at` 在 30 天內的列；滿 30 天的列不回傳也不可還原，即使尚未被排程清除。
 
 **行為與失敗模式**
 
@@ -286,7 +401,8 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 **範圍**
 
-- 範圍內：migration、RLS、internal schema、ParamSet seed、上表全部端點、計算模組介面與暫時實作、`recomputeDay`、`src/types/enums.ts`、`.env.example`、`src/lib/supabase.ts`、連線說明。
+- 範圍內：migration、RLS、internal schema、ParamSet seed、上表全部路由、計算模組介面與暫時實作、`recomputeDay`、`src/types/enums.ts`、`src/types/api/`、`src/lib/apiClient.ts`、Vite proxy、OpenAPI 與 Swagger UI、`avatars` bucket、`internal.login_attempts`、dev 專案的 Auth 信件範本與連結有效時間、`.env.example`、連線說明、react-patterns.md「API 與資料取得」的更新。
+- 2026-12-05 移除：`src/lib/supabase.ts`（前端不再使用 supabase-js）、5 支單獨的 Edge Function 資料夾。
 - 範圍外：見 Non-Goals。
 
 ## Risks / Trade-offs
@@ -302,6 +418,12 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 - [Supabase 預設會把 public 新表的權限授權給 anon、authenticated（依記憶，未查證）] → internal 表建在 `internal` schema，migration 明確撤銷 anon、authenticated 對該 schema 的 usage；由 AC-EFF-05 測試確認。
 - [免費方案最多 2 個專案，閒置一週會暫停] → dev 與驗證用專案剛好用完額度；驗證前先到後台恢復驗證用專案。
 - [沒有 Docker，Edge Function 無法在本機執行（1.3 已實測）] → 端點部署到 dev 專案再測，每次修改都要重新部署，開發循環較慢；邏輯盡量放在可本機測試的純 TypeScript 模組。
+- [範圍在 2026-12-05 擴大：新增約 25 條路由（估計，以 Implementation Contract 的路由表計算）、登入流程與 Swagger] → PR #55 延後合併，前端 issue 要等更久才能串接。依任務分組推上 PR，讓組員分段審查。
+- [所有登入請求都從 Edge Function 發到 Supabase Auth，Supabase 依 IP 的頻率限制可能把所有使用者算成同一個來源（未查證）] → 登入相關任務實測連續請求的行為；會被擋時回報，再決定是否轉送使用者 IP 或調整專案的頻率限制。
+- [同一個 refresh token 被兩個同時送出的請求換新，可能被 Supabase 視為重複使用而撤銷登入（未實測）] → Cookie 換新的任務以兩個並行請求實測；會失敗時回報再決定做法。
+- [每次讀取多一次 Edge Function 呼叫與轉發，延遲增加（未量測）] → 讀取端點的任務量測紀錄列表的回應時間並寫進本文件；NFR-AUTH-05 要求註冊、登入 p95 小於 1 秒，由登入任務量測。
+- [單一函式出錯會讓全部 API 失效] → 部署前跑完 `test:db`；部署後 README 列出的冒煙測試要涵蓋 `/auth/session` 與一條寫入路由。
+- [Vercel 是假設，部署平台尚未確認] → 只寫 README 範例，不建立設定檔；改用其他平台時只需換轉發設定，API 路徑不變。
 
 ## Migration Plan
 
@@ -331,3 +453,10 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
   - FR-ACC-03 的通知信、NFR-ACC-03 期滿後永久刪除，以及刪除滿 30 天紀錄的永久清除，都需要排程，不在本 change；本 change 只讓滿 30 天的紀錄從最近刪除消失且不可還原。
   - 新增錯誤代碼 invalid_request（400）給格式錯誤的請求；規格沒有列出。
   - 重算時用目前的 ParamSet，不沿用紀錄原本快照的版本；規格沒有寫重算該用哪一版參數。
+- **2026-12-05 改為自訂 API 後發現的規格差異（尚未回報，完成後補在 #54）**：
+  - **Email 驗證信（FR-AUTH-03、AC-AUTH-05、06）**：規格要求「註冊後自動登入、寄驗證信、未驗證也能照常使用」。Supabase Auth 開啟 Email 驗證時，未驗證的帳號不能登入；關閉時不會寄驗證信。要符合規格，需要自己產生驗證連結並另用寄信服務寄出（寄信服務尚未選定，與 #40 相關）。本 change 不做，需要團隊決定做法與負責的 issue。
+  - **登入狀態保持 30 天的算法（FR-AUTH-07、AC-AUTH-07）**：規格沒寫是「登入後 30 天」還是「最後一次使用後 30 天」。本 change 採最後一次使用後 30 天（每次換新憑證時延長 Cookie）。
+  - **重設密碼後的帳號安全通知信（FR-AUTH-10、AC-AUTH-13）**：需要寄信，屬於 #37、#40，本 change 不寄。
+  - **註冊的請求形式**：規格是兩步驟表單，本 change 在第二步送出時一次建立帳號與個人資料；第一步只做前端驗證，所以 AC-AUTH-03「Email 已註冊」要到第二步送出才會知道。若要在第一步就提示，需另加查詢 Email 是否存在的路由，但這會透露帳號是否存在，與 NFR-AUTH-02 的精神衝突。
+  - **徽章進度（FR-BADGE-03）**：進度的算法屬於 #38，本 change 的列表回傳 `progress: null`。
+  - **docs/conventions/react-patterns.md** 的「API 與資料取得」與規則要改成 `api.http.ts` 為目前的實作（本 change 會修改，屬於慣例，不是 docs/specs）。

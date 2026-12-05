@@ -1,6 +1,6 @@
 ## Purpose
 
-Define the backend endpoints that create, edit, hide, delete and restore activities, read trend aggregates, and request or cancel account deletion. Frontend features call these endpoints through their api.ts interfaces, so validation, error codes and recomputation behave the same for every caller.
+Define the backend endpoints that create, edit, hide, delete and restore activities, read trend aggregates, and request or cancel account deletion. It also defines the read endpoints for activities, profile, notifications and badges. Frontend features call all of them under /api/v1 through their api.ts interfaces, so validation, error codes and recomputation behave the same for every caller.
 
 ## ADDED Requirements
 
@@ -161,3 +161,94 @@ The delete-account endpoint SHALL require the current password, SHALL set deleti
 
 - **WHEN** a user in the pending deletion period signs in and cancels deletion
 - **THEN** deletionRequestedAt is cleared and all records remain readable
+
+### Requirement: Activity list and detail endpoints return the signed-in user's records
+
+The activity list endpoint SHALL return the signed-in user's not-deleted records from newest to oldest, 20 per page with a cursor for the next page (FR-HIST-01, FR-HIST-02), SHALL filter by activity type (FR-HIST-03), and SHALL exclude hidden records unless includeHidden is set, marking hidden records when included (FR-HIST-04). The detail endpoint SHALL return the record, its current snapshot's kcal breakdown, its segments with their status, and its edit history (FR-DTL-01..04), and SHALL return error code not_found for a record that does not exist, belongs to another user, or was deleted (NFR-COM-02). No response SHALL contain an effort field (FR-EFF-05).
+
+#### Scenario: AC-HIST-01 25 records are returned as 20 and then 5
+
+- **WHEN** a user with 25 records requests the activity list, then requests the next page with the returned cursor
+- **THEN** the first page has the newest 20 records and a next cursor, and the second page has the remaining 5 and no next cursor
+
+#### Scenario: AC-HIST-02 filtering by run returns only runs
+
+- **WHEN** a user with run and walk records requests the list filtered by run
+- **THEN** every returned record has type run
+
+#### Scenario: AC-HIST-03 hidden records appear only when requested
+
+- **WHEN** a user with one hidden record requests the list without and then with includeHidden
+- **THEN** the first response excludes it, and the second includes it with hidden set to true
+
+#### Scenario: AC-DTL-01 the kcal breakdown adds up to the record's kcal
+
+- **WHEN** the detail of a computed record is requested
+- **THEN** the values match the list item and the kcal breakdown subtotals sum to the record's kcal
+
+#### Scenario: AC-DTL-02 an over-speed segment is returned with its status
+
+- **WHEN** the detail of a record with an over-speed segment is requested
+- **THEN** that segment is returned with status over_speed
+
+#### Scenario: AC-DTL-03 the edit history shows the type change
+
+- **WHEN** the detail of a record changed from walk to run is requested
+- **THEN** editedAt is set and the edit history contains type before walk and after run with the edit time
+
+#### Scenario: AC-DTL-04 another user's record returns 404
+
+- **WHEN** account A requests the detail of a record owned by account B
+- **THEN** the response is HTTP 404 with error code not_found
+
+### Requirement: Profile endpoints read and update the signed-in user's profile
+
+The profile endpoints SHALL return and update nickname, weight, birth year, timezone, unit system, default activity type and weekly goal (FR-PROF-01, FR-PROF-04..07), SHALL reject a weight outside 20–300 kg with error code invalid_request, and SHALL leave existing records' kcal unchanged when the weight changes (FR-PROF-03). The avatar endpoint SHALL accept only JPG or PNG files up to 5 MB and SHALL keep the previous avatar when rejecting (FR-PROF-02).
+
+#### Scenario: AC-PROF-01 a new nickname is returned at once
+
+- **WHEN** the nickname is changed to 小明
+- **THEN** the update response and the next profile read both return 小明
+
+#### Scenario: AC-PROF-02 a 6 MB image or a PDF is rejected
+
+- **WHEN** a 6 MB image, and separately a PDF file, is uploaded as the avatar
+- **THEN** the responses are file_too_large and invalid_file_type, and the avatar is unchanged
+
+#### Scenario: AC-PROF-03 a weight change affects only later records
+
+- **WHEN** the weight is changed from 60 kg to 65 kg after a run was recorded, and an identical run is then created
+- **THEN** the new run's snapshot uses 65 kg and the earlier run's kcal is unchanged
+
+#### Scenario: AC-PROF-04 a weight of 0 or 500 is rejected
+
+- **WHEN** the profile is updated with a weight of 0, and separately 500
+- **THEN** both return error code invalid_request and the weight is unchanged
+
+### Requirement: Notification endpoints list, mark read and keep account security on
+
+The notification list endpoint SHALL return the signed-in user's notifications newest first with an unread count (FR-NOTI-01). Marking one notification or all notifications as read SHALL update the unread count (FR-NOTI-02, FR-NOTI-03). The notification settings endpoint SHALL keep the account security type enabled for every channel even if the request turns it off (FR-NOTI-04).
+
+#### Scenario: AC-NOTI-02 reading a notification marks it read
+
+- **WHEN** an unread notification is marked as read
+- **THEN** the list returns it with readAt set and the unread count decreases by 1
+
+#### Scenario: AC-NOTI-03 marking all as read clears the count
+
+- **WHEN** a user with 3 unread notifications marks all as read
+- **THEN** the unread count is 0
+
+#### Scenario: AC-NOTI-05 account security notifications cannot be turned off
+
+- **WHEN** the notification settings are saved with the account security type turned off
+- **THEN** the saved settings still have the account security type enabled
+
+### Requirement: The badge list endpoint returns active badges with the user's earned time
+
+The badge list endpoint SHALL return every active badge with its category, description and condition, the signed-in user's earned time for earned badges, and a progress value that is null until badge rules are implemented, and SHALL filter by name (FR-BADGE-01..03).
+
+#### Scenario: earned and unearned badges are returned with their earned time
+
+- **WHEN** a user who earned one of two active badges requests the badge list
+- **THEN** the earned badge has earnedAt set, the other has earnedAt null, and draft or archived badges are not returned
