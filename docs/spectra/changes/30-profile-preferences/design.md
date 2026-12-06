@@ -50,7 +50,7 @@
 
 ### 表單驗證用共用 Zod schema
 
-`src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`：暱稱去空白後不可空白，性別 male／female／undisclosed，身高 100–250，體重 20–200，每週目標 1–7 的整數。表單用 React Hook Form 加 `zodResolver`，錯誤訊息 key 指向 `locales`。性別的列舉值加到 `src/types/enums.ts`（`genderSchema`），與其他列舉放在一起。#28 的建立角色畫面也要做同樣的檢查，之後可以共用這份 schema。
+`src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`：暱稱去空白後不可空白，性別 male／female／undisclosed，身高 100–250，體重 20–200，每週目標 1–7 的整數。表單用 React Hook Form 加 `zodResolver`，錯誤訊息 key 指向 `locales`。性別與單位的值陣列放在 `src/types/user.ts`，活動類型沿用 `src/types/activity.ts`；`genderSchema` 等 Zod schema 寫在 `schemas.ts`。#21 的 `src/types/enums.ts` 合併後再整併成一處。#28 的建立角色畫面也要做同樣的檢查，之後可以共用這份 schema。
 
 ### 時區清單使用 Intl.supportedValuesOf
 

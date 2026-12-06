@@ -1,10 +1,8 @@
 import { zhTW } from '@/locales/zh-TW';
+import type { UnitSystem } from '@/types/user';
 
 // 顯示用的單位換算與格式化（FR-PROF-04、NFR-COM-10）。
 // 內部一律存公制（公尺、秒、m/s、kg），只在顯示時換算；這裡的函式不修改傳入的值。
-
-// 與 01-member/README.md User.unitSystem 相同。#21 合併後改為引用 @/types/enums 的 UnitSystem
-type UnitSystem = 'metric' | 'imperial';
 
 const METERS_PER_KM = 1000;
 const METERS_PER_MILE = 1609.344;

@@ -6,11 +6,11 @@
 
 ## 2. 型別、驗證規則與共用輸入元件（不依賴 #21、#28）
 
-- [ ] 2.1 安裝技術選型已列的 `zod`、`react-hook-form`、`@hookform/resolvers`，`@hookform/resolvers` 已經使用者同意，在 PR 說明它是 React Hook Form 接 Zod 用的官方配套，並加進 `docs/conventions/react-patterns.md` 的「套件」表。驗證：`npm run typecheck` 通過，「套件」表有這一列。若 #21 已先合併並安裝 `zod`，只補缺的套件。
-- [ ] 2.2 在 `src/types/enums.ts` 新增 `genderSchema`（male、female、undisclosed）；在 `src/features/user/types.ts` 定義 `UserProfile`、`UpdateProfileInput`。驗證：`npm run typecheck` 通過。
-- [ ] 2.3 依「表單驗證用共用 Zod schema」，在 `src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`，滿足 View and edit profile fields (FR-PROF-01) 與 Weekly goal count (FR-PROF-06) 的範圍：體重 20–200、身高 100–250、暱稱不可空白、每週目標 1–7 的整數。驗證：`schemas.test.ts` 的 `AC-PROF-03 體重 0、500 或身高 300 時驗證失敗並回傳範圍錯誤`，加上 20、200、100、250 的邊界案例。（AC-PROF-03）
-- [ ] 2.4 依「英制體重輸入換算後存 kg」實作共用元件 `WeightInput`：公制顯示 kg，英制顯示 lb，送出值一律是 kg、四捨五入到小數 1 位。驗證：`WeightInput.test.tsx` 中英制輸入 150 lb 送出 68.0 kg。
-- [ ] 2.5 實作共用元件 `TimezoneSelect`（沒有值時預選瀏覽器時區）、`UnitToggle`（公制／英制）、`ActivityTypeSelect`（健走、跑步、自行車），滿足 Timezone defaults to the browser and can be changed (FR-PROF-03) 與 Default activity type preference (FR-PROF-05) 的輸入部分。每個元件都有 label，可用鍵盤操作，選取狀態不只靠顏色。驗證：各元件的 `.test.tsx` 用 `getByRole`、`getByLabelText` 操作並斷言 `onChange` 的值。（FR-PROF-03、05，NFR-COM-06）
+- [x] 2.1 安裝技術選型已列的 `zod`、`react-hook-form`、`@hookform/resolvers`，`@hookform/resolvers` 已經使用者同意，在 PR 說明它是 React Hook Form 接 Zod 用的官方配套，並加進 `docs/conventions/react-patterns.md` 的「套件」表。驗證：`npm run typecheck` 通過，「套件」表有這一列。若 #21 已先合併並安裝 `zod`，只補缺的套件。
+- [x] 2.2 在 `src/types/user.ts` 定義 `UnitSystem`、`Gender` 與對應的值陣列，在 `src/types/activity.ts` 補上 `ACTIVITY_TYPES`，供 Zod schema 與元件共用；`UserProfile`、`UpdateProfileInput` 等 API 型別在第 3 組定義。不新增 `src/types/enums.ts`，避免與 #21（PR #55）的同名檔案衝突，#21 合併後再整併。驗證：`npm run typecheck` 通過。
+- [x] 2.3 依「表單驗證用共用 Zod schema」，在 `src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`，滿足 View and edit profile fields (FR-PROF-01) 與 Weekly goal count (FR-PROF-06) 的範圍：體重 20–200、身高 100–250、暱稱不可空白、每週目標 1–7 的整數。驗證：`schemas.test.ts` 的 `AC-PROF-03 體重 0、500 或身高 300 時驗證失敗並回傳範圍錯誤`，加上 20、200、100、250 的邊界案例。（AC-PROF-03）
+- [x] 2.4 依「英制體重輸入換算後存 kg」實作共用元件 `WeightInput`：公制顯示 kg，英制顯示 lb，送出值一律是 kg、四捨五入到小數 1 位。驗證：`WeightInput.test.tsx` 中英制輸入 150 lb 送出 68.0 kg。
+- [x] 2.5 實作共用元件 `TimezoneSelect`（沒有值時預選瀏覽器時區）、`UnitToggle`（公制／英制）、`ActivityTypeSelect`（健走、跑步、自行車），滿足 Timezone defaults to the browser and can be changed (FR-PROF-03) 與 Default activity type preference (FR-PROF-05) 的輸入部分。每個元件都有 label，可用鍵盤操作，選取狀態不只靠顏色。UnitToggle 與 ActivityTypeSelect 共用新的 `RadioGroup`（原生 radio，選取時加勾號）。驗證：各元件的 `.test.tsx` 用 `getByRole`、`getByLabelText` 操作並斷言 `onChange` 的值。（FR-PROF-03、05，NFR-COM-06）
 
 ## 3. 會員資料 API 與 Hook（依賴 #21）
 
