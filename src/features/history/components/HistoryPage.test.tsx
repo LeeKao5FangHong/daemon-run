@@ -5,7 +5,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
-import { scrollToBottom } from '@/test/intersection';
+import { scrollToBottom, setIntersecting } from '@/test/intersection';
 
 import { activityApi } from '../api';
 import type { ActivitySummary } from '../types';
@@ -364,6 +364,71 @@ describe('歷史列表', () => {
     expect(scenery).toBeInTheDocument();
     expect(scenery).toHaveAttribute('alt', '');
     expect((await screen.findAllByTestId('cloud', {}, WAIT)).length).toBeGreaterThan(0);
+  });
+
+  it('資料區最上方有「顯示已隱藏」開關，預設關閉，開啟後顯示隱藏紀錄並寫進網址', async () => {
+    const getActivities = mockPages([
+      activity({ id: 'shown', title: '一般紀錄' }),
+      activity({ id: 'secret', title: '隱藏紀錄', isHidden: true }),
+    ]);
+    renderPage();
+    await findRecords();
+
+    const toggle = screen.getByRole('switch', { name: zhTW.history.showHidden });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    // 開關在紀錄區裡，會跟著紀錄一起捲動
+    expect(screen.getByTestId('history-scroll')).toContainElement(toggle);
+    expect(getActivities).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeHidden: false }),
+    );
+
+    await userEvent.click(toggle);
+
+    await vi.waitFor(
+      () =>
+        expect(getActivities).toHaveBeenLastCalledWith(
+          expect.objectContaining({ includeHidden: true }),
+        ),
+      WAIT,
+    );
+    expect(screen.getByRole('switch', { name: zhTW.history.showHidden })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('網址帶 hidden=1 時開關為開啟；沒有紀錄時開關仍在', async () => {
+    mockPages([]);
+    renderPage('/history?hidden=1');
+
+    expect(await screen.findByRole('switch', { name: zhTW.history.showHidden })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('「顯示已隱藏」開關捲出畫面就出現「回最頂」按鈕，按下回到紀錄區最上方；開關在畫面內時不顯示', async () => {
+    mockPages(manyActivities(5));
+    renderPage();
+    await findRecords();
+    const scroller = screen.getByTestId('history-scroll');
+    const toggleRow = screen.getByTestId('hidden-toggle-row');
+
+    setIntersecting(toggleRow, true);
+    expect(screen.queryByRole('button', { name: zhTW.history.backToTop })).not.toBeInTheDocument();
+
+    setIntersecting(toggleRow, false);
+    const button = await screen.findByRole('button', { name: zhTW.history.backToTop });
+    // 白底、圖示上下翻轉
+    expect(button).toHaveClass('bg-surface');
+    expect(button.querySelector('svg')).toHaveClass('rotate-180');
+
+    scroller.scrollTop = 600;
+    await userEvent.click(button);
+    expect(scroller.scrollTop).toBe(0);
+
+    setIntersecting(toggleRow, true);
+    expect(screen.queryByRole('button', { name: zhTW.history.backToTop })).not.toBeInTheDocument();
   });
 
   it('下一批載入失敗時不顯示到底提示', async () => {
@@ -902,14 +967,6 @@ describe('歷史列表', () => {
     await userEvent.click(screen.getByRole('button', { name: zhTW.history.search }));
 
     expect(screen.getByRole('searchbox')).toHaveFocus();
-  });
-
-  it('頁面沒有「顯示已隱藏」開關', async () => {
-    mockFiltered([activity()]);
-    renderPage();
-    await findRecords();
-
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
   it('依熱量排序時不分組', async () => {

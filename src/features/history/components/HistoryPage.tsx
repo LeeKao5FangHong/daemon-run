@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { Switch } from '@/components/Switch';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { zhTW } from '@/locales/zh-TW';
@@ -7,11 +8,13 @@ import { zhTW } from '@/locales/zh-TW';
 import { useActivities } from '../hooks/useActivities';
 import { useDeleteActivities } from '../hooks/useDeleteActivities';
 import { useHistoryFilters } from '../hooks/useHistoryFilters';
+import { useScrolledDown } from '../hooks/useScrolledDown';
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth';
 import { useSelection } from '../hooks/useSelection';
 import { ActivityGrid } from './ActivityGrid';
 import { ActivityList } from './ActivityList';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
+import { BackToTopButton } from './BackToTopButton';
 import { HistoryEmpty } from './HistoryEmpty';
 import { HistorySkeleton } from './HistorySkeleton';
 import { HistoryHeader } from './HistoryHeader';
@@ -23,7 +26,9 @@ import { ViewModeToggle } from './ViewModeToggle';
 export function HistoryPage() {
   const { filters, setFilters, sort, setSort, viewMode, toggleViewMode } = useHistoryFilters();
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const hiddenToggleRef = useRef<HTMLDivElement>(null);
   const scrollbarWidth = useScrollbarWidth(scrollerRef);
+  const isScrolledDown = useScrolledDown(hiddenToggleRef, scrollerRef);
   const {
     data,
     isError,
@@ -57,6 +62,19 @@ export function HistoryPage() {
     scrollerRef.current?.focus({ preventScroll: true });
   }, [isConfirming]);
 
+  function scrollToTop() {
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    } else {
+      scroller.scrollTop = 0;
+    }
+  }
+
   function closeConfirm() {
     setIsConfirming(false);
     remove.reset();
@@ -73,7 +91,7 @@ export function HistoryPage() {
 
   // 頁首固定，只有下面的紀錄區捲動
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       {/* 捲軸占掉的寬度，頁首也要讓出來；空白處不擋住下面的點擊 */}
       <div
         data-testid="history-header-frame"
@@ -107,6 +125,19 @@ export function HistoryPage() {
         className={`relative -mt-5.5 min-h-0 lg:mt-0 flex-1 overflow-y-auto overscroll-contain outline-none ${isSelecting ? 'z-30' : ''}`}
       >
         <div className="mx-auto flex w-full max-w-240 flex-col gap-2.5 px-6 pt-8 pb-6 lg:pt-4">
+          {/* 在紀錄區最上方，跟著紀錄一起捲走；選取模式下和灰色遮罩一起變暗不能操作 */}
+          <div
+            ref={hiddenToggleRef}
+            data-testid="hidden-toggle-row"
+            inert={isSelecting}
+            className={isSelecting ? 'brightness-60' : ''}
+          >
+            <Switch
+              label={zhTW.history.showHidden}
+              isChecked={filters.includeHidden}
+              onChange={(includeHidden) => setFilters({ ...filters, includeHidden })}
+            />
+          </div>
           {!data ? (
             isError ? (
               <ErrorState onRetry={() => void refetch()} />
@@ -156,6 +187,11 @@ export function HistoryPage() {
           )}
         </div>
       </div>
+      {isScrolledDown && !isSelecting && (
+        <div className="absolute right-6 bottom-6 z-10">
+          <BackToTopButton onClick={scrollToTop} />
+        </div>
+      )}
       {/* 灰色遮罩：只有紀錄卡、「選取」「刪除」在它上面 */}
       {isSelecting && (
         <div

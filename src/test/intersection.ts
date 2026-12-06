@@ -5,7 +5,7 @@ const observers = new Set<FakeIntersectionObserver>();
 
 class FakeIntersectionObserver {
   private readonly callback: IntersectionObserverCallback;
-  private target: Element | null = null;
+  target: Element | null = null;
 
   constructor(callback: IntersectionObserverCallback) {
     this.callback = callback;
@@ -24,8 +24,8 @@ class FakeIntersectionObserver {
     observers.delete(this);
   }
 
-  intersect() {
-    const entry = { isIntersecting: true, target: this.target } as IntersectionObserverEntry;
+  intersect(isIntersecting = true) {
+    const entry = { isIntersecting, target: this.target } as IntersectionObserverEntry;
     this.callback([entry], this as unknown as IntersectionObserver);
   }
 }
@@ -45,5 +45,14 @@ export function scrollToBottom() {
     // 先複製一份，回呼期間新增的觀察點不在這次觸發
     const current = Array.from(observers);
     current.forEach((observer) => observer.intersect());
+  });
+}
+
+// 模擬某個元素進入或離開畫面（例如捲走最上方的開關）
+export function setIntersecting(target: Element, isIntersecting: boolean) {
+  act(() => {
+    Array.from(observers)
+      .filter((observer) => observer.target === target)
+      .forEach((observer) => observer.intersect(isIntersecting));
   });
 }

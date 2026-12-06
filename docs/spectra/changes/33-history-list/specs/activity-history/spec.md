@@ -184,3 +184,18 @@ On the mobile layout the gradient behind the header SHALL show the mountain illu
 
 - **WHEN** the history list is opened on the mobile layout
 - **THEN** the mountain illustration is present in the header gradient and clouds appear over time
+
+### Requirement: The top of the list offers a hidden-records switch and a way back to the top
+
+At the very top of the record area the history list SHALL show a switch labelled 「顯示已隱藏」, off by default, that scrolls away together with the records. Turning it on SHALL include hidden records and store the choice in the address (`hidden=1`). As soon as the hidden-records switch has scrolled out of view, a white button with the dropdown icon flipped upside down and the text 「回最頂」 below it SHALL appear; pressing it SHALL return the record area to its top, and it SHALL disappear at the top.
+
+#### Scenario: Show hidden records
+
+- **WHEN** the user turns on 「顯示已隱藏」
+- **THEN** hidden records are listed (each marked 「已隱藏」) and the switch stays on after returning from a detail page
+
+#### Scenario: Back to top
+
+- **WHEN** the switch has scrolled out of view and the user presses 「回最頂」
+- **THEN** the record area scrolls to its top and the button disappears
+

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import mountain from '@/assets/scenery/mountain.svg';
 
+// 山頭露出的高度固定為手機寬（390 px）時的 58.5 px；視窗變寬時山放大，但最高的位置不變
 // 雲：白色 30%，線寬 60 px（以山圖寬 2804 為基準，縮到 390 寬約 8 px，實際加粗為兩倍）
 const CLOUD_HEIGHT_PX = 16;
 // 雲最不透明時的透明度，動畫（index.css 的 cloud-drift）透過 --cloud-opacity 取用
@@ -72,7 +73,7 @@ export function HeaderScenery() {
         src={mountain}
         alt=""
         data-testid="mountain"
-        className="absolute bottom-0 left-1/2 w-[150%] max-w-none -translate-x-1/2 translate-y-[72%]"
+        className="absolute bottom-0 left-1/2 w-[150%] max-w-none -translate-x-1/2 translate-y-[calc(100%-58.5px)]"
       />
       {clouds.filter((cloud) => cloud.isFront).map(renderCloud)}
     </div>

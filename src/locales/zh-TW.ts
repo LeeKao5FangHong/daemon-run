@@ -73,6 +73,8 @@ export const zhTW = {
     loadMoreError: '載入更多紀錄失敗',
     reachedBottom: '滑到底啦 >< 正在努力尋找資料中...',
     endReached: '已經到底啦！快去運動吧！',
+    showHidden: '顯示已隱藏',
+    backToTop: '回最頂',
     mood: { happy: '開心', neutral: '普通', sad: '難過' },
     listLabel: '運動紀錄列表',
     detail: '詳細 ›',
