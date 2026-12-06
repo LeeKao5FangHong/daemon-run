@@ -48,8 +48,8 @@
 ## 7. 收尾檢查
 
 - [x] 7.1 [after: 4.1, 4.2, 6.4, 6.6, 6.7, 6.8] 確認 migration 可在乾淨的資料庫從頭跑完：在驗證用專案執行 `npx supabase db reset --remote`，重新套用全部 migration 與 seed，再對驗證用專案跑全部測試。完成條件：重設、`npm run test` 與 `npm run test:db`（指向驗證用專案）都沒有錯誤。
-- [ ] 7.2 [after: 7.1, 13.3] 一位組員照 `supabase/README.md` 在自己的電腦完成設定：填 `.env.local`、`.env.test.local`、連結專案、用 Vite proxy 開啟 `/api-docs/index.html`，並跑完全部測試。完成條件：該組員回報 `npm run test`、`npm run test:db` 通過，且能在 Swagger UI 用自己的測試帳號登入後呼叫 `GET /api/v1/activities`。
-- [ ] 7.3 [after: 7.2] 最終檢查。完成條件：`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build`、`npm run test`、`npm run test:db` 通過；驗證用專案重設後從頭套用全部 migration 再跑一次 `npm run test:db -- --mode verify`。
+- [x] 7.2 [after: 7.1, 13.3] 一位組員照 `supabase/README.md` 在自己的電腦完成設定：填 `.env.local`、`.env.test.local`、連結專案、用 Vite proxy 開啟 `/api-docs/index.html`，並跑完全部測試。完成條件：該組員回報 `npm run test`、`npm run test:db` 通過，且能在 Swagger UI 用自己的測試帳號登入後呼叫 `GET /api/v1/activities`。
+- [x] 7.3 [after: 7.2] 最終檢查。完成條件：`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build`、`npm run test`、`npm run test:db` 通過；驗證用專案重設後從頭套用全部 migration 再跑一次 `npm run test:db -- --mode verify`。
 
 ## 8. 規格差異回報
 
