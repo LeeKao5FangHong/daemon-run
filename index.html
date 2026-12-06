@@ -6,6 +6,13 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>daemon-run</title>
+    <!-- 程式碼與樣式載入前先鋪底色，避免開發時整頁全白（色值與 src/styles/index.css 的 --color-cream 相同） -->
+    <style>
+      body {
+        margin: 0;
+        background-color: #faf8ef;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
