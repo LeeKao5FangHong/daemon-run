@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { StatusIcon } from './StatusIcon';
 
@@ -14,29 +14,31 @@ type DialogProps = {
   onClose: () => void;
 };
 
-export function Dialog({
-  isOpen,
+export function Dialog({ isOpen, ...props }: DialogProps) {
+  return isOpen ? <ModalDialog {...props} /> : null;
+}
+
+function ModalDialog({
   title,
   description,
   tone,
   isStacked = false,
   children,
   onClose,
-}: DialogProps) {
+}: Omit<DialogProps, 'isOpen'>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
+  // 用 layout effect：清除時元素還在畫面上，close() 才能解除模態狀態
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || !isOpen) return undefined;
+    if (!dialog) return undefined;
     dialog.showModal();
     actionsRef.current?.querySelector('button')?.focus();
     return () => dialog.close();
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  }, []);
 
   return (
     <dialog
