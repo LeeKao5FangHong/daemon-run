@@ -51,9 +51,9 @@ status: draft
 
 ## 05 通知
 
-| 檔案                                                               | 涵蓋內容                                                            | 編號範圍                                        | 相依             | 何時讀         |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------- | ---------------- | -------------- |
-| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、Email、勿擾時段、Notification、NotificationPref | FR-NOTI-01..09、NFR-NOTI-01..05、AC-NOTI-01..08 | 01-member/README | 做通知或 Email |
+| 檔案 | 涵蓋內容 | 編號範圍 | 相依 | 何時讀 |
+| --- | --- | --- | --- | --- |
+| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、勿擾時段、Notification、NotificationPref | FR-NOTI-01..09、NFR-NOTI-01..05、AC-NOTI-01..08 | 01-member/README | 做通知或通知信 |
 
 ## 06 徽章
 
