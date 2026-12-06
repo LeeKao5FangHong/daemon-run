@@ -71,17 +71,17 @@ status: draft
 
 | 名詞         | 英文／程式名稱                | 說明                                      |
 | ------------ | ----------------------------- | ----------------------------------------- |
-| 驗證信       | verify email                  | 註冊或變更 Email 後寄出，點擊後完成驗證   |
-| 重設密碼連結 | reset link                    | 一次性、有時效的連結                      |
+| 驗證信       | verify email                  | 註冊第一步送出後寄出，點擊後完成驗證   |
+| 忘記密碼驗證碼 | reset code                  | 寄到信箱的 6 位數驗證碼，一次性、有時效   |
 | 登入鎖定     | lockout                       | 連續登入失敗後暫時鎖定                    |
 | 待刪除帳號   | deletionRequestedAt           | 申請刪除帳號的時間，緩衝期內可取消        |
 | 單位制       | unitSystem：metric / imperial | 顯示用單位；內部一律公制                  |
 | 通知中心     | NotificationCenterPage        | App 內通知列表                            |
-| 通知管道     | channels：in_app / email      | App 內與 Email；不做推播                  |
+| 通知管道     | channels：in_app / email      | App 內與信箱；不做推播                  |
 | 勿擾時段     | quietStart / quietEnd         | 期間的提醒類通知延後發送                  |
-| 帳號安全通知 | account_security              | 新裝置登入、密碼或 Email 變更等，不可關閉 |
+| 帳號安全通知 | account_security              | 新裝置登入、密碼變更等，不可關閉 |
 | 每週摘要     | weekly_summary                | 每週一寄出上週的運動摘要                  |
-| 取消訂閱     | unsubscribe                   | Email 中免登入的一鍵退訂                  |
+| 取消訂閱     | unsubscribe                   | 通知信中免登入的一鍵退訂                  |
 
 ## 徽章
 
