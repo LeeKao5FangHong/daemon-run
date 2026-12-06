@@ -35,7 +35,7 @@
 
 每個測試自己建立隨機 email 的測試帳號，結束時刪除；刪除帳號會連帶刪除該帳號的資料（頭像檔案除外，測試自己刪）。API 測試在 Node 直接呼叫 `api` 函式的 Hono app（`app.request()`），與部署後走同一段程式，不必先部署。會寄信的操作（忘記密碼、修改 Email）在測試中換成記錄呼叫，不寄出真的信。
 
-注意：Supabase Auth 依 IP 限制登入次數（實測連續約 35 次後回傳 429）。`test:db` 一次跑完全部檔案時可能碰到，API 會回傳 `rate_limited`；隔幾分鐘再跑即可。
+注意：Supabase Auth 依 IP 限制登入次數（實測連續約 35 次後回傳 429）。`.env.test.local` 沒有 `AUTH_SECRET_KEY` 時，`test:db` 一次跑完全部檔案可能碰到，API 會回傳 `rate_limited`；設定方式見「Auth 頻率限制與 secret key」。
 
 ## 修改資料表（migration）
 
@@ -71,9 +71,32 @@ npx supabase functions deploy api --use-api --project-ref xxvzvihyaqmjwamtwdwa
 
 函式資料夾：`index.ts`（只負責 `Deno.serve`）、`app.ts`（Hono app）、`routes/`（每條路由的定義與 OpenAPI 說明）、`services/`（處理邏輯）、`deno.json`（套件版本，與 `package.json` 相同）。函式可以匯入 `src/types/`；被匯入的檔案不能用 Vite 專屬語法或瀏覽器 API，檔案之間的 import 要寫 `.ts` 副檔名。
 
-## Auth 設定（尚未套用到 dev 專案）
+## Auth 設定
 
-`supabase/config.toml` 已寫好重設密碼信的範本（`supabase/templates/recovery.html`，連到前端 `/reset-password?token_hash=...`）與 30 分鐘的連結有效時間（FR-AUTH-09）。`npx supabase config push` 會把整份 `config.toml` 的 Auth 設定推上去，其中 `site_url` 等仍是本機預設值，直接推會覆蓋 dev 專案的設定。套用前要先決定 dev 專案的 `site_url`（例如 `http://localhost:5173`），或改在後台 **Authentication → Emails** 手動修改範本、在 **Authentication → Providers → Email** 把 Email OTP Expiration 改成 1800 秒。
+`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，再推到雲端。推送前一定先看差異，只應該出現這次要改的項目：
+
+```bash
+npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
+npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
+```
+
+不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，重設密碼信的連結（`supabase/templates/recovery.html`）會開在跑著 `npm run dev` 的那台電腦。內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
+
+### Auth 頻率限制與 secret key
+
+Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：
+
+1. 後台 **Project Settings → API Keys** 建立 secret key（`sb_secret_` 開頭；舊的 `service_role` key 不能用）。
+2. 設成 `api` 函式的 secret，之後重新部署：
+
+   ```bash
+   npx supabase secrets set AUTH_SECRET_KEY=<secret key> --remote=xxvzvihyaqmjwamtwdwa
+   ```
+
+3. 後台 **Authentication → Rate Limits** 開啟 **Enable IP address forwarding**。
+4. 測試也要用：在 `.env.test.local` 填 `AUTH_SECRET_KEY`。每個測試請求會用不同的 IP，一次跑完全部測試也不會被擋。
+
+沒有設定 `AUTH_SECRET_KEY` 時，API 照常運作，只是不轉送 IP。
 
 ## 前端怎麼呼叫 API
 

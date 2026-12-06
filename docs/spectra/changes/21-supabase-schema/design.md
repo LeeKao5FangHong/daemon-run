@@ -288,6 +288,38 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 替代方案：登入回應帶 token、前端存 localStorage。實作較簡單，但網頁被植入惡意程式（XSS）時 token 會被偷走，也違反 NFR-AUTH-04。
 
+### Auth 頻率限制依使用者 IP 計算
+
+狀態：已確認（2026-12-06 使用者選定做法 B）。
+
+問題：Supabase Auth 依發出請求的 IP 計算頻率限制（登入、換新憑證在 `/token`，5 分鐘 150 次、瞬間最多 30 次；註冊、忘記密碼、修改 Email 在 5 分鐘 30 次）。改成由 `api` 函式代發後，全部使用者共用 Edge Function 的 IP，實測連續登入約 35 次就回傳 429；有人刻意連打登入就能讓全站登不進來。
+
+做法：
+- 開啟專案的 **Enable IP address forwarding**（Management API 的 `security_sb_forwarded_for_enabled`）。
+- `api` 函式呼叫 Supabase Auth 時改用新版 secret API key（`sb_secret_` 開頭，存成 Edge Function 的 secret `AUTH_SECRET_KEY`），並在 `Sb-Forwarded-For` 標頭帶上使用者 IP。舊的 `anon`、`service_role` key 不支援轉送。沒有設定 `AUTH_SECRET_KEY` 時沿用 anon key、不轉送（目前 dev 專案的狀態）。
+- 使用者 IP 取 `cf-connecting-ip`，沒有時取 `X-Forwarded-For` 的第一個值（`session.ts` 的 `clientIpOf`）。
+- 套用到所有會呼叫 Supabase Auth 的地方：註冊、登入、Cookie 換新、確認密碼、改密碼後重新登入、忘記與重設密碼、修改 Email。
+- `test:db` 的每個請求與測試帳號登入各用一個隨機的文件用 IPv6（`2001:db8::/32`），有 `AUTH_SECRET_KEY` 時一次跑完全部測試也不會被擋。
+
+實測（2026-12-06，在 `api` 暫時部署一條回傳請求標頭的路由，量測後已移除）：
+- 直接呼叫 `<專案>.supabase.co/functions/v1/api/...` 時，Supabase 的閘道（Cloudflare）設定 `cf-connecting-ip`，並把請求自己帶的 `X-Forwarded-For` 覆寫成實際連線端的 IP；請求自己帶 `CF-Connecting-IP` 會被 Cloudflare 拒絕（error 1000）。所以直接呼叫時使用者 IP 無法偽造。
+- 經由轉發層（Vite proxy、Vercel）時，連線端是轉發層本身，函式看到的是轉發層的 IP；轉發層帶的 `X-Forwarded-For` 也會被覆寫。開發時 Vite proxy 跑在組員自己的電腦，IP 就是組員的 IP，沒有影響。
+- 正式環境若經 Vercel 轉發，所有使用者又會共用 Vercel 的 IP。部署平台確定時要另外讓轉發層用 Cloudflare 不會覆寫的自訂標頭傳使用者 IP，並加上只有轉發層知道的密鑰，API 只信任帶密鑰的請求（Vercel 的 rewrites 不能加請求標頭，需要 Middleware）。
+- 尚未驗證：supabase-js 用 secret key 時會同時送出 `Authorization: Bearer sb_secret_...`（離線測試確認），Supabase 閘道是否接受要等建立 secret key 後實測（任務 12.4）。
+
+替代方案：
+- 只調高專案的額度：仍是全站一個額度，有人刻意連打一樣能讓全站登不進來。
+- API 自己依 IP 限制：規則可自訂，但每次登入多寫一次資料庫，也一樣要解決 IP 可信度的問題。
+
+### config.toml 是雲端 Auth 設定的唯一來源
+
+狀態：已確認（2026-12-06）。
+
+- `supabase/config.toml` 對齊 dev 專案目前的值（寄信頻率 1 分鐘、OTP 8 碼、MFA TOTP 開啟、SMS 確認開啟、連線池 15／200、Storage vector 關閉），之後改 Auth 設定都改這個檔案、走 PR，再用 `npx supabase config push` 推到雲端。推送前先用 `npx supabase config diff` 確認只差預期的項目。
+- dev 專案的 `site_url` 與 `additional_redirect_urls` 用 `http://localhost:5173`（`npm run dev` 的網址），重設信的連結開在跑著前端的那台電腦。正式專案上線時另外決定。
+- 這次要推的差異（2026-12-06 `config diff` 確認）：dev 專案 `site_url`、`additional_redirect_urls`、`email.otp_expiry`（3600 → 1800，FR-AUTH-09）、重設信範本；驗證用專案另外把 Confirm email 關掉，與 dev 一致。`password_requirements` 兩邊都是空的，不影響行為。範本內容不在 `config diff` 的比對範圍，推送後到後台確認。
+- 推送由使用者執行：自動權限檢查不允許代為推送雲端設定。
+
 ### 修改密碼後換發目前裝置的登入憑證
 
 狀態：2026-12-05 實作時決定（NFR-ACC-02）。
@@ -429,7 +461,7 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
 - [免費方案最多 2 個專案，閒置一週會暫停] → dev 與驗證用專案剛好用完額度；驗證前先到後台恢復驗證用專案。
 - [沒有 Docker，Edge Function 無法在本機執行（1.3 已實測）] → 端點部署到 dev 專案再測，每次修改都要重新部署，開發循環較慢；邏輯盡量放在可本機測試的純 TypeScript 模組。
 - [範圍在 2026-12-05 擴大：新增約 25 條路由（估計，以 Implementation Contract 的路由表計算）、登入流程與 Swagger] → PR #55 延後合併，前端 issue 要等更久才能串接。依任務分組推上 PR，讓組員分段審查。
-- [所有登入請求都從 Edge Function 發到 Supabase Auth，Supabase 依 IP 的頻率限制會把所有使用者算成同一個來源] → **2026-12-05 實測成立**：經由部署在 dev 專案的 `api` 連續登入 40 次，第 36 次起開始回傳 429（`over_request_rate_limit`），API 轉成 `rate_limited`。上線後全站共用這個額度，需要團隊決定：調高專案的 Auth 頻率限制、轉送使用者 IP，或在 API 自己做頻率限制（見 Open Questions）。`npm run test:db` 一次跑完全部檔案（約 60 次登入）也會碰到，個別檔案單獨執行都通過。
+- [所有登入請求都從 Edge Function 發到 Supabase Auth，Supabase 依 IP 的頻率限制會把所有使用者算成同一個來源] → **2026-12-05 實測成立**：經由部署在 dev 專案的 `api` 連續登入 40 次，第 36 次起開始回傳 429（`over_request_rate_limit`），API 轉成 `rate_limited`。上線後全站共用這個額度，需要團隊決定：調高專案的 Auth 頻率限制、轉送使用者 IP，或在 API 自己做頻率限制（見 Open Questions）。`npm run test:db` 一次跑完全部檔案（約 60 次登入）也會碰到，個別檔案單獨執行都通過。 **決定（2026-12-06）**：採官方的 IP 轉送，見「Auth 頻率限制依使用者 IP 計算」。
 - [同一個 refresh token 被兩個同時送出的請求換新，可能被 Supabase 視為重複使用而撤銷登入] → 2026-12-05 實測（`apiGateway.test.ts` 的 `two concurrent requests can renew the same refresh cookie`）：兩個請求都回傳 200，兩組新 Cookie 之後都能使用，不會被登出。
 - [每次讀取多一次 Edge Function 呼叫與轉發，延遲增加] → 2026-12-05 量測（從台灣）：Node 直接呼叫 Hono app 查 20 筆紀錄列表約 220 ms；經 Vite proxy 呼叫部署在 dev 專案的 `api`，列表 527 ms、新增手動紀錄 636 ms、註冊 4.1 秒（含冷啟動）。登入 39 次的 p50 314 ms、p95 412 ms，符合 NFR-AUTH-05（p95 < 1 秒）。
 - [單一函式出錯會讓全部 API 失效] → 部署前跑完 `test:db`；部署後 README 列出的冒煙測試要涵蓋 `/auth/session` 與一條寫入路由。
@@ -463,9 +495,9 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
   - FR-ACC-03 的通知信、NFR-ACC-03 期滿後永久刪除，以及刪除滿 30 天紀錄的永久清除，都需要排程，不在本 change；本 change 只讓滿 30 天的紀錄從最近刪除消失且不可還原。
   - 新增錯誤代碼 invalid_request（400）給格式錯誤的請求；規格沒有列出。
   - 重算時用目前的 ParamSet，不沿用紀錄原本快照的版本；規格沒有寫重算該用哪一版參數。
-- **2026-12-05 實作 /api/v1 時發現、需要團隊決定的事（尚未回報）**： 頻率限制與 dev 專案的 `site_url` 需要較多討論，先擱置。
-  - **Supabase Auth 的頻率限制全站共用**：所有登入、註冊都由 `api` 函式發出，Supabase 依 IP 計算，實測連續約 35 次登入後回傳 429。上線前要決定：調高專案的頻率限制（後台 **Authentication → Rate Limits**）、改由 API 自己依使用者 IP 限制，或其他做法。dev 專案也建議調高，否則 `npm run test:db` 一次跑完會失敗。
-  - **Auth 設定還沒套用到 dev 專案**：重設信範本與 30 分鐘有效時間寫在 `supabase/config.toml`，但 `supabase config push` 會一併覆蓋 `site_url` 等設定，沒有執行。要先決定 dev 專案的 `site_url`，再推送或在後台手動修改（任務 12.2 因此未完成）。
+- **2026-12-05 實作 /api/v1 時發現、需要團隊決定的事（尚未回報）**： 頻率限制與 dev 專案的 `site_url` 於 2026-12-06 決定。
+  - **Supabase Auth 的頻率限制全站共用**：所有登入、註冊都由 `api` 函式發出，Supabase 依 IP 計算，實測連續約 35 次登入後回傳 429。上線前要決定：調高專案的頻率限制（後台 **Authentication → Rate Limits**）、改由 API 自己依使用者 IP 限制，或其他做法。dev 專案也建議調高，否則 `npm run test:db` 一次跑完會失敗。 **決定（2026-12-06）**：採做法 B（轉送使用者 IP），見 Decisions「Auth 頻率限制依使用者 IP 計算」。
+  - **Auth 設定還沒套用到 dev 專案**：重設信範本與 30 分鐘有效時間寫在 `supabase/config.toml`，但 `supabase config push` 會一併覆蓋 `site_url` 等設定，沒有執行。要先決定 dev 專案的 `site_url`，再推送或在後台手動修改（任務 12.2 因此未完成）。 **決定（2026-12-06）**：`config.toml` 對齊雲端後當作唯一來源，dev 的 `site_url` 用 `http://localhost:5173`，見 Decisions「config.toml 是雲端 Auth 設定的唯一來源」。
   - **頭像不會隨帳號刪除**：Storage 的檔案沒有外鍵，刪除帳號時不會連帶刪除。期滿永久刪除帳號的排程（FR-ACC-05）要一併刪除 `avatars/<user_id>/`。 **決定（2026-12-05）**：頭像要跟著帳號刪除，由負責期滿永久刪除的 issue 處理。目前前端還不提供更換頭像的畫面，但 `PUT /me/avatar`、`GET /me/avatar` 與 `avatars` bucket 保留（FR-PROF-02 仍是 MVP）。
   - **NFR-ACC-04 的時間紀錄**：Email、密碼變更與刪除申請、取消要「留下時間紀錄」。目前只有 Supabase Auth 自己的稽核紀錄（後台 **Authentication → Logs**），`profiles` 只記刪除申請時間。是否需要自己的紀錄表要決定。 **決定（2026-12-05）**：先不另外建表。
   - **寄信相關的驗收只測到 API 轉交**：AC-AUTH-11（只有已註冊者收到信）、AC-ACC-02（新舊信箱的通知）的寄信由 Supabase Auth 負責；`test:db` 把寄信換成記錄呼叫，沒有驗證實際收信。要用真實信箱手動確認一次（Supabase 內建寄信服務每小時只能寄少量信件、只寄給專案成員）。 **決定（2026-12-05）**：之後實作寄信的 issue 再完整做完這些驗收。
