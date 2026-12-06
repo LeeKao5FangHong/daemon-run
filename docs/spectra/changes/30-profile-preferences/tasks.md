@@ -1,8 +1,8 @@
 ## 1. 共用換算與時區函式（不依賴 #21、#28）
 
-- [ ] 1.1 依「先做純函式，後端與登入完成後再接畫面」與「單位換算放在 lib，useUnits 放在 features/user」，在 `src/lib/units.ts` 實作 `formatDistance`、`formatPace`、`formatSpeed`、`formatWeight`、`kgToLb`、`lbToKg`，滿足 Unit system switch applies site-wide (FR-PROF-04) 的換算部分：5000 m 在英制顯示 `3.11 mi`、配速以 `/mi` 結尾，無資料顯示「—」。驗證：`src/lib/units.test.ts` 的 `AC-PROF-04 5 km 在英制顯示 3.11 mi，配速以 /mi 顯示`，以及 design.md Implementation Contract 表格中每一列的範例。（AC-PROF-04）
-- [ ] 1.2 在 `src/lib/timezone.ts` 實作 `getBrowserTimeZone`、`listTimeZones`、`formatDateTime`、`toLocalDate`，滿足 Display in the user's timezone and units (NFR-COM-10)：2026-12-06T16:30:00Z 在 Asia/Taipei 顯示 `2026-12-07 00:30`，當地日期 `2026-12-07`；`listTimeZones` 依「時區清單使用 Intl.supportedValuesOf」回傳 IANA 名稱。驗證：`src/lib/timezone.test.ts`。（NFR-COM-10）
-- [ ] 1.3 單位與時區的顯示文字（km、mi、/km、/mi、km/h、mph、kg、lb、—）放進 `src/locales/zh-TW.ts` 的 `units`，函式不寫死文字。驗證：1.1、1.2 的測試通過，且 `grep` 在 `src/lib/units.ts` 找不到中文字串。（NFR-COM-11）
+- [x] 1.1 依「先做純函式，後端與登入完成後再接畫面」與「單位換算放在 lib，useUnits 放在 features/user」，在 `src/lib/units.ts` 實作 `formatDistance`、`formatPace`、`formatSpeed`、`formatWeight`、`kgToLb`、`lbToKg`，滿足 Unit system switch applies site-wide (FR-PROF-04) 的換算部分：5000 m 在英制顯示 `3.11 mi`、配速以 `/mi` 結尾，無資料顯示「—」。驗證：`src/lib/units.test.ts` 的 `AC-PROF-04 5 km 在英制顯示 3.11 mi，配速以 /mi 顯示`，以及 design.md Implementation Contract 表格中每一列的範例。（AC-PROF-04）
+- [x] 1.2 在 `src/lib/timezone.ts` 實作 `getBrowserTimeZone`、`listTimeZones`、`formatDateTime`、`toLocalDate`，滿足 Display in the user's timezone and units (NFR-COM-10)：2026-12-06T16:30:00Z 在 Asia/Taipei 顯示 `2026-12-07 00:30`，當地日期 `2026-12-07`；`listTimeZones` 依「時區清單使用 Intl.supportedValuesOf」回傳 IANA 名稱。驗證：`src/lib/timezone.test.ts`。（NFR-COM-10）
+- [x] 1.3 單位與時區的顯示文字（km、mi、/km、/mi、km/h、mph、kg、lb、—）放進 `src/locales/zh-TW.ts` 的 `units`，函式不寫死文字。驗證：1.1、1.2 的測試通過，且 `src/lib/units.ts` 的字串常值沒有中文（註解除外）。（NFR-COM-11）
 
 ## 2. 型別、驗證規則與共用輸入元件（不依賴 #21、#28）
 

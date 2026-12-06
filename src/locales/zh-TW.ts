@@ -95,4 +95,15 @@ export const zhTW = {
       kcal: '大卡',
     },
   },
+  // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合
+  units: {
+    km: 'km',
+    mi: 'mi',
+    perKm: '/km',
+    perMi: '/mi',
+    kmPerHour: 'km/h',
+    milesPerHour: 'mph',
+    kg: 'kg',
+    lb: 'lb',
+  },
 } as const;
