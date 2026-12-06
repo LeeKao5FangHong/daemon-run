@@ -334,7 +334,7 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 狀態：2026-12-05 實作時決定（NFR-ACC-02）。
 
-實測 Supabase Auth 以 admin 修改密碼時，會撤銷這個使用者全部的 session（包括正在操作的這個）。NFR-ACC-02 只要求「其他裝置」失效，所以 `PUT /me/password` 先登出其他 session、再改密碼，最後用新密碼登入一次並回寫 Cookie，讓目前裝置維持登入。用 Bearer 呼叫的用戶端（測試、Swagger UI）在改密碼後要重新取得 token。
+實測 Supabase Auth 以 admin 修改密碼時，會撤銷這個使用者全部的 session（包括正在操作的這個）。NFR-ACC-02 只要求「其他裝置」失效，所以 `PUT /me/password` 先登出其他 session、再改密碼，最後用新密碼登入一次並回寫 Cookie，讓目前裝置維持登入。用 Bearer 呼叫的用戶端（測試、Swagger UI）在改密碼後要重新取得 token。重新登入失敗（例如碰到 Auth 頻率限制，2026-12-06 實測）時密碼已經改好，API 仍回傳 204，但清掉 Cookie，目前裝置也要用新密碼重新登入；不回傳錯誤，以免使用者以為密碼沒改。
 
 ### 登入失敗鎖定在 API 計算
 

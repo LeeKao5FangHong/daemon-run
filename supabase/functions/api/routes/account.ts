@@ -156,8 +156,10 @@ export function registerAccountRoutes(deps: ApiDeps) {
         c.get('session'),
         c.req.valid('json'),
       );
-      // 目前這個裝置換成新的登入憑證；其他裝置的已失效（NFR-ACC-02）
-      setSessionCookies(c, session);
+      // 目前這個裝置換成新的登入憑證；其他裝置的已失效（NFR-ACC-02）。
+      // 換發失敗時密碼仍已修改，清掉 Cookie，目前裝置也要用新密碼重新登入
+      if (session) setSessionCookies(c, session);
+      else clearSessionCookies(c);
       return c.body(null, 204);
     },
   );

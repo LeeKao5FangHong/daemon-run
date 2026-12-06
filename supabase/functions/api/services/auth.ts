@@ -155,7 +155,7 @@ export async function changePassword(
   deps: ApiDeps,
   session: SessionInfo,
   { currentPassword, newPassword }: ChangePasswordRequest,
-): Promise<Session> {
+): Promise<Session | null> {
   if (!(await verifyPassword(deps, session.email, currentPassword))) {
     throw new EndpointError('invalid_password');
   }
@@ -175,12 +175,16 @@ export async function changePassword(
     throw error;
   }
 
+  // 密碼已經改好、全部 session 都已撤銷；重新登入失敗（例如 429）時不回報錯誤，否則使用者會以為密碼沒改。
+  // 回傳 null 讓路由清掉 Cookie，目前裝置改用新密碼重新登入。
   const { data, error: signInError } = await createAuthClient(deps).auth.signInWithPassword({
     email: session.email,
     password: newPassword,
   });
-  if (signInError || !data.session)
-    throw signInError ?? new Error('sign-in after password change failed');
+  if (signInError || !data.session) {
+    console.error('sign-in after password change failed', signInError?.code ?? 'no session');
+    return null;
+  }
   return data.session;
 }
 
