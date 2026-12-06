@@ -79,6 +79,11 @@ function compareBy({ valueOf, ascending }: Order) {
 // 只在記憶體標記，重新整理後恢復
 const deletedIds = new Set<string>();
 
+// 依排序方式排列（不改動傳入的陣列）；獨立出來方便用指定數值測試
+export function sortActivities<T extends ActivitySummary>(items: T[], sort: SortKey) {
+  return items.toSorted(compareBy(ORDERS[sort]));
+}
+
 // 網址加 ?mock=loading（慢 3 秒）、empty（沒有紀錄）、error（載入失敗）可預覽各種畫面；
 // 只用於範例資料，接上 Supabase 時移除
 const SLOW_MS = 3000;
@@ -102,11 +107,12 @@ export const sampleActivityApi: ActivityApi = {
         (includeHidden || !activity.isHidden) &&
         (type === null || activity.type === type) &&
         (tagIds.length === 0 || activity.tagIds.some((id) => tagIds.includes(id))),
-    ).toSorted(compareBy(ORDERS[sort]));
+    );
+    const sorted = sortActivities(matched, sort);
     // 游標是上一批最後一筆的 id
-    const start = cursor === null ? 0 : matched.findIndex((item) => item.id === cursor) + 1;
-    const page = matched.slice(start, start + PAGE_SIZE);
-    const hasMore = start + PAGE_SIZE < matched.length;
+    const start = cursor === null ? 0 : sorted.findIndex((item) => item.id === cursor) + 1;
+    const page = sorted.slice(start, start + PAGE_SIZE);
+    const hasMore = start + PAGE_SIZE < sorted.length;
 
     return {
       items: page.map(({ tagIds: _tagIds, ...summary }) => summary),

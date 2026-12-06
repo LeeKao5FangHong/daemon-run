@@ -101,7 +101,7 @@ The history page SHALL provide a button that switches between a list view and a 
 
 ### Requirement: History page header stays in place
 
-The history page SHALL show a header with a back action, the title 「運動紀錄查詢」, a search field, the view switch and the 「建立」, 「選取」 and sort buttons. Only the record area SHALL scroll; the header and the desktop navigation SHALL NOT move (NFR-COM-05). 「建立」 SHALL open the new record page. The search field SHALL accept text without filtering the records yet. 「篩選」 and 「選取」 SHALL be disabled until their functions exist.
+The history page SHALL show a header with a back action, the title 「運動紀錄查詢」, a search field, the view switch and the 「建立」, 「選取」 and sort buttons. Only the record area SHALL scroll; the header and the desktop navigation SHALL NOT move (NFR-COM-05). 「建立」 SHALL open the new record page. The search field SHALL accept text without filtering the records yet. 「篩選」 SHALL be disabled until its function exists.
 
 #### Scenario: NFR-COM-05 header actions
 
@@ -145,7 +145,7 @@ Activating 「選取」 SHALL start a selection mode with a 「刪除」 button 
 
 ### Requirement: Desktop layout follows its own design
 
-At desktop width the history page SHALL show the title, a search row whose total width equals one card, a second row of create, select and sort controls, and date headings as designed, and SHALL NOT show the gradient, back button or a show-hidden switch.
+At desktop width the history page SHALL show the title, a search row whose total width equals one card, a second row of create, select and sort controls, and date headings as designed, and SHALL NOT show the gradient or back button; the show-hidden switch stays at the top of the record area.
 
 #### Scenario: Grid date sections
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { sampleActivityApi } from './api.sample';
+import { sampleActivityApi, sortActivities } from './api.sample';
 import type { ActivitySummary, GetActivitiesParams } from './types';
 
 const ALL: GetActivitiesParams = {
@@ -28,6 +28,20 @@ async function getAll(params: Partial<GetActivitiesParams> = {}) {
   }
   return items;
 }
+
+// 只有速度與開始時間不同的紀錄
+const at = (id: string, avgSpeedMps: number | null, hoursAgo: number): ActivitySummary => ({
+  id,
+  type: 'run',
+  startedAt: Date.parse('2026-12-10T00:00:00Z') - hoursAgo * 3_600_000,
+  endedAt: Date.parse('2026-12-10T01:00:00Z') - hoursAgo * 3_600_000,
+  distanceM: null,
+  avgSpeedMps,
+  kcal: 100,
+  isHidden: false,
+  title: id,
+  mood: null,
+});
 
 describe('範例資料實作', () => {
   it('AC-HIST-01 依開始時間新到舊，每批 20 筆，最後一批 5 筆', async () => {
@@ -98,6 +112,33 @@ describe('範例資料實作', () => {
 
     expect(items).toHaveLength(65);
     expect(items.map((item) => item.id)).not.toContain('sample-1');
+  });
+
+  describe('依速度排序（規格範例：速度 2.5、無、5、1.4）', () => {
+    const records = [at('a', 2.5, 0), at('none', null, 1), at('c', 5, 2), at('d', 1.4, 3)];
+
+    it('速度快：5、2.5、1.4、沒有速度的排最後', () => {
+      expect(sortActivities(records, 'speedDesc').map((item) => item.avgSpeedMps)).toEqual([
+        5,
+        2.5,
+        1.4,
+        null,
+      ]);
+    });
+
+    it('速度慢：1.4、2.5、5、沒有速度的仍排最後', () => {
+      expect(sortActivities(records, 'speedAsc').map((item) => item.avgSpeedMps)).toEqual([
+        1.4,
+        2.5,
+        5,
+        null,
+      ]);
+    });
+
+    it('不改動傳入的陣列', () => {
+      sortActivities(records, 'speedDesc');
+      expect(records.map((item) => item.id)).toEqual(['a', 'none', 'c', 'd']);
+    });
   });
 
   describe('?mock= 預覽各種畫面', () => {
