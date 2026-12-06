@@ -317,8 +317,18 @@ RLS 只開「讀自己的資料」。前端可直接寫入的只有：`profiles`
 
 - `supabase/config.toml` 對齊 dev 專案目前的值（寄信頻率 1 分鐘、OTP 8 碼、MFA TOTP 開啟、SMS 確認開啟、連線池 15／200、Storage vector 關閉），之後改 Auth 設定都改這個檔案、走 PR，再用 `npx supabase config push` 推到雲端。推送前先用 `npx supabase config diff` 確認只差預期的項目。
 - dev 專案的 `site_url` 與 `additional_redirect_urls` 用 `http://localhost:5173`（`npm run dev` 的網址），重設信的連結開在跑著前端的那台電腦。正式專案上線時另外決定。
-- 這次要推的差異（2026-12-06 `config diff` 確認）：dev 專案 `site_url`、`additional_redirect_urls`、`email.otp_expiry`（3600 → 1800，FR-AUTH-09）、重設信範本；驗證用專案另外把 Confirm email 關掉，與 dev 一致。`password_requirements` 兩邊都是空的，不影響行為。範本內容不在 `config diff` 的比對範圍，推送後到後台確認。
+- 這次要推的差異（2026-12-06 `config diff` 確認）：dev 專案 `site_url`、`additional_redirect_urls`、`email.otp_expiry`（3600 → 1800，FR-AUTH-09）；驗證用專案另外把 Confirm email 關掉，與 dev 一致。`password_requirements` 兩邊都是空的，不影響行為。
+- 重設信範本暫不推送：見 Decisions「重設信範本等接上自訂 SMTP 再套用」。
 - 推送由使用者執行：自動權限檢查不允許代為推送雲端設定。
+
+### 重設信範本等接上自訂 SMTP 再套用
+
+狀態：已確認（2026-12-06）。
+
+- 實測 `npx supabase config push` 回傳 400 `entitlement_required`（`auth.email_templates`）：免費方案使用 Supabase 內建寄信服務時不能修改信件範本，整批設定都沒有套用。
+- 決定先把 `config.toml` 的 `[auth.email.template.recovery]` 註解掉，保留 `supabase/templates/recovery.html`；寄信的 issue 接上自訂 SMTP（Resend 或 Postmark）時再取消註解並推送。
+- 影響：在那之前，Supabase 寄出的是預設範本，連結先到 supabase.co 驗證再轉回 `site_url`，網址不帶 `token_hash`，所以「點信中連結 → `POST /auth/password/reset`」的完整流程走不通。API 本身（`token_hash` 由 `generateLink` 產生）照常運作，`test:db` 的 AC-AUTH-11、12 不受影響。
+- 範圍：本 change 只負責範本檔與 API；信件實際可用屬於寄信的 issue，與 Open Questions「寄信相關的驗收只測到 API 轉交」的決定一致。
 
 ### 修改密碼後換發目前裝置的登入憑證
 
@@ -337,7 +347,7 @@ Supabase Auth 只有依 IP 的頻率限制，沒有依帳號的鎖定。新增 `
 狀態：本 change 決定。
 
 - 註冊（FR-AUTH-01、02、04）：`POST /auth/signup` 一次送 Email、密碼、暱稱、體重、時區；建立帳號、建立 `profiles` 並設定 Cookie（AC-AUTH-05 的「自動登入」）。Email 已存在回傳 `email_taken`（409，AC-AUTH-03 規格要求提示已註冊）。前端兩步驟的表單在送出前只做前端驗證。
-- 忘記密碼（FR-AUTH-09、NFR-AUTH-02）：`POST /auth/password/forgot` 不論 Email 是否存在都回傳 204。Supabase 寄出的重設信，連結改成前端網址 `/reset-password?token_hash=...`（修改 dev 專案的信件範本，信中不出現 supabase.co），有效時間設為 30 分鐘。
+- 忘記密碼（FR-AUTH-09、NFR-AUTH-02）：`POST /auth/password/forgot` 不論 Email 是否存在都回傳 204。Supabase 寄出的重設信，連結改成前端網址 `/reset-password?token_hash=...`（範本檔 `supabase/templates/recovery.html`，信中不出現 supabase.co；接上自訂 SMTP 才能套用，見 Decisions「重設信範本等接上自訂 SMTP 再套用」），有效時間設為 30 分鐘。
 - 重設密碼：`POST /auth/password/reset` 帶 `tokenHash` 與新密碼；連結過期或用過回傳 `reset_link_invalid`（410，AC-AUTH-12）。
 - 修改 Email（FR-ACC-01）、修改密碼（FR-ACC-02）、刪除帳號（FR-ACC-03）都先驗證目前密碼，錯誤回傳 `invalid_password`。修改 Email 交給 Supabase Auth 的確認流程（新 Email 確認後才生效）。
 
@@ -443,7 +453,7 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
 
 **範圍**
 
-- 範圍內：migration、RLS、internal schema、ParamSet seed、上表全部路由、計算模組介面與暫時實作、`recomputeDay`、`src/types/enums.ts`、`src/types/api/`、`src/lib/apiClient.ts`、Vite proxy、OpenAPI 與 Swagger UI、`avatars` bucket、`internal.login_attempts`、dev 專案的 Auth 信件範本與連結有效時間、`.env.example`、連線說明、react-patterns.md「API 與資料取得」的更新。
+- 範圍內：migration、RLS、internal schema、ParamSet seed、上表全部路由、計算模組介面與暫時實作、`recomputeDay`、`src/types/enums.ts`、`src/types/api/`、`src/lib/apiClient.ts`、Vite proxy、OpenAPI 與 Swagger UI、`avatars` bucket、`internal.login_attempts`、Auth 重設信範本檔（套用到雲端屬於寄信的 issue）與連結有效時間、`.env.example`、連線說明、react-patterns.md「API 與資料取得」的更新。
 - 2026-12-05 移除：`src/lib/supabase.ts`（前端不再使用 supabase-js）、5 支單獨的 Edge Function 資料夾。
 - 範圍外：見 Non-Goals。
 
@@ -497,7 +507,7 @@ Postgres function 的權限不變：`get_trend_summary`、`get_weekly_kcal`、`g
   - 重算時用目前的 ParamSet，不沿用紀錄原本快照的版本；規格沒有寫重算該用哪一版參數。
 - **2026-12-05 實作 /api/v1 時發現、需要團隊決定的事（尚未回報）**： 頻率限制與 dev 專案的 `site_url` 於 2026-12-06 決定。
   - **Supabase Auth 的頻率限制全站共用**：所有登入、註冊都由 `api` 函式發出，Supabase 依 IP 計算，實測連續約 35 次登入後回傳 429。上線前要決定：調高專案的頻率限制（後台 **Authentication → Rate Limits**）、改由 API 自己依使用者 IP 限制，或其他做法。dev 專案也建議調高，否則 `npm run test:db` 一次跑完會失敗。 **決定（2026-12-06）**：採做法 B（轉送使用者 IP），見 Decisions「Auth 頻率限制依使用者 IP 計算」。
-  - **Auth 設定還沒套用到 dev 專案**：重設信範本與 30 分鐘有效時間寫在 `supabase/config.toml`，但 `supabase config push` 會一併覆蓋 `site_url` 等設定，沒有執行。要先決定 dev 專案的 `site_url`，再推送或在後台手動修改（任務 12.2 因此未完成）。 **決定（2026-12-06）**：`config.toml` 對齊雲端後當作唯一來源，dev 的 `site_url` 用 `http://localhost:5173`，見 Decisions「config.toml 是雲端 Auth 設定的唯一來源」。
+  - **Auth 設定還沒套用到 dev 專案**：重設信範本與 30 分鐘有效時間寫在 `supabase/config.toml`，但 `supabase config push` 會一併覆蓋 `site_url` 等設定，沒有執行。要先決定 dev 專案的 `site_url`，再推送或在後台手動修改（任務 12.2 因此未完成）。 **決定（2026-12-06）**：`config.toml` 對齊雲端後當作唯一來源，dev 的 `site_url` 用 `http://localhost:5173`，見 Decisions「config.toml 是雲端 Auth 設定的唯一來源」。 **更新（2026-12-06）**：推送時發現免費方案不能改範本，範本先拿掉，見 Decisions「重設信範本等接上自訂 SMTP 再套用」。
   - **頭像不會隨帳號刪除**：Storage 的檔案沒有外鍵，刪除帳號時不會連帶刪除。期滿永久刪除帳號的排程（FR-ACC-05）要一併刪除 `avatars/<user_id>/`。 **決定（2026-12-05）**：頭像要跟著帳號刪除，由負責期滿永久刪除的 issue 處理。目前前端還不提供更換頭像的畫面，但 `PUT /me/avatar`、`GET /me/avatar` 與 `avatars` bucket 保留（FR-PROF-02 仍是 MVP）。
   - **NFR-ACC-04 的時間紀錄**：Email、密碼變更與刪除申請、取消要「留下時間紀錄」。目前只有 Supabase Auth 自己的稽核紀錄（後台 **Authentication → Logs**），`profiles` 只記刪除申請時間。是否需要自己的紀錄表要決定。 **決定（2026-12-05）**：先不另外建表。
   - **寄信相關的驗收只測到 API 轉交**：AC-AUTH-11（只有已註冊者收到信）、AC-ACC-02（新舊信箱的通知）的寄信由 Supabase Auth 負責；`test:db` 把寄信換成記錄呼叫，沒有驗證實際收信。要用真實信箱手動確認一次（Supabase 內建寄信服務每小時只能寄少量信件、只寄給專案成員）。 **決定（2026-12-05）**：之後實作寄信的 issue 再完整做完這些驗收。

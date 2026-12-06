@@ -80,7 +80,9 @@ npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
 npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
 ```
 
-不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，重設密碼信的連結（`supabase/templates/recovery.html`）會開在跑著 `npm run dev` 的那台電腦。內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
+不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
+
+重設密碼信範本 `supabase/templates/recovery.html`（連結開在跑著 `npm run dev` 的那台電腦的 `/reset-password`）在 `config.toml` 裡先註解：免費方案用內建寄信服務時不能改範本，`config push` 會回 `entitlement_required`。接上自訂 SMTP（Resend 或 Postmark）後再取消註解。在那之前，預設範本的連結無法完成 `POST /auth/password/reset`。
 
 ### Auth 頻率限制與 secret key
 

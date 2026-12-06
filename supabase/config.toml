@@ -259,11 +259,12 @@ otp_expiry = 1800
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# 重設密碼信連到前端 /reset-password，信中不出現 supabase.co（21-supabase-schema 任務 12.2）。
-# 套用到雲端專案前先檢查 site_url 等其他設定，見 supabase/README.md「Auth 設定」。
-[auth.email.template.recovery]
-subject = "重設 daemon run 的密碼"
-content_path = "./supabase/templates/recovery.html"
+# 重設密碼信連到前端 /reset-password，信中不出現 supabase.co。
+# 免費方案用內建寄信服務時不能改範本（config push 回 entitlement_required），
+# 接上自訂 SMTP（Resend 或 Postmark，寄信的 issue）後再取消註解。見 21-supabase-schema design.md。
+# [auth.email.template.recovery]
+# subject = "重設 daemon run 的密碼"
+# content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
