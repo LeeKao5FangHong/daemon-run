@@ -44,6 +44,22 @@ export function clearSessionCookies(c: Context): void {
   deleteCookie(c, REFRESH_COOKIE, { path: cookieOptions.path, secure: true });
 }
 
+/**
+ * 使用者 IP。Supabase 的閘道（Cloudflare）會設定 cf-connecting-ip，並覆寫請求帶來的 X-Forwarded-For，
+ * 所以兩者都是實際連線端的 IP，使用者無法偽造（2026-12-06 實測）。test:db 直接呼叫 Hono app，沒有閘道，
+ * 改讀測試帶的 X-Forwarded-For。經由轉發層（Vite proxy、Vercel）時，連線端是轉發層本身，見 design.md。
+ */
+export function clientIpOf(c: Context): string | undefined {
+  const connecting = c.req.header('cf-connecting-ip');
+  if (connecting) return connecting;
+  return c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || undefined;
+}
+
+/** 帶上這個請求的使用者 IP，呼叫 Supabase Auth 時轉送 */
+export function requestDeps(deps: ApiDeps, c: Context): ApiDeps {
+  return { ...deps, clientIp: clientIpOf(c) };
+}
+
 function bearerToken(c: Context): string | undefined {
   return c.req.header('Authorization')?.match(/^Bearer (.+)$/)?.[1];
 }
@@ -85,7 +101,7 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
 
     const refreshToken = bearer ? undefined : getCookie(c, REFRESH_COOKIE);
     if (refreshToken) {
-      const { data, error } = await createAuthClient(deps).auth.refreshSession({
+      const { data, error } = await createAuthClient(requestDeps(deps, c)).auth.refreshSession({
         refresh_token: refreshToken,
       });
       // 頻率限制時保留 Cookie，稍後重試仍可換新，不把使用者登出

@@ -14,13 +14,21 @@ export interface ApiDeps {
    * （Supabase 內建的寄信服務每小時只能寄少量信件）。
    */
   mail: AuthMail;
+  /**
+   * 新版 secret API key（sb_secret_ 開頭）。有設定時，呼叫 Supabase Auth 改用它並帶上使用者 IP（Sb-Forwarded-For），
+   * 讓 Auth 的頻率限制依使用者 IP 計算，而不是全站共用 Edge Function 的 IP（design.md「Auth 頻率限制依使用者 IP 計算」）。
+   * 舊的 anon、service_role key 不支援轉送 IP。
+   */
+  secretKey?: string;
+  /** 這個請求的使用者 IP；由 requestDeps 依請求填入 */
+  clientIp?: string;
 }
 
 export interface AuthMail {
   /** 寄出重設密碼信；Email 不存在時 Supabase 也回傳成功，不透露帳號是否存在 */
-  sendPasswordReset(email: string): Promise<void>;
+  sendPasswordReset(email: string, clientIp?: string): Promise<void>;
   /** 以使用者身分申請修改 Email；新 Email 確認後才生效（FR-ACC-01） */
-  requestEmailChange(accessToken: string, newEmail: string): Promise<void>;
+  requestEmailChange(accessToken: string, newEmail: string, clientIp?: string): Promise<void>;
 }
 
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -36,6 +44,8 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     url,
     anonKey,
     admin: createClient(url, serviceRoleKey, clientOptions),
+    // Edge Function 的 secret 名稱不能用 SUPABASE_ 開頭
+    secretKey: env.get('AUTH_SECRET_KEY') || undefined,
   };
   return { ...deps, mail: supabaseMail(deps) };
 }
@@ -51,19 +61,34 @@ export class EmailChangeError extends Error {
   }
 }
 
-export function supabaseMail(deps: Pick<ApiDeps, 'url' | 'anonKey'>): AuthMail {
+type AuthTarget = Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey' | 'clientIp'>;
+
+/** 呼叫 Supabase Auth 用的金鑰與標頭：有 secret key 與使用者 IP 時轉送 IP */
+function authRequestHeaders(target: AuthTarget): { key: string; headers: Record<string, string> } {
+  if (!target.secretKey) return { key: target.anonKey, headers: {} };
   return {
-    async sendPasswordReset(email) {
-      const { error } = await createAuthClient(deps).auth.resetPasswordForEmail(email);
+    key: target.secretKey,
+    headers: target.clientIp ? { 'sb-forwarded-for': target.clientIp } : {},
+  };
+}
+
+export function supabaseMail(deps: Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey'>): AuthMail {
+  return {
+    async sendPasswordReset(email, clientIp) {
+      const { error } = await createAuthClient({ ...deps, clientIp }).auth.resetPasswordForEmail(
+        email,
+      );
       // 寄信失敗（例如超過寄信上限）只記錄，不讓回應透露任何差異（NFR-AUTH-02）
       if (error) console.error('password reset email failed', error.message);
     },
-    async requestEmailChange(accessToken, newEmail) {
+    async requestEmailChange(accessToken, newEmail, clientIp) {
       // supabase-js 的 updateUser 需要完整 session；這裡只有 access token，直接呼叫 Auth 的 REST API
+      const { key, headers } = authRequestHeaders({ ...deps, clientIp });
       const response = await fetch(`${deps.url}/auth/v1/user`, {
         method: 'PUT',
         headers: {
-          apikey: deps.anonKey,
+          ...headers,
+          apikey: key,
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
@@ -78,8 +103,9 @@ export function supabaseMail(deps: Pick<ApiDeps, 'url' | 'anonKey'>): AuthMail {
 }
 
 /** 以前端金鑰建立、不保存 session 的 client，用來呼叫 Supabase Auth（登入、換新、重設密碼） */
-export function createAuthClient(deps: Pick<ApiDeps, 'url' | 'anonKey'>): SupabaseClient {
-  return createClient(deps.url, deps.anonKey, clientOptions);
+export function createAuthClient(target: AuthTarget): SupabaseClient {
+  const { key, headers } = authRequestHeaders(target);
+  return createClient(target.url, key, { ...clientOptions, global: { headers } });
 }
 
 /** 以使用者的 access token 查詢：受 RLS 限制，只看得到本人的資料 */

@@ -116,7 +116,7 @@ export async function logOut(deps: ApiDeps, session: SessionInfo): Promise<void>
 /** 忘記密碼（FR-AUTH-09、NFR-AUTH-02）：只有存在的 Email 會收到信；回應一律相同 */
 export async function requestPasswordReset(deps: ApiDeps, email: string): Promise<void> {
   try {
-    await deps.mail.sendPasswordReset(email.trim());
+    await deps.mail.sendPasswordReset(email.trim(), deps.clientIp);
   } catch (error) {
     console.error('password reset request failed', error);
   }
@@ -194,7 +194,7 @@ export async function changeEmail(
     throw new EndpointError('invalid_password');
   }
   try {
-    await deps.mail.requestEmailChange(session.accessToken, newEmail);
+    await deps.mail.requestEmailChange(session.accessToken, newEmail, deps.clientIp);
   } catch (error) {
     if (error instanceof EmailChangeError && error.code === 'email_exists') {
       throw new EndpointError('email_taken');

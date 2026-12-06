@@ -37,7 +37,7 @@ import {
   uploadAvatar,
 } from '../services/account.ts';
 import { changeEmail, changePassword } from '../services/auth.ts';
-import { clearSessionCookies, requireSession, setSessionCookies } from '../session.ts';
+import { clearSessionCookies, requestDeps, requireSession, setSessionCookies } from '../session.ts';
 
 const tags = ['個人資料與帳號'];
 
@@ -151,7 +151,11 @@ export function registerAccountRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      const session = await changePassword(deps, c.get('session'), c.req.valid('json'));
+      const session = await changePassword(
+        requestDeps(deps, c),
+        c.get('session'),
+        c.req.valid('json'),
+      );
       // 目前這個裝置換成新的登入憑證；其他裝置的已失效（NFR-ACC-02）
       setSessionCookies(c, session);
       return c.body(null, 204);
@@ -175,7 +179,7 @@ export function registerAccountRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      await changeEmail(deps, c.get('session'), c.req.valid('json'));
+      await changeEmail(requestDeps(deps, c), c.get('session'), c.req.valid('json'));
       return c.body(null, 202);
     },
   );
@@ -232,7 +236,7 @@ export function registerAccountRoutes(deps: ApiDeps) {
     }),
     async (c) => {
       const result = await requestAccountDeletion(
-        deps,
+        requestDeps(deps, c),
         c.get('session'),
         c.req.valid('json').password,
       );

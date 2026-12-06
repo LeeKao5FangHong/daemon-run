@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import { randomTestIp } from './ip.ts';
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -55,11 +57,26 @@ export async function createTestUser(): Promise<TestUser> {
     if (error) throw error;
   };
 
-  const client = createAnonClient();
-  const signedIn = await client.auth.signInWithPassword({ email, password });
+  // 有 secret key 時以隨機 IP 登入，測試帳號不佔用這台電腦的 Auth 頻率限制額度
+  const secretKey = process.env.AUTH_SECRET_KEY;
+  const signInClient = secretKey
+    ? createClient(requireEnv('SUPABASE_URL'), secretKey, {
+        ...clientOptions,
+        global: { headers: { 'sb-forwarded-for': randomTestIp() } },
+      })
+    : createAnonClient();
+  const signedIn = await signInClient.auth.signInWithPassword({ email, password });
   if (signedIn.error) {
     await cleanup();
     throw signedIn.error;
+  }
+
+  // 之後的查詢一律用前端金鑰加這個帳號的 session，和瀏覽器走同一條路徑
+  const client = createAnonClient();
+  const { error: sessionError } = await client.auth.setSession(signedIn.data.session);
+  if (sessionError) {
+    await cleanup();
+    throw sessionError;
   }
 
   return { id, email, password, client, cleanup };

@@ -25,7 +25,7 @@ import {
   signUp,
   toCurrentUser,
 } from '../services/auth.ts';
-import { clearSessionCookies, requireSession, setSessionCookies } from '../session.ts';
+import { clearSessionCookies, requestDeps, requireSession, setSessionCookies } from '../session.ts';
 
 const tags = ['登入'];
 
@@ -48,7 +48,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      const { user, session } = await signUp(deps, c.req.valid('json'));
+      const { user, session } = await signUp(requestDeps(deps, c), c.req.valid('json'));
       setSessionCookies(c, session);
       return c.json(user, 201);
     },
@@ -74,7 +74,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      const { user, session } = await logIn(deps, c.req.valid('json'));
+      const { user, session } = await logIn(requestDeps(deps, c), c.req.valid('json'));
       setSessionCookies(c, session);
       return c.json(user, 200);
     },
@@ -92,7 +92,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
       responses: { 204: noContent, ...errorResponses('unauthorized') },
     }),
     async (c) => {
-      await logOut(deps, c.get('session'));
+      await logOut(requestDeps(deps, c), c.get('session'));
       clearSessionCookies(c);
       return c.body(null, 204);
     },
@@ -137,7 +137,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
       responses: { 204: noContent, ...errorResponses('invalid_request') },
     }),
     async (c) => {
-      await requestPasswordReset(deps, c.req.valid('json').email);
+      await requestPasswordReset(requestDeps(deps, c), c.req.valid('json').email);
       return c.body(null, 204);
     },
   );
@@ -154,7 +154,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
       responses: { 204: noContent, ...errorResponses('invalid_request', 'reset_link_invalid') },
     }),
     async (c) => {
-      await resetPassword(deps, c.req.valid('json'));
+      await resetPassword(requestDeps(deps, c), c.req.valid('json'));
       return c.body(null, 204);
     },
   );

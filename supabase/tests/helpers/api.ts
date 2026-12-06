@@ -1,6 +1,7 @@
 // 在 Node 直接呼叫 api 函式的 Hono app（app.request），連 dev 專案；與部署後走同一段程式（index.ts 只是包裝）。
 import { createApp } from '../../functions/api/app.ts';
 import { createDeps, type ApiDeps, type AuthMail } from '../../functions/api/deps.ts';
+import { randomTestIp } from './ip.ts';
 import type { TestUser } from './testUser.ts';
 
 /** 會寄信的操作改成記錄呼叫，不寄出真的信（Supabase 內建寄信服務有每小時上限） */
@@ -52,6 +53,7 @@ export async function callApi<T = Record<string, unknown>>(
   const response = await api.request(`/api/v1${path}`, {
     method,
     headers: {
+      'X-Forwarded-For': randomTestIp(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
       ...headers,
