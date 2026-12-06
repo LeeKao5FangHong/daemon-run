@@ -7,6 +7,7 @@
 | 路由                                                 | React Router                             | 專案初始化                |
 | 伺服器資料（取得、快取、重新整理）                   | TanStack Query                           | 專案初始化                |
 | 樣式                                                 | Tailwind CSS                             | 專案初始化                |
+| 字體（Noto Sans TC，OFL-1.1，自行託管）              | `@fontsource-variable/noto-sans-tc`      | 匯入共用元件樣式          |
 | 測試                                                 | Vitest、Testing Library                  | 專案初始化                |
 | 表單                                                 | React Hook Form                          | 第一個有表單的功能        |
 | 資料驗證（表單、API 回應）                           | Zod                                      | 第一個有表單或 API 的功能 |
@@ -133,7 +134,7 @@
 ## 表單
 
 - **建議**：驗證規則寫在 `features/x/schemas.ts`，表單與 API 共用同一份 schema。
-- **必須**：驗證範圍照規格的 FR，例如體重 20–300 kg（FR-AUTH-05）。錯誤訊息放在 `locales`。
+- **必須**：驗證範圍照規格的 FR，例如體重 20–200 kg（FR-AUTH-05）。錯誤訊息放在 `locales`。
 - **必須**：送出中停用送出按鈕，避免重複送出（規格的 `SubmitButton`）。
 - **必須**：錯誤訊息與欄位關聯（`aria-describedby`），符合 NFR-COM-06。
 
@@ -164,7 +165,7 @@
 - **必須**：測試名稱以 AC 編號開頭，與規格的 AC 表對得上：
 
   ```ts
-  it('AC-AUTH-04 體重未填或填 500 時「完成註冊」不可按並提示 20–300 kg', async () => {
+  it('AC-AUTH-04 體重未填或填 500 時「完成設定」不可按並提示 20–200 kg', async () => {
     // …
   });
   ```

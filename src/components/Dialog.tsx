@@ -1,0 +1,74 @@
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+
+import { StatusIcon } from './StatusIcon';
+
+type DialogProps = {
+  isOpen: boolean;
+  title: string;
+  description?: ReactNode;
+  tone?: 'warning' | 'delete' | 'success' | 'error';
+  // 三顆按鈕時改直排
+  isStacked?: boolean;
+  // 按鈕；第一顆在開啟時取得焦點，破壞性操作不要放第一顆
+  children: ReactNode;
+  onClose: () => void;
+};
+
+export function Dialog({ isOpen, ...props }: DialogProps) {
+  return isOpen ? <ModalDialog {...props} /> : null;
+}
+
+function ModalDialog({
+  title,
+  description,
+  tone,
+  isStacked = false,
+  children,
+  onClose,
+}: Omit<DialogProps, 'isOpen'>) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  // 用 layout effect：清除時元素還在畫面上，close() 才能解除模態狀態
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    dialog.showModal();
+    actionsRef.current?.querySelector('button')?.focus();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      onCancel={(event) => {
+        // 按 Esc 時由 isOpen 控制關閉
+        event.preventDefault();
+        onClose();
+      }}
+      className="m-auto w-82.5 dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45"
+    >
+      <div className="flex flex-col items-center gap-3">
+        {tone && <StatusIcon tone={tone} />}
+        <h2 id={titleId} className="text-title">
+          {title}
+        </h2>
+        {description && (
+          <div id={descriptionId} className="text-body">
+            {description}
+          </div>
+        )}
+        <div
+          ref={actionsRef}
+          className={`mt-3 flex w-full items-center justify-center gap-3 ${isStacked ? 'flex-col *:h-12 *:w-67.5' : ''}`}
+        >
+          {children}
+        </div>
+      </div>
+    </dialog>
+  );
+}

@@ -21,6 +21,7 @@ src/
 │  │  └─ index.ts        # 對外公開的項目（唯一入口）
 │  ├─ record/
 │  └─ …
+├─ assets/               # 圖片素材（用 import 引用）；圖示寫成 components/ 裡的元件
 ├─ components/           # 兩個以上功能共用的元件（FormField、EmptyState…）
 ├─ hooks/                # 共用 Hook（useUnits…）
 ├─ lib/                  # 與 React 無關的工具：Supabase client、登入、單位換算、日期格式
