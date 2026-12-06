@@ -1,0 +1,63 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { zhTW } from '@/locales/zh-TW';
+
+import { EmptyState } from './EmptyState';
+import { ErrorState } from './ErrorState';
+import { LoadingState } from './LoadingState';
+import { Toast } from './Toast';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it('NFR-COM-08 載入超過 300 ms 才顯示載入中', () => {
+  vi.useFakeTimers();
+  render(<LoadingState />);
+
+  act(() => vi.advanceTimersByTime(299));
+  expect(screen.queryByText(zhTW.state.loading)).not.toBeInTheDocument();
+
+  act(() => vi.advanceTimersByTime(1));
+  expect(screen.getByText(zhTW.state.loading)).toBeInTheDocument();
+});
+
+it('NFR-COM-08 錯誤畫面用一般用語並可重試', async () => {
+  const handleRetry = vi.fn();
+  render(<ErrorState onRetry={handleRetry} />);
+
+  expect(screen.getByRole('alert')).toHaveTextContent(zhTW.state.errorTitle);
+  await userEvent.click(screen.getByRole('button', { name: zhTW.state.retry }));
+
+  expect(handleRetry).toHaveBeenCalledOnce();
+});
+
+it('空資料畫面提供主要動作', async () => {
+  const handleAction = vi.fn();
+  render(
+    <EmptyState
+      title="還沒有運動紀錄"
+      description="新增第一筆，就能在這裡看到"
+      actionLabel="新增紀錄"
+      onAction={handleAction}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole('button', { name: '新增紀錄' }));
+
+  expect(handleAction).toHaveBeenCalledOnce();
+});
+
+it('提示條 2 秒後通知消失，且不搶焦點', () => {
+  vi.useFakeTimers();
+  const handleDismiss = vi.fn();
+  render(<Toast message="已成功儲存" onDismiss={handleDismiss} />);
+
+  expect(screen.getByRole('status')).toHaveTextContent('已成功儲存');
+  expect(document.body).toHaveFocus();
+  act(() => vi.advanceTimersByTime(2000));
+
+  expect(handleDismiss).toHaveBeenCalledOnce();
+});
