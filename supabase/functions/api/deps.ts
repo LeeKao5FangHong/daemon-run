@@ -33,6 +33,29 @@ export interface AuthMail {
 
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
 
+/**
+ * 優先用 AUTH_SECRET_KEY（test:db 從 .env.test.local 讀）；沒有時用 Supabase 自動提供給 Edge Function 的
+ * SUPABASE_SECRET_KEYS（JSON，名稱對應金鑰，通常是 {"default": "sb_secret_..."}），雲端就不必另外設定 secret。
+ */
+export function authSecretKey(env: { get(name: string): string | undefined }): string | undefined {
+  const explicit = env.get('AUTH_SECRET_KEY');
+  if (explicit) return explicit;
+  const raw = env.get('SUPABASE_SECRET_KEYS');
+  if (!raw) return undefined;
+  try {
+    const keys: unknown = JSON.parse(raw);
+    if (!keys || typeof keys !== 'object') return undefined;
+    const record = keys as Record<string, unknown>;
+    const candidates = ['default' in record ? record.default : undefined, ...Object.values(record)];
+    const key = candidates.find(
+      (value) => typeof value === 'string' && value.startsWith('sb_secret_'),
+    );
+    return key as string | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createDeps(env: { get(name: string): string | undefined }): ApiDeps {
   const url = env.get('SUPABASE_URL');
   const anonKey = env.get('SUPABASE_ANON_KEY');
@@ -44,8 +67,7 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     url,
     anonKey,
     admin: createClient(url, serviceRoleKey, clientOptions),
-    // Edge Function 的 secret 名稱不能用 SUPABASE_ 開頭
-    secretKey: env.get('AUTH_SECRET_KEY') || undefined,
+    secretKey: authSecretKey(env),
   };
   return { ...deps, mail: supabaseMail(deps) };
 }

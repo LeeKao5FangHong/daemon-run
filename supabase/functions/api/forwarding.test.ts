@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createAuthClient } from './deps.ts';
+import { authSecretKey, createAuthClient } from './deps.ts';
 import { clientIpOf } from './session.ts';
 
 afterEach(() => {
@@ -60,5 +60,37 @@ describe('calls to Supabase Auth', () => {
 
     expect(headers.get('apikey')).toBe('anon-key');
     expect(headers.has('sb-forwarded-for')).toBe(false);
+  });
+});
+
+function envOf(values: Record<string, string>) {
+  return { get: (name: string) => values[name] };
+}
+
+describe('secret key source', () => {
+  it('prefers AUTH_SECRET_KEY', () => {
+    expect(
+      authSecretKey(
+        envOf({
+          AUTH_SECRET_KEY: 'sb_secret_a',
+          SUPABASE_SECRET_KEYS: '{"default":"sb_secret_b"}',
+        }),
+      ),
+    ).toBe('sb_secret_a');
+  });
+
+  it('falls back to the default key Supabase injects into Edge Functions', () => {
+    expect(authSecretKey(envOf({ SUPABASE_SECRET_KEYS: '{"default":"sb_secret_b"}' }))).toBe(
+      'sb_secret_b',
+    );
+    expect(authSecretKey(envOf({ SUPABASE_SECRET_KEYS: '{"server":"sb_secret_c"}' }))).toBe(
+      'sb_secret_c',
+    );
+  });
+
+  it('ignores missing or malformed values', () => {
+    expect(authSecretKey(envOf({}))).toBeUndefined();
+    expect(authSecretKey(envOf({ SUPABASE_SECRET_KEYS: 'not json' }))).toBeUndefined();
+    expect(authSecretKey(envOf({ SUPABASE_SECRET_KEYS: '{"default":"anon"}' }))).toBeUndefined();
   });
 });
