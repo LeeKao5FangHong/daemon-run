@@ -46,7 +46,7 @@
 
 ### 儲存後以回應更新快取
 
-`updateProfile` 回傳更新後的整筆資料，mutation 成功後用 `queryClient.setQueryData(userKeys.profile(), …)` 直接寫進快取，所有用 `useProfile` 的畫面（含頁首）同一輪 render 就更新，符合 NFR-PROF-01 的 1 秒內反映，也不用多打一次 API。不用 optimistic update：儲存失敗時畫面不會先變再變回來。
+`updateProfile` 回傳更新後的整筆資料，mutation 成功後用 `queryClient.setQueryData(userKeys.profile(), …)` 直接寫進快取，所有用 `useProfile` 的畫面同一輪 render 就更新，符合 NFR-PROF-01 的 1 秒內反映，也不用多打一次 API。不用 optimistic update：儲存失敗時畫面不會先變再變回來。
 
 ### 表單驗證用共用 Zod schema
 
@@ -60,9 +60,11 @@
 
 `WeightInput` 在英制時顯示 lb，送出前換回 kg，四捨五入到小數 1 位（profiles.weight_kg 是 numeric(5, 1)）。驗證一律在換回 kg 之後做，避免兩套範圍不一致。英制時錯誤文字要寫什麼還沒定（Open Questions 3），在決定前先沿用 AC-PROF-03 的「請輸入 20–200 kg」。身高一律用 cm（Open Questions 4）。
 
-### 頁首暱稱與路由接上 #28 的版面
+### 頁首不顯示暱稱，路由接上 #28 的版面
 
-頁首、App 版面、登入保護都由 #28 建立。本 change 只在 `src/app/router.tsx` 新增 `/profile`（ProfilePage）與 `/preferences`（PreferencesPage），掛在 #28 的受保護路由底下；頁首透過 `useProfile` 讀暱稱。如果本 change 先於 #28 完成，路由先不掛登入保護，在 PR 說明，等 #28 合併後補上。
+頁首、App 版面、登入保護都由 #28 建立。本 change 只在 `src/app/router.tsx` 新增 `/profile`（ProfilePage）與 `/preferences`（PreferencesPage），掛在 #28 的受保護路由底下。如果本 change 先於 #28 完成，路由先不掛登入保護，在 PR 說明，等 #28 合併後補上。
+
+使用者決定頁首不顯示暱稱（2026-12-06），不修改 #51 的 `AppShell`。這和 AC-PROF-01「頁首立即顯示小明」不一致；依 AGENTS.md，本 change 不改 `docs/specs`，另開 docs PR 修改 AC-PROF-01，改完再依新的 AC 實作與測試（Open Questions 6）。在規格修改前，AC-PROF-01 不算完成。
 
 ### 先做純函式，後端與登入完成後再接畫面
 
@@ -154,3 +156,5 @@ type UserApi = {
 3. 英制時體重的範圍與錯誤文字要用 lb 還是 kg？
 4. 英制時身高是否改用呎、吋？
 5. 暱稱是否有長度上限？
+6. 頁首不顯示暱稱（使用者決定），AC-PROF-01 要改成什麼？例如改為「個人資料頁立即顯示小明」。需另開 docs PR 修改 `docs/specs/01-member/profile.md`。
+7. 暫定的錯誤文字（規格沒寫，使用者同意先用，PR 說明中列出請設計確認）：「請輸入暱稱」「請選擇性別」「請選擇時區」「請輸入 1–7 次」。

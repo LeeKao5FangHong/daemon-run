@@ -22,7 +22,7 @@
 ## 4. 個人資料頁與偏好設定頁（依賴 #28）
 
 - [ ] 4.1 實作 `ProfileForm` 與 `ProfilePage`，滿足 View and edit profile fields (FR-PROF-01)：可檢視與編輯暱稱、性別、身高、體重、時區；錯誤顯示在欄位下方並以 `aria-describedby` 關聯；有錯誤或送出中時儲存按鈕停用。驗證：`ProfilePage.test.tsx` 的 `AC-PROF-03 體重輸入 0 或 500、或身高輸入 300 時顯示範圍錯誤且無法儲存`（斷言 `updateProfile` 沒有被呼叫）。（AC-PROF-03，NFR-COM-06）
-- [ ] 4.2 依「頁首暱稱與路由接上 #28 的版面」，讓頁首透過 `useProfile` 顯示暱稱。驗證：`ProfilePage.test.tsx` 的 `AC-PROF-01 暱稱改為「小明」並儲存後頁首立即顯示「小明」`。（AC-PROF-01）
+- [ ] 4.2 依「頁首不顯示暱稱，路由接上 #28 的版面」，不修改 `AppShell`；等 AC-PROF-01 的 docs PR 合併後，依新的 AC 實作並寫測試 `AC-PROF-01 …`。在那之前此項保持未完成，PR 說明標註。驗證：新 AC 的測試通過。（AC-PROF-01，design.md Open Questions 6）
 - [ ] 4.3 滿足 Weight change applies only to later records (FR-PROF-02)：儲存體重只呼叫 `updateProfile({ weightKg })`，不呼叫任何紀錄重算 API，也不讓紀錄相關的 Query 失效。驗證：`ProfilePage.test.tsx` 的 `AC-PROF-02 體重改為 65 kg 只更新個人資料，不重算舊紀錄`；後端的熱量快照由 #21 的資料庫測試涵蓋，在 PR 說明。（AC-PROF-02）
 - [ ] 4.4 滿足 Timezone defaults to the browser and can be changed (FR-PROF-03)：個人資料頁選擇其他時區並儲存後，送出的是選取的 IANA 名稱。驗證：`ProfilePage.test.tsx` 的 `FR-PROF-03 選擇 America/New_York 並儲存後送出該時區`。（FR-PROF-03）
 - [ ] 4.5 實作 `WeeklyGoalInput` 與 `PreferencesPage`，滿足 Unit system switch applies site-wide (FR-PROF-04)、Default activity type preference (FR-PROF-05)、Weekly goal count (FR-PROF-06)：切換單位只送出 `unitSystem`，儲存後使用 `useUnits` 的畫面立即改用新單位。驗證：`PreferencesPage.test.tsx` 的 `AC-PROF-04 切換為英制後只更新 unitSystem，距離改顯示 mi`、`FR-PROF-05 預設活動類型改為跑步並儲存`、`AC-PROF-05 每週目標由 3 改為 4 後儲存值為 4`。「上週仍算達成」等 #54 決定，在 PR 說明。（AC-PROF-04、AC-PROF-05、FR-PROF-05）
