@@ -89,13 +89,8 @@ npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
 Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：
 
 1. 後台 **Project Settings → API Keys** 建立 secret key（`sb_secret_` 開頭；舊的 `service_role` key 不能用）。
-2. 設成 `api` 函式的 secret，之後重新部署：
-
-   ```bash
-   npx supabase secrets set AUTH_SECRET_KEY=<secret key> --remote=xxvzvihyaqmjwamtwdwa
-   ```
-
-3. 後台 **Authentication → Rate Limits** 開啟 **Enable IP address forwarding**。
+2. 雲端的 `api` 函式會自動讀 Supabase 提供的 `SUPABASE_SECRET_KEYS`，不必另外設定 secret。
+3. 後台 **Authentication → Rate Limits** 開啟 **Enable IP address forwarding**。每個專案要分別開；`config.toml` 不管理這項，`config diff` 看不出來。
 4. 測試也要用：在 `.env.test.local` 填 `AUTH_SECRET_KEY`。每個測試請求會用不同的 IP，一次跑完全部測試也不會被擋。
 
 沒有設定 `AUTH_SECRET_KEY` 時，API 照常運作，只是不轉送 IP。
