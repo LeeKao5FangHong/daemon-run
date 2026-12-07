@@ -26,7 +26,7 @@ export function TimezoneSelect({ value, onChangeTimezone, ...props }: TimezoneSe
       label={zhTW.user.fields.timezone}
       options={names.map((name) => ({ value: name, label: name }))}
       value={selected}
-      onChange={(event) => onChangeTimezone(event.target.value)}
+      onChange={onChangeTimezone}
     />
   );
 }
