@@ -25,7 +25,7 @@ export function Card({ children, onClick, disabled = false, error, className = '
           onClick={onClick}
           disabled={disabled}
           aria-describedby={error ? errorId : undefined}
-          className={`focus-ring cursor-pointer enabled:hover:shadow-hover disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${BASE_CLASS} ${colorClass}`}
+          className={`focus-ring press-bounce cursor-pointer enabled:hover:shadow-hover disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${BASE_CLASS} ${colorClass}`}
         >
           {children}
         </button>

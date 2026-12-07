@@ -33,7 +33,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`focus-ring inline-flex max-w-full cursor-pointer items-center justify-center gap-2 border-primary enabled:hover:shadow-hover disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled disabled:text-disabled-text ${SIZE_CLASS[size]} ${VARIANT_CLASS[variant]} ${className}`}
+      className={`focus-ring press-bounce inline-flex max-w-full cursor-pointer items-center justify-center gap-2 border-primary enabled:hover:shadow-hover disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled disabled:text-disabled-text ${SIZE_CLASS[size]} ${VARIANT_CLASS[variant]} ${className}`}
       {...props}
     />
   );
