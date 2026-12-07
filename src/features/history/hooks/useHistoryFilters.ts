@@ -1,23 +1,31 @@
 import { useSearchParams } from 'react-router';
 
-import type { ActivityType } from '@/types/activity';
-
+import { FILTER_MOODS, FILTER_TYPES, dayFromParam, dayToParam } from '../filters';
 import { parseSort } from '../sort';
 import type { ActivityFilters, SortKey, ViewMode } from '../types';
 
-const TYPES: readonly string[] = ['walk', 'run', 'ride'] satisfies ActivityType[];
+// 無法辨識的值直接忽略
+function pick<T extends string>(values: string[], allowed: T[]): T[] {
+  return allowed.filter((item) => values.includes(item));
+}
 
-function parseType(value: string | null): ActivityType | null {
-  // 無法辨識的值視為全部
-  return value !== null && TYPES.includes(value) ? (value as ActivityType) : null;
+function parseDistance(value: string | null): number | null {
+  const km = value === null ? Number.NaN : Number(value);
+  return Number.isFinite(km) && km >= 0 ? Math.round(km * 1000) : null;
 }
 
 // 篩選條件放在網址，從詳情返回時仍在
 export function useHistoryFilters() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters: ActivityFilters = {
-    type: parseType(searchParams.get('type')),
+    keyword: searchParams.get('q') ?? '',
+    types: pick(searchParams.getAll('type'), FILTER_TYPES),
     tagIds: searchParams.getAll('tag'),
+    moods: pick(searchParams.getAll('mood'), FILTER_MOODS),
+    minDistanceM: parseDistance(searchParams.get('dmin')),
+    maxDistanceM: parseDistance(searchParams.get('dmax')),
+    fromDay: dayFromParam(searchParams.get('from')),
+    toDay: dayFromParam(searchParams.get('to')),
     includeHidden: searchParams.get('hidden') === '1',
   };
 
@@ -42,8 +50,14 @@ export function useHistoryFilters() {
 
   function setFilters(next: ActivityFilters) {
     const params = new URLSearchParams();
-    if (next.type) params.set('type', next.type);
+    if (next.keyword) params.set('q', next.keyword);
+    next.types.forEach((type) => params.append('type', type));
     next.tagIds.forEach((id) => params.append('tag', id));
+    next.moods.forEach((mood) => params.append('mood', mood));
+    if (next.minDistanceM !== null) params.set('dmin', String(next.minDistanceM / 1000));
+    if (next.maxDistanceM !== null) params.set('dmax', String(next.maxDistanceM / 1000));
+    if (next.fromDay !== null) params.set('from', dayToParam(next.fromDay));
+    if (next.toDay !== null) params.set('to', dayToParam(next.toDay));
     if (next.includeHidden) params.set('hidden', '1');
     // 清除或改變條件時保留目前的檢視與排序
     if (sort !== 'default') params.set('sort', sort);

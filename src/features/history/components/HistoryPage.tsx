@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { Switch } from '@/components/Switch';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
+import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
 import { useActivities } from '../hooks/useActivities';
+import { hasSheetFilters, NO_FILTERS } from '../filters';
 import { useDeleteActivities } from '../hooks/useDeleteActivities';
+import { useMaxDistance } from '../hooks/useMaxDistance';
+import type { ActivityFilters } from '../types';
 import { useHistoryFilters } from '../hooks/useHistoryFilters';
 import { useScrolledDown } from '../hooks/useScrolledDown';
 import { useScrollbarWidth } from '../hooks/useScrollbarWidth';
@@ -15,6 +19,7 @@ import { ActivityGrid } from './ActivityGrid';
 import { ActivityList } from './ActivityList';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { BackToTopButton } from './BackToTopButton';
+import { FilterSheet } from './FilterSheet';
 import { HistoryEmpty } from './HistoryEmpty';
 import { HistorySkeleton } from './HistorySkeleton';
 import { HistoryHeader } from './HistoryHeader';
@@ -44,13 +49,17 @@ export function HistoryPage() {
   const { isSelecting, selectedIds, toggleMode, toggle, clear, exit } = useSelection();
   const [isConfirming, setIsConfirming] = useState(false);
   const remove = useDeleteActivities();
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const maxDistance = useMaxDistance();
   const selection = isSelecting ? { selectedIds, onToggle: toggle } : undefined;
 
-  // 確認畫面開著時，Escape 由對話框處理
+  // 確認或篩選畫面開著時，Escape 由對話框處理
   useEffect(() => {
-    if (!isSelecting || isConfirming) return;
+    if (!isSelecting || isConfirming || isFilterOpen) return;
     const keyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') exit();
+      // 排序等面板開著時，Escape 只用來收起面板
+      const isInDialog = event.target instanceof Element && event.target.closest('dialog');
+      if (event.key === 'Escape' && !isInDialog) exit();
     };
     document.addEventListener('keydown', keyDown);
     return () => document.removeEventListener('keydown', keyDown);
@@ -75,6 +84,12 @@ export function HistoryPage() {
     }
   }
 
+  // 條件改變後有些紀錄會從畫面消失，清掉選取，避免刪到看不到的紀錄
+  function applyFilters(next: ActivityFilters) {
+    clear();
+    setFilters(next);
+  }
+
   function closeConfirm() {
     setIsConfirming(false);
     remove.reset();
@@ -85,6 +100,7 @@ export function HistoryPage() {
       onSuccess: () => {
         setIsConfirming(false);
         exit();
+        showToast(zhTW.toast.deleted);
       },
     });
   }
@@ -95,17 +111,19 @@ export function HistoryPage() {
       {/* 捲軸占掉的寬度，頁首也要讓出來；空白處不擋住下面的點擊 */}
       <div
         data-testid="history-header-frame"
-        style={{ paddingRight: scrollbarWidth }}
+        style={
+          { paddingRight: scrollbarWidth, '--scrollbar': `${scrollbarWidth}px` } as CSSProperties
+        }
         className="pointer-events-none shrink-0"
       >
         <HistoryHeader
+          keyword={filters.keyword}
+          onSearch={(keyword) => applyFilters({ ...filters, keyword })}
+          isFilterActive={hasSheetFilters(filters)}
+          onOpenFilter={() => setIsFilterOpen(true)}
           viewToggle={<ViewModeToggle viewMode={viewMode} onToggle={toggleViewMode} />}
-          // 選取模式下遮罩蓋住的控制項不能操作
           sortMenu={
-            <div
-              inert={isSelecting}
-              className={`ml-auto ${isSelecting ? 'relative z-40 brightness-60' : ''}`}
-            >
+            <div className="ml-auto">
               <SortMenu value={sort} onChange={setSort} />
             </div>
           }
@@ -122,20 +140,18 @@ export function HistoryPage() {
         ref={scrollerRef}
         data-testid="history-scroll"
         tabIndex={-1}
-        className={`relative -mt-5.5 min-h-0 lg:mt-0 flex-1 overflow-y-auto overscroll-contain outline-none ${isSelecting ? 'z-30' : ''}`}
+        className="relative -mt-5.5 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
       >
-        <div className="mx-auto flex w-full max-w-240 flex-col gap-2.5 px-6 pt-8 pb-6 lg:pt-4">
-          {/* 在紀錄區最上方，跟著紀錄一起捲走；選取模式下和灰色遮罩一起變暗不能操作 */}
-          <div
-            ref={hiddenToggleRef}
-            data-testid="hidden-toggle-row"
-            inert={isSelecting}
-            className={isSelecting ? 'brightness-60' : ''}
-          >
+        <div className="mx-auto flex w-full max-w-240 flex-col gap-2.5 px-6 pt-8 pb-6">
+          {/* 在紀錄區最上方，跟著紀錄一起捲走 */}
+          <div ref={hiddenToggleRef} data-testid="hidden-toggle-row">
             <Switch
               label={zhTW.history.showHidden}
+              isCompact
               isChecked={filters.includeHidden}
-              onChange={(includeHidden) => setFilters({ ...filters, includeHidden })}
+              onChange={(includeHidden) => {
+                applyFilters({ ...filters, includeHidden });
+              }}
             />
           </div>
           {!data ? (
@@ -148,8 +164,11 @@ export function HistoryPage() {
             )
           ) : activities.length === 0 ? (
             <HistoryEmpty
-              isFiltered={filters.type !== null || filters.tagIds.length > 0}
-              onClearFilters={() => setFilters({ ...filters, type: null, tagIds: [] })}
+              keyword={filters.keyword}
+              isFiltered={
+                filters.keyword !== '' || filters.tagIds.length > 0 || hasSheetFilters(filters)
+              }
+              onClearFilters={() => applyFilters({ ...filters, ...NO_FILTERS })}
             />
           ) : (
             <>
@@ -160,7 +179,6 @@ export function HistoryPage() {
                 hasMore={hasNextPage && (!isFetchNextPageError || isFetchingNextPage)}
                 isEnd={!hasNextPage && !isFetchNextPageError}
                 isLoading={isFetchingNextPage}
-                isDimmed={isSelecting}
                 onLoadMore={() => void fetchNextPage()}
               >
                 {viewMode === 'grid' ? (
@@ -192,12 +210,15 @@ export function HistoryPage() {
           <BackToTopButton onClick={scrollToTop} />
         </div>
       )}
-      {/* 灰色遮罩：只有紀錄卡、「選取」「刪除」在它上面 */}
-      {isSelecting && (
-        <div
-          data-testid="select-mask"
-          aria-hidden="true"
-          className="fixed inset-0 z-20 bg-black/40"
+      {isFilterOpen && (
+        <FilterSheet
+          filters={filters}
+          maxDistanceM={maxDistance.data ?? 0}
+          onApply={(next) => {
+            applyFilters(next);
+            setIsFilterOpen(false);
+          }}
+          onCancel={() => setIsFilterOpen(false)}
         />
       )}
       <DeleteConfirmDialog

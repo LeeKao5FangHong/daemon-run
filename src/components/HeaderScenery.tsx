@@ -7,9 +7,10 @@ import mountain from '@/assets/scenery/mountain.svg';
 const CLOUD_HEIGHT_PX = 16;
 // 雲最不透明時的透明度，動畫（index.css 的 cloud-drift）透過 --cloud-opacity 取用
 const CLOUD_OPACITY = 0.3;
-const MAX_CLOUDS = 3;
-const SPAWN_MIN_MS = 1500;
-const SPAWN_MAX_MS = 5000;
+// 雲的高度位置（距離漸層頂端的比例）。一條軌道同時只放一朵，雲才不會疊在一起
+const LANES = [0.06, 0.22, 0.38, 0.54, 0.7];
+const SPAWN_MIN_MS = 800;
+const SPAWN_MAX_MS = 2500;
 
 type Cloud = {
   id: number;
@@ -32,10 +33,11 @@ export function HeaderScenery() {
     let timer: ReturnType<typeof setTimeout>;
     const spawn = () => {
       setClouds((current) => {
-        if (current.length >= MAX_CLOUDS) return current;
+        const free = LANES.filter((lane) => current.every((item) => item.top !== lane));
+        if (free.length === 0) return current;
         const cloud: Cloud = {
           id: nextId.current++,
-          top: between(0.05, 0.7),
+          top: free[Math.floor(Math.random() * free.length)],
           width: between(36, 220),
           durationMs: between(18000, 34000),
           isFront: Math.random() < 0.5,
@@ -73,7 +75,7 @@ export function HeaderScenery() {
         src={mountain}
         alt=""
         data-testid="mountain"
-        className="absolute bottom-0 left-1/2 w-[150%] max-w-none -translate-x-1/2 translate-y-[calc(100%-58.5px)]"
+        className="absolute bottom-0 left-1/2 w-[150%] max-w-none -translate-x-1/2 translate-y-[calc(100%-var(--peak-height,58.5px))]"
       />
       {clouds.filter((cloud) => cloud.isFront).map(renderCloud)}
     </div>

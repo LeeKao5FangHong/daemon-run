@@ -20,7 +20,7 @@ export function ActivityCard({ activity, selection }: ActivityCardProps) {
     <ActivityFrame
       activity={activity}
       selection={selection}
-      className="flex h-full min-h-49 flex-col rounded-card bg-surface px-2.5 py-2.5 text-primary shadow-card"
+      className="flex h-full flex-col rounded-card bg-surface px-2.5 py-2.5 text-primary shadow-card"
     >
       <p className="line-clamp-2 text-body font-bold break-all">{title}</p>
       {isHidden && (
@@ -33,8 +33,8 @@ export function ActivityCard({ activity, selection }: ActivityCardProps) {
         <span className="whitespace-nowrap">{`${formatKcalText(kcal)}｜`}</span>
         <span className="whitespace-nowrap">{formatRate(activity)}</span>
       </p>
-      <p className="text-caption text-muted opacity-70">{zhTW.activityType[type]}</p>
-      <p data-testid="distance" className="mt-auto flex items-baseline gap-1.25 self-end pt-2">
+      <p className="-mb-3 text-caption text-muted opacity-70">{zhTW.activityType[type]}</p>
+      <p data-testid="distance" className="mt-auto flex items-baseline gap-1.25 self-end pt-1">
         <span className="text-stat">{distance ?? zhTW.stat.empty}</span>
         {distance !== null && <span className="text-small">{zhTW.unit.km}</span>}
       </p>
@@ -50,13 +50,16 @@ export function ActivityCard({ activity, selection }: ActivityCardProps) {
             // 沒有心情也留同樣大的位置，每張卡的公里數才會在同一個位置
             <span aria-hidden="true" data-testid="mood-slot" className="size-6" />
           )}
-          {selection ? (
-            <SelectMark isSelected={selection.selectedIds.has(activity.id)} />
-          ) : (
-            <span className="pt-2 text-caption font-bold whitespace-nowrap">
-              {zhTW.history.detail}
-            </span>
-          )}
+          {/* 「詳細」與選取圓圈放在同樣大小的位置，切換時心情圖示不會移動 */}
+          <span data-testid="trailing-slot" className="flex h-9 w-11 items-start justify-center">
+            {selection ? (
+              <SelectMark isSelected={selection.selectedIds.has(activity.id)} />
+            ) : (
+              <span className="pt-2 text-caption font-bold whitespace-nowrap">
+                {zhTW.history.detail}
+              </span>
+            )}
+          </span>
         </div>
       </div>
     </ActivityFrame>

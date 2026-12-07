@@ -1,0 +1,45 @@
+import { useState } from 'react';
+import { Route, Routes, useLocation, useOutlet } from 'react-router';
+
+import { BottomSheet } from '@/components/BottomSheet';
+import { useGoBack } from '@/hooks/useGoBack';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { zhTW } from '@/locales/zh-TW';
+
+import { HistoryRoute } from './HistoryRoute';
+
+// 與桌機導覽列相同的斷點
+const DESKTOP_QUERY = '(min-width: 64rem)';
+
+// 列表、詳情與建立紀錄共用的外層：桌機版詳情與建立紀錄用置中視窗蓋在列表上，手機版仍是整頁
+export function HistoryShell() {
+  const location = useLocation();
+  const page = useOutlet();
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const close = useGoBack('/history');
+  const isList = location.pathname === '/history';
+  // 面板後面的列表沿用離開時的網址，篩選與排序才不會跑掉
+  const [listLocation, setListLocation] = useState(isList ? location : null);
+  if (isList && listLocation !== location) setListLocation(location);
+
+  if (!isList && !isDesktop) return page;
+
+  return (
+    <>
+      <div className={`flex min-h-0 flex-1 flex-col ${isList ? '' : 'print:hidden'}`}>
+        <Routes location={isList ? location : (listLocation ?? '/history')}>
+          <Route path="/history" element={<HistoryRoute />} />
+        </Routes>
+      </div>
+      {!isList && (
+        <BottomSheet
+          isPage
+          title={location.pathname === '/record/new' ? zhTW.record.createTitle : zhTW.detail.title}
+          onCancel={close}
+        >
+          {page}
+        </BottomSheet>
+      )}
+    </>
+  );
+}

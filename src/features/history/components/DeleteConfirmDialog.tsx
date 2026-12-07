@@ -5,6 +5,8 @@ import { zhTW } from '@/locales/zh-TW';
 type DeleteConfirmDialogProps = {
   isOpen: boolean;
   count: number;
+  // 沒給就用「刪除 N 筆紀錄？」；詳情頁只有一筆，傳「刪除本筆紀錄？」
+  title?: string;
   isDeleting: boolean;
   hasError: boolean;
   onCancel: () => void;
@@ -15,6 +17,7 @@ type DeleteConfirmDialogProps = {
 export function DeleteConfirmDialog({
   isOpen,
   count,
+  title,
   isDeleting,
   hasError,
   onCancel,
@@ -24,7 +27,7 @@ export function DeleteConfirmDialog({
     <Dialog
       isOpen={isOpen}
       tone="delete"
-      title={zhTW.history.deleteTitle(count)}
+      title={title ?? zhTW.history.deleteTitle(count)}
       description={
         <>
           <p>{zhTW.history.deleteDescription}</p>

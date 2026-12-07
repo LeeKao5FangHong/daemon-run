@@ -20,7 +20,7 @@ export function ActivityListItem({ activity, selection }: ActivityListItemProps)
     <ActivityFrame
       activity={activity}
       selection={selection}
-      className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-card bg-surface px-3.5 py-3 text-primary shadow-card ${isHidden && !selection ? 'opacity-50' : ''}`}
+      className={`grid h-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-card bg-surface px-3.5 py-3 text-primary shadow-card ${isHidden && !selection ? 'opacity-50' : ''}`}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
@@ -37,7 +37,7 @@ export function ActivityListItem({ activity, selection }: ActivityListItemProps)
           {distance !== null && <span className="text-small">{zhTW.unit.km}</span>}
         </p>
       </div>
-      {/* 類型與日期貼著卡片底部，不與熱量那行黏在一起 */}
+      {/* 類型緊接在熱量那行下面，日期再接在下面 */}
       <div className="self-end">
         <p className="flex items-center gap-2 text-small text-muted opacity-70">
           <span>{zhTW.activityType[type]}</span>
@@ -51,11 +51,19 @@ export function ActivityListItem({ activity, selection }: ActivityListItemProps)
       </div>
       <div className="flex items-center gap-2 self-end justify-self-end">
         {mood && <MoodMark mood={mood} />}
-        {selection ? (
-          <SelectMark isSelected={selection.selectedIds.has(activity.id)} />
-        ) : (
-          <span className="text-caption font-bold whitespace-nowrap">{zhTW.history.detail}</span>
-        )}
+        {/* 「詳細」與選取圓圈放在同樣大小的位置，切換時心情圖示不會移動 */}
+        <span
+          data-testid="trailing-slot"
+          className="relative flex h-7 w-11 items-center justify-end"
+        >
+          {selection ? (
+            <span className="absolute right-0 bottom-0 inline-flex">
+              <SelectMark isSelected={selection.selectedIds.has(activity.id)} />
+            </span>
+          ) : (
+            <span className="text-caption font-bold whitespace-nowrap">{zhTW.history.detail}</span>
+          )}
+        </span>
       </div>
     </ActivityFrame>
   );
