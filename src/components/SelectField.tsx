@@ -1,0 +1,134 @@
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { FieldError } from './FieldError';
+import { ChevronDownIcon } from './icons/ChevronDownIcon';
+
+type SelectFieldProps = {
+  label: string;
+  hideLabel?: boolean;
+  options: readonly { value: string; label: string }[];
+  placeholder?: string;
+  error?: string;
+  id?: string;
+  name?: string;
+  className?: string;
+  disabled?: boolean;
+  // 受控時給 value；不給則以 defaultValue 為起始值，由元件自己記住
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  'aria-describedby'?: string;
+};
+
+// 與排序選單相同的樣式：點開後同一張白色圓角卡向下展開其餘選項
+export function SelectField({
+  label,
+  hideLabel = false,
+  options,
+  placeholder,
+  error,
+  id,
+  name,
+  className = '',
+  disabled = false,
+  value,
+  defaultValue = '',
+  onChange,
+  'aria-describedby': describedBy,
+}: SelectFieldProps) {
+  const generatedId = useId();
+  const selectId = id ?? generatedId;
+  const labelId = `${selectId}-label`;
+  const errorId = `${selectId}-error`;
+  const [innerValue, setInnerValue] = useState(defaultValue);
+  const [isOpen, setIsOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const current = value ?? innerValue;
+  const selected = options.find((option) => option.value === current);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const pointerDown = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setIsOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', pointerDown);
+    document.addEventListener('keydown', keyDown);
+    return () => {
+      document.removeEventListener('pointerdown', pointerDown);
+      document.removeEventListener('keydown', keyDown);
+    };
+  }, [isOpen]);
+
+  function choose(next: string) {
+    setInnerValue(next);
+    setIsOpen(false);
+    buttonRef.current?.focus();
+    onChange?.(next);
+  }
+
+  const frameClass = error
+    ? 'border-2 border-error bg-error-soft'
+    : disabled
+      ? 'bg-disabled-soft'
+      : 'bg-surface';
+
+  return (
+    <div className={`w-full max-w-80 ${className}`}>
+      <span id={labelId} className={hideLabel ? 'sr-only' : 'mb-1 block text-body'}>
+        {label}
+      </span>
+      {name && <input type="hidden" name={name} value={current} />}
+      {/* 外層固定佔一個欄位的高度，展開時蓋在下方內容上、不推動版面 */}
+      <div ref={ref} className="relative h-13">
+        <div
+          className={`absolute inset-x-0 top-0 ${isOpen ? 'z-20' : 'z-10'} overflow-hidden rounded-[26px] ${frameClass} ${isOpen ? 'shadow-dialog' : disabled ? '' : 'shadow-chip'}`}
+        >
+          <button
+            ref={buttonRef}
+            id={selectId}
+            type="button"
+            aria-expanded={isOpen}
+            aria-labelledby={`${labelId} ${selectId}`}
+            aria-describedby={
+              [describedBy, error && errorId].filter(Boolean).join(' ') || undefined
+            }
+            disabled={disabled}
+            onClick={() => setIsOpen((open) => !open)}
+            className={`focus-ring press-bounce relative flex h-13 w-full items-center justify-center rounded-full px-10 text-input enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-disabled-text ${selected ? 'text-input-text' : 'text-placeholder'}`}
+          >
+            {selected?.label ?? placeholder ?? ''}
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={`absolute top-1/2 right-4 size-5 -translate-y-1/2 text-primary ${isOpen ? 'rotate-180' : ''} ${disabled ? 'text-disabled-text' : ''}`}
+            />
+          </button>
+          {isOpen && (
+            <ul aria-labelledby={labelId} className="flex flex-col pb-2">
+              {options
+                .filter((option) => option.value !== current)
+                .map((option) => (
+                  <li key={option.value}>
+                    <button
+                      type="button"
+                      onClick={() => choose(option.value)}
+                      className="focus-ring flex h-11 w-full cursor-pointer items-center justify-center rounded-full text-input text-input-text hover:bg-surface-hover"
+                    >
+                      {option.label}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      {error && <FieldError id={errorId} message={error} />}
+    </div>
+  );
+}
