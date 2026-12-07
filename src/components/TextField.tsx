@@ -36,7 +36,7 @@ export function TextField({
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={[describedBy, error && errorId].filter(Boolean).join(' ') || undefined}
-          className={`h-13 w-full rounded-input border-2 focus:outline-hidden enabled:focus:border-green px-4 text-input text-input-text placeholder:text-placeholder disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${error ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'} ${isValid ? 'pr-12' : ''}`}
+          className={`h-13 w-full rounded-input border-2 focus:outline-hidden enabled:focus:border-green-deep px-4 text-input text-input-text placeholder:text-placeholder disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${error ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'} ${isValid ? 'pr-12' : ''}`}
           {...props}
         />
         {isValid && (

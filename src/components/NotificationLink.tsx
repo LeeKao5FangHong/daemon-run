@@ -15,7 +15,7 @@ export function NotificationLink({ to, unreadCount }: NotificationLinkProps) {
     <Link
       to={to}
       aria-label={unreadCount > 0 ? zhTW.nav.unread(unreadCount) : zhTW.nav.notifications}
-      className="focus-ring relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
+      className="focus-ring press-bounce relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
     >
       <BellIcon className={`size-6 ${unreadCount > 0 ? 'fill-yellow' : ''}`} />
       {unreadCount > 0 && (
