@@ -53,12 +53,12 @@ The sign-out endpoint SHALL revoke the refresh token and clear the session cooki
 
 ### Requirement: Password reset does not reveal accounts and links expire
 
-The forgot-password endpoint SHALL return the same response whether or not the email has an account, and SHALL request a reset email only for an existing account (FR-AUTH-09, NFR-AUTH-02). The reset link SHALL point to the frontend, SHALL expire after 30 minutes and SHALL be usable once; the reset endpoint SHALL return error code reset_link_invalid for an expired or used link. After a successful reset the old password SHALL stop working and the new one SHALL work.
+The forgot-password endpoint SHALL return the same response whether or not the email has an account, and SHALL hand every request to Supabase Auth, which sends a reset email only to an existing account (FR-AUTH-09, NFR-AUTH-02). The reset link SHALL point to the frontend, SHALL expire after 30 minutes and SHALL be usable once; the reset endpoint SHALL return error code reset_link_invalid for an expired or used link. After a successful reset the old password SHALL stop working and the new one SHALL work.
 
 #### Scenario: AC-AUTH-11 forgot password answers the same for registered and unknown emails
 
 - **WHEN** forgot password is submitted with a registered email, and separately with an unregistered email
-- **THEN** both return HTTP 204, and a reset email is requested only for the registered email
+- **THEN** both return HTTP 204 with the same body, and both requests are handed to Supabase Auth, which sends the email only to the registered account
 
 #### Scenario: AC-AUTH-12 an expired or used reset link is rejected
 

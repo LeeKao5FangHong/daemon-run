@@ -175,8 +175,9 @@ describe('password reset', () => {
     expect(registered.status).toBe(204);
     expect(unknown.status).toBe(204);
     expect(unknown.body).toEqual(registered.body);
-    // 是否真的寄信由 Supabase Auth 決定（只寄給已註冊的 Email）；這裡只確認 API 有轉交
+    // 兩者都轉交給 Supabase Auth，由它只寄給已註冊的 Email；API 不先查帳號是否存在
     expect(sentMail.passwordResets).toContain(user.email);
+    expect(sentMail.passwordResets).toHaveLength(2);
   });
 
   it('AC-AUTH-12 an expired or used reset link is rejected', async () => {
