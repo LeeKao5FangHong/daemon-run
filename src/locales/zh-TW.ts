@@ -95,4 +95,30 @@ export const zhTW = {
       kcal: '大卡',
     },
   },
+  // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
+  auth: {
+    password: {
+      show: '顯示密碼',
+    },
+    submitting: '送出中',
+    stepper: {
+      label: '註冊步驟',
+      // 暫定
+      steps: ['帳號資料', '建立角色'],
+      progress: (current: number, total: number) => `第 ${current} 步，共 ${total} 步`,
+    },
+    success: {
+      // 暫定
+      title: '註冊成功',
+      verified: '已驗證完成',
+      createCharacter: '建立角色',
+    },
+    addToHome: {
+      title: '加到主畫面',
+      // 暫定
+      description: '把 App 加到主畫面，下次可以直接開啟',
+      accept: '立即加入',
+      dismiss: '稍後再說',
+    },
+  },
 } as const;

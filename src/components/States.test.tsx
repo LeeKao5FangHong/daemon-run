@@ -61,3 +61,12 @@ it('提示條 2 秒後通知消失，且不搶焦點', () => {
 
   expect(handleDismiss).toHaveBeenCalledOnce();
 });
+
+it('提示條預設在下方，可改為顯示在上方', () => {
+  const { rerender } = render(<Toast message="已驗證完成" onDismiss={vi.fn()} />);
+  expect(screen.getByRole('status')).toHaveClass('bottom-6');
+
+  rerender(<Toast message="已驗證完成" onDismiss={vi.fn()} position="top" />);
+  expect(screen.getByRole('status')).toHaveClass('top-6');
+  expect(screen.getByRole('status')).not.toHaveClass('bottom-6');
+});

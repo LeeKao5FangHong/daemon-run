@@ -1,4 +1,4 @@
-import { useId, type ComponentProps } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 
 import { FieldError } from './FieldError';
 import { CheckIcon } from './icons/CheckIcon';
@@ -9,6 +9,8 @@ type TextFieldProps = ComponentProps<'input'> & {
   error?: string;
   // 通過驗證時在欄位後方顯示勾號，內容是勾號的說明文字
   validLabel?: string;
+  // 放在輸入框右側的按鈕或圖示，例如顯示密碼；有值時取代勾號的位置
+  endAdornment?: ReactNode;
 };
 
 export function TextField({
@@ -16,6 +18,7 @@ export function TextField({
   hideLabel = false,
   error,
   validLabel,
+  endAdornment,
   id,
   className = '',
   'aria-describedby': describedBy,
@@ -24,7 +27,8 @@ export function TextField({
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
-  const isValid = !error && validLabel !== undefined;
+  const isValid = !error && validLabel !== undefined && endAdornment === undefined;
+  const hasEnd = isValid || endAdornment !== undefined;
 
   return (
     <div className={`w-full max-w-80 ${className}`}>
@@ -36,7 +40,7 @@ export function TextField({
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={[describedBy, error && errorId].filter(Boolean).join(' ') || undefined}
-          className={`h-13 w-full rounded-input border-2 focus:outline-hidden enabled:focus:border-green-deep px-4 text-input text-input-text placeholder:text-placeholder disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${error ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'} ${isValid ? 'pr-12' : ''}`}
+          className={`h-13 w-full rounded-input border-2 focus:outline-hidden enabled:focus:border-green-deep px-4 text-input text-input-text placeholder:text-placeholder disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${error ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'} ${hasEnd ? 'pr-12' : ''}`}
           {...props}
         />
         {isValid && (
@@ -44,6 +48,9 @@ export function TextField({
             <CheckIcon className="size-5" />
             <span className="sr-only">{validLabel}</span>
           </span>
+        )}
+        {endAdornment !== undefined && (
+          <span className="absolute top-1/2 right-2 flex -translate-y-1/2">{endAdornment}</span>
         )}
       </div>
       {error && <FieldError id={errorId} message={error} />}

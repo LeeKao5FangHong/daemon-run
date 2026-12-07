@@ -1,12 +1,12 @@
 ## 1. A 批：不需要表單套件的共用元件與畫面
 
-- [ ] 1.1 依「PasswordInput 在 TextField 加上尾端按鈕」，在 `TextField` 新增選填的 `endAdornment`，並實作共用元件 `PasswordInput`：預設隱藏，按鈕切換顯示，`aria-label` 為「顯示密碼」／「隱藏密碼」，`aria-pressed` 反映狀態；文字放在 `zhTW.auth`。驗證：`PasswordInput.test.tsx` 的 `NFR-COM-06 用鍵盤切換顯示與隱藏密碼`；現有 `Field.test.tsx` 全部通過。（Fields are validated as the user types (FR-AUTH-05)，NFR-COM-06）
-- [ ] 1.2 依「沿用現有 TextField 與 Button，不另建 FormField」實作 `SubmitButton`：`type="submit"`，`isSubmitting` 時停用、`aria-busy="true"`、文字改為送出中。驗證：`SubmitButton.test.tsx` 的 `NFR-COM-08 送出中時停用並標示忙碌`。（NFR-COM-08）
-- [ ] 1.3 依「Toast 新增上方位置」，在 `Toast` 新增選填 `position`，預設 `bottom`。驗證：`States.test.tsx` 或新測試確認 `position="top"` 時固定在上方；現有測試全部通過。
-- [ ] 1.4 在 `src/features/user/components/auth/` 實作 `AuthLayout`（置中卡片、不含頁首）與 `RegisterStepper`（兩個步驟，目前步驟 `aria-current="step"`）。驗證：`RegisterStepper.test.tsx` 的 `FR-AUTH-02 第二步標示為目前步驟`。（Create a character in registration step two (FR-AUTH-02)）
-- [ ] 1.5 實作 `RegisterSuccessPage`，滿足 Email verification gates character creation (FR-AUTH-03) 與 Registration success and add to home screen (FR-AUTH-13) 的畫面部分：顯示「建立角色」按鈕，按下呼叫 `onCreateCharacter`；`isJustVerified` 時上方 toast 顯示「已驗證完成」。驗證：`RegisterSuccessPage.test.tsx` 的 `AC-AUTH-06 剛驗證完成時上方 toast 顯示「已驗證完成」`、`FR-AUTH-13 按「建立角色」進入第二步`。（AC-AUTH-06）
-- [ ] 1.6 實作 `AddToHomeDialog`：標題「加到主畫面」，按鈕「立即加入」「稍後再說」分別呼叫 `onAccept`、`onDismiss`；實際安裝行為依 design.md Open Questions 8，C 批再接。驗證：`AddToHomeDialog.test.tsx` 的 `AC-AUTH-14 彈窗提供「立即加入」與「稍後再說」`。（AC-AUTH-14）
-- [ ] 1.7 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [x] 1.1 依「PasswordInput 在 TextField 加上尾端按鈕」，在 `TextField` 新增選填的 `endAdornment`，並實作共用元件 `PasswordInput`：預設隱藏，按鈕切換顯示，按鈕名稱固定為「顯示密碼」，`aria-pressed` 反映狀態；文字放在 `zhTW.auth`。驗證：`PasswordInput.test.tsx` 的 `NFR-COM-06 用鍵盤切換顯示與隱藏密碼`；現有 `Field.test.tsx` 全部通過。（Fields are validated as the user types (FR-AUTH-05)，NFR-COM-06）
+- [x] 1.2 依「沿用現有 TextField 與 Button，不另建 FormField」實作 `SubmitButton`：`type="submit"`，`isSubmitting` 時停用、`aria-busy="true"`、文字改為送出中。驗證：`SubmitButton.test.tsx` 的 `NFR-COM-08 送出中時停用並標示忙碌`。（NFR-COM-08）
+- [x] 1.3 依「Toast 新增上方位置」，在 `Toast` 新增選填 `position`，預設 `bottom`。驗證：`States.test.tsx` 確認 `position="top"` 時固定在上方；現有測試全部通過。
+- [x] 1.4 在 `src/features/user/components/auth/` 實作 `AuthLayout`（置中卡片、不含頁首）與 `RegisterStepper`（兩個步驟，目前步驟 `aria-current="step"`）。驗證：`RegisterStepper.test.tsx` 的 `FR-AUTH-02 第二步標示為目前步驟`。（Create a character in registration step two (FR-AUTH-02)）
+- [x] 1.5 實作 `RegisterSuccessPage`，滿足 Email verification gates character creation (FR-AUTH-03) 與 Registration success and add to home screen (FR-AUTH-13) 的畫面部分：顯示「建立角色」按鈕，按下呼叫 `onCreateCharacter`；`isJustVerified` 時上方 toast 顯示「已驗證完成」。驗證：`RegisterSuccessPage.test.tsx` 的 `AC-AUTH-06 剛驗證完成時上方 toast 顯示「已驗證完成」`、`FR-AUTH-13 按「建立角色」進入第二步`。（AC-AUTH-06）
+- [x] 1.6 實作 `AddToHomeDialog`：標題「加到主畫面」，按鈕「立即加入」「稍後再說」分別呼叫 `onAccept`、`onDismiss`；實際安裝行為依 design.md Open Questions 8，C 批再接。驗證：`AddToHomeDialog.test.tsx` 的 `AC-AUTH-14 彈窗提供「立即加入」與「稍後再說」`。（AC-AUTH-14）
+- [x] 1.7 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 
 ## 2. A 批：註冊第一步與登入表單（等 PR #65 合併）
 

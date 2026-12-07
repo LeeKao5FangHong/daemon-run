@@ -39,7 +39,7 @@
 
 ### PasswordInput 在 TextField 加上尾端按鈕
 
-`TextField` 新增選填的 `endAdornment`（放在輸入框右側），`PasswordInput` 用它放顯示／隱藏按鈕，切換 `type` 為 `password`／`text`。按鈕有 `aria-label`（「顯示密碼」「隱藏密碼」）與 `aria-pressed`，用 `EyeIcon`／`EyeOffIcon`。
+`TextField` 新增選填的 `endAdornment`（放在輸入框右側），`PasswordInput` 用它放顯示／隱藏按鈕，切換 `type` 為 `password`／`text`。按鈕名稱固定為「顯示密碼」，以 `aria-pressed` 表示目前是否顯示（切換按鈕的名稱不隨狀態改變，避免螢幕閱讀器念出矛盾的狀態），用 `EyeIcon`／`EyeOffIcon`。
 
 替代方案：`PasswordInput` 自己寫一份輸入框樣式。缺點是重複 `TextField` 的錯誤、停用樣式，之後改樣式要改兩處。
 
