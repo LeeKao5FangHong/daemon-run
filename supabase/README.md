@@ -1,6 +1,6 @@
 # 後端（Supabase）
 
-資料表、權限、資料庫函式與 `/api/v1` 的 Edge Function 都在這個資料夾。設計理由見 `docs/spectra/changes/21-supabase-schema/design.md`（封存後在 `docs/spectra/specs/`）。
+資料表、權限、資料庫函式與 `/api/v1` 的 Edge Function 都在這個資料夾。設計理由見 `docs/spectra/changes/archive/2026-12-07-21-supabase-schema/design.md`，已實作的行為見 `docs/spectra/specs/`（`api-gateway`、`api-endpoints`、`auth-api`、`data-schema`）。
 
 團隊不使用 Docker，所有人連同一組雲端專案。Supabase CLI 已固定為 devDependency，指令一律用 `npx supabase`。
 
