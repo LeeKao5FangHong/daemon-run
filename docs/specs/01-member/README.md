@@ -27,8 +27,7 @@ status: draft
 | email               | string                  | 唯一，小寫儲存                |
 | emailVerifiedAt     | number \| null          | 註冊第一步後須點驗證連結；未驗證無法進入建立角色 |
 | passwordHash        | string                  | 加鹽雜湊                      |
-| name                | string                  | 姓名，註冊第一步填寫；是否必填、能否修改待討論 |
-| nickname            | string                  |                               |
+| nickname            | string                  | 暱稱，註冊第一步填寫                |
 | gender              | enum：male / female / undisclosed | 註冊時必填 |
 | heightCm            | number                  | 註冊時必填，100–250           |
 | weightKg            | number                  | 估算熱量用，註冊時必填，20–200 |
@@ -48,6 +47,7 @@ status: draft
 | 登入有效期         | 30 天   |
 | 忘記密碼驗證碼有效期 | 30 分鐘 |
 | 忘記密碼驗證碼輸錯上限 | 3 次 |
+| 忘記密碼驗證碼重新發送間隔 | 60 秒 |
 | 帳號待刪除期       | 30 天   |
 
 ## MVP 範圍
