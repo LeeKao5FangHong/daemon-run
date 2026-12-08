@@ -95,4 +95,46 @@ export const zhTW = {
       kcal: '大卡',
     },
   },
+  // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合
+  units: {
+    km: 'km',
+    mi: 'mi',
+    perKm: '/km',
+    perMi: '/mi',
+    kmPerHour: 'km/h',
+    milesPerHour: 'mph',
+    kg: 'kg',
+    lb: 'lb',
+  },
+  unitSystem: {
+    metric: '公制',
+    imperial: '英制',
+  },
+  gender: {
+    male: '男',
+    female: '女',
+    undisclosed: '不透露',
+  },
+  // 個人資料與偏好（01-member/profile.md）
+  user: {
+    fields: {
+      nickname: '暱稱',
+      gender: '性別',
+      heightCm: '身高（cm）',
+      weight: (unit: string) => `體重（${unit}）`,
+      timezone: '時區',
+      unitSystem: '單位',
+      defaultActivityType: '預設活動類型',
+      weeklyGoalCount: '每週目標次數',
+    },
+    validation: {
+      nicknameRequired: '請輸入暱稱',
+      genderRequired: '請選擇性別',
+      // AC-PROF-03 的文字
+      heightRange: '請輸入 100–250 cm',
+      weightRange: '請輸入 20–200 kg',
+      timezoneRequired: '請選擇時區',
+      weeklyGoalRange: '請輸入 1–7 次',
+    },
+  },
 } as const;

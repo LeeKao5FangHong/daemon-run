@@ -109,7 +109,7 @@ status: draft
 | ------------------------------ | ---- | ------------------------------------------------------- |
 | NewRecordPage                  | 頁面 | 選擇手動輸入、匯入或（後續）GPS 紀錄                    |
 | ManualEntryForm                | 區塊 | 手動輸入表單                                            |
-| ActivityTypeSelect             | 共用 | 選擇活動類型                                            |
+| ActivityTypePicker             | 共用 | 選擇活動類型                                            |
 | DateTimePicker / DurationInput | 共用 | 開始時間與時長                                          |
 | GpxImportDropzone              | 區塊 | 選檔、拖放與上傳進度                                    |
 | DuplicateWarningDialog         | 區塊 | 可能重複的提示                                          |
