@@ -21,13 +21,24 @@
 - [x] 3.1 實作 `RegisterProfileForm`，滿足 Create a character in registration step two (FR-AUTH-02)：性別用 `RadioGroup`、體重用 `WeightInput`、身高用 `TextField`，驗證沿用 #30 的 schema；時區用 `getBrowserTimeZone()` 帶入送出值，畫面不顯示時區欄位。驗證：`RegisterProfileForm.test.tsx` 的 `AC-AUTH-04 未選性別、未填身高體重，或身高 300、體重 500 時「完成設定」不可按並提示範圍`、`FR-AUTH-02 送出值包含瀏覽器時區`。（AC-AUTH-04）
 - [x] 3.2 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 
-## 4. C 批：API、登入保護與頁面（等 PR #55 合併與 Open Questions 1–4）
+## 4. C 批之一：登入、登出與不依賴 #64 的元件（#55 已合併）
 
-- [ ] 4.1 PR #55 合併、Open Questions 1–4 有結論後，用 `/spectra-ingest` 依「依相依關係分三批實作」更新本 change 的 design 與第 4 組任務（`AuthService`、`lib/auth.http.ts`、`AuthProvider`、`useAuth`、`AuthGuard`、`RegisterPage`、`LoginPage`、`ForgotPasswordPage`、`VerifyCodePage`、`ResetPasswordPage`、`EmailVerifyBanner`、`LogoutButton`、路由）。在那之前不實作。驗證：更新後 `spectra analyze 28-email-auth` 沒有錯誤，且以下 AC 都有對應任務。
-- [ ] 4.2 待 4.1 展開：Session lasts 30 days (FR-AUTH-07)、Sign out (FR-AUTH-08)、Forgot password with a 6-digit code (FR-AUTH-09)、Reset password and notify the account (FR-AUTH-10) 的前端行為。驗證：AC-AUTH-05、07、09、10、11、12、13、15、16 與 AC-AUTH-06、14 的完整流程各有測試。（AC-AUTH-05、AC-AUTH-07、AC-AUTH-09、AC-AUTH-10、AC-AUTH-11、AC-AUTH-12、AC-AUTH-13、AC-AUTH-15、AC-AUTH-16）
+- [x] 4.1 依「AuthService 先接登入、登出與目前使用者」，在 `src/lib/auth.ts` 定義 `AuthService`（`login`、`logout`、`getCurrentUser`）並匯出 `authService`，`src/lib/auth.http.ts` 用 `apiClient` 呼叫 `/auth/login`、`/auth/logout`、`/auth/session`，回應用 `src/types/api/auth.ts` 的 schema 驗證；`getCurrentUser` 遇到 `unauthorized` 回傳 `null`。驗證：`auth.http.test.ts` 以 `vi.spyOn(apiClient, …)` 確認路徑與回傳值。（Sign in with email and password (FR-AUTH-06)）
+- [x] 4.2 依「登入狀態用 Query 保存，AuthProvider 只提供介面」實作 `AuthProvider`、`useAuth`：啟動時讀取目前使用者，提供 `user`、`status`、`login`、`logout`；登出後清除所有 Query 快取。驗證：`useAuth.test.tsx` 的 `AC-AUTH-07 已有登入狀態時啟動後直接是已登入`（以 `vi.spyOn(authService, …)` 模擬）。（Session lasts 30 days (FR-AUTH-07)，AC-AUTH-07）
+- [x] 4.3 實作 `AuthGuard`：未登入時導向 `/login`（記住原本要去的頁面），已登入時擋下登入頁；確認登入狀態期間顯示載入中。依「AuthGuard 先完成，等 #64 再套到既有路由」，這次只把 `/login` 加進路由，不改既有頁面。驗證：`AuthGuard.test.tsx` 的 `FR-AUTH-06 未登入時導向登入頁`、`已登入時開啟登入頁會回到首頁`。
+- [x] 4.4 依「登入錯誤依錯誤代碼顯示」實作 `LoginPage`（`AuthLayout` + `LoginForm`）：成功後回到原本要去的頁面或首頁；`invalid_credentials` 顯示「信箱或密碼錯誤，請再試一次」，`account_locked` 以 toast 顯示「請 15 分鐘後再試」，其他錯誤以一般用語說明。驗證：`LoginPage.test.tsx` 的 `AC-AUTH-08 錯誤密碼與不存在的信箱都顯示同一句訊息`、`AC-AUTH-09 帳號鎖定時以 toast 顯示「請 15 分鐘後再試」`、`AC-AUTH-07 正確帳密登入後進入首頁`。（AC-AUTH-07、AC-AUTH-08、AC-AUTH-09，NFR-COM-08）
+- [x] 4.5 實作 `LogoutButton`，滿足 Sign out (FR-AUTH-08)：登出後清除快取並以 `replace` 導向登入頁。驗證：`LogoutButton.test.tsx` 的 `AC-AUTH-10 登出後回到登入頁且快取的紀錄被清除`。（AC-AUTH-10）
+- [x] 4.6 實作 `VerifyCodeInput`（只做畫面，API 等 #64）：6 格數字、輸入後自動跳下一格、可貼上、退格回上一格；有剩餘次數時顯示「驗證碼錯誤，請重新輸入（剩餘 N 次）」；「重新發送」60 秒內不可按並顯示剩餘秒數，按下後重新計時。驗證：`VerifyCodeInput.test.tsx` 的 `AC-AUTH-15 顯示剩餘次數`、`AC-AUTH-16 60 秒內不可按，滿 60 秒後可按並重新計時`。（AC-AUTH-15、AC-AUTH-16，NFR-COM-06）
+- [x] 4.7 實作 `EmailVerifyBanner`（只做畫面）：顯示「請到信箱驗證」與重寄按鈕，重寄中停用。驗證：`EmailVerifyBanner.test.tsx` 的 `AC-AUTH-05 顯示「請到信箱驗證」提示條與重寄按鈕`。（AC-AUTH-05）
+- [x] 4.8 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 
-## 5. 收尾檢查
+## 5. C 批之二：註冊與忘記密碼串接（等 #64）
 
-- [ ] 5.1 NFR-COM 檢查：寬 360 px 不破版、沒有水平捲軸（NFR-COM-05）；鍵盤可以操作所有欄位與按鈕，焦點看得見，錯誤以 `aria-describedby` 與欄位關聯（NFR-COM-06）；送出中與錯誤有提示（NFR-COM-08）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）。驗證：手動在瀏覽器 DevTools 360 px 下檢查並記錄在 PR。
-- [ ] 5.2 每條 AC（AC-AUTH-01..16）至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-AUTH-" src` 能找到 01 到 16。
-- [ ] 5.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [ ] 5.1 #64 合併後，依「依相依關係分三批實作」用 `/spectra-ingest` 依 #64 的 API 展開本組任務：`AuthService` 加上註冊、重寄驗證信、建立角色、忘記密碼、驗證碼、重設密碼；`RegisterPage`、`ForgotPasswordPage`、`VerifyCodePage`、`ResetPasswordPage` 與路由；`AuthGuard` 套到既有路由（先在群組通知）。驗證：更新後 `spectra analyze 28-email-auth` 沒有錯誤。
+- [ ] 5.2 待 5.1 展開：Register with nickname, email and password (FR-AUTH-01)、Email verification gates character creation (FR-AUTH-03)、Forgot password with a 6-digit code (FR-AUTH-09)、Reset password and notify the account (FR-AUTH-10) 的完整流程。驗證：AC-AUTH-03、05、06、11、12、13、14 的完整流程各有測試。（AC-AUTH-11、AC-AUTH-12、AC-AUTH-13）
+
+## 6. 收尾檢查
+
+- [ ] 6.1 NFR-COM 檢查：寬 360 px 不破版、沒有水平捲軸（NFR-COM-05）；鍵盤可以操作所有欄位與按鈕，焦點看得見，錯誤以 `aria-describedby` 與欄位關聯（NFR-COM-06）；送出中與錯誤有提示（NFR-COM-08）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）。驗證：手動在瀏覽器 DevTools 360 px 下檢查並記錄在 PR。
+- [ ] 6.2 每條 AC（AC-AUTH-01..16）至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-AUTH-" src` 能找到 01 到 16。
+- [ ] 6.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。

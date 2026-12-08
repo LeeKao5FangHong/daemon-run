@@ -167,13 +167,37 @@ export const zhTW = {
     },
     login: {
       // 暫定
+      title: '登入',
       submit: '登入',
+      unknownError: '登入失敗，請稍後再試',
+      // AC-AUTH-09
+      locked: '請 15 分鐘後再試',
       // AC-AUTH-08
       failed: '信箱或密碼錯誤，請再試一次',
     },
     profile: {
       // AC-AUTH-14
       submit: '完成設定',
+    },
+    emailVerify: {
+      // AC-AUTH-05
+      message: '請到信箱驗證',
+      // 暫定
+      resend: '重寄驗證信',
+    },
+    verifyCode: {
+      label: '驗證碼',
+      digit: (index: number) => `驗證碼第 ${index} 位`,
+      // AC-AUTH-15
+      wrong: (remaining: number) => `驗證碼錯誤，請重新輸入（剩餘 ${remaining} 次）`,
+      resend: '重新發送',
+      // AC-AUTH-16；暫定格式
+      resendIn: (seconds: number) => `重新發送（${seconds} 秒）`,
+    },
+    logout: {
+      // 暫定
+      label: '登出',
+      failed: '登出失敗，請稍後再試',
     },
     stepper: {
       label: '註冊步驟',

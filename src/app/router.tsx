@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
+import { AuthGuard, LoginPage } from '@/features/user';
+
 import { AppLayout } from './AppLayout';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
@@ -15,5 +17,10 @@ export const router = createBrowserRouter([
       { path: '/notifications', element: <PlaceholderPage /> },
       { path: '/profile', element: <PlaceholderPage /> },
     ],
+  },
+  // 登入後不該再看到登入頁。既有頁面等註冊流程可用（#64）後再包進 AuthGuard require="signedIn"（28-email-auth tasks 5.1）
+  {
+    element: <AuthGuard require="signedOut" />,
+    children: [{ path: '/login', element: <LoginPage /> }],
   },
 ]);

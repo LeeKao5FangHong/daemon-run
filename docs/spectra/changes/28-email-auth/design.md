@@ -59,6 +59,22 @@
 
 新文字放在 `src/locales/zh-TW.ts` 的 `auth`，不放進 #30 使用的 `user`，減少兩個分支同時修改同一段的衝突。規格沒有定的文字先暫定（見 Open Questions 7）。
 
+### AuthService 先接登入、登出與目前使用者
+
+#55 已提供 `/auth/login`、`/auth/logout`、`/auth/session`，#64 只會改註冊與忘記密碼。`lib/auth.ts` 的 `AuthService` 先定義這三個方法，`lib/auth.http.ts` 用 `apiClient` 實作；註冊與忘記密碼的方法等 #64 合併後再加。`getCurrentUser` 把 `unauthorized` 轉成 `null`，其他錯誤照常丟出。
+
+### 登入狀態用 Query 保存，AuthProvider 只提供介面
+
+目前使用者是伺服器資料，依 react-patterns.md 不複製到 Context：`AuthProvider` 內用 `useQuery(authKeys.session())` 讀取，Context 只放 `user`、`status`（`loading`／`signedIn`／`signedOut`）與 `login`、`logout` 函式。登入成功後用回應寫入快取；登出後先把目前使用者設為 `null`，再移除其他所有 Query，避免上一頁還看得到紀錄（AC-AUTH-10）。不用 `queryClient.clear()`：它會連同登入狀態的 Query 一起移除，畫面收不到「已登出」的更新。
+
+### AuthGuard 先完成，等 #64 再套到既有路由
+
+`AuthGuard` 這次完成並測試，路由只新增 `/login`。#64 完成前註冊流程不能用，若現在把首頁等路由包進 `AuthGuard`，組員本機開發時沒有帳號就看不到畫面。#64 合併、註冊可用後，再把既有路由包進 `AuthGuard` 並先在群組通知（任務 5.1）。
+
+### 登入錯誤依錯誤代碼顯示
+
+`LoginPage` 依 `ApiError.code` 決定提示：`invalid_credentials` 顯示「信箱或密碼錯誤，請再試一次」（不區分帳號是否存在，NFR-AUTH-02）；`account_locked` 以 toast 顯示「請 15 分鐘後再試」（AC-AUTH-09）；`rate_limited`、網路錯誤等以一般用語說明，不顯示錯誤碼（NFR-COM-08）。
+
 ## Implementation Contract
 
 **共用元件（`src/components/`）**
@@ -108,6 +124,11 @@
 | 登入按鈕           | 登入                                 | 暫定   |
 | 註冊成功標題       | 註冊成功                             | 暫定   |
 | 加到主畫面說明     | 把 App 加到主畫面，下次可以直接開啟  | 暫定   |
+| 登入標題、其他錯誤 | 登入、登入失敗，請稍後再試 | 暫定 |
+| 帳號鎖定 | 請 15 分鐘後再試 | AC-AUTH-09 |
+| 登出 | 登出、登出失敗，請稍後再試 | 暫定 |
+| 驗證信提示條 | 請到信箱驗證；重寄驗證信 | AC-AUTH-05；按鈕暫定 |
+| 驗證碼 | 驗證碼錯誤，請重新輸入（剩餘 N 次）；重新發送（N 秒） | AC-AUTH-15；倒數格式暫定 |
 
 ## Risks / Trade-offs
 
