@@ -1,4 +1,4 @@
-// 6.8：刪除帳號與取消刪除
+// 刪除帳號與取消刪除（FR-ACC-02、03，spec api-endpoints）
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { callEndpoint, requestAccountDeletion } from './helpers/endpoint.ts';
@@ -54,7 +54,12 @@ describe('account-delete', () => {
   });
 
   it('AC-ACC-03 a wrong password returns invalid_password', async () => {
-    const response = await callEndpoint(requestAccountDeletion, user, { password: 'wrong-pass' });
+    // 規格範例：密碼為 correct-pass1 的帳號，以 wrong-pass1 申請刪除
+    await user.cleanup();
+    user = await createTestUser({ password: 'correct-pass1' });
+    await insertProfile(user.id);
+
+    const response = await callEndpoint(requestAccountDeletion, user, { password: 'wrong-pass1' });
 
     expect(response).toEqual({ status: 401, body: { error: { code: 'invalid_password' } } });
     expect(await deletionRequestedAt()).toBeNull();

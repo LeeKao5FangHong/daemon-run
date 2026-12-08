@@ -38,3 +38,14 @@
 ## 6. 收尾
 
 - [x] 6.1 [after: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 5.5, 5.6] 收尾檢查。完成條件：`npm run test`、`npm run test:db`、`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build` 通過；Swagger UI 的會員、紀錄與標籤端點與 design.md「Implementation Contract」的表一致。
+
+## 變更說明
+
+以下為 2026-12-08 `/spectra-verify` 後的修正，不改已完成任務的原文：
+
+- 4.1 的 grep 完成條件排除 `supabase/migrations/2026120[3-5]*`：這些 migration 已推到 dev 專案，依 `supabase/README.md` 不再修改，其中 `20261203024425_create_profiles.sql` 的註解仍是舊編號 `FR-PROF-07`。
+- 3.6 的 `the OpenAPI document no longer lists /me/email or /me/avatar` 在 `supabase/functions/api/openapi.test.ts`，由 `npm run test` 執行，不是 `test:db`。
+- 3.4 的輸錯次數改為驗證前先原子地扣一次機會（`claim_password_reset_attempt`），新增測試 `AC-AUTH-12 concurrent attempts cannot claim more than 3 tries`；見 design.md「忘記密碼用 Supabase 的 recovery OTP，次數與間隔在 API 計數」。
+- 3.2 補上趨勢端點（`/trends/summary`、`/trends/weekly-kcal`、`/trends/personal-records`）在未建立角色時回傳 `profile_required`，測試併入 `endpoints that need the profile return profile_required before character creation`。
+- 1.4 的範本設定先保持註解，原因與恢復條件見 design.md「Implementation Contract」的 Supabase 設定。
+

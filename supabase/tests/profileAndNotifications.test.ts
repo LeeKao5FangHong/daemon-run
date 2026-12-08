@@ -139,13 +139,23 @@ describe('profile', () => {
   });
 
   it('AC-PROF-05 two changes in one week leave only the last one', async () => {
+    // 規格範例「two changes in one week」：上週一生效的目標 3，本週改為 4 再改為 5。
+    // trigger 以 now() 決定生效週，所以用「上週一」「本週一」代替範例的 2026-11-30、2026-12-07
+    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
+    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 3 } });
+    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
+    const { error } = await admin
+      .from('weekly_goal_changes')
+      .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: taipeiMonday(1) });
+    if (error) throw error;
+
     await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
     await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 5 } });
 
-    const thisWeek = (await goalChanges()).filter(
-      (row) => row.effective_week_start === taipeiMonday(),
-    );
-    expect(thisWeek).toEqual([{ weekly_goal_count: 5, effective_week_start: taipeiMonday() }]);
+    expect(await goalChanges()).toEqual([
+      { weekly_goal_count: 3, effective_week_start: taipeiMonday(1) },
+      { weekly_goal_count: 5, effective_week_start: taipeiMonday() },
+    ]);
   });
 
   it('rejects a time zone that is not an IANA name', async () => {

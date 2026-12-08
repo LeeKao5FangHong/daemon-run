@@ -167,11 +167,12 @@ export async function verifyResetCode(
   { email, code }: VerifyResetCodeRequest,
 ): Promise<string> {
   const hash = await emailHash(email);
-  const { data: usable, error } = await deps.admin.rpc('password_reset_code_usable', {
+  // 先原子地扣一次機會再驗證，同時送出多個請求也最多驗證 3 次（AC-AUTH-12）
+  const { data: remaining, error } = await deps.admin.rpc('claim_password_reset_attempt', {
     p_email_hash: hash,
   });
   if (error) throw error;
-  if (!usable) throw new EndpointError('code_expired');
+  if (typeof remaining !== 'number') throw new EndpointError('code_expired');
 
   const { data, error: verifyError } = await createAuthClient(deps).auth.verifyOtp({
     email: email.trim(),
@@ -180,14 +181,8 @@ export async function verifyResetCode(
   });
   if (verifyError?.status === 429) throw new EndpointError('rate_limited');
   if (verifyError || !data.session) {
-    const { data: remaining, error: recordError } = await deps.admin.rpc(
-      'record_password_reset_failure',
-      { p_email_hash: hash },
-    );
-    if (recordError) throw recordError;
-    const left = typeof remaining === 'number' ? remaining : 0;
-    if (left <= 0) throw new EndpointError('code_expired');
-    throw new EndpointError('code_invalid', { remainingAttempts: left });
+    if (remaining <= 0) throw new EndpointError('code_expired');
+    throw new EndpointError('code_invalid', { remainingAttempts: remaining });
   }
 
   const { error: consumeError } = await deps.admin.rpc('consume_password_reset_code', {

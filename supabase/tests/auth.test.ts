@@ -278,6 +278,17 @@ describe('character creation', () => {
     });
 
     expect(manual).toMatchObject({ status: 409, body: { error: { code: 'profile_required' } } });
+    for (const route of [
+      'GET /trends/summary?period=week&anchorDate=2026-12-01',
+      'GET /trends/weekly-kcal?from=2026-11-01&to=2026-12-01',
+      'GET /trends/personal-records',
+    ]) {
+      const trend = await callApi(route, { headers: { Cookie: cookie } });
+      expect(trend, route).toMatchObject({
+        status: 409,
+        body: { error: { code: 'profile_required' } },
+      });
+    }
   });
 });
 
@@ -416,6 +427,24 @@ describe('password reset', () => {
 
     expect(correct).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
     expect((await logIn(user.email, user.password)).status).toBe(200);
+  });
+
+  it('AC-AUTH-12 concurrent attempts cannot claim more than 3 tries', async () => {
+    await forgot(user.email);
+    const hash = await emailHash(user.email);
+
+    // 每次驗證前先原子地扣一次機會；同時送出 6 個也只有 3 個拿得到（剩餘次數 2、1、0）
+    const claims = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        admin.rpc('claim_password_reset_attempt', { p_email_hash: hash }),
+      ),
+    );
+
+    for (const claim of claims) expect(claim.error).toBeNull();
+    const granted = claims.map((claim) => claim.data).filter((left) => left !== null);
+    expect(granted.toSorted()).toEqual([0, 1, 2]);
+    const correct = await verifyCode(user.email, sentMail.lastResetCode(user.email));
+    expect(correct).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
   });
 
   it('AC-AUTH-15 a wrong code reports the remaining attempts', async () => {

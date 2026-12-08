@@ -44,34 +44,21 @@ begin
 end;
 $$;
 
--- 驗證碼是否還能用：沒有申請過、超過 30 分鐘、已使用或已輸錯 3 次都回傳 false（AC-AUTH-12）
-create function public.password_reset_code_usable(p_email_hash text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.password_reset_codes
-    where email_hash = p_email_hash
-      and sent_at > now() - interval '30 minutes'
-      and consumed_at is null
-      and failed_attempts < 3
-  );
-$$;
-
--- 記一次輸錯，回傳剩餘次數（AC-AUTH-15）；回傳 0 表示已失效
-create function public.record_password_reset_failure(p_email_hash text)
+-- 驗證前先原子地扣一次機會（AC-AUTH-12、15）：驗證碼還能用（30 分鐘內、未使用、輸錯未滿 3 次）時
+-- 把次數加 1 並回傳扣完後的剩餘次數（2、1、0）；不能用時回傳 null。先扣再驗證，同時送出多個請求也最多驗證 3 次。
+-- 驗證成功時由 consume_password_reset_code 標記已使用，扣掉的那一次不影響結果。
+create function public.claim_password_reset_attempt(p_email_hash text)
 returns integer
 language sql
 security definer
 set search_path = ''
 as $$
   update public.password_reset_codes
-  set failed_attempts = least(failed_attempts + 1, 3)
+  set failed_attempts = failed_attempts + 1
   where email_hash = p_email_hash
+    and sent_at > now() - interval '30 minutes'
+    and consumed_at is null
+    and failed_attempts < 3
   returning 3 - failed_attempts;
 $$;
 
@@ -109,13 +96,11 @@ $$;
 
 -- 只有 api 函式（service role）可以呼叫
 revoke all on function public.request_password_reset_code(text) from public, anon, authenticated;
-revoke all on function public.password_reset_code_usable(text) from public, anon, authenticated;
-revoke all on function public.record_password_reset_failure(text) from public, anon, authenticated;
+revoke all on function public.claim_password_reset_attempt(text) from public, anon, authenticated;
 revoke all on function public.consume_password_reset_code(text) from public, anon, authenticated;
 revoke all on function public.auth_email_status(text) from public, anon, authenticated;
 grant execute on function public.request_password_reset_code(text) to service_role;
-grant execute on function public.password_reset_code_usable(text) to service_role;
-grant execute on function public.record_password_reset_failure(text) to service_role;
+grant execute on function public.claim_password_reset_attempt(text) to service_role;
 grant execute on function public.consume_password_reset_code(text) to service_role;
 grant execute on function public.auth_email_status(text) to service_role;
 

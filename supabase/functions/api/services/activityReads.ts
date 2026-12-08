@@ -186,7 +186,7 @@ export async function getActivityDetail(
   if (!row) throw new EndpointError('not_found');
 
   const snapshotId = row.current_snapshot_id;
-  const [snapshot, segments, edits] = await Promise.all([
+  const [snapshot, segments, edits, tags] = await Promise.all([
     snapshotId
       ? db
           .from('effort_snapshots')
@@ -208,12 +208,12 @@ export async function getActivityDetail(
       .eq('activity_id', id)
       .order('edited_at', { ascending: false })
       .returns<EditRow[]>(),
+    db
+      .from('activity_tags')
+      .select('tag:tags(id, name)')
+      .eq('activity_id', id)
+      .returns<TagLinkRow[]>(),
   ]);
-  const tags = await db
-    .from('activity_tags')
-    .select('tag:tags(id, name)')
-    .eq('activity_id', id)
-    .returns<TagLinkRow[]>();
   if (tags.error) throw tags.error;
   if (snapshot.error) throw snapshot.error;
   if (segments.error) throw segments.error;

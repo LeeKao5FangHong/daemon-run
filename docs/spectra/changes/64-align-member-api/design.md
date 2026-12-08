@@ -75,8 +75,8 @@ Supabase Auth 對未驗證帳號的正確密碼回傳 `email_not_confirmed`；AP
 
 - Supabase Auth 的 `otp_length` 改為 6；`otp_expiry` 維持 1800 秒。這個設定也套用到驗證連結，所以驗證連結同樣 30 分鐘（使用者決定）。
 - Supabase 對錯誤與過期的驗證碼回傳同一種錯誤，也沒有「最多輸錯 3 次」。新增 `public.password_reset_codes`（主鍵 `email_hash`，欄位 `sent_at`、`failed_attempts`、`consumed_at`；不開放給前端角色），由 API 判斷：
-  - `sent_at` 超過 30 分鐘、`consumed_at` 不為 null、或 `failed_attempts` 已達 3 → `code_expired`（410），不呼叫 Supabase。
-  - 否則呼叫 `verifyOtp({ email, token, type: 'recovery' })`；失敗時 `failed_attempts` 加 1，回傳 `code_invalid`（422）與 `remainingAttempts`；加到 3 時改回傳 `code_expired`。
+  - 每次驗證前先呼叫 `claim_password_reset_attempt`：在同一句 SQL 裡確認驗證碼還能用（30 分鐘內、`consumed_at` 為 null、`failed_attempts` 未滿 3）並把 `failed_attempts` 加 1，回傳扣完後的剩餘次數。不能用時回傳 null → `code_expired`（410），不呼叫 Supabase。先扣再驗證，同時送出多個請求也最多驗證 3 次（2026-12-08 verify 指出原本「先查、驗證失敗後才加 1」可以被同時送出的請求繞過）。
+  - 接著呼叫 `verifyOtp({ email, token, type: 'recovery' })`：失敗且剩餘次數大於 0 → `code_invalid`（422）與 `remainingAttempts`；剩餘 0 → `code_expired`。成功 → `consume_password_reset_code` 標記已使用。
 - 60 秒間隔（AC-AUTH-16）也用 `sent_at` 判斷，對已註冊與未註冊的信箱一樣計算，所以 `rate_limited` 不會透露帳號是否存在。未註冊的信箱也寫一列，但不寄信。
 - `email_hash` 沿用登入鎖定的算法（小寫後 SHA-256），不存明文信箱。
 
@@ -202,7 +202,9 @@ Supabase 不允許用 SQL 直接刪除 `storage.objects`，所以 migration 只�
 
 **Supabase 設定（config.toml）**
 
-`enable_confirmations = true`、`otp_length = 6`、`otp_expiry = 1800`、`minimum_password_length = 8`、`password_requirements = "letters_digits"`；`[auth.email.template.confirmation]` 與 `[auth.email.template.recovery]` 指向 `supabase/templates/`。驗證碼信寫明 30 分鐘有效、只能用一次、最多輸錯 3 次（規格要求寫在信中）。
+`enable_confirmations = true`、`otp_length = 6`、`otp_expiry = 1800`、`minimum_password_length = 8`、`password_requirements = "letters_digits"`。驗證碼信寫明 30 分鐘有效、只能用一次、最多輸錯 3 次（規格要求寫在信中）。
+
+`[auth.email.template.confirmation]` 與 `[auth.email.template.recovery]` 指向 `supabase/templates/` 的設定先保持註解：免費方案用內建寄信服務時不能改範本，`config push` 會回傳 `entitlement_required`（#21 實測）。恢復條件：#40 接上自訂 SMTP 後取消註解並推送。在那之前本機 `supabase start` 也不會套用這兩個範本，信件流程以 `test:db` 驗證。
 
 **驗收**
 
@@ -221,6 +223,7 @@ Supabase 不允許用 SQL 直接刪除 `storage.objects`，所以 migration 只�
 - [開啟信箱驗證後，雲端內建寄信服務只寄得到專案成員] → 前端組員用自己的信箱註冊測試；寄信量受 Supabase 每小時上限限制。
 - [第一步回應 email_taken 會讓人查得到信箱是否註冊] → 規格 AC-AUTH-03 的要求；依 IP 的頻率限制降低大量查詢。
 - [刪除未驗證帳號再重建] → 只刪 `email_confirmed_at` 為 null 且沒有 `profiles` 的帳號；刪除失敗時不重建並回傳錯誤。
+- [Supabase Auth 的頻率限制也會扣掉一次機會] → 先扣再驗證，`verifyOtp` 回傳 429 時那一次已經扣掉。只在短時間大量請求時發生；使用者可以重新申請驗證碼。
 - [password_reset_codes 與 Supabase 的驗證碼不同步] → 每次申請都重設 `sent_at`、`failed_attempts`、`consumed_at`；最終以 Supabase 的 verifyOtp 為準，本表只負責多擋（次數、過期、已用過）。
 - [舊帳號的 gender、height_cm 為 null] → 只影響改版前的 dev 帳號；API 型別允許 null，前端可請使用者補填。
 - [用 Storage API 刪除 bucket 是手動步驟] → 寫在 Migration Plan，並在 PR 說明；bucket 留著不會影響功能，只是多一個沒用的 bucket。
