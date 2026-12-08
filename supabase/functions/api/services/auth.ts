@@ -212,11 +212,14 @@ export async function resetPassword(
     if (updateError.code === 'weak_password') throw new EndpointError('invalid_request');
     throw updateError;
   }
-  // 改密碼時 Supabase Auth 通常已撤銷這個使用者的 session，此時回傳 401／404，當作已登出
+  // 改密碼時 Supabase Auth 已撤銷這個使用者的 session（2026-12-08 實測回傳 400 AuthSessionMissingError），
+  // 這類「session 已不存在」的錯誤當作已登出；其他錯誤照常回報
   const { error: signOutError } = await deps.admin.auth.admin.signOut(resetToken, 'global');
-  if (signOutError && signOutError.status !== 401 && signOutError.status !== 404) {
-    throw signOutError;
-  }
+  const alreadySignedOut =
+    signOutError?.name === 'AuthSessionMissingError' ||
+    signOutError?.status === 401 ||
+    signOutError?.status === 404;
+  if (signOutError && !alreadySignedOut) throw signOutError;
 }
 
 /**
