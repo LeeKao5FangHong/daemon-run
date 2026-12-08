@@ -3,7 +3,7 @@
 - 規格：`docs/specs/01-member/profile.md`（FR-PROF-01..06、NFR-PROF-01、AC-PROF-01..05），PR #48 合併後的版本：性別、身高必填，體重 20–200 kg，沒有頭像與出生年。
 - 目前 `dev` 只有專案骨架：`src/app/`（App、router、providers）、`src/locales/zh-TW.ts`，`features/user/` 是空的，還沒有安裝 Zod、React Hook Form、`@supabase/supabase-js`。
 - #21（PR #55，未合併）提供 `public.profiles` 資料表與 RLS（前端可直接讀寫自己那一列）、`src/lib/supabase.ts`、`src/lib/apiError.ts`（`ApiError`、`toApiError`）、`src/types/enums.ts`（`unitSystemSchema`、`activityTypeSchema`）。但它的 profiles 欄位還是舊規格（見 Open Questions 1）。
-- #28（未開始）負責登入、App 版面、頁首與路由保護。AC-PROF-01 的「頁首」就是 #28 的版面。
+- #28（進行中）負責登入、App 版面、頁首與路由保護。
 - 設計稿 #22 還沒交付，本 change 只用 Tailwind 與 `src/styles/index.css` 既有的設計變數排出可用的畫面，套用設計稿另開 issue。
 
 ## Goals / Non-Goals
@@ -65,7 +65,7 @@
 
 頁首、App 版面、登入保護都由 #28 建立。本 change 只在 `src/app/router.tsx` 新增 `/profile`（ProfilePage）與 `/preferences`（PreferencesPage），掛在 #28 的受保護路由底下。如果本 change 先於 #28 完成，路由先不掛登入保護，在 PR 說明，等 #28 合併後補上。
 
-使用者決定頁首不顯示暱稱（2026-12-06），不修改 #51 的 `AppShell`。這和 AC-PROF-01「頁首立即顯示小明」不一致；依 AGENTS.md，本 change 不改 `docs/specs`，另開 docs PR 修改 AC-PROF-01，改完再依新的 AC 實作與測試（Open Questions 6）。在規格修改前，AC-PROF-01 不算完成。
+使用者決定頁首不顯示暱稱（2026-12-06），不修改 #51 的 `AppShell`。AC-PROF-01 已由 #60（PR #61）改為「個人資料頁立即顯示『小明』；重新整理後仍為『小明』」，本 change 依新的 AC 實作與測試。
 
 ### 先做純函式，後端與登入完成後再接畫面
 
@@ -159,5 +159,5 @@ type UserApi = {
 3. 英制時體重的範圍與錯誤文字要用 lb 還是 kg？
 4. 英制時身高是否改用呎、吋？
 5. 暱稱是否有長度上限？
-6. 頁首不顯示暱稱（使用者決定），AC-PROF-01 要改成什麼？例如改為「個人資料頁立即顯示小明」。需另開 docs PR 修改 `docs/specs/01-member/profile.md`。
+6. ~~頁首不顯示暱稱，AC-PROF-01 要改成什麼~~：已解決，#60（PR #61）改為「個人資料頁立即顯示『小明』；重新整理後仍為『小明』」。
 7. 暫定的錯誤文字（規格沒寫，使用者同意先用，PR 說明中列出請設計確認）：「請輸入暱稱」「請選擇性別」「請選擇時區」「請輸入 1–7 次」。

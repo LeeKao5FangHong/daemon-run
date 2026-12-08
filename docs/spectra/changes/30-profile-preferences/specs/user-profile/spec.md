@@ -8,10 +8,10 @@ Let a signed-in user view and edit their profile (nickname, gender, height, weig
 
 The system SHALL let a signed-in user view and edit their nickname, gender, height and weight on the profile page. Gender SHALL be one of male, female or undisclosed. Height SHALL be between 100 and 250 cm and weight SHALL be between 20 and 200 kg. The nickname MUST NOT be blank. The system SHALL NOT save the form while any field is invalid.
 
-#### Scenario: AC-PROF-01 nickname change shows in the header immediately
+#### Scenario: AC-PROF-01 nickname change shows on the profile page immediately
 
 - **WHEN** a signed-in user on the profile page changes the nickname to 「小明」 and saves
-- **THEN** the page header immediately shows 「小明」
+- **THEN** the profile page immediately shows 「小明」, and still shows 「小明」 after a reload
 
 #### Scenario: AC-PROF-03 out-of-range weight or height cannot be saved
 
@@ -73,4 +73,4 @@ After a successful save, every screen that shows profile or preference values SH
 #### Scenario: saved values reflect without reload
 
 - **WHEN** the user saves the profile or preferences successfully
-- **THEN** the saved values appear on the profile page, the preferences page and the page header within 1 second
+- **THEN** the saved values appear on the profile page and the preferences page within 1 second

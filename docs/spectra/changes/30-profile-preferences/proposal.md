@@ -17,7 +17,7 @@ Issue：#30
 - 新增個人資料頁 `ProfilePage`：檢視與編輯暱稱、性別、身高、體重、時區（FR-PROF-01、03）。
 - 新增偏好設定頁 `PreferencesPage`：單位（公制／英制）、預設活動類型、每週目標次數 1–7（FR-PROF-04..06）。
 - 表單驗證：體重 20–200 kg、身高 100–250 cm，超出範圍時顯示「請輸入 20–200 kg」或「請輸入 100–250 cm」，不能儲存（AC-PROF-03）。
-- 儲存後 1 秒內反映在介面（NFR-PROF-01）。頁首不顯示暱稱（使用者決定），AC-PROF-01 需另開 docs PR 修改，見 design.md Open Questions 6。
+- 儲存後 1 秒內反映在介面（NFR-PROF-01）。頁首不顯示暱稱（使用者決定），AC-PROF-01 已改為在個人資料頁顯示新暱稱（#60、PR #61）。
 - 新增會員資料 API 介面 `userApi`（`getProfile`、`updateProfile`）與 Supabase 實作，Hook `useProfile` 只呼叫介面。
 - 新增共用的單位換算與格式化函式（距離、配速、速度、體重），以及 Hook `useUnits`，依使用者的單位偏好換算並格式化。資料庫數值不變（FR-PROF-04、AC-PROF-04）。
 - 新增共用的時區函式：取得瀏覽器時區、依使用者時區把 UTC epoch 毫秒格式化成當地日期時間（FR-PROF-03、NFR-COM-10）。
