@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardE
 
 import { zhTW } from '@/locales/zh-TW';
 
-import { Button } from './Button';
 import { FieldError } from './FieldError';
 
 export const VERIFY_CODE_LENGTH = 6;
@@ -146,15 +145,15 @@ export function VerifyCodeInput({
         </div>
         {errorMessage && <FieldError id={errorId} message={errorMessage} />}
       </fieldset>
-      <Button
-        size="pill"
-        variant="white"
-        className="w-auto px-4"
+      {/* 設計稿是文字連結：倒數中為灰字且不可按，倒數結束後可按（AC-AUTH-16） */}
+      <button
+        type="button"
         disabled={disabled || secondsLeft > 0}
         onClick={handleResend}
+        className="focus-ring cursor-pointer rounded-sm px-1 text-body font-bold text-primary underline-offset-4 enabled:hover:underline disabled:cursor-not-allowed disabled:font-normal disabled:text-muted"
       >
         {secondsLeft > 0 ? text.resendIn(secondsLeft) : text.resend}
-      </Button>
+      </button>
     </div>
   );
 }

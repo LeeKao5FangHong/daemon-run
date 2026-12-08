@@ -31,9 +31,9 @@ it('AC-AUTH-01 輸入「abc@」並離開欄位顯示錯誤且「下一步」不�
 });
 
 it.each([
-  ['abc1234', 'abc1234', '密碼至少 8 碼', '密碼'],
-  ['abcdefgh', 'abcdefgh', '密碼需包含英文與數字', '密碼'],
-  ['12345678', '12345678', '密碼需包含英文與數字', '密碼'],
+  ['abc1234', 'abc1234', '至少 8 碼，需包含英文與數字', '密碼'],
+  ['abcdefgh', 'abcdefgh', '至少 8 碼，需包含英文與數字', '密碼'],
+  ['12345678', '12345678', '至少 8 碼，需包含英文與數字', '密碼'],
   ['abcd1234', 'abcd1235', '兩次輸入的密碼不一致', '確認密碼'],
 ])(
   'AC-AUTH-02 密碼 %s／確認 %s 時顯示「%s」，無法進入下一步',
@@ -94,4 +94,17 @@ it('NFR-COM-08 送出中時按鈕停用', async () => {
   await fillValid(user);
 
   expect(screen.getByRole('button', { name: '送出中' })).toBeDisabled();
+});
+
+it('FR-AUTH-05 密碼規則清單隨輸入更新', async () => {
+  const user = userEvent.setup();
+  renderForm();
+
+  expect(screen.getByText('密碼規則')).toBeInTheDocument();
+
+  await user.type(screen.getByLabelText('密碼'), 'abc123');
+
+  expect(screen.getByText('密碼尚未符合規則')).toBeInTheDocument();
+  expect(screen.getByText('至少 8 個字元')).toHaveTextContent('至少 8 個字元未符合');
+  expect(screen.getByText('包含英文與數字')).toHaveTextContent('包含英文與數字已符合');
 });

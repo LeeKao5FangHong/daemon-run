@@ -4,10 +4,19 @@ import { expect, it, vi } from 'vitest';
 
 import { LoginForm } from './LoginForm';
 
-it('AC-AUTH-08 登入失敗時顯示「信箱或密碼錯誤，請再試一次」', () => {
-  render(<LoginForm onSubmit={vi.fn()} errorMessage="信箱或密碼錯誤，請再試一次" />);
+it('AC-AUTH-08 帳密錯誤時兩個欄位標紅，密碼欄下方顯示「信箱或密碼錯誤，請再試一次」', () => {
+  render(<LoginForm onSubmit={vi.fn()} isCredentialsInvalid />);
 
-  expect(screen.getByRole('alert')).toHaveTextContent('信箱或密碼錯誤，請再試一次');
+  expect(screen.getByLabelText('信箱')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByLabelText('信箱')).toHaveAccessibleDescription('信箱或密碼錯誤，請再試一次');
+  expect(screen.getByLabelText('密碼')).toHaveAccessibleDescription('信箱或密碼錯誤，請再試一次');
+});
+
+it('NFR-COM-08 其他錯誤顯示在表單上方，欄位不標紅', () => {
+  render(<LoginForm onSubmit={vi.fn()} errorMessage="請檢查網路連線後再試一次" />);
+
+  expect(screen.getByRole('alert')).toHaveTextContent('請檢查網路連線後再試一次');
+  expect(screen.getByLabelText('信箱')).not.toHaveAttribute('aria-invalid');
 });
 
 it('沒有錯誤時不顯示訊息', () => {

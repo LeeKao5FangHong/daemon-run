@@ -90,17 +90,17 @@ it('AC-AUTH-16 60 秒內不可按並顯示剩餘秒數，滿 60 秒後可按並�
   const handleResend = vi.fn();
   render(<Harness onResend={handleResend} />);
 
-  expect(screen.getByRole('button', { name: '重新發送（60 秒）' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '沒收到？ 60 秒後可重新發送' })).toBeDisabled();
 
   act(() => vi.advanceTimersByTime(59_000));
-  expect(screen.getByRole('button', { name: '重新發送（1 秒）' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '沒收到？ 1 秒後可重新發送' })).toBeDisabled();
 
   act(() => vi.advanceTimersByTime(1_000));
-  const resend = screen.getByRole('button', { name: '重新發送' });
+  const resend = screen.getByRole('button', { name: '重新發送驗證碼' });
   expect(resend).toBeEnabled();
 
   act(() => resend.click());
 
   expect(handleResend).toHaveBeenCalledOnce();
-  expect(screen.getByRole('button', { name: '重新發送（60 秒）' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '沒收到？ 60 秒後可重新發送' })).toBeDisabled();
 });

@@ -45,11 +45,28 @@ const authMessages = zhTW.auth.validation;
 
 export const PASSWORD_MIN_LENGTH = 8;
 
+const hasLetterAndDigit = (password: string) => /[A-Za-z]/.test(password) && /\d/.test(password);
+
+// 長度不足或缺英文、數字時都顯示同一句（設計稿 30_Register_Error）
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_MIN_LENGTH, authMessages.passwordTooShort)
-  .regex(/[A-Za-z]/, authMessages.passwordNeedsLetterAndDigit)
-  .regex(/\d/, authMessages.passwordNeedsLetterAndDigit);
+  .min(PASSWORD_MIN_LENGTH, authMessages.passwordRule)
+  .refine(hasLetterAndDigit, authMessages.passwordRule);
+
+export type PasswordRuleChecks = {
+  minLength: boolean;
+  letterAndDigit: boolean;
+  match: boolean;
+};
+
+// 密碼規則清單逐項顯示是否符合，與 passwordSchema 用同一組規則
+export function checkPasswordRules(password: string, confirmPassword: string): PasswordRuleChecks {
+  return {
+    minLength: password.length >= PASSWORD_MIN_LENGTH,
+    letterAndDigit: hasLetterAndDigit(password),
+    match: confirmPassword !== '' && password === confirmPassword,
+  };
+}
 
 export const registerAccountSchema = z
   .object({

@@ -89,9 +89,9 @@ describe('registerAccountSchema', () => {
   });
 
   it.each([
-    ['abc1234', 'abc1234', '密碼至少 8 碼'],
-    ['abcdefgh', 'abcdefgh', '密碼需包含英文與數字'],
-    ['12345678', '12345678', '密碼需包含英文與數字'],
+    ['abc1234', 'abc1234', '至少 8 碼，需包含英文與數字'],
+    ['abcdefgh', 'abcdefgh', '至少 8 碼，需包含英文與數字'],
+    ['12345678', '12345678', '至少 8 碼，需包含英文與數字'],
     ['abcd1234', 'abcd1235', '兩次輸入的密碼不一致'],
   ])('AC-AUTH-02 密碼 %s／確認 %s 時顯示「%s」', (password, confirmPassword, message) => {
     expect(accountErrors({ password, confirmPassword })).toContain(message);

@@ -30,7 +30,8 @@
 - [x] 4.5 實作 `LogoutButton`，滿足 Sign out (FR-AUTH-08)：登出後清除快取並以 `replace` 導向登入頁。驗證：`LogoutButton.test.tsx` 的 `AC-AUTH-10 登出後回到登入頁且快取的紀錄被清除`。（AC-AUTH-10）
 - [x] 4.6 實作 `VerifyCodeInput`（只做畫面，API 等 #64）：6 格數字、輸入後自動跳下一格、可貼上、退格回上一格；有剩餘次數時顯示「驗證碼錯誤，請重新輸入（剩餘 N 次）」；「重新發送」60 秒內不可按並顯示剩餘秒數，按下後重新計時。驗證：`VerifyCodeInput.test.tsx` 的 `AC-AUTH-15 顯示剩餘次數`、`AC-AUTH-16 60 秒內不可按，滿 60 秒後可按並重新計時`。（AC-AUTH-15、AC-AUTH-16，NFR-COM-06）
 - [x] 4.7 實作 `EmailVerifyBanner`（只做畫面）：顯示「請到信箱驗證」與重寄按鈕，重寄中停用。驗證：`EmailVerifyBanner.test.tsx` 的 `AC-AUTH-05 顯示「請到信箱驗證」提示條與重寄按鈕`。（AC-AUTH-05）
-- [x] 4.8 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [x] 4.8 依「設計稿與規格不一致時的處理」套用 Penpot 的文字與行為：登入標題、帳密錯誤時兩欄標紅並加 toast、重新發送改為文字連結、密碼錯誤合併為一句；新增 `PasswordRuleList` 並放進 `RegisterAccountForm`。驗證：`PasswordRuleList.test.tsx` 的 `AC-AUTH-02 密碼 7 碼且兩次不同時，標題改為「密碼尚未符合規則」並逐項標示`，以及更新後的 `LoginForm.test.tsx`、`LoginPage.test.tsx`（AC-AUTH-08）、`VerifyCodeInput.test.tsx`（AC-AUTH-16）。（AC-AUTH-02、AC-AUTH-08、AC-AUTH-16）
+- [x] 4.9 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 
 ## 5. C 批之二：註冊與忘記密碼串接（等 #64）
 

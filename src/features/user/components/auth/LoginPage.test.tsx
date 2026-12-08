@@ -71,13 +71,18 @@ it('登入後回到原本要去的頁面', async () => {
 it.each([
   ['錯誤密碼', 'ming@example.com'],
   ['不存在的信箱', 'nobody@example.com'],
-])('AC-AUTH-08 %s顯示「信箱或密碼錯誤，請再試一次」', async (_case, email) => {
+])('AC-AUTH-08 %s顯示「信箱或密碼錯誤，請再試一次」與失敗 toast', async (_case, email) => {
   vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(401, 'invalid_credentials'));
   renderLogin();
 
   await submit(email, 'wrong1234');
 
   expect(await screen.findByText('信箱或密碼錯誤，請再試一次')).toBeInTheDocument();
+  // 設計稿 23_Login_Error：上方 toast
+  const toasts = screen.getAllByRole('alert');
+  expect(toasts.some((toast) => toast.textContent?.includes('登入失敗，請檢查帳號密碼'))).toBe(
+    true,
+  );
   expect(screen.getByRole('button', { name: '登入' })).toBeEnabled();
 });
 

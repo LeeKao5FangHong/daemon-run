@@ -151,12 +151,23 @@ export const zhTW = {
     validation: {
       // AC-AUTH-01
       emailInvalid: '信箱格式不正確',
+      // 依設計稿 30_Register_Error
+      passwordRule: '至少 8 碼，需包含英文與數字',
+      passwordMismatch: '兩次輸入的密碼不一致',
       // 以下暫定
       emailRequired: '請輸入信箱',
       passwordRequired: '請輸入密碼',
-      passwordTooShort: '密碼至少 8 碼',
-      passwordNeedsLetterAndDigit: '密碼需包含英文與數字',
-      passwordMismatch: '兩次輸入的密碼不一致',
+    },
+    // 密碼規則清單，依設計稿 04_Register、28_Password_Invalid
+    passwordRules: {
+      title: '密碼規則',
+      invalidTitle: '密碼尚未符合規則',
+      minLength: '至少 8 個字元',
+      letterAndDigit: '包含英文與數字',
+      match: '兩次輸入一致',
+      // 螢幕閱讀器用，暫定
+      met: '已符合',
+      unmet: '未符合',
     },
     register: {
       next: '下一步',
@@ -166,14 +177,16 @@ export const zhTW = {
       changeEmail: '換一個信箱',
     },
     login: {
-      // 暫定
-      title: '登入',
+      // 依設計稿 03_Login、23_Login_Error
+      title: '回來繼續你的冒險',
       submit: '登入',
-      unknownError: '登入失敗，請稍後再試',
-      // AC-AUTH-09
-      locked: '請 15 分鐘後再試',
+      failedToast: '登入失敗，請檢查帳號密碼',
       // AC-AUTH-08
       failed: '信箱或密碼錯誤，請再試一次',
+      // AC-AUTH-09
+      locked: '請 15 分鐘後再試',
+      // 暫定
+      unknownError: '登入失敗，請稍後再試',
     },
     profile: {
       // AC-AUTH-14
@@ -190,9 +203,9 @@ export const zhTW = {
       digit: (index: number) => `驗證碼第 ${index} 位`,
       // AC-AUTH-15
       wrong: (remaining: number) => `驗證碼錯誤，請重新輸入（剩餘 ${remaining} 次）`,
-      resend: '重新發送',
-      // AC-AUTH-16；暫定格式
-      resendIn: (seconds: number) => `重新發送（${seconds} 秒）`,
+      // AC-AUTH-16；依設計稿 25_Verify_Code、26_Verify_Code_Error
+      resend: '重新發送驗證碼',
+      resendIn: (seconds: number) => `沒收到？ ${seconds} 秒後可重新發送`,
     },
     logout: {
       // 暫定

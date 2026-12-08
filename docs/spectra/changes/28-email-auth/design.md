@@ -75,13 +75,24 @@
 
 `LoginPage` 依 `ApiError.code` 決定提示：`invalid_credentials` 顯示「信箱或密碼錯誤，請再試一次」（不區分帳號是否存在，NFR-AUTH-02）；`account_locked` 以 toast 顯示「請 15 分鐘後再試」（AC-AUTH-09）；`rate_limited`、網路錯誤等以一般用語說明，不顯示錯誤碼（NFR-COM-08）。
 
+### 設計稿與規格不一致時的處理（2026-12-08 與使用者確認）
+
+比對 Penpot「A 註冊登入」頁後，依使用者決定：
+
+- 介面文字以設計稿為準（登入標題、重新發送、密碼錯誤訊息）。
+- 登入帳密錯誤依設計稿 23_Login_Error：兩個欄位標紅，密碼欄下方顯示「信箱或密碼錯誤，請再試一次」（仍滿足 AC-AUTH-08），上方另以 toast 顯示「登入失敗，請檢查帳號密碼」。網路等其他錯誤仍顯示在表單上方、欄位不標紅，避免誤以為帳密錯誤。
+- 註冊第一步依設計稿 04_Register 加上密碼規則清單 `PasswordRuleList`：未輸入時三項灰色；開始輸入後逐項標示符合或未符合，有未符合時標題改為「密碼尚未符合規則」（28_Password_Invalid）。欄位下方的錯誤照舊顯示（AC-AUTH-02）。設定新密碼頁（第 5 組）沿用。
+- 重新發送依設計稿是文字連結；仍用停用的 `button` 表示倒數中不可按（AC-AUTH-16）。
+- 忘記密碼頁設計稿寫「手機或信箱」，依規格只做信箱。
+- 設計稿缺「請到信箱驗證」提示條與註冊步驟條，設計師會補上。
+
 ## Implementation Contract
 
 **共用元件（`src/components/`）**
 
 | 元件            | Props                                                                     | 行為                                                                 |
 | --------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `TextField`     | 新增 `endAdornment?: ReactNode`                                           | 放在輸入框右側，輸入框加右側留白；不傳時與現在相同                   |
+| `TextField`     | 新增 `endAdornment?: ReactNode`、`invalid?: boolean`                     | `endAdornment` 放在輸入框右側；`invalid` 只標紅不顯示訊息；不傳時與現在相同 |
 | `PasswordInput` | `TextField` 的 props（不含 `type`、`endAdornment`）                       | 預設隱藏；按眼睛按鈕切換顯示，`aria-pressed` 反映狀態                |
 | `SubmitButton`  | `Button` 的 props，加上 `isSubmitting?: boolean`、`submittingLabel?`      | `type="submit"`；送出中時停用、`aria-busy`，文字改為送出中           |
 | `Toast`         | 新增 `position?: 'top' \| 'bottom'`                                       | 預設 `bottom`                                                        |
@@ -95,7 +106,8 @@
 | `RegisterSuccessPage` | `isJustVerified?: boolean`、`onCreateCharacter: () => void`                 | 顯示註冊成功與「建立角色」按鈕；`isJustVerified` 時上方 toast 顯示「已驗證完成」          |
 | `AddToHomeDialog`     | `isOpen`、`onAccept: () => void`、`onDismiss: () => void`                   | 標題「加到主畫面」，按鈕「立即加入」「稍後再說」                                         |
 | `RegisterAccountForm` | `onSubmit(values)`、`isSubmitting?`、`isEmailTaken?`、`onGoToLogin`、`onChangeEmail` | 暱稱、信箱、密碼、確認密碼；`isEmailTaken` 時顯示「此信箱已註冊」與兩個按鈕     |
-| `LoginForm`           | `onSubmit(values)`、`isSubmitting?`、`errorMessage?`                        | 信箱、密碼；`errorMessage` 顯示在表單上方，並以 `role="alert"` 讀出                       |
+| `LoginForm`           | `onSubmit(values)`、`isSubmitting?`、`isCredentialsInvalid?`、`errorMessage?` | 信箱、密碼；`isCredentialsInvalid` 時兩欄標紅、密碼欄下方顯示帳密錯誤；`errorMessage` 顯示在表單上方，以 `role="alert"` 讀出 |
+| `PasswordRuleList`    | `password`、`confirmPassword`                                              | 密碼規則清單：至少 8 個字元、包含英文與數字、兩次輸入一致                                  |
 | `RegisterProfileForm` | `onSubmit(values)`、`isSubmitting?`                                         | B 批：性別、身高、體重；時區由 `getBrowserTimeZone()` 帶入送出值                          |
 
 **驗證規則（`src/features/user/schemas.ts`）**
@@ -112,23 +124,24 @@
 | ------------------ | ------------------------------------ | ------ |
 | 信箱格式錯誤       | 信箱格式不正確                       | AC-AUTH-01 |
 | 信箱已註冊         | 此信箱已註冊、前往登入、換一個信箱   | AC-AUTH-03 |
-| 登入失敗           | 信箱或密碼錯誤，請再試一次           | AC-AUTH-08 |
+| 登入失敗           | 信箱或密碼錯誤，請再試一次；toast：登入失敗，請檢查帳號密碼 | AC-AUTH-08；toast 依設計稿 |
 | 驗證完成           | 已驗證完成                           | AC-AUTH-06 |
 | 加到主畫面         | 加到主畫面、立即加入、稍後再說       | AC-AUTH-14 |
 | 暱稱空白           | 請輸入暱稱                           | 暫定   |
-| 密碼太短           | 密碼至少 8 碼                        | 暫定   |
-| 密碼缺英文或數字   | 密碼需包含英文與數字                 | 暫定   |
-| 兩次密碼不同       | 兩次輸入的密碼不一致                 | 暫定   |
+| 密碼不符規則       | 至少 8 碼，需包含英文與數字          | 設計稿 |
+| 兩次密碼不同       | 兩次輸入的密碼不一致                 | 設計稿 |
+| 密碼規則清單       | 密碼規則、密碼尚未符合規則；至少 8 個字元、包含英文與數字、兩次輸入一致 | 設計稿 |
 | 步驟名稱           | 帳號資料、建立角色                   | 暫定   |
 | 登入欄位空白       | 請輸入信箱、請輸入密碼               | 暫定   |
 | 登入按鈕           | 登入                                 | 暫定   |
 | 註冊成功標題       | 註冊成功                             | 暫定   |
 | 加到主畫面說明     | 把 App 加到主畫面，下次可以直接開啟  | 暫定   |
-| 登入標題、其他錯誤 | 登入、登入失敗，請稍後再試 | 暫定 |
+| 登入標題 | 回來繼續你的冒險 | 設計稿 |
+| 登入其他錯誤 | 登入失敗，請稍後再試 | 暫定 |
 | 帳號鎖定 | 請 15 分鐘後再試 | AC-AUTH-09 |
 | 登出 | 登出、登出失敗，請稍後再試 | 暫定 |
 | 驗證信提示條 | 請到信箱驗證；重寄驗證信 | AC-AUTH-05；按鈕暫定 |
-| 驗證碼 | 驗證碼錯誤，請重新輸入（剩餘 N 次）；重新發送（N 秒） | AC-AUTH-15；倒數格式暫定 |
+| 驗證碼 | 驗證碼錯誤，請重新輸入（剩餘 N 次）；沒收到？ N 秒後可重新發送；重新發送驗證碼 | AC-AUTH-15；重新發送依設計稿 |
 
 ## Risks / Trade-offs
 

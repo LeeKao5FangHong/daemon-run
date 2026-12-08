@@ -12,15 +12,23 @@ import { zhTW } from '@/locales/zh-TW';
 type LoginFormProps = {
   onSubmit: (values: LoginFormValues) => void;
   isSubmitting?: boolean;
-  // 登入失敗的訊息由頁面依 API 結果傳入，例如「信箱或密碼錯誤，請再試一次」（AC-AUTH-08）
+  // 帳密錯誤：兩個欄位標紅，密碼欄下方顯示「信箱或密碼錯誤，請再試一次」（AC-AUTH-08，設計稿 23_Login_Error）
+  isCredentialsInvalid?: boolean;
+  // 其他錯誤（例如網路）顯示在表單上方，欄位不標紅
   errorMessage?: string;
 };
 
 const text = zhTW.auth;
 
 // 信箱與密碼登入（FR-AUTH-06）。只負責欄位與送出，呼叫 API 與導頁由頁面處理
-export function LoginForm({ onSubmit, isSubmitting = false, errorMessage }: LoginFormProps) {
+export function LoginForm({
+  onSubmit,
+  isSubmitting = false,
+  isCredentialsInvalid = false,
+  errorMessage,
+}: LoginFormProps) {
   const errorId = useId();
+  const passwordId = useId();
   const {
     register,
     handleSubmit,
@@ -46,12 +54,16 @@ export function LoginForm({ onSubmit, isSubmitting = false, errorMessage }: Logi
         type="email"
         autoComplete="email"
         error={errors.email?.message}
+        invalid={isCredentialsInvalid}
+        // 信箱欄也讀出密碼欄下方的錯誤；`-error` 是 TextField 產生錯誤 id 的規則
+        aria-describedby={isCredentialsInvalid ? `${passwordId}-error` : undefined}
         {...register('email')}
       />
       <PasswordInput
         label={text.fields.password}
         autoComplete="current-password"
-        error={errors.password?.message}
+        id={passwordId}
+        error={errors.password?.message ?? (isCredentialsInvalid ? text.login.failed : undefined)}
         {...register('password')}
       />
       <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { Button } from '@/components/Button';
 import { PasswordInput } from '@/components/PasswordInput';
@@ -8,6 +8,8 @@ import { TextField } from '@/components/TextField';
 import { zhTW } from '@/locales/zh-TW';
 
 import { registerAccountSchema, type RegisterAccountFormValues } from '@/features/user/schemas';
+
+import { PasswordRuleList } from './PasswordRuleList';
 
 type RegisterAccountFormProps = {
   onSubmit: (values: Omit<RegisterAccountFormValues, 'confirmPassword'>) => void;
@@ -33,12 +35,15 @@ export function RegisterAccountForm({
     register,
     handleSubmit,
     setFocus,
+    control,
     formState: { errors, isValid },
   } = useForm<RegisterAccountFormValues>({
     resolver: zodResolver(registerAccountSchema),
     mode: 'onTouched',
     defaultValues: { nickname: '', email: '', password: '', confirmPassword: '' },
   });
+
+  const [password, confirmPassword] = useWatch({ control, name: ['password', 'confirmPassword'] });
 
   function handleChangeEmail() {
     onChangeEmail();
@@ -89,6 +94,7 @@ export function RegisterAccountForm({
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
+      <PasswordRuleList password={password} confirmPassword={confirmPassword} />
       <SubmitButton disabled={!isValid || isEmailTaken} isSubmitting={isSubmitting}>
         {text.register.next}
       </SubmitButton>
