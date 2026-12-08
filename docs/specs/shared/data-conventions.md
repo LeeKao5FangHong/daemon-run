@@ -12,12 +12,13 @@ status: draft
 ## 單位
 
 - 內部一律用公制基本單位：公尺、秒、m/s、epoch 毫秒（UTC）。
+- 時間點在 API 與前端一律是 epoch 毫秒（UTC）。資料庫用 `timestamptz` 以 UTC 儲存，由 API 轉換；各模組資料模型表寫的 epoch 毫秒指的是 API 與前端的型別。
 - 只有顯示時才換算成 km/h、配速或英制。
 - 欄位名稱帶單位，例如 `distanceM`、`movingSec`、`speedMps`。
 
 ## 實體關聯
 
-- User 1→N Activity、UserSession、Notification、UserBadge、Tag；User 1→1 NotificationPref。
+- User 1→N Activity、UserSession、WeeklyGoalChange、Notification、UserBadge、Tag；User 1→1 NotificationPref。
 - Activity 1→N TrackPoint、Segment、EffortSnapshot、ActivityEdit；EffortSnapshot N→1 ParamSet。
 - Activity N↔N Tag，經由 ActivityTag 對應。
 - DailySummary 以（userId, localDate）彙總。

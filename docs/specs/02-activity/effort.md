@@ -2,7 +2,7 @@
 id: activity-effort
 title: 努力值（只在後台）
 module: activity
-covers: [FR-EFF-01..06, NFR-EFF-01..03, AC-EFF-01..05]
+covers: [FR-EFF-01..06, NFR-EFF-01..03, AC-EFF-01..06]
 depends_on: [README.md, ../shared/nfr-common.md]
 status: draft
 ---
@@ -38,7 +38,7 @@ status: draft
 | FR-EFF-01 | 每個 counted 區段的努力值 = 分鐘數 × 強度係數            | MVP  |
 | FR-EFF-02 | 整筆加上爬升加成：每 10 公尺 +1，無條件捨去              | MVP  |
 | FR-EFF-03 | 每日軟上限：依開始時間順序累計，超過 150 的部分減半      | MVP  |
-| FR-EFF-04 | 同日較早的紀錄被編修、隱藏或刪除時，依序重算當日後續紀錄 | MVP  |
+| FR-EFF-04 | 同日較早的紀錄被編修、隱藏、取消隱藏、刪除或還原時，依序重算當日後續紀錄；被隱藏的那筆本身不重算 | MVP  |
 | FR-EFF-05 | 前台 API 不回傳任何努力值欄位                            | MVP  |
 | FR-EFF-06 | 提供「當週努力值與過去四週平均」給循序漸進提醒使用       | 後續 |
 
@@ -66,6 +66,7 @@ status: draft
 | AC-EFF-03 | FR-EFF-03 | 當日已累計 140   | 新增一筆原始努力值 30 的紀錄     | effortFinal 為 20（10 + 20 ÷ 2）                            |
 | AC-EFF-04 | FR-EFF-04 | 當日有兩筆紀錄   | 刪除較早的那筆                   | 第二筆重算 effortFinal，並產生 reason 為 recompute 的新快照 |
 | AC-EFF-05 | FR-EFF-05 | 已有任一紀錄     | 呼叫取得紀錄、列表、趨勢的 API   | 回應中沒有任何 effort 相關欄位                              |
+| AC-EFF-06 | FR-EFF-04 | 當日有兩筆紀錄，較早的那筆已隱藏 | 取消隱藏較早的那筆 | 第二筆重算 effortFinal，並產生 reason 為 recompute 的新快照 |
 
 ## 元件
 
