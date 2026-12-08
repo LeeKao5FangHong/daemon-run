@@ -1,0 +1,97 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+
+import { RegisterAccountForm } from './RegisterAccountForm';
+
+function renderForm(props: Partial<Parameters<typeof RegisterAccountForm>[0]> = {}) {
+  const handlers = { onSubmit: vi.fn(), onGoToLogin: vi.fn(), onChangeEmail: vi.fn() };
+  render(<RegisterAccountForm {...handlers} {...props} />);
+  return handlers;
+}
+
+async function fillValid(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('暱稱'), '阿明');
+  await user.type(screen.getByLabelText('信箱'), 'ming@example.com');
+  await user.type(screen.getByLabelText('密碼'), 'abcd1234');
+  await user.type(screen.getByLabelText('確認密碼'), 'abcd1234');
+}
+
+const nextButton = () => screen.getByRole('button', { name: '下一步' });
+
+it('AC-AUTH-01 輸入「abc@」並離開欄位顯示錯誤且「下一步」不可按', async () => {
+  const user = userEvent.setup();
+  renderForm();
+
+  await user.type(screen.getByLabelText('信箱'), 'abc@');
+  await user.tab();
+
+  expect(screen.getByLabelText('信箱')).toHaveAccessibleDescription('信箱格式不正確');
+  expect(nextButton()).toBeDisabled();
+});
+
+it.each([
+  ['abc1234', 'abc1234', '密碼至少 8 碼', '密碼'],
+  ['abcdefgh', 'abcdefgh', '密碼需包含英文與數字', '密碼'],
+  ['12345678', '12345678', '密碼需包含英文與數字', '密碼'],
+  ['abcd1234', 'abcd1235', '兩次輸入的密碼不一致', '確認密碼'],
+])(
+  'AC-AUTH-02 密碼 %s／確認 %s 時顯示「%s」，無法進入下一步',
+  async (password, confirmPassword, message, field) => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderForm();
+
+    await user.type(screen.getByLabelText('暱稱'), '阿明');
+    await user.type(screen.getByLabelText('信箱'), 'ming@example.com');
+    await user.type(screen.getByLabelText('密碼'), password);
+    await user.type(screen.getByLabelText('確認密碼'), confirmPassword);
+    await user.tab();
+
+    expect(screen.getByLabelText(field)).toHaveAccessibleDescription(message);
+    expect(nextButton()).toBeDisabled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  },
+);
+
+it('FR-AUTH-01 欄位都正確時送出暱稱、信箱與密碼', async () => {
+  const user = userEvent.setup();
+  const { onSubmit } = renderForm();
+
+  await fillValid(user);
+  await user.click(nextButton());
+
+  expect(onSubmit).toHaveBeenCalledWith({
+    nickname: '阿明',
+    email: 'ming@example.com',
+    password: 'abcd1234',
+  });
+});
+
+it('AC-AUTH-03 信箱已註冊時顯示兩個按鈕，按「前往登入」呼叫 onGoToLogin', async () => {
+  const user = userEvent.setup();
+  const { onGoToLogin } = renderForm({ isEmailTaken: true });
+
+  expect(screen.getByRole('alert')).toHaveTextContent('此信箱已註冊');
+  await user.click(screen.getByRole('button', { name: '前往登入' }));
+
+  expect(onGoToLogin).toHaveBeenCalledOnce();
+});
+
+it('AC-AUTH-03 按「換一個信箱」後游標回到信箱欄位', async () => {
+  const user = userEvent.setup();
+  const { onChangeEmail } = renderForm({ isEmailTaken: true });
+
+  await user.click(screen.getByRole('button', { name: '換一個信箱' }));
+
+  expect(onChangeEmail).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText('信箱')).toHaveFocus();
+});
+
+it('NFR-COM-08 送出中時按鈕停用', async () => {
+  const user = userEvent.setup();
+  renderForm({ isSubmitting: true });
+
+  await fillValid(user);
+
+  expect(screen.getByRole('button', { name: '送出中' })).toBeDisabled();
+});

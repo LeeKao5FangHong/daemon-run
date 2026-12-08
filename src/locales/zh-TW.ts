@@ -143,6 +143,38 @@ export const zhTW = {
       show: '顯示密碼',
     },
     submitting: '送出中',
+    fields: {
+      email: '信箱',
+      password: '密碼',
+      confirmPassword: '確認密碼',
+    },
+    validation: {
+      // AC-AUTH-01
+      emailInvalid: '信箱格式不正確',
+      // 以下暫定
+      emailRequired: '請輸入信箱',
+      passwordRequired: '請輸入密碼',
+      passwordTooShort: '密碼至少 8 碼',
+      passwordNeedsLetterAndDigit: '密碼需包含英文與數字',
+      passwordMismatch: '兩次輸入的密碼不一致',
+    },
+    register: {
+      next: '下一步',
+      // AC-AUTH-03
+      emailTaken: '此信箱已註冊',
+      goToLogin: '前往登入',
+      changeEmail: '換一個信箱',
+    },
+    login: {
+      // 暫定
+      submit: '登入',
+      // AC-AUTH-08
+      failed: '信箱或密碼錯誤，請再試一次',
+    },
+    profile: {
+      // AC-AUTH-14
+      submit: '完成設定',
+    },
     stepper: {
       label: '註冊步驟',
       // 暫定

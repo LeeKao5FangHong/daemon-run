@@ -39,3 +39,47 @@ export const preferencesFormSchema = z.object({
   ),
 });
 export type PreferencesFormValues = z.infer<typeof preferencesFormSchema>;
+
+// 註冊與登入的驗證規則（FR-AUTH-05，AC-AUTH-01、02、04）
+const authMessages = zhTW.auth.validation;
+
+export const PASSWORD_MIN_LENGTH = 8;
+
+export const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, authMessages.passwordTooShort)
+  .regex(/[A-Za-z]/, authMessages.passwordNeedsLetterAndDigit)
+  .regex(/\d/, authMessages.passwordNeedsLetterAndDigit);
+
+export const registerAccountSchema = z
+  .object({
+    nickname: z.string().trim().min(1, messages.nicknameRequired),
+    email: z.email(authMessages.emailInvalid),
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: authMessages.passwordMismatch,
+    // 其他欄位還沒填好時也要檢查兩次密碼是否一致
+    when: ({ value }) => {
+      const { password, confirmPassword } = value as Record<string, unknown>;
+      return typeof password === 'string' && typeof confirmPassword === 'string';
+    },
+  });
+export type RegisterAccountFormValues = z.infer<typeof registerAccountSchema>;
+
+// 登入只檢查有沒有填；格式與帳密是否正確由後端判斷，錯誤訊息不透露帳號是否存在（NFR-AUTH-02）
+export const loginSchema = z.object({
+  email: z.string().trim().min(1, authMessages.emailRequired),
+  password: z.string().min(1, authMessages.passwordRequired),
+});
+export type LoginFormValues = z.infer<typeof loginSchema>;
+
+// 建立角色：與個人資料用同一組範圍（FR-AUTH-02、05，AC-AUTH-04）；時區由瀏覽器帶入，不在表單驗證
+export const registerProfileSchema = profileFormSchema.pick({
+  gender: true,
+  heightCm: true,
+  weightKg: true,
+});
+export type RegisterProfileFormValues = z.infer<typeof registerProfileSchema>;

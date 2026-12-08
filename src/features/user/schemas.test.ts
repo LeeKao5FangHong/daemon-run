@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { preferencesFormSchema, profileFormSchema, type ProfileFormValues } from './schemas';
+import {
+  loginSchema,
+  preferencesFormSchema,
+  profileFormSchema,
+  registerAccountSchema,
+  registerProfileSchema,
+  type ProfileFormValues,
+} from './schemas';
 
 const VALID_PROFILE: ProfileFormValues = {
   nickname: '阿明',
@@ -61,5 +68,73 @@ describe('preferencesFormSchema', () => {
     const result = preferencesFormSchema.safeParse({ ...valid, weeklyGoalCount: count });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe('請輸入 1–7 次');
+  });
+});
+
+const VALID_ACCOUNT = {
+  nickname: '阿明',
+  email: 'ming@example.com',
+  password: 'abcd1234',
+  confirmPassword: 'abcd1234',
+};
+
+function accountErrors(values: Partial<typeof VALID_ACCOUNT>) {
+  const result = registerAccountSchema.safeParse({ ...VALID_ACCOUNT, ...values });
+  return result.success ? [] : result.error.issues.map((issue) => issue.message);
+}
+
+describe('registerAccountSchema', () => {
+  it('AC-AUTH-01 「abc@」信箱格式不正確', () => {
+    expect(accountErrors({ email: 'abc@' })).toEqual(['信箱格式不正確']);
+  });
+
+  it.each([
+    ['abc1234', 'abc1234', '密碼至少 8 碼'],
+    ['abcdefgh', 'abcdefgh', '密碼需包含英文與數字'],
+    ['12345678', '12345678', '密碼需包含英文與數字'],
+    ['abcd1234', 'abcd1235', '兩次輸入的密碼不一致'],
+  ])('AC-AUTH-02 密碼 %s／確認 %s 時顯示「%s」', (password, confirmPassword, message) => {
+    expect(accountErrors({ password, confirmPassword })).toContain(message);
+  });
+
+  it('AC-AUTH-02 英數混合 8 碼且兩次相同時通過', () => {
+    expect(accountErrors({})).toEqual([]);
+  });
+
+  it('其他欄位還沒填好時，也會檢查兩次密碼不一致', () => {
+    expect(accountErrors({ nickname: '', password: 'abcd1234', confirmPassword: 'x' })).toEqual([
+      '請輸入暱稱',
+      '兩次輸入的密碼不一致',
+    ]);
+  });
+
+  it('暱稱只有空白時不通過', () => {
+    expect(accountErrors({ nickname: '   ' })).toEqual(['請輸入暱稱']);
+  });
+});
+
+describe('loginSchema', () => {
+  it('信箱與密碼都要填', () => {
+    const result = loginSchema.safeParse({ email: '', password: '' });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      '請輸入信箱',
+      '請輸入密碼',
+    ]);
+  });
+});
+
+describe('registerProfileSchema', () => {
+  it.each([
+    [{ heightCm: 300 }, '請輸入 100–250 cm'],
+    [{ weightKg: 500 }, '請輸入 20–200 kg'],
+    [{ gender: undefined }, '請選擇性別'],
+  ])('AC-AUTH-04 %o 時顯示「%s」', (values, message) => {
+    const result = registerProfileSchema.safeParse({
+      gender: 'female',
+      heightCm: 160,
+      weightKg: 50,
+      ...values,
+    });
+    expect(result.error?.issues[0]?.message).toBe(message);
   });
 });

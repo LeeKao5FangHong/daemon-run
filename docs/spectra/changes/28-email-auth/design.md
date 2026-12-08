@@ -28,7 +28,7 @@
 ### 依相依關係分三批實作
 
 - A 批：不依賴 API 的元件與表單。沒有用到表單套件的元件先做；`RegisterAccountForm`、`LoginForm` 等 PR #65 合併後做。
-- B 批：`RegisterProfileForm`，沿用 #30 的 `RadioGroup`、`WeightInput`、`TimezoneSelect` 與驗證規則（PR #65）。
+- B 批：`RegisterProfileForm`，沿用 #30 的 `RadioGroup`、`WeightInput`（`features/user/components`）與驗證規則（PR #65）。`RadioGroup` 的 `value` 放寬為可以是 `undefined`，讓性別一開始沒有預選。新帳號還沒有單位偏好，體重固定以 kg 輸入。
 - C 批：`AuthService`、`AuthProvider`、`useAuth`、`AuthGuard`、各頁面與路由、忘記密碼流程。等 PR #55 合併、Open Questions 1–4 有結論後實作；屆時依結果用 `/spectra-ingest` 更新本 change。
 
 替代方案：等 #55 合併後一次做完。缺點是 #28 是所有頁面的入口，延後會卡住其他功能的畫面整合。
@@ -88,7 +88,7 @@
 | --------------------- | --------------------------------------------------------------------------------------------------- |
 | `registerAccountSchema` | `nickname` 去空白後不可空白；`email` 信箱格式；`password` 至少 8 碼且含英文與數字；`confirmPassword` 與 `password` 相同 |
 | `loginSchema`         | `email`、`password` 不可空白（格式由後端判斷，避免透露規則以外的資訊）                              |
-| `registerProfileSchema` | B 批：沿用 #30 的 `genderSchema`、身高、體重範圍                                                  |
+| `registerProfileSchema` | B 批：`profileFormSchema.pick` 性別、身高、體重，與個人資料同一組範圍 |
 
 **暫定文字（`zhTW.auth`）**
 
@@ -104,6 +104,10 @@
 | 密碼缺英文或數字   | 密碼需包含英文與數字                 | 暫定   |
 | 兩次密碼不同       | 兩次輸入的密碼不一致                 | 暫定   |
 | 步驟名稱           | 帳號資料、建立角色                   | 暫定   |
+| 登入欄位空白       | 請輸入信箱、請輸入密碼               | 暫定   |
+| 登入按鈕           | 登入                                 | 暫定   |
+| 註冊成功標題       | 註冊成功                             | 暫定   |
+| 加到主畫面說明     | 把 App 加到主畫面，下次可以直接開啟  | 暫定   |
 
 ## Risks / Trade-offs
 
