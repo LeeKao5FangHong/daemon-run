@@ -31,7 +31,10 @@
 | `revert/`   | 還原 `dev` 上已合併的變更（可不開 issue） | `dev`    | `dev`                            | squash   |
 | `hotfix/`   | 緊急修正 `main` 上的問題（P0）            | `main`   | `main`，之後 `main` 再合回 `dev` | squash   |
 
-- `design` 類 issue 沒有分支；設計稿在 Figma。需要進 repo 的圖檔或設計文件用 `docs/` 或 `chore/`。
+- `design` 類 issue 沒有分支；設計稿在 Penpot，完成時把連結填進 issue。所有設計完成後，另開 `docs` issue 把設計稿整理成文字檔 `docs/design/README.md`，給開發與 AI 閱讀。
+  - [03 設計規格 Spec](https://design.penpot.app/?screen=workspace&team-id=e7ca6b81-c0d3-8029-8009-072f0a24ac2c&file-id=7d3e61e0-34c6-81f6-8009-0631e8a8578a&page-id=b445a353-ec98-8010-8009-068f4755a599)
+  - [03-2 #19 設計規格補充（含 Tailwind 色票）](https://design.penpot.app/?screen=workspace&team-id=e7ca6b81-c0d3-8029-8009-072f0a24ac2c&file-id=7d3e61e0-34c6-81f6-8009-0631e8a8578a&page-id=fdbbd20d-5d2f-8016-8009-09b5340341b4)
+  - [04 元件庫 Components](https://design.penpot.app/?screen=workspace&team-id=e7ca6b81-c0d3-8029-8009-072f0a24ac2c&file-id=7d3e61e0-34c6-81f6-8009-0631e8a8578a&page-id=eb93bc73-11d2-80f0-8009-08aa0f22c007)
 - 不設 `release/`。之後需要邊測發佈版本、邊繼續開發時再加。
 
 ```
