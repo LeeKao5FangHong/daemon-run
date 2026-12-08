@@ -47,7 +47,7 @@ export function AppShell({
 
   return (
     <div
-      className={`bg-cream text-primary ${hasPageHeader ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-dvh'}`}
+      className={`bg-cream text-primary print:bg-white ${hasPageHeader ? 'flex h-dvh flex-col overflow-hidden print:block print:h-auto print:overflow-visible' : 'min-h-dvh'}`}
     >
       <header
         className={`h-18 shrink-0 items-center gap-3 border-b-2 border-primary bg-surface px-4 lg:px-6 ${hasPageHeader ? 'hidden lg:flex' : 'flex'}`}

@@ -61,3 +61,16 @@ it('提示條 2 秒後通知消失，且不搶焦點', () => {
 
   expect(handleDismiss).toHaveBeenCalledOnce();
 });
+
+it('提示條消失時先慢慢淡出，淡完才移除', () => {
+  vi.useFakeTimers();
+  const { rerender } = render(<Toast message="已成功儲存" onDismiss={() => {}} />);
+  act(() => vi.advanceTimersByTime(50));
+  expect(screen.getByText('已成功儲存')).toHaveClass('opacity-100');
+
+  rerender(<Toast onDismiss={() => {}} />);
+  expect(screen.getByText('已成功儲存')).toHaveClass('opacity-0', 'duration-700');
+
+  act(() => vi.advanceTimersByTime(700));
+  expect(screen.queryByText('已成功儲存')).not.toBeInTheDocument();
+});

@@ -54,7 +54,7 @@ function ModalDialog({
     >
       <div className="flex flex-col items-center gap-3">
         {tone && <StatusIcon tone={tone} />}
-        <h2 id={titleId} className="text-title">
+        <h2 id={titleId} className="text-title whitespace-pre-line">
           {title}
         </h2>
         {description && (

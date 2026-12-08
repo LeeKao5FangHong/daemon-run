@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HeaderScenery } from './HeaderScenery';
 
-// 第一朵雲在 300–1500 ms 內出現，其後每 1.5–5 秒一朵
+// 第一朵雲在 300–1500 ms 內出現，其後每 0.8–2.5 秒一朵
 const FIRST_CLOUD_MS = 1500;
-const NEXT_CLOUD_MS = 5000;
+const NEXT_CLOUD_MS = 2500;
 
 describe('HeaderScenery（手機頁首的山與雲）', () => {
   beforeEach(() => {
@@ -27,12 +27,14 @@ describe('HeaderScenery（手機頁首的山與雲）', () => {
     expect(screen.getAllByTestId('cloud')).toHaveLength(1);
   });
 
-  it('同時最多 3 朵雲', () => {
+  it('同時最多 5 朵雲，各在不同高度不重疊', () => {
     render(<HeaderScenery />);
     act(() => {
       vi.advanceTimersByTime(FIRST_CLOUD_MS + NEXT_CLOUD_MS * 6);
     });
-    expect(screen.getAllByTestId('cloud')).toHaveLength(3);
+    const clouds = screen.getAllByTestId('cloud');
+    expect(clouds).toHaveLength(5);
+    expect(new Set(clouds.map((cloud) => cloud.style.top)).size).toBe(5);
   });
 
   it('雲是白色線條，減少動態效果時不顯示', () => {
@@ -53,11 +55,11 @@ describe('HeaderScenery（手機頁首的山與雲）', () => {
 
     random.mockReturnValue(0);
     act(() => {
-      vi.advanceTimersByTime(FIRST_CLOUD_MS);
+      vi.advanceTimersToNextTimer();
     });
     random.mockReturnValue(0.99);
     act(() => {
-      vi.advanceTimersByTime(NEXT_CLOUD_MS);
+      vi.advanceTimersToNextTimer();
     });
 
     const [short, long] = screen
@@ -74,11 +76,11 @@ describe('HeaderScenery（手機頁首的山與雲）', () => {
 
     random.mockReturnValue(0.1); // 前面
     act(() => {
-      vi.advanceTimersByTime(FIRST_CLOUD_MS);
+      vi.advanceTimersToNextTimer();
     });
     random.mockReturnValue(0.9); // 後面
     act(() => {
-      vi.advanceTimersByTime(NEXT_CLOUD_MS);
+      vi.advanceTimersToNextTimer();
     });
 
     const mountain = screen.getByTestId('mountain');

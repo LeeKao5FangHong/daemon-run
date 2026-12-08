@@ -1,0 +1,350 @@
+import { useId, useState } from 'react';
+
+import { Button } from '@/components/Button';
+import { Dialog } from '@/components/Dialog';
+import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
+import { ChevronDownIcon } from '@/components/icons/ChevronDownIcon';
+import { SelectField } from '@/components/SelectField';
+import type { ActivityDetail, Mood, NewActivity } from '@/features/history';
+import { formatDate, formatPace, formatSpeedKmh } from '@/lib/formatActivity';
+import { zhTW } from '@/locales/zh-TW';
+import type { ActivityType } from '@/types/activity';
+
+import { floorToMinute, toParts, DAY_MS } from '@/lib/taipeiTime';
+import { DateTimeField } from './DateTimeField';
+import { DetailField, INPUT_CLASS, PILL_CLASS } from './DetailField';
+import { MoodPicker } from './MoodPicker';
+import { TypeSwitch } from './TypeSwitch';
+
+const EMPTY = zhTW.stat.empty;
+
+function formatDateTime(at: number): string {
+  const { hour, minute } = toParts(at);
+  return `${formatDate(at)} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+// 四捨五入到小數點後二位；用科學記號避免 1.005 這類浮點誤差。沒有數字就回空字串
+function roundKm(text: string): string {
+  if (text === '' || text === '.' || Number.isNaN(Number(text))) return '';
+  return Number(`${Math.round(Number(`${text}e2`))}e-2`).toFixed(2);
+}
+// 手動紀錄編輯後至少要這麼長（FR-EDIT-04）
+const MIN_EDIT_SEC = 600;
+
+const SOURCE_KEYS = ['manual', 'healthkit', 'gpx', 'fit'] as const;
+const SOURCE_OPTIONS = SOURCE_KEYS.map((key) => ({ value: key, label: zhTW.detail.source[key] }));
+
+// 左右各一條線、中間文字的分區標示
+function SectionDivider({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-small text-primary md:col-span-2">
+      <span aria-hidden="true" className="h-px flex-1 bg-primary/30" />
+      <span className="text-center font-bold text-primary/30">{label}</span>
+      <span aria-hidden="true" className="h-px flex-1 bg-primary/30" />
+    </div>
+  );
+}
+
+type RecordFormCardProps = {
+  // 有值代表編輯這筆紀錄，沒有則是建立
+  activity?: ActivityDetail;
+  // 建立時是「取消」，編輯時是「復原」
+  onCancel: () => void;
+  // 在確認提示窗按下確認
+  onSubmit: (values: NewActivity) => void;
+  isSaving: boolean;
+  hasError: boolean;
+};
+
+// 建立與編輯紀錄的表單（Penpot「建立」「建立-更多資訊」）：米白圓角卡片、白色膠囊欄位。
+// 建立時時間預設結束＝現在、開始＝昨天同一時間，最晚只能選到開啟表單的當下。
+// 按「建立」或「儲存」會先跳出確認提示窗（Penpot「49_Save_Confirm」）
+export function RecordFormCard({
+  activity,
+  onCancel,
+  onSubmit,
+  isSaving,
+  hasError,
+}: RecordFormCardProps) {
+  const isEdit = activity !== undefined;
+  // GPS 與匯入紀錄的時間、距離由軌跡計算，不能改（FR-EDIT-02）
+  const isLocked = isEdit && activity.source !== 'manual';
+  const initialKm =
+    activity === undefined || activity.distanceM === null
+      ? ''
+      : roundKm(String(activity.distanceM / 1000));
+  const fields = zhTW.record.fields;
+  const id = useId();
+  const [now] = useState(() => floorToMinute(Date.now()));
+  const [title, setTitle] = useState(activity?.title ?? '');
+  const [type, setType] = useState<ActivityType>(activity?.type ?? 'walk');
+  const [startedAt, setStartedAt] = useState(activity?.startedAt ?? now - DAY_MS);
+  const [endedAt, setEndedAt] = useState(activity?.endedAt ?? now);
+  const [distanceKm, setDistanceKm] = useState(initialKm);
+  const [source, setSource] = useState<(typeof SOURCE_KEYS)[number]>('manual');
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [note, setNote] = useState(activity?.note ?? '');
+  const [tags, setTags] = useState(activity?.tagNames.join('、') ?? '');
+  const [mood, setMood] = useState<Mood | null>(activity?.mood ?? null);
+  const [isConfirming, setIsConfirming] = useState(false);
+
+  const durationSec = (endedAt - startedAt) / 1000;
+  // 計算一律用四捨五入後的距離，輸入中還沒離開欄位時也一致
+  // 編輯時沒動到距離就沿用原本的值，不因顯示到小數二位而改變
+  const distanceM =
+    activity && distanceKm === initialKm
+      ? (activity.distanceM ?? 0)
+      : Number(roundKm(distanceKm) || 0) * 1000;
+  const hasPace = durationSec > 0 && distanceM > 0;
+  const avgSpeedMps = hasPace ? distanceM / durationSec : null;
+  // 標題沒填就用「開始日期-運動類型」；必填：開始與結束（結束晚於開始）、距離
+  const defaultTitle = `${formatDate(startedAt)}-${zhTW.activityType[type]}`;
+  const isUntitled = title.trim() === '';
+  const isTooShort = isEdit && !isLocked && durationSec > 0 && durationSec < MIN_EDIT_SEC;
+  const keepsNoDistance = isEdit && activity.distanceM === null && distanceKm === '';
+  const canSubmit =
+    isLocked || ((distanceM > 0 || keepsNoDistance) && durationSec > 0 && !isTooShort);
+  // 影響熱量的欄位沒改時顯示原本的熱量，改了要等儲存後重算
+  const isKcalKnown =
+    isEdit &&
+    type === activity.type &&
+    startedAt === activity.startedAt &&
+    endedAt === activity.endedAt;
+  const submitLabel = isEdit ? zhTW.record.save : zhTW.record.create;
+  // 收起時，有輸入內容的選項仍然顯示，只收起沒輸入的
+  const showNote = isMoreOpen || note.trim() !== '';
+  const showTags = isMoreOpen || tags.trim() !== '';
+  const showMood = isMoreOpen || mood !== null;
+  const isRide = type === 'ride';
+  const paceText = isRide ? formatSpeedKmh(avgSpeedMps) : formatPace(avgSpeedMps);
+
+  // 寬螢幕（768 px 以上）分左右兩欄，欄位依序左、右排列
+  return (
+    <section className="flex flex-col gap-4 rounded-card border-2 border-sky bg-cream px-3 py-5 md:grid md:grid-cols-2 md:items-start md:gap-x-6 md:px-6 wide:border-0 wide:bg-transparent wide:p-0">
+      <DetailField label={fields.title} htmlFor={`${id}-title`}>
+        <input
+          id={`${id}-title`}
+          type="text"
+          placeholder={defaultTitle}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          className={INPUT_CLASS}
+        />
+      </DetailField>
+
+      <TypeSwitch value={type} onChange={setType} />
+
+      {/* 開始與結束之間的箭頭：單欄時朝下，高度在開始與結束兩個輸入框的正中間、不另外佔高度
+          （開始、結束的間距與其他欄位一樣）；兩欄時朝右，放在中間 */}
+      {!isLocked && (
+        <>
+          <div className="flex flex-col md:col-span-2 md:grid md:grid-cols-[1fr_auto_1fr] md:items-start md:gap-x-2">
+            <DateTimeField
+              label={fields.start}
+              value={startedAt}
+              max={now}
+              onChange={setStartedAt}
+            />
+            <div className="relative h-0 md:h-auto">
+              <ArrowDownIcon
+                aria-hidden="true"
+                className="absolute top-3.5 left-1/2 size-4 -translate-x-1/2 text-sky opacity-80 [&_path]:stroke-4 md:static md:mt-9.5 md:size-6 md:translate-x-0 md:-rotate-90"
+              />
+            </div>
+            <div className="mt-4 md:mt-0">
+              <DateTimeField
+                label={fields.end}
+                value={endedAt}
+                max={now}
+                onChange={setEndedAt}
+                error={
+                  endedAt <= startedAt
+                    ? zhTW.record.endBeforeStart
+                    : isTooShort
+                      ? zhTW.record.tooShort
+                      : undefined
+                }
+              />
+            </div>
+          </div>
+
+          <DetailField
+            label={fields.distance}
+            htmlFor={`${id}-distance`}
+            required
+            hint={zhTW.record.distanceHint}
+            hintId={`${id}-distance-hint`}
+          >
+            <input
+              id={`${id}-distance`}
+              type="text"
+              inputMode="decimal"
+              required
+              placeholder="0.00"
+              aria-describedby={`${id}-distance-hint`}
+              value={distanceKm}
+              onChange={(event) => {
+                const next = event.target.value;
+                if (/^\d*\.?\d*$/.test(next)) setDistanceKm(next);
+              }}
+              // 不管輸入幾位小數，離開欄位時自動四捨五入到小數點後二位
+              onBlur={() => setDistanceKm(roundKm(distanceKm))}
+              className={`${INPUT_CLASS} w-40`}
+            />
+          </DetailField>
+        </>
+      )}
+
+      {!isEdit && (
+        <SelectField
+          label={fields.source}
+          options={SOURCE_OPTIONS}
+          value={source}
+          onChange={(value) => setSource(value as (typeof SOURCE_KEYS)[number])}
+          compact
+          className="max-w-none"
+        />
+      )}
+
+      <button
+        type="button"
+        aria-expanded={isMoreOpen}
+        onClick={() => setIsMoreOpen((open) => !open)}
+        className={`focus-ring press-bounce flex h-11 w-45 cursor-pointer items-center justify-between rounded-full border-2 border-sky px-5 text-body text-muted md:col-span-2 ${isMoreOpen ? 'bg-surface/60' : 'bg-sky/60'}`}
+      >
+        {isMoreOpen ? zhTW.record.lessOptions : zhTW.record.moreOptions}
+        <ChevronDownIcon
+          aria-hidden="true"
+          className={`size-5 ${isMoreOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {showNote && (
+        <DetailField label={fields.note} htmlFor={`${id}-note`}>
+          <input
+            id={`${id}-note`}
+            type="text"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            className={INPUT_CLASS}
+          />
+        </DetailField>
+      )}
+      {showTags && (
+        <DetailField label={fields.tags} htmlFor={`${id}-tags`}>
+          <input
+            id={`${id}-tags`}
+            type="text"
+            value={tags}
+            onChange={(event) => setTags(event.target.value)}
+            className={INPUT_CLASS}
+          />
+        </DetailField>
+      )}
+      {showMood && <MoodPicker value={mood} onChange={setMood} />}
+
+      {/* 編輯時不能修改的欄位集中在分隔線下方 */}
+      {isEdit && (
+        <>
+          <SectionDivider label={isLocked ? zhTW.record.fromTrack : zhTW.record.sourceLocked} />
+          {isLocked && (
+            <>
+              <DetailField label={fields.start}>
+                <p className={PILL_CLASS}>{formatDateTime(startedAt)}</p>
+              </DetailField>
+              <DetailField label={fields.end}>
+                <p className={PILL_CLASS}>{formatDateTime(endedAt)}</p>
+              </DetailField>
+              <DetailField label={fields.distance}>
+                <p className={PILL_CLASS}>{initialKm || EMPTY}</p>
+              </DetailField>
+            </>
+          )}
+          <DetailField label={fields.source}>
+            <p className={PILL_CLASS}>{zhTW.detail.source[activity.source]}</p>
+          </DetailField>
+        </>
+      )}
+
+      <SectionDivider label={fields.autoCalc} />
+
+      <div className="grid grid-cols-2 gap-x-5 gap-y-4 md:col-span-2 md:gap-x-6">
+        <DetailField label={fields.paceSpeed}>
+          <p data-testid="pace" className={PILL_CLASS}>
+            {paceText ? `${paceText} ${isRide ? zhTW.unit.speed : zhTW.unit.pace}` : EMPTY}
+          </p>
+        </DetailField>
+        {/* 熱量要依體重與速度計算，等儲存（#31）一起做 */}
+        <DetailField label={fields.kcal}>
+          <p className={PILL_CLASS}>{isKcalKnown ? Math.round(activity.kcal) : EMPTY}</p>
+        </DetailField>
+      </div>
+
+      <div className="flex items-center justify-between gap-4 md:col-span-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="focus-ring press-bounce inline-flex h-11 w-29 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-surface text-body font-bold"
+        >
+          {isEdit ? zhTW.record.restore : zhTW.record.cancel}
+        </button>
+        <button
+          type="button"
+          disabled={!canSubmit}
+          onClick={() => setIsConfirming(true)}
+          className="focus-ring press-bounce inline-flex h-11 w-29 cursor-pointer items-center justify-center rounded-full bg-primary text-body font-bold text-surface disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitLabel}
+        </button>
+      </div>
+      <Dialog
+        isOpen={isConfirming}
+        tone="success"
+        title={
+          isEdit
+            ? zhTW.record.confirmSaveTitle
+            : isUntitled
+              ? zhTW.record.confirmUntitledTitle
+              : zhTW.record.confirmTitle
+        }
+        description={
+          hasError
+            ? isEdit
+              ? zhTW.record.saveError
+              : zhTW.record.createError
+            : isUntitled
+              ? zhTW.record.confirmUntitledDescription(defaultTitle)
+              : isEdit
+                ? zhTW.record.confirmSaveDescription
+                : zhTW.record.confirmDescription
+        }
+        onClose={() => setIsConfirming(false)}
+      >
+        <Button size="dialog" variant="white" onClick={() => setIsConfirming(false)}>
+          {zhTW.record.cancel}
+        </Button>
+        <Button
+          size="dialog"
+          variant="primary"
+          disabled={isSaving}
+          onClick={() =>
+            onSubmit({
+              title: isUntitled ? defaultTitle : title.trim(),
+              type,
+              startedAt,
+              endedAt,
+              distanceM: keepsNoDistance ? null : distanceM,
+              source: activity?.source ?? source,
+              note: note.trim() || null,
+              // 可用逗號、頓號、空格或 # 分隔多個標籤
+              tagNames: [...new Set(tags.split(/[\s,，、#]+/).filter(Boolean))],
+              mood,
+            })
+          }
+        >
+          {isEdit ? zhTW.record.confirm : zhTW.record.create}
+        </Button>
+      </Dialog>
+    </section>
+  );
+}

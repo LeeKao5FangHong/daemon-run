@@ -28,8 +28,6 @@ type LoadMoreAreaProps = {
   // 已載入全部紀錄（沒有下一批，也不是載入失敗）
   isEnd?: boolean;
   isLoading: boolean;
-  // 灰色遮罩上的提示改用淺色字
-  isDimmed?: boolean;
   onLoadMore: () => void;
   children: ReactNode;
 };
@@ -41,7 +39,6 @@ export function LoadMoreArea({
   hasMore,
   isEnd = false,
   isLoading,
-  isDimmed = false,
   onLoadMore,
   children,
 }: LoadMoreAreaProps) {
@@ -150,9 +147,7 @@ export function LoadMoreArea({
     >
       {children}
       {hasMore && (
-        <output
-          className={`flex flex-col items-center gap-2 pt-3 pb-4 text-center text-small ${isDimmed ? 'text-surface' : ''}`}
-        >
+        <output className="flex flex-col items-center gap-2 pt-3 pb-4 text-center text-small">
           <span>{zhTW.history.reachedBottom}</span>
           {/* 固定高度，切換箭頭與轉圈時版面不跳動 */}
           <span aria-hidden="true" className="flex h-8 items-center">
@@ -174,7 +169,7 @@ export function LoadMoreArea({
       {/* 全部載入後：提示不佔版面，只在回彈時從最後一筆下方露出 */}
       {isEnd && (
         <output
-          className={`pointer-events-none absolute inset-x-0 top-full mt-1 text-center text-small transition-opacity duration-200 ${isDimmed ? 'text-surface' : ''} ${isBouncing ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute inset-x-0 top-full mt-1 text-center text-small transition-opacity duration-200 ${isBouncing ? 'opacity-100' : 'opacity-0'}`}
         >
           <span>{zhTW.history.endReached}</span>
         </output>

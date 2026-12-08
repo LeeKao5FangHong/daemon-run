@@ -36,7 +36,7 @@ export function ActivityFrame({ activity, selection, className, children }: Acti
   return (
     <div className="group relative h-full">
       <div
-        className={`${className} ${BOUNCE} group-active:scale-97 motion-reduce:group-active:scale-100 ${isSelected ? '' : 'opacity-50'}`}
+        className={`${className} ${BOUNCE} group-active:scale-97 motion-reduce:group-active:scale-100 ${isSelected ? 'inset-ring-2 inset-ring-primary' : 'opacity-70'}`}
       >
         {children}
       </div>
