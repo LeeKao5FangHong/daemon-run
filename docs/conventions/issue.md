@@ -63,7 +63,7 @@ Issue 類型與 commit 類型相同，從 issue、分支、PR 到 commit 都用�
 | 畫面狀態    | 是         | 一般、空資料、載入中、錯誤都要涵蓋 |
 | 對應的 feat | 否         | 實作這份設計的 issue               |
 | 驗收條件    | 是         |                                    |
-| 設計稿連結  | 完成時必填 |                                    |
+| 設計稿連結  | 完成時必填 | Penpot 連結                        |
 
 ### 2.4 其他工作（`refactor` `perf` `docs` `test` `build` `ci` `chore`）
 
