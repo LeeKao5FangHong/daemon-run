@@ -371,6 +371,21 @@ describe('sign-in', () => {
 });
 
 describe('sign-out', () => {
+  it('signing out after the password was changed on another device still succeeds', async () => {
+    const old = cookieHeader((await logIn(user.email, user.password)).headers);
+    const other = cookieHeader((await logIn(user.email, user.password)).headers);
+    const change = await callApi('PUT /me/password', {
+      body: { currentPassword: user.password, newPassword: 'changed-pass1' },
+      headers: { Cookie: other, ...csrf },
+    });
+    expect(change.status).toBe(204);
+
+    const logout = await callApi('POST /auth/logout', { headers: { Cookie: old, ...csrf } });
+
+    // 舊裝置的 session 已被撤銷：登入檢查就回傳 unauthorized，不會變成 500
+    expect(logout).toMatchObject({ status: 401, body: { error: { code: 'unauthorized' } } });
+  });
+
   it('AC-AUTH-10 after sign-out no record can be read', async () => {
     const login = await logIn(user.email, user.password);
     const cookie = cookieHeader(login.headers);

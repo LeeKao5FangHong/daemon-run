@@ -1,6 +1,6 @@
 // 註冊、信箱驗證、登入、忘記密碼與修改密碼（FR-AUTH-01..09、FR-ACC-01、NFR-AUTH-02、03）。
 // 前端不直接接觸 Supabase Auth；登入結果由路由寫進 HttpOnly Cookie。
-import type { Session, User } from '@supabase/supabase-js';
+import type { AuthError, Session, User } from '@supabase/supabase-js';
 
 import { EndpointError } from '../../_shared/errors.ts';
 import type {
@@ -132,11 +132,19 @@ export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): P
   };
 }
 
-/** 登出（FR-AUTH-08）：撤銷這個 session 的 refresh token */
+/**
+ * 登出時 Supabase Auth 回報 session 已經不存在：401、404，或改密碼後撤銷 session 時的
+ * 400 AuthSessionMissingError（2026-12-08 實測）。這些都當作已登出，其他錯誤照常回報。
+ */
+export function isAlreadySignedOut(error: AuthError | null): boolean {
+  if (!error) return false;
+  return error.name === 'AuthSessionMissingError' || error.status === 401 || error.status === 404;
+}
+
+/** 登出（FR-AUTH-08）：撤銷這個 session 的 refresh token；session 已經失效時當作已登出 */
 export async function logOut(deps: ApiDeps, session: SessionInfo): Promise<void> {
   const { error } = await deps.admin.auth.admin.signOut(session.accessToken, 'local');
-  // session 已經失效時當作已登出
-  if (error && error.status !== 401 && error.status !== 404) throw error;
+  if (error && !isAlreadySignedOut(error)) throw error;
 }
 
 /**
@@ -212,14 +220,9 @@ export async function resetPassword(
     if (updateError.code === 'weak_password') throw new EndpointError('invalid_request');
     throw updateError;
   }
-  // 改密碼時 Supabase Auth 已撤銷這個使用者的 session（2026-12-08 實測回傳 400 AuthSessionMissingError），
-  // 這類「session 已不存在」的錯誤當作已登出；其他錯誤照常回報
+  // 改密碼時 Supabase Auth 已撤銷這個使用者的 session，signOut 會回報 session 已不存在
   const { error: signOutError } = await deps.admin.auth.admin.signOut(resetToken, 'global');
-  const alreadySignedOut =
-    signOutError?.name === 'AuthSessionMissingError' ||
-    signOutError?.status === 401 ||
-    signOutError?.status === 404;
-  if (signOutError && !alreadySignedOut) throw signOutError;
+  if (signOutError && !isAlreadySignedOut(signOutError)) throw signOutError;
 }
 
 /**
