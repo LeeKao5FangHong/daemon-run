@@ -22,6 +22,9 @@ type AppShellProps = {
   notificationsTo: string;
   profileTo: string;
   unreadCount?: number;
+  // 頁面自己畫頁首時，手機版不顯示框架頁首（含通知與選單）；桌機導覽列保留。
+  // 版面固定為一個畫面高，捲動範圍由頁面自己決定
+  hasPageHeader?: boolean;
   children: ReactNode;
 };
 
@@ -32,6 +35,7 @@ export function AppShell({
   notificationsTo,
   profileTo,
   unreadCount = 0,
+  hasPageHeader = false,
   children,
 }: AppShellProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -42,14 +46,20 @@ export function AppShell({
   ];
 
   return (
-    <div className="min-h-dvh bg-cream text-primary">
-      <header className="flex h-18 items-center gap-3 border-b-2 border-primary bg-surface px-4 lg:px-6">
-        {onBack && (
+    <div
+      className={`bg-cream text-primary ${hasPageHeader ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-dvh'}`}
+    >
+      <header
+        className={`h-18 shrink-0 items-center gap-3 border-b-2 border-primary bg-surface px-4 lg:px-6 ${hasPageHeader ? 'hidden lg:flex' : 'flex'}`}
+      >
+        {onBack && !hasPageHeader && (
           <IconButton aria-label={zhTW.nav.back} onClick={onBack}>
             <BackIcon />
           </IconButton>
         )}
-        <h1 className="min-w-0 flex-1 truncate text-title lg:sr-only">{title}</h1>
+        {!hasPageHeader && (
+          <h1 className="min-w-0 flex-1 truncate text-title lg:sr-only">{title}</h1>
+        )}
         <p className="hidden text-title lg:block">{zhTW.app.name}</p>
         <nav aria-label={zhTW.nav.main} className="hidden flex-1 justify-center gap-2 lg:flex">
           {navItems.map((item) => (
@@ -75,7 +85,11 @@ export function AppShell({
           <MenuIcon />
         </IconButton>
       </header>
-      <main className="mx-auto w-full max-w-240 p-6">{children}</main>
+      <main
+        className={hasPageHeader ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto w-full max-w-240 p-6'}
+      >
+        {children}
+      </main>
       <MenuDrawer isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
     </div>
   );

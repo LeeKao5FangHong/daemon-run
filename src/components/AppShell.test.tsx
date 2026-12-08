@@ -48,3 +48,25 @@ it('選單可開啟與關閉，目前頁面有標示', async () => {
   await userEvent.click(within(drawer).getByRole('button', { name: zhTW.nav.closeMenu }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('頁面自帶頁首時，手機版不顯示框架頁首的標題與返回鈕，桌機導覽列保留', () => {
+  render(
+    <MemoryRouter>
+      <AppShell
+        title="運動紀錄"
+        onBack={() => {}}
+        hasPageHeader
+        navItems={[{ to: '/', label: zhTW.nav.home }]}
+        notificationsTo="/notifications"
+        profileTo="/profile"
+      >
+        內容
+      </AppShell>
+    </MemoryRouter>,
+  );
+
+  expect(screen.queryByRole('heading', { name: '運動紀錄' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: zhTW.nav.back })).not.toBeInTheDocument();
+  expect(screen.getByRole('banner')).toHaveClass('hidden', 'lg:flex');
+  expect(screen.getByRole('navigation', { name: zhTW.nav.main })).toBeInTheDocument();
+});
