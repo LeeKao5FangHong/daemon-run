@@ -64,4 +64,4 @@ body:
     id: design-link
     attributes:
       label: 設計稿連結
-      description: 完成時必填
+      description: Penpot 連結，完成時必填

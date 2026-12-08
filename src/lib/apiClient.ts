@@ -1,0 +1,73 @@
+// 呼叫 /api/v1 的唯一入口（react-patterns.md「API 與資料取得」）。各功能的 api.http.ts 透過這裡發請求。
+// - 登入憑證在 HttpOnly Cookie，由瀏覽器自動帶上；前端不處理 token（NFR-AUTH-04）。
+// - 每個請求都帶 X-Requested-With，API 用它擋下跨站請求。
+// - 失敗一律丟出 ApiError；傳入 schema 時用 Zod 驗證回應。
+import type { z } from 'zod';
+
+import { ApiError, fromFunctionResponse } from './apiError';
+
+export const API_BASE_PATH = '/api/v1';
+const CSRF_HEADERS = { 'X-Requested-With': 'daemon-run' } as const;
+
+type QueryValue = string | number | boolean | null | undefined;
+
+export interface RequestOptions<T> {
+  query?: Record<string, QueryValue>;
+  /** 物件以 JSON 送出；FormData 以 multipart 送出 */
+  body?: unknown;
+  /** 驗證並推導回應型別；不傳時回傳未驗證的 JSON */
+  schema?: z.ZodType<T>;
+  signal?: AbortSignal;
+}
+
+function buildUrl(path: string, query: Record<string, QueryValue> = {}): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null) params.set(key, String(value));
+  }
+  const search = params.toString();
+  return `${API_BASE_PATH}${path}${search ? `?${search}` : ''}`;
+}
+
+export async function apiRequest<T = unknown>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  { query, body, schema, signal }: RequestOptions<T> = {},
+): Promise<T> {
+  const isForm = body instanceof FormData;
+  const init: RequestInit = {
+    method,
+    credentials: 'same-origin',
+    headers: {
+      ...CSRF_HEADERS,
+      ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
+    },
+    signal,
+  };
+  if (body !== undefined) init.body = isForm ? body : JSON.stringify(body);
+
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path, query), init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError(0, 'network');
+  }
+
+  if (!response.ok) throw await fromFunctionResponse(response);
+  if (response.status === 204 || response.status === 202) return undefined as T;
+
+  const data: unknown = await response.json();
+  if (!schema) return data as T;
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new ApiError(response.status, 'unknown');
+  return parsed.data;
+}
+
+export const apiClient = {
+  get: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('GET', path, options),
+  post: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('POST', path, options),
+  put: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('PUT', path, options),
+  patch: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('PATCH', path, options),
+  delete: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('DELETE', path, options),
+};

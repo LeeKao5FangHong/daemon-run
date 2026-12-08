@@ -19,5 +19,11 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "vitest.db.config.ts",
+    "supabase/tests/**/*.ts",
+    "supabase/functions/**/*.ts"
+  ],
+  "exclude": ["supabase/functions/*/index.ts"]
 }

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>daemon run API</title>
+    <!--
+      Swagger UI 由前端網站提供：Supabase Edge Function 會把 HTML 回應改成 text/plain，
+      所以頁面不能放在 api 函式（21-supabase-schema design.md「OpenAPI 文件與 Swagger UI」）。
+      swagger-ui-dist 固定版本並加上 integrity，CDN 上的檔案被改過時瀏覽器會拒絕載入。
+    -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.35.0/swagger-ui.css"
+      integrity="sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I"
+      crossorigin="anonymous"
+    />
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script
+      src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.35.0/swagger-ui-bundle.js"
+      integrity="sha384-gjRm0bEPMeTmMh5jT2cHccIwCUZSTd8YC+j0d0sXw0MdGEfScduGpSyF3ZSSLkX9"
+      crossorigin="anonymous"
+    ></script>
+    <script>
+      window.ui = SwaggerUIBundle({
+        url: '/api/v1/openapi.json',
+        dom_id: '#swagger-ui',
+        // 寫入請求要帶這個標頭（跨站請求防護），從 Swagger UI 試打時自動加上
+        requestInterceptor: (request) => {
+          request.headers['X-Requested-With'] = 'daemon-run';
+          return request;
+        },
+      });
+    </script>
+  </body>
+</html>
