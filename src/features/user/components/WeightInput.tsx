@@ -1,10 +1,9 @@
 import { useState, type ComponentProps } from 'react';
 
-import { kgToLb, lbToKg } from '@/lib/units';
+import { TextField } from '@/components/TextField';
+import { kgToLb, lbToKg, roundToTenth } from '@/lib/units';
 import { zhTW } from '@/locales/zh-TW';
-import type { UnitSystem } from '@/types/user';
-
-import { TextField } from './TextField';
+import type { UnitSystem } from '@/types/enums';
 
 type WeightInputProps = Omit<
   ComponentProps<typeof TextField>,
@@ -15,11 +14,6 @@ type WeightInputProps = Omit<
   valueKg: number | undefined;
   onChangeKg: (weightKg: number | undefined) => void;
 };
-
-// profiles.weight_kg 存到小數 1 位
-function roundToTenth(value: number): number {
-  return Math.round(value * 10) / 10;
-}
 
 function toDisplayText(weightKg: number | undefined, unitSystem: UnitSystem): string {
   if (weightKg === undefined || Number.isNaN(weightKg)) return '';

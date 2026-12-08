@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 
-import type { UnitSystem } from '@/types/user';
+import type { UnitSystem } from '@/types/enums';
 
 import { WeightInput } from './WeightInput';
 

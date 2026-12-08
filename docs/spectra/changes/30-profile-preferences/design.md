@@ -31,6 +31,8 @@
 
 純換算與格式化函式（`formatDistance`、`formatPace`、`formatSpeed`、`formatWeight` 等）放在 `src/lib/units.ts`，時區函式放在 `src/lib/timezone.ts`，不依賴 React 與任何功能，好寫單元測試。
 
+格式化函式回傳數字與單位分開的 `{ value, unit }`，沒有資料時回傳 `null`，直接對應 `StatValue` 的 `value`、`unit` props：單位用小字，「—」由 `StatValue` 統一顯示（PR #65 review）。kg 換 lb 後取小數 1 位的規則寫成 `roundToTenth`，`formatWeight` 與 `WeightInput` 共用。
+
 `useUnits` 要讀使用者的單位偏好，偏好來自 `features/user` 的 `useProfile`。`naming-and-structure.md` 規定 `src/hooks/` 不能引用 `features/`，所以 `useUnits` 放在 `src/features/user/hooks/`，由 `features/user/index.ts` 匯出，其他功能用 `import { useUnits } from '@/features/user'`。
 
 - 替代方案：`useUnits` 放 `src/hooks/`、由呼叫端傳入 `unitSystem`。每個呼叫端都要先取 profile，重複又容易漏，不採用。
@@ -49,7 +51,7 @@
 
 ### 表單驗證用共用 Zod schema
 
-`src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`：暱稱去空白後不可空白，性別 male／female／undisclosed，身高 100–250，體重 20–200，每週目標 1–7 的整數。表單用 React Hook Form 加 `zodResolver`，錯誤訊息 key 指向 `locales`。性別與單位的值陣列放在 `src/types/user.ts`，活動類型沿用 `src/types/activity.ts`；`genderSchema` 等 Zod schema 寫在 `schemas.ts`。#21 的 `src/types/enums.ts` 合併後再整併成一處。#28 的建立角色畫面也要做同樣的檢查，之後可以共用這份 schema。
+`src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`：暱稱去空白後不可空白，性別 male／female／undisclosed，身高 100–250，體重 20–200，每週目標 1–7 的整數。表單用 React Hook Form 加 `zodResolver`，錯誤訊息 key 指向 `locales`。單位與活動類型沿用 #21 的 `src/types/enums.ts`（`unitSystemSchema`、`activityTypeSchema`）。profiles 還沒有 gender 欄位，性別的值陣列暫放 `src/types/user.ts`，`genderSchema` 寫在 `schemas.ts`；#64 加上欄位後移到 `enums.ts`。#28 的建立角色畫面也要做同樣的檢查，之後可以共用這份 schema。
 
 ### 時區清單使用 Intl.supportedValuesOf
 
@@ -105,21 +107,23 @@ type UserApi = {
 
 | 函式                                       | 公制範例                | 英制範例                 | 無資料 |
 | ------------------------------------------ | ----------------------- | ------------------------ | ------ |
-| `formatDistance(distanceM, unitSystem)`    | 5000 → `5.00 km`        | 5000 → `3.11 mi`         | `—`    |
-| `formatPace(speedMps, unitSystem)`         | 2.7778 → `6'00" /km`    | 2.7778 → `9'39" /mi`     | `—`    |
-| `formatSpeed(speedMps, unitSystem)`        | 5.5556 → `20.0 km/h`    | 5.5556 → `12.4 mph`      | `—`    |
-| `formatWeight(weightKg, unitSystem)`       | 60 → `60.0 kg`          | 60 → `132.3 lb`          | `—`    |
+| `formatDistance(distanceM, unitSystem)`    | 5000 → `5.00` `km`        | 5000 → `3.11` `mi`         | `null`    |
+| `formatPace(speedMps, unitSystem)`         | 2.7778 → `6'00"` `/km`    | 2.7778 → `9'39"` `/mi`     | `null`    |
+| `formatSpeed(speedMps, unitSystem)`        | 5.5556 → `20.0` `km/h`    | 5.5556 → `12.4` `mph`      | `null`    |
+| `formatWeight(weightKg, unitSystem)`       | 60 → `60.0` `kg`          | 60 → `132.3` `lb`          | `null`    |
 | `kgToLb`、`lbToKg`                         | 1 lb = 0.45359237 kg    |                          |        |
+| `roundToTenth(value)`                     | 68.05 → 68.1            |                          |        |
 | `formatDateTime(epochMs, timeZone)`        | `2026-12-07 00:30`（Asia/Taipei，輸入 2026-12-06T16:30:00Z） |  |        |
 | `toLocalDate(epochMs, timeZone)`           | `2026-12-07`            |                          |        |
 | `getBrowserTimeZone()`、`listTimeZones()`  | IANA 名稱               |                          |        |
 
-1 mi = 1609.344 m。`null`、`undefined`、0 速度一律顯示「—」，不顯示 0（design-system.md「數值顯示」）。這些函式只做顯示，不修改傳入的值，也不回寫資料庫。
+1 mi = 1609.344 m。格式化函式的範例寫成「數字」「單位」，實際回傳 `{ value, unit }`。`null`、`undefined`、0 速度回傳 `null`，由 `StatValue` 顯示「—」，不顯示 0（design-system.md「數值顯示」）。這些函式只做顯示，不修改傳入的值，也不回寫資料庫。
 
 **畫面**
 
 - `ProfilePage` 用 `ProfileForm`：暱稱、性別、身高（cm）、體重（`WeightInput`）、時區（`TimezoneSelect`）。
-- `PreferencesPage`：`UnitToggle`、`ActivityTypeSelect`、`WeeklyGoalInput`。
+- `PreferencesPage`：`UnitSystemPicker`、`ActivityTypePicker`、`WeeklyGoalInput`。
+- 元件位置：`WeightInput`、`TimezoneSelect`、`UnitSystemPicker` 綁了使用者資料，放 `src/features/user/components/`（#28 的建立角色也在 `features/user`）；`RadioGroup` 與活動類型共用的 `ActivityTypePicker` 放 `src/components/`。元件改名配合 PR #65 review，規格元件表同步修改。
 - 欄位錯誤顯示在欄位下方，並以 `aria-describedby` 關聯；有錯誤時儲存按鈕停用，送出中也停用。
 - 載入超過 300 ms 顯示載入中；載入或儲存失敗以一般用語說明並提供重試，不顯示錯誤碼（NFR-COM-08）。儲存失敗時表單保留使用者輸入的值。
 - 所有文字放在 `src/locales/zh-TW.ts` 的 `user.profile`、`user.preferences`、`units`。

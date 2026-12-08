@@ -21,7 +21,7 @@ Issue：#30
 - 新增會員資料 API 介面 `userApi`（`getProfile`、`updateProfile`）與 Supabase 實作，Hook `useProfile` 只呼叫介面。
 - 新增共用的單位換算與格式化函式（距離、配速、速度、體重），以及 Hook `useUnits`，依使用者的單位偏好換算並格式化。資料庫數值不變（FR-PROF-04、AC-PROF-04）。
 - 新增共用的時區函式：取得瀏覽器時區、依使用者時區把 UTC epoch 毫秒格式化成當地日期時間（FR-PROF-03、NFR-COM-10）。
-- 共用元件：`WeightInput`、`TimezoneSelect`、`UnitToggle`、`ActivityTypeSelect`。
+- 輸入元件：`WeightInput`、`TimezoneSelect`、`UnitSystemPicker`（`features/user`），`ActivityTypePicker`、`RadioGroup`（共用）。
 - 介面文字放在 `src/locales/zh-TW.ts`（NFR-COM-11）。
 
 ## Non-Goals
@@ -62,7 +62,7 @@ Issue：#30
 
 - 新增：`src/features/user/`（components、hooks、api.ts、api.supabase.ts、schemas.ts、types.ts、index.ts）
 - 新增：`src/lib/units.ts`、`src/lib/timezone.ts` 與測試
-- 新增：`src/components/` 的共用輸入元件
+- 新增：`src/components/` 的 `RadioGroup`、`ActivityTypePicker`
 - 修改：`src/app/router.tsx`（新增 `/profile`、`/preferences`）、`src/locales/zh-TW.ts`、`src/types/enums.ts`（新增性別）
 - 套件：使用技術選型已列的 React Hook Form、Zod、`@supabase/supabase-js`；另加 `@hookform/resolvers`（React Hook Form 接 Zod 的官方配套，使用者已同意），加進 react-patterns.md 的「套件」表
 - 相依：#21（profiles 資料表、`lib/supabase.ts`、`ApiError`）、#28（登入、App 版面、頁首）

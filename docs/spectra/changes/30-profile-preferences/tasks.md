@@ -1,23 +1,23 @@
 ## 1. 共用換算與時區函式（不依賴 #21、#28）
 
-- [x] 1.1 依「先做純函式，後端與登入完成後再接畫面」與「單位換算放在 lib，useUnits 放在 features/user」，在 `src/lib/units.ts` 實作 `formatDistance`、`formatPace`、`formatSpeed`、`formatWeight`、`kgToLb`、`lbToKg`，滿足 Unit system switch applies site-wide (FR-PROF-04) 的換算部分：5000 m 在英制顯示 `3.11 mi`、配速以 `/mi` 結尾，無資料顯示「—」。驗證：`src/lib/units.test.ts` 的 `AC-PROF-04 5 km 在英制顯示 3.11 mi，配速以 /mi 顯示`，以及 design.md Implementation Contract 表格中每一列的範例。（AC-PROF-04）
+- [x] 1.1 依「先做純函式，後端與登入完成後再接畫面」與「單位換算放在 lib，useUnits 放在 features/user」，在 `src/lib/units.ts` 實作 `formatDistance`、`formatPace`、`formatSpeed`、`formatWeight`、`kgToLb`、`lbToKg`，滿足 Unit system switch applies site-wide (FR-PROF-04) 的換算部分：5000 m 在英制顯示 `3.11` `mi`、配速以 `/mi` 結尾；回傳 `{ value, unit }`，無資料回傳 `null`（PR #65 review）。驗證：`src/lib/units.test.ts` 的 `AC-PROF-04 5 km 在英制顯示 3.11 mi，配速以 /mi 顯示`，以及 design.md Implementation Contract 表格中每一列的範例。（AC-PROF-04）
 - [x] 1.2 在 `src/lib/timezone.ts` 實作 `getBrowserTimeZone`、`listTimeZones`、`formatDateTime`、`toLocalDate`，滿足 Display in the user's timezone and units (NFR-COM-10)：2026-12-06T16:30:00Z 在 Asia/Taipei 顯示 `2026-12-07 00:30`，當地日期 `2026-12-07`；`listTimeZones` 依「時區清單使用 Intl.supportedValuesOf」回傳 IANA 名稱。驗證：`src/lib/timezone.test.ts`。（NFR-COM-10）
 - [x] 1.3 單位與時區的顯示文字（km、mi、/km、/mi、km/h、mph、kg、lb、—）放進 `src/locales/zh-TW.ts` 的 `units`，函式不寫死文字。驗證：1.1、1.2 的測試通過，且 `src/lib/units.ts` 的字串常值沒有中文（註解除外）。（NFR-COM-11）
 
 ## 2. 型別、驗證規則與共用輸入元件（不依賴 #21、#28）
 
 - [x] 2.1 安裝技術選型已列的 `zod`、`react-hook-form`、`@hookform/resolvers`，`@hookform/resolvers` 已經使用者同意，在 PR 說明它是 React Hook Form 接 Zod 用的官方配套，並加進 `docs/conventions/react-patterns.md` 的「套件」表。驗證：`npm run typecheck` 通過，「套件」表有這一列。若 #21 已先合併並安裝 `zod`，只補缺的套件。
-- [x] 2.2 在 `src/types/user.ts` 定義 `UnitSystem`、`Gender` 與對應的值陣列，在 `src/types/activity.ts` 補上 `ACTIVITY_TYPES`，供 Zod schema 與元件共用；`UserProfile`、`UpdateProfileInput` 等 API 型別在第 3 組定義。不新增 `src/types/enums.ts`，避免與 #21（PR #55）的同名檔案衝突，#21 合併後再整併。驗證：`npm run typecheck` 通過。
+- [x] 2.2 單位與活動類型沿用 #21 的 `src/types/enums.ts`；`Gender` 暫放 `src/types/user.ts`，#64 加上 profiles.gender 後移到 `enums.ts`。`UserProfile`、`UpdateProfileInput` 等 API 型別在第 3 組定義。驗證：`npm run typecheck` 通過。
 - [x] 2.3 依「表單驗證用共用 Zod schema」，在 `src/features/user/schemas.ts` 定義 `profileFormSchema`、`preferencesFormSchema`，滿足 View and edit profile fields (FR-PROF-01) 與 Weekly goal count (FR-PROF-06) 的範圍：體重 20–200、身高 100–250、暱稱不可空白、每週目標 1–7 的整數。驗證：`schemas.test.ts` 的 `AC-PROF-03 體重 0、500 或身高 300 時驗證失敗並回傳範圍錯誤`，加上 20、200、100、250 的邊界案例。（AC-PROF-03）
-- [x] 2.4 依「英制體重輸入換算後存 kg」實作共用元件 `WeightInput`：公制顯示 kg，英制顯示 lb，送出值一律是 kg、四捨五入到小數 1 位。驗證：`WeightInput.test.tsx` 中英制輸入 150 lb 送出 68.0 kg。
-- [x] 2.5 實作共用元件 `TimezoneSelect`（沒有值時預選瀏覽器時區）、`UnitToggle`（公制／英制）、`ActivityTypeSelect`（健走、跑步、自行車），滿足 Timezone defaults to the browser and can be changed (FR-PROF-03) 與 Default activity type preference (FR-PROF-05) 的輸入部分。每個元件都有 label，可用鍵盤操作，選取狀態不只靠顏色。UnitToggle 與 ActivityTypeSelect 共用新的 `RadioGroup`（原生 radio，選取時加勾號）。驗證：各元件的 `.test.tsx` 用 `getByRole`、`getByLabelText` 操作並斷言 `onChange` 的值。（FR-PROF-03、05，NFR-COM-06）
+- [x] 2.4 依「英制體重輸入換算後存 kg」在 `src/features/user/components/` 實作 `WeightInput`，與 `formatWeight` 共用 `roundToTenth`：公制顯示 kg，英制顯示 lb，送出值一律是 kg、四捨五入到小數 1 位。驗證：`WeightInput.test.tsx` 中英制輸入 150 lb 送出 68.0 kg。
+- [x] 2.5 實作 `TimezoneSelect`（沒有值時預選瀏覽器時區）、`UnitSystemPicker`（公制／英制），放 `src/features/user/components/`；共用元件 `ActivityTypePicker`（健走、跑步、自行車），滿足 Timezone defaults to the browser and can be changed (FR-PROF-03) 與 Default activity type preference (FR-PROF-05) 的輸入部分。每個元件都有 label，可用鍵盤操作，選取狀態不只靠顏色。`UnitSystemPicker` 與 `ActivityTypePicker` 共用新的 `RadioGroup`（原生 radio，選取時加勾號）。驗證：各元件的 `.test.tsx` 用 `getByRole`、`getByLabelText` 操作並斷言 `onChange` 的值。（FR-PROF-03、05，NFR-COM-06）
 
 ## 3. 會員資料 API 與 Hook（依賴 #21）
 
 - [ ] 3.1 確認 #55（或後續 migration）的 profiles 已有 `gender`、`height_cm`，體重限制改為 20–200，並移除 `avatar_url`、`birth_year`；沒有的話停下來回報，不自行修改 #21 的 migration。驗證：查看 `dev` 上 profiles 的 migration。（design.md Open Questions 1）
 - [ ] 3.2 依「會員資料 API 直接讀寫 profiles 表」，在 `src/features/user/api.ts` 定義 `UserApi` 並匯出 `userApi`，在 `api.supabase.ts` 用 `PROFILE_COLUMNS` 讀寫自己那一列，以 Zod 驗證回應並轉成 camelCase，錯誤用 `toApiError` 轉換。驗證：`npm run typecheck` 通過；`grep "select('\*')"` 在 `src/features/user` 沒有結果。（NFR-COM-02）
 - [ ] 3.3 依「儲存後以回應更新快取」與「單位偏好從 useProfile 推導，不另建 Context」實作 `useProfile`：讀取用 `userKeys.profile()`，更新成功後 `setQueryData` 寫入回應。驗證：`useProfile.test.tsx` 的 `NFR-PROF-01 儲存後不重新整理就能讀到新值`，用 `vi.spyOn(userApi, 'updateProfile')`。（Saved changes reflect within one second (NFR-PROF-01)）
-- [ ] 3.4 實作 `useUnits`，回傳已帶入使用者單位與時區的格式化函式，profile 還沒載入時用公制與瀏覽器時區；由 `src/features/user/index.ts` 匯出。驗證：`useUnits.test.tsx` 的 `AC-PROF-04 unitSystem 改為 imperial 後 formatDistance(5000) 回傳 3.11 mi`。（AC-PROF-04）
+- [ ] 3.4 實作 `useUnits`，回傳已帶入使用者單位與時區的格式化函式，profile 還沒載入時用公制與瀏覽器時區；由 `src/features/user/index.ts` 匯出。驗證：`useUnits.test.tsx` 的 `AC-PROF-04 unitSystem 改為 imperial 後 formatDistance(5000) 回傳 3.11 mi`（`{ value: '3.11', unit: 'mi' }`）。（AC-PROF-04）
 
 ## 4. 個人資料頁與偏好設定頁（依賴 #28）
 

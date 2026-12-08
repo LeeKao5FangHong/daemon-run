@@ -18,7 +18,7 @@ type RadioGroupProps<T extends string> = {
   error?: string;
 };
 
-// 單選的選項按鈕群組，UnitToggle、ActivityTypeSelect 共用。
+// 單選的選項按鈕群組，UnitSystemPicker、ActivityTypePicker 共用。
 // 用原生 radio：方向鍵切換、Tab 進出群組都由瀏覽器處理（NFR-COM-06）。
 // 選取中的選項除了底色還加勾號，狀態不只靠顏色。
 export function RadioGroup<T extends string>({

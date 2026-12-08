@@ -1,9 +1,8 @@
 import type { ComponentProps } from 'react';
 
+import { SelectField } from '@/components/SelectField';
 import { getBrowserTimeZone, listTimeZones } from '@/lib/timezone';
 import { zhTW } from '@/locales/zh-TW';
-
-import { SelectField } from './SelectField';
 
 type TimezoneSelectProps = Omit<
   ComponentProps<typeof SelectField>,

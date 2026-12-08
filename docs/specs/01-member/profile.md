@@ -78,11 +78,11 @@ status: draft
 | ------------------ | ---- | ---------------------------------- |
 | ProfilePage        | 頁面 | 個人資料檢視與編輯                 |
 | ProfileForm        | 區塊 | 暱稱、性別、身高、體重、時區       |
-| WeightInput        | 共用 | 體重輸入，依單位顯示 kg 或 lb      |
-| TimezoneSelect     | 共用 | 時區選單，預設瀏覽器時區           |
+| WeightInput        | 區塊 | 體重輸入，依單位顯示 kg 或 lb      |
+| TimezoneSelect     | 區塊 | 時區選單，預設瀏覽器時區           |
 | PreferencesPage    | 頁面 | 偏好設定                           |
-| UnitToggle         | 共用 | 公制／英制切換                     |
-| ActivityTypeSelect | 共用 | 選擇健走、跑步、自行車             |
+| UnitSystemPicker   | 區塊 | 公制／英制單選                     |
+| ActivityTypePicker | 共用 | 以單選按鈕選擇健走、跑步、自行車   |
 | WeeklyGoalInput    | 區塊 | 每週目標次數                       |
 | useProfile         | Hook | 讀取與更新個人資料、偏好           |
 | useUnits           | Hook | 依偏好換算並格式化距離、配速、體重 |
