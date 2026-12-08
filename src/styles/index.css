@@ -142,4 +142,10 @@
     color: var(--color-primary);
     font-family: var(--font-sans);
   }
+
+  /* Edge 會在密碼欄自動加上顯示密碼按鈕，與 PasswordInput 自己的按鈕重複 */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
 }

@@ -63,7 +63,8 @@ export function LoginPage() {
         isCredentialsInvalid={isCredentialsInvalid}
         errorMessage={errorMessage}
       />
-      <Toast message={toastMessage} tone="error" onDismiss={dismissToast} />
+      {/* 設計稿 23_Login_Error：toast 在上方 */}
+      <Toast message={toastMessage} tone="error" position="top" onDismiss={dismissToast} />
     </AuthLayout>
   );
 }
