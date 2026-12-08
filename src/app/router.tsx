@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
+import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
+
 import { AppLayout } from './AppLayout';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
@@ -11,8 +13,9 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <PlaceholderPage /> },
       { path: '/components', element: <ComponentShowcaseRoute /> },
-      // 通知與個人資料頁尚未開發，先顯示暫時頁面
-      { path: '/notifications', element: <PlaceholderPage /> },
+      { path: '/notifications', element: <NotificationCenterPage /> },
+      { path: '/notifications/settings', element: <NotificationSettingsPage /> },
+      // 個人資料頁尚未開發，先顯示暫時頁面
       { path: '/profile', element: <PlaceholderPage /> },
     ],
   },

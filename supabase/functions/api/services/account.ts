@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { EndpointError } from '../../_shared/errors.ts';
+import { DEFAULT_QUIET_HOURS } from '../../_shared/notify.ts';
 import type {
   NotificationPrefs,
   Profile,
@@ -211,8 +212,10 @@ function toPrefs(row: NotificationPrefsRow | null): NotificationPrefs {
       ...row?.type_prefs,
       account_security: { ...ACCOUNT_SECURITY_PREF, channels: [...ACCOUNT_SECURITY_PREF.channels] },
     },
-    quietStart: toHourMinute(row?.quiet_start ?? null),
-    quietEnd: toHourMinute(row?.quiet_end ?? null),
+    // 沒有存過設定時用預設值；存過且為 null 表示沒有勿擾時段
+    ...(row
+      ? { quietStart: toHourMinute(row.quiet_start), quietEnd: toHourMinute(row.quiet_end) }
+      : DEFAULT_QUIET_HOURS),
     workoutReminders: row?.workout_reminders ?? [],
   };
 }
