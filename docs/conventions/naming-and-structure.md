@@ -25,7 +25,7 @@ src/
 ├─ components/           # 兩個以上功能共用的元件（FormField、EmptyState…）
 ├─ hooks/                # 共用 Hook（useUnits…）
 ├─ lib/                  # 與 React 無關的工具：Supabase client、登入、單位換算、日期格式
-├─ types/                # 共用的資料模型型別（Activity、User…）
+├─ types/                # 共用的資料模型型別（Activity、User…）與跨功能共用的 Zod schema（enums.ts、api/）
 ├─ locales/              # 介面文字（zh-TW.ts）
 ├─ styles/               # Tailwind 進入點與設計變數（index.css）
 ├─ test/                 # 測試共用設定（setup.ts）

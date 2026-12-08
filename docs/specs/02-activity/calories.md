@@ -2,7 +2,7 @@
 id: activity-calories
 title: 消耗熱量
 module: activity
-covers: [FR-KCAL-01..07, NFR-KCAL-01..03, AC-KCAL-01..07]
+covers: [FR-KCAL-01..07, NFR-KCAL-01..03, AC-KCAL-01..08]
 depends_on: [README.md, ../shared/nfr-common.md]
 status: draft
 ---
@@ -38,7 +38,7 @@ status: draft
 | FR-KCAL-03 | 閒置與異常區段不計熱量                                                               | MVP  |
 | FR-KCAL-04 | 手動輸入沒有距離時，以該活動最低速度區間的 MET 計算                                  | MVP  |
 | FR-KCAL-05 | 使用紀錄當下的體重，並存進計算快照                                                   | MVP  |
-| FR-KCAL-06 | MET 表存於參數版本，可調整；舊紀錄依快照上的版本重現                                 | MVP  |
+| FR-KCAL-06 | MET 表存於參數版本，可調整；新紀錄用最新版本，舊紀錄依快照上的版本重現，編修重算時也沿用原本的版本 | MVP  |
 | FR-KCAL-07 | 詳情頁提供熱量明細：各速度區間分鐘數、MET、體重、合計                                | MVP  |
 
 ## 非功能需求（NFR）
@@ -72,6 +72,7 @@ status: draft
 | AC-KCAL-05 | FR-KCAL-03     | 40 分鐘的跑步含 10 分鐘異常區段               | 計算熱量                       | 只計其餘 30 分鐘                                  |
 | AC-KCAL-06 | FR-KCAL-05     | 一筆舊紀錄以 60 kg 計算，目前體重已改為 65 kg | 修改該紀錄的活動類型，觸發重算 | 重算仍以 60 kg 計算                               |
 | AC-KCAL-07 | FR-KCAL-07     | 任一已計算的紀錄                              | 開啟詳情的熱量明細             | 各區間小計加總等於列表上的熱量，差異不超過 1 大卡 |
+| AC-KCAL-08 | FR-KCAL-06 | 一筆跑步紀錄以參數第 1 版計算，之後參數更新為第 2 版 | 把該紀錄改為健走，觸發重算 | 新快照的參數版本仍為第 1 版；之後新增的紀錄用第 2 版 |
 
 ## 元件
 
