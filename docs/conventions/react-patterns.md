@@ -2,18 +2,19 @@
 
 ## 套件
 
-| 用途                                                 | 套件                                     | 何時安裝                  |
-| ---------------------------------------------------- | ---------------------------------------- | ------------------------- |
-| 路由                                                 | React Router                             | 專案初始化                |
-| 伺服器資料（取得、快取、重新整理）                   | TanStack Query                           | 專案初始化                |
-| 樣式                                                 | Tailwind CSS                             | 專案初始化                |
-| 字體（Noto Sans TC，OFL-1.1，自行託管）              | `@fontsource-variable/noto-sans-tc`      | 匯入共用元件樣式          |
-| 測試                                                 | Vitest、Testing Library                  | 專案初始化                |
-| 表單                                                 | React Hook Form                          | 第一個有表單的功能        |
-| 資料驗證（表單、API 回應）                           | Zod                                      | 第一個有表單或 API 的功能 |
-| 圖表                                                 | Recharts（每週熱量長條圖，FR-TRD-03）    | 趨勢分析                  |
-| 後端 API 路由與文件（只在 `supabase/functions/api`） | Hono、`@hono/zod-openapi`                | #21（/api/v1）            |
-| 後端存取 Supabase（只在 Edge Function 與 `test:db`） | `@supabase/supabase-js`（devDependency） | #21                       |
+| 用途                                                 | 套件                                        | 何時安裝                  |
+| ---------------------------------------------------- | ------------------------------------------- | ------------------------- |
+| 路由                                                 | React Router                                | 專案初始化                |
+| 伺服器資料（取得、快取、重新整理）                   | TanStack Query                              | 專案初始化                |
+| 樣式                                                 | Tailwind CSS                                | 專案初始化                |
+| 字體（Noto Sans TC，OFL-1.1，自行託管）              | `@fontsource-variable/noto-sans-tc`         | 匯入共用元件樣式          |
+| 測試                                                 | Vitest、Testing Library                     | 專案初始化                |
+| 表單                                                 | React Hook Form                             | 第一個有表單的功能        |
+| 資料驗證（表單、API 回應）                           | Zod                                         | 第一個有表單或 API 的功能 |
+| 表單接 Zod 驗證                                      | `@hookform/resolvers`（只用 `zodResolver`） | 第一個有表單的功能        |
+| 圖表                                                 | Recharts（每週熱量長條圖，FR-TRD-03）       | 趨勢分析                  |
+| 後端 API 路由與文件（只在 `supabase/functions/api`） | Hono、`@hono/zod-openapi`                   | #21（/api/v1）            |
+| 後端存取 Supabase（只在 Edge Function 與 `test:db`） | `@supabase/supabase-js`（devDependency）    | #21                       |
 
 新增其他套件由組員自行決定。決定後在 PR 描述說明用途與注意事項（例如使用範圍、與現有套件的分工），並把套件加進上表。
 
