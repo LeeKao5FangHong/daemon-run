@@ -13,6 +13,8 @@ type SelectFieldProps = {
   name?: string;
   className?: string;
   disabled?: boolean;
+  // 與膠囊輸入欄同高同字級（高 44、內文字級、文字靠左），建立紀錄表單用
+  compact?: boolean;
   // 受控時給 value；不給則以 defaultValue 為起始值，由元件自己記住
   value?: string;
   defaultValue?: string;
@@ -31,6 +33,7 @@ export function SelectField({
   name,
   className = '',
   disabled = false,
+  compact = false,
   value,
   defaultValue = '',
   onChange,
@@ -81,14 +84,23 @@ export function SelectField({
 
   return (
     <div className={`w-full max-w-80 ${className}`}>
-      <span id={labelId} className={hideLabel ? 'sr-only' : 'mb-1 block text-body'}>
+      <span
+        id={labelId}
+        className={
+          hideLabel
+            ? 'sr-only'
+            : compact
+              ? 'mb-2 block pl-5 text-small font-bold'
+              : 'mb-1 block text-body'
+        }
+      >
         {label}
       </span>
       {name && <input type="hidden" name={name} value={current} />}
       {/* 外層固定佔一個欄位的高度，展開時蓋在下方內容上、不推動版面 */}
-      <div ref={ref} className="relative h-13">
+      <div ref={ref} className={`relative ${compact ? 'h-11' : 'h-13'}`}>
         <div
-          className={`absolute inset-x-0 top-0 ${isOpen ? 'z-20' : 'z-10'} overflow-hidden rounded-[26px] ${frameClass} ${isOpen ? 'shadow-dialog' : disabled ? '' : 'shadow-chip'}`}
+          className={`absolute inset-x-0 top-0 ${isOpen ? 'z-20' : 'z-10'} overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[26px]'} ${frameClass} ${isOpen ? 'shadow-dialog' : disabled || compact ? '' : 'shadow-chip'}`}
         >
           <button
             ref={buttonRef}
@@ -101,7 +113,7 @@ export function SelectField({
             }
             disabled={disabled}
             onClick={() => setIsOpen((open) => !open)}
-            className={`focus-ring press-bounce relative flex h-13 w-full items-center justify-center rounded-full px-10 text-input enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-disabled-text ${selected ? 'text-input-text' : 'text-placeholder'}`}
+            className={`focus-ring press-bounce relative flex w-full items-center rounded-full enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-disabled-text ${compact ? 'h-11 justify-start px-5 text-body' : 'h-13 justify-center px-10 text-input'} ${selected ? 'text-input-text' : 'text-placeholder'}`}
           >
             {selected?.label ?? placeholder ?? ''}
             <ChevronDownIcon
@@ -118,7 +130,7 @@ export function SelectField({
                     <button
                       type="button"
                       onClick={() => choose(option.value)}
-                      className="focus-ring flex h-11 w-full cursor-pointer items-center justify-center rounded-full text-input text-input-text hover:bg-surface-hover"
+                      className={`focus-ring flex h-11 w-full cursor-pointer items-center rounded-full text-input-text hover:bg-surface-hover ${compact ? 'justify-start px-5 text-body' : 'justify-center text-input'}`}
                     >
                       {option.label}
                     </button>

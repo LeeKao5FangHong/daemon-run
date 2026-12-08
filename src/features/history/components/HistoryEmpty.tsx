@@ -7,17 +7,19 @@ import { zhTW } from '@/locales/zh-TW';
 type HistoryEmptyProps = {
   // 有篩選類型或標籤
   isFiltered: boolean;
+  // 目前套用的搜尋文字
+  keyword: string;
   onClearFilters: () => void;
 };
 
-export function HistoryEmpty({ isFiltered, onClearFilters }: HistoryEmptyProps) {
+export function HistoryEmpty({ isFiltered, keyword, onClearFilters }: HistoryEmptyProps) {
   const navigate = useNavigate();
 
   if (isFiltered) {
     return (
       <EmptyState
         icon={<img src={mascot} alt="" className="h-40" />}
-        title={zhTW.history.noResultTitle}
+        title={zhTW.history.noResultTitle(keyword)}
         description={zhTW.history.noResultDescription}
         actionLabel={zhTW.history.clearFilters}
         actionVariant="white"

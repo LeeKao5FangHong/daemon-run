@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AlertIcon } from './icons/AlertIcon';
 import { CheckIcon } from './icons/CheckIcon';
@@ -11,29 +11,64 @@ type ToastProps = {
 };
 
 const DURATION_MS = 2000;
+// 消失時淡出的時間
+const FADE_MS = 700;
 
 export function Toast({ message, tone = 'success', onDismiss }: ToastProps) {
+  // 訊息被清掉後，先留著最後一則並慢慢淡出，淡完才移除
+  const [last, setLast] = useState<{ message: string; tone: 'success' | 'error' }>();
+  const [hasEntered, setHasEntered] = useState(false);
+  if (message && (last?.message !== message || last.tone !== tone)) setLast({ message, tone });
+  const shown = message ? { message, tone } : last;
+
   useEffect(() => {
     if (!message) return undefined;
+    const frame = requestAnimationFrame(() => setHasEntered(true));
     const timer = setTimeout(onDismiss, DURATION_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [message, onDismiss]);
+
+  useEffect(() => {
+    if (message) return undefined;
+    const timer = setTimeout(() => {
+      setLast(undefined);
+      setHasEntered(false);
+    }, FADE_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  // 放到最上層：彈出面板開著時，提示才不會被蓋住
+  const regionRef = useRef<HTMLDivElement>(null);
+  const hasContent = Boolean(shown);
+  useEffect(() => {
+    const region = regionRef.current;
+    if (!hasContent || !region?.showPopover) return undefined;
+    region.setAttribute('popover', 'manual');
+    region.showPopover();
+    return () => region.removeAttribute('popover');
+  }, [hasContent, message]);
+
+  const isVisible = Boolean(message) && hasEntered;
 
   return (
     <div
+      ref={regionRef}
       role={tone === 'error' ? 'alert' : 'status'}
-      className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center"
+      className="pointer-events-none fixed inset-x-4 top-auto bottom-6 z-50 m-0 flex w-auto justify-center overflow-visible border-0 bg-transparent p-0"
     >
-      {message && (
+      {shown && (
         <p
-          className={`flex min-h-13 items-center gap-2 rounded-input px-5 py-2 text-body text-surface shadow-chip ${tone === 'error' ? 'bg-error' : 'bg-primary'}`}
+          className={`flex h-13 items-center gap-2 rounded-full px-6 text-body font-bold text-surface shadow-chip transition-opacity ease-out motion-reduce:transition-none ${isVisible ? 'opacity-100 duration-200' : 'opacity-0 duration-700'} ${shown.tone === 'error' ? 'bg-error' : 'bg-primary'}`}
         >
-          {tone === 'error' ? (
+          {shown.tone === 'error' ? (
             <AlertIcon className="size-5 text-surface" />
           ) : (
-            <CheckIcon className="size-5 text-lime" />
+            <CheckIcon className="size-6 text-surface" />
           )}
-          {message}
+          {shown.message}
         </p>
       )}
     </div>

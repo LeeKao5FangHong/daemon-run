@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import { AppShell } from '@/components/AppShell';
+import { ToastHost } from '@/components/ToastHost';
 import { useUnreadCount } from '@/features/notify';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -22,8 +23,12 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const unreadCount = useUnreadCount(pathname);
-  // 紀錄列表與通知的兩頁自己畫頁首（返回在頁面內）
-  const hasPageHeader = pathname === '/history' || pathname.startsWith('/notifications');
+  // 列表、詳情、建立紀錄與通知的兩頁自己畫頁首（返回在頁面內）
+  const hasPageHeader =
+    pathname === '/history' ||
+    /^\/history\/[^/]+$/.test(pathname) ||
+    pathname === '/record/new' ||
+    pathname.startsWith('/notifications');
 
   return (
     <AppShell
@@ -36,6 +41,8 @@ export function AppLayout() {
       unreadCount={unreadCount}
     >
       <Outlet />
+      {/* 放在版面上，換頁後提示仍看得到 */}
+      <ToastHost />
     </AppShell>
   );
 }

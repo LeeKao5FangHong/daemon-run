@@ -1,9 +1,11 @@
 import { createBrowserRouter } from 'react-router';
 
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
+import { CreateRecordPage } from '@/features/record';
 
+import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
-import { HistoryRoute } from './HistoryRoute';
+import { HistoryShell } from './HistoryShell';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 
@@ -13,10 +15,16 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/', element: <PlaceholderPage /> },
-      { path: '/history', element: <HistoryRoute /> },
-      // 紀錄詳情（#34）與新增紀錄（#31）尚未開發，網址暫定
-      { path: '/history/:activityId', element: <PlaceholderPage /> },
-      { path: '/record/new', element: <PlaceholderPage /> },
+      {
+        element: <HistoryShell />,
+        children: [
+          // 列表由 HistoryShell 自己畫，詳情與建立紀錄蓋在上面時才不會重新載入
+          { path: '/history', element: null },
+          // 網址暫定
+          { path: '/history/:activityId', element: <ActivityDetailRoute /> },
+          { path: '/record/new', element: <CreateRecordPage /> },
+        ],
+      },
       { path: '/components', element: <ComponentShowcaseRoute /> },
       { path: '/notifications', element: <NotificationCenterPage /> },
       { path: '/notifications/settings', element: <NotificationSettingsPage /> },

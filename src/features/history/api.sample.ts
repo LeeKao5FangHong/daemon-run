@@ -2,9 +2,22 @@
 import type { ActivityType } from '@/types/activity';
 
 import { ApiError } from '@/lib/apiError';
+import { DAY_MS } from '@/lib/taipeiTime';
 
 import type { ActivityApi } from './api';
-import type { ActivitySummary, Mood, SortKey, Tag } from './types';
+import type {
+  ActivityDetail,
+  ActivityFilters,
+  NewActivity,
+  ActivitySource,
+  ActivitySegment,
+  ActivitySummary,
+  KcalBreakdownRow,
+  RoutePoint,
+  Mood,
+  SortKey,
+  Tag,
+} from './types';
 
 const PAGE_SIZE = 20;
 
@@ -26,7 +39,6 @@ const TAG_SETS = [['tag-morning'], [], ['tag-interval'], [], ['tag-commute']];
 const HIDDEN_INDEXES = new Set([5, 13]);
 
 const FIRST_START = Date.parse('2026-12-04T23:30:00Z');
-const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const DURATION_SEC = 1920;
 
@@ -60,8 +72,8 @@ const ORDERS: Record<SortKey, Order> = {
   startAsc: { valueOf: (item) => item.startedAt, ascending: true },
   kcalDesc: { valueOf: (item) => item.kcal, ascending: false },
   kcalAsc: { valueOf: (item) => item.kcal, ascending: true },
-  speedDesc: { valueOf: (item) => item.avgSpeedMps, ascending: false },
-  speedAsc: { valueOf: (item) => item.avgSpeedMps, ascending: true },
+  distanceDesc: { valueOf: (item) => item.distanceM, ascending: false },
+  distanceAsc: { valueOf: (item) => item.distanceM, ascending: true },
 };
 
 // 沒有數值的排最後；同值依開始時間新到舊
@@ -74,6 +86,182 @@ function compareBy({ valueOf, ascending }: Order) {
     }
     return (ascending ? left - right : right - left) || b.startedAt - a.startedAt;
   };
+}
+
+// 各類型的熱量明細，小計加總與 KCAL 相差不超過 1 大卡；跑步照規格範例（體重 60 kg）
+const WEIGHT_KG = 60;
+const BREAKDOWN: Record<ActivityType, KcalBreakdownRow[]> = {
+  run: [
+    { minKmh: null, maxKmh: 9, met: 8, durationSec: 1200, kcal: 160 },
+    { minKmh: 9, maxKmh: 12, met: 9.8, durationSec: 600, kcal: 97.6 },
+  ],
+  walk: [
+    { minKmh: null, maxKmh: 4, met: 3, durationSec: 600, kcal: 30 },
+    { minKmh: 4, maxKmh: 6, met: 4.5, durationSec: 1320, kcal: 99.2 },
+  ],
+  ride: [
+    { minKmh: null, maxKmh: 15, met: 5.8, durationSec: 600, kcal: 58 },
+    { minKmh: 15, maxKmh: 20, met: 11.9, durationSec: 1320, kcal: 262.4 },
+  ],
+};
+const SOURCES: ActivitySource[] = ['healthkit', 'gpx', 'manual', 'web_gps'];
+const NOTES = ['補水充足，後半段有點喘', null, '涼爽的好天氣'];
+const ASCENT_M: Record<ActivityType, number | null> = { run: 35.4, walk: 12.8, ride: null };
+
+// 第 1 筆跑步有一段超速，第 4 筆跑步有一段閒置（各 120 秒，未計入），其餘全部計入
+function segmentsOf(index: number, startedAt: number, type: ActivityType): ActivitySegment[] {
+  const at = (sec: number) => startedAt + sec * 1000;
+  const skipped = index === 0 ? 'over_speed' : index === 3 ? 'idle' : null;
+  if (type !== 'run' || skipped === null) {
+    return [
+      { idx: 1, startAt: at(0), endAt: at(600), status: 'counted' },
+      { idx: 2, startAt: at(600), endAt: at(DURATION_SEC), status: 'counted' },
+    ];
+  }
+  return [
+    { idx: 1, startAt: at(0), endAt: at(1200), status: 'counted' },
+    { idx: 2, startAt: at(1200), endAt: at(1320), status: skipped },
+    { idx: 3, startAt: at(1320), endAt: at(DURATION_SEC), status: 'counted' },
+  ];
+}
+
+// 假軌跡：以台北河濱一帶為中心，沿幾個轉折點內插；每筆紀錄略為平移，地圖上看得出差異。
+// 接上 Supabase 後由後端的軌跡點取代
+const ROUTE_ORIGIN = { lat: 25.0868, lng: 121.5226 };
+const ROUTE_CORNERS: [number, number][] = [
+  [0, 0],
+  [0, 3],
+  [2, 3],
+  [2, 1.5],
+  [4, 1.5],
+  [4, 0.3],
+  [6, 0.3],
+];
+const ROUTE_STEP_DEG = 0.0011;
+const POINTS_PER_LEG = 6;
+
+function routeOf(index: number): RoutePoint[] {
+  const shift = (index % 7) * 0.0006;
+  const at = ([x, y]: [number, number]) => ({
+    lat: ROUTE_ORIGIN.lat + x * ROUTE_STEP_DEG + shift,
+    lng: ROUTE_ORIGIN.lng + y * ROUTE_STEP_DEG - shift,
+  });
+  return ROUTE_CORNERS.flatMap((from, leg) => {
+    const to = ROUTE_CORNERS[leg + 1];
+    if (!to) return [];
+    return Array.from({ length: POINTS_PER_LEG }, (_, step) => {
+      const ratio = step / POINTS_PER_LEG;
+      return at([from[0] + (to[0] - from[0]) * ratio, from[1] + (to[1] - from[1]) * ratio]);
+    });
+  }).concat(at(ROUTE_CORNERS[ROUTE_CORNERS.length - 1]));
+}
+
+// 在這次執行中建立或編輯過的紀錄詳情，重新整理後恢復
+type DetailExtra = Omit<ActivityDetail, keyof ActivitySummary | 'tagNames'>;
+const overrides = new Map<string, DetailExtra>();
+let createdCount = 0;
+
+function tagIdsOf(names: string[]) {
+  return names.map((name) => {
+    const found = TAGS.find((tag) => tag.name === name);
+    if (found) return found.id;
+    const tag = { id: `tag-new-${TAGS.length + 1}`, name };
+    TAGS.push(tag);
+    return tag.id;
+  });
+}
+
+// 假裝後端：熱量與速度依範例紀錄的每秒熱量推算
+function calculated({ type, startedAt, endedAt, distanceM }: NewActivity) {
+  const durationSec = (endedAt - startedAt) / 1000;
+  return {
+    avgSpeedMps: distanceM === null ? null : distanceM / durationSec,
+    kcal: (KCAL[type] * durationSec) / DURATION_SEC,
+  };
+}
+
+// 熱量明細依時間比例放大，加總才會等於熱量
+function calculatedDetail({ type, startedAt, endedAt }: NewActivity) {
+  const durationSec = (endedAt - startedAt) / 1000;
+  const scale = durationSec / DURATION_SEC;
+  return {
+    movingSec: durationSec,
+    weightKg: WEIGHT_KG,
+    kcalBreakdown: BREAKDOWN[type].map((row) => ({
+      ...row,
+      durationSec: row.durationSec * scale,
+      kcal: row.kcal * scale,
+    })),
+    segments: [{ idx: 1, startAt: startedAt, endAt: endedAt, status: 'counted' as const }],
+  };
+}
+
+function summaryFields({ title, type, startedAt, endedAt, distanceM, mood }: NewActivity) {
+  return { title, type, startedAt, endedAt, distanceM, mood };
+}
+
+// 手動建立的紀錄沒有軌跡與爬升
+function addActivity(input: NewActivity): string {
+  createdCount += 1;
+  const id = `new-${createdCount}`;
+  ACTIVITIES.push({
+    ...summaryFields(input),
+    ...calculated(input),
+    id,
+    isHidden: false,
+    tagIds: tagIdsOf(input.tagNames),
+  });
+  overrides.set(id, {
+    ...calculatedDetail(input),
+    note: input.note,
+    source: input.source,
+    route: null,
+    ascentM: null,
+  });
+  return id;
+}
+
+function detailOf(index: number): ActivityDetail {
+  const { tagIds, ...summary } = ACTIVITIES[index];
+  const tagNames = TAGS.filter((tag) => tagIds.includes(tag.id)).map((tag) => tag.name);
+  const extra = overrides.get(summary.id) ?? {
+    note: NOTES[index % NOTES.length],
+    source: SOURCES[index % SOURCES.length],
+    route: SOURCES[index % SOURCES.length] === 'manual' ? null : routeOf(index),
+    movingSec: DURATION_SEC,
+    ascentM: ASCENT_M[summary.type],
+    weightKg: WEIGHT_KG,
+    kcalBreakdown: BREAKDOWN[summary.type],
+    segments: segmentsOf(index, summary.startedAt, summary.type),
+  };
+  return { ...summary, ...extra, tagNames };
+}
+
+function editActivity(index: number, input: NewActivity) {
+  const before = detailOf(index);
+  const isRecalculated =
+    input.type !== before.type ||
+    input.startedAt !== before.startedAt ||
+    input.endedAt !== before.endedAt;
+  ACTIVITIES[index] = {
+    ...ACTIVITIES[index],
+    ...summaryFields(input),
+    ...(isRecalculated || input.distanceM !== before.distanceM ? calculated(input) : {}),
+    ...(isRecalculated ? {} : { kcal: before.kcal }),
+    tagIds: tagIdsOf(input.tagNames),
+  };
+  const { route, ascentM, source, movingSec, weightKg, kcalBreakdown, segments } = before;
+  overrides.set(before.id, {
+    route,
+    ascentM,
+    source,
+    movingSec,
+    weightKg,
+    kcalBreakdown,
+    segments,
+    ...(isRecalculated ? calculatedDetail(input) : {}),
+    note: input.note,
+  });
 }
 
 // 只在記憶體標記，重新整理後恢復
@@ -97,16 +285,39 @@ async function applyMock(cursor: string | null) {
   return mock === 'empty';
 }
 
+function matches(activity: SampleActivity, filters: ActivityFilters) {
+  const { types, tagIds, moods, includeHidden, minDistanceM, maxDistanceM, fromDay, toDay } =
+    filters;
+  const raw = filters.keyword.trim().toLowerCase();
+  // # 開頭只比對標籤
+  const isTagSearch = raw.startsWith('#');
+  const keyword = isTagSearch ? raw.slice(1) : raw;
+  const names = TAGS.filter((tag) => activity.tagIds.includes(tag.id)).map((tag) => tag.name);
+  const { distanceM, startedAt, mood } = activity;
+
+  return (
+    (includeHidden || !activity.isHidden) &&
+    (keyword === '' ||
+      (isTagSearch ? names : [activity.title, ...names]).some((text) =>
+        text.toLowerCase().includes(keyword),
+      )) &&
+    (types.length === 0 || types.includes(activity.type)) &&
+    (tagIds.length === 0 || activity.tagIds.some((id) => tagIds.includes(id))) &&
+    (moods.length === 0 || (mood !== null && moods.includes(mood))) &&
+    // 有距離條件時，沒有距離的紀錄不列入
+    (minDistanceM === null || (distanceM !== null && distanceM >= minDistanceM)) &&
+    (maxDistanceM === null || (distanceM !== null && distanceM <= maxDistanceM)) &&
+    (fromDay === null || startedAt >= fromDay) &&
+    (toDay === null || startedAt < toDay + DAY_MS)
+  );
+}
+
 export const sampleActivityApi: ActivityApi = {
-  async getActivities({ type, tagIds, includeHidden, sort, cursor }) {
+  async getActivities({ sort, cursor, ...filters }) {
     if (await applyMock(cursor)) return { items: [], nextCursor: null };
     // 先排序再分批，順序才會跨批次成立
     const matched = ACTIVITIES.filter(
-      (activity) =>
-        !deletedIds.has(activity.id) &&
-        (includeHidden || !activity.isHidden) &&
-        (type === null || activity.type === type) &&
-        (tagIds.length === 0 || activity.tagIds.some((id) => tagIds.includes(id))),
+      (activity) => !deletedIds.has(activity.id) && matches(activity, filters),
     );
     const sorted = sortActivities(matched, sort);
     // 游標是上一批最後一筆的 id
@@ -119,8 +330,28 @@ export const sampleActivityApi: ActivityApi = {
       nextCursor: hasMore ? page[page.length - 1].id : null,
     };
   },
+  async getActivity(id) {
+    const found = ACTIVITIES.findIndex((item) => item.id === id);
+    // 已刪除與找不到一樣回 404
+    if (found === -1 || deletedIds.has(id)) throw new ApiError(404, 'not_found');
+    return detailOf(found);
+  },
+  async updateActivity(id, input) {
+    const found = ACTIVITIES.findIndex((item) => item.id === id);
+    if (found === -1 || deletedIds.has(id)) throw new ApiError(404, 'not_found');
+    editActivity(found, input);
+  },
   async deleteActivities(ids) {
     ids.forEach((id) => deletedIds.add(id));
+  },
+  async getMaxDistanceM() {
+    return Math.max(
+      0,
+      ...ACTIVITIES.filter((item) => !deletedIds.has(item.id)).map((item) => item.distanceM ?? 0),
+    );
+  },
+  async createActivity(input) {
+    return addActivity(input);
   },
   async getTags() {
     return TAGS;
