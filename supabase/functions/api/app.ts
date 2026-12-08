@@ -1,0 +1,68 @@
+// /api/v1 的 Hono app（21-supabase-schema design.md「前端一律呼叫 /api/v1，由單一 Edge Function api 提供」）。
+// Supabase 依函式名稱轉發，函式收到的路徑是 /api/v1/...；Vite proxy 與正式環境的轉發也用同一組路徑。
+// Swagger UI 頁面放在前端的 public/api-docs/：Supabase 會把函式回應的 HTML 改成 text/plain。
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { ZodError } from 'zod';
+
+import { EndpointError } from '../_shared/errors.ts';
+import type { ApiDeps } from './deps.ts';
+import { registerAccountRoutes } from './routes/account.ts';
+import { registerActivityRoutes } from './routes/activities.ts';
+import { registerAuthRoutes } from './routes/auth.ts';
+import { registerNotificationRoutes } from './routes/notifications.ts';
+import { registerTrendRoutes } from './routes/trends.ts';
+import { ACCESS_COOKIE, csrfGuard, type ApiEnv } from './session.ts';
+
+export const API_BASE_PATH = '/api/v1';
+
+export function createApp(deps: ApiDeps) {
+  const app = new OpenAPIHono<ApiEnv>().basePath(API_BASE_PATH);
+
+  app.use('*', csrfGuard);
+
+  app.onError((error, c) => {
+    if (error instanceof EndpointError) {
+      return c.json({ error: { code: error.code } }, error.status as 400);
+    }
+    if (error instanceof ZodError) return c.json({ error: { code: 'invalid_request' } }, 400);
+    console.error(error);
+    return c.json({ error: { code: 'unknown' } }, 500);
+  });
+  app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404));
+
+  app.openAPIRegistry.registerComponent('securitySchemes', 'cookieAuth', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: ACCESS_COOKIE,
+    description: '登入後由 API 設定的 HttpOnly Cookie，瀏覽器自動帶上',
+  });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'Supabase Auth 的 access token；給測試與 Swagger UI 試打用',
+  });
+
+  app.route('/', registerAuthRoutes(deps));
+  app.route('/', registerAccountRoutes(deps));
+  app.route('/', registerActivityRoutes(deps));
+  app.route('/', registerTrendRoutes(deps));
+  app.route('/', registerNotificationRoutes(deps));
+
+  app.doc31('/openapi.json', {
+    openapi: '3.1.0',
+    info: {
+      title: 'daemon run API',
+      version: '1',
+      description: [
+        '前端使用的全部 API。',
+        '',
+        '- 失敗時回傳 `{ "error": { "code" } }`，代碼見各路由的錯誤回應。',
+        '- 時間點一律是 epoch 毫秒（UTC）；日期是使用者時區的 YYYY-MM-DD。',
+        '- 用 Cookie 登入時，POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`。',
+        '- v1 內只做相容的變更；不相容的變更會開 /api/v2。',
+      ].join('\n'),
+    },
+  });
+
+  return app;
+}

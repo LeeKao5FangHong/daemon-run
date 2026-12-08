@@ -1,0 +1,265 @@
+// 11.3、11.4：個人資料、頭像、通知、通知設定、徽章列表
+import { randomUUID } from 'node:crypto';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { callApi } from './helpers/api.ts';
+import { callEndpoint, createManualActivity } from './helpers/endpoint.ts';
+import { insertProfile } from './helpers/fixtures.ts';
+import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
+
+const admin = createAdminClient();
+const csrf = { 'X-Requested-With': 'daemon-run' };
+let user: TestUser;
+
+beforeAll(async () => {
+  user = await createTestUser();
+  await insertProfile(user.id);
+});
+
+afterAll(async () => {
+  // Storage 的檔案不會隨帳號連帶刪除，要自己清掉
+  if (user) await admin.storage.from('avatars').remove([`${user.id}/avatar`]);
+  await user?.cleanup();
+});
+
+interface Profile {
+  nickname: string;
+  weightKg: number;
+  hasAvatar: boolean;
+  timezone: string;
+}
+
+function avatarForm(bytes: Uint8Array, name: string, type: string): FormData {
+  const form = new FormData();
+  form.set('file', new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), name);
+  return form;
+}
+
+const PNG_HEADER = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+describe('profile', () => {
+  it('AC-PROF-01 a new nickname is returned at once', async () => {
+    const updated = await callApi<Profile>('PATCH /me/profile', {
+      user,
+      body: { nickname: '小明' },
+    });
+    const read = await callApi<Profile>('GET /me/profile', { user });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.nickname).toBe('小明');
+    expect(read.body.nickname).toBe('小明');
+  });
+
+  it('AC-PROF-02 a 6 MB image or a PDF is rejected', async () => {
+    const png = new Uint8Array(1024);
+    png.set(PNG_HEADER);
+    const first = await callApi('PUT /me/avatar', {
+      user,
+      body: avatarForm(png, 'a.png', 'image/png'),
+    });
+    expect(first.status).toBe(204);
+    const before = await callApi('GET /me/avatar', { user });
+
+    const big = new Uint8Array(6 * 1024 * 1024);
+    big.set(PNG_HEADER);
+    const tooLarge = await callApi('PUT /me/avatar', {
+      user,
+      body: avatarForm(big, 'big.png', 'image/png'),
+    });
+    const pdf = await callApi('PUT /me/avatar', {
+      user,
+      body: avatarForm(new TextEncoder().encode('%PDF-1.7\n'), 'a.pdf', 'application/pdf'),
+    });
+
+    expect(tooLarge).toMatchObject({ status: 413, body: { error: { code: 'file_too_large' } } });
+    expect(pdf).toMatchObject({ status: 422, body: { error: { code: 'invalid_file_type' } } });
+    const after = await callApi('GET /me/avatar', { user });
+    expect(after.status).toBe(200);
+    expect(after.headers.get('Content-Type')).toBe('image/png');
+    expect(after.body).toBe(before.body);
+    expect((await callApi<Profile>('GET /me/profile', { user })).body.hasAvatar).toBe(true);
+  });
+
+  it('AC-PROF-03 a weight change affects only later records', async () => {
+    const run = { type: 'run', startedAt: Date.parse('2026-11-02T02:00:00Z'), elapsedSec: 1800 };
+    const earlier = await callEndpoint<{ activityId: string; kcal: number }>(
+      createManualActivity,
+      user,
+      run,
+    );
+
+    await callApi('PATCH /me/profile', { user, body: { weightKg: 65 } });
+    const later = await callEndpoint<{ activityId: string }>(createManualActivity, user, {
+      ...run,
+      startedAt: Date.parse('2026-11-03T02:00:00Z'),
+    });
+
+    const snapshots = await admin
+      .from('effort_snapshots')
+      .select('activity_id, weight_kg_used')
+      .in('activity_id', [earlier.body.activityId, later.body.activityId]);
+    const weightOf = (id: string) =>
+      snapshots.data!.find((row) => row.activity_id === id)!.weight_kg_used;
+    expect(weightOf(earlier.body.activityId)).toBe(60);
+    expect(weightOf(later.body.activityId)).toBe(65);
+    const { data } = await admin
+      .from('activities')
+      .select('kcal')
+      .eq('id', earlier.body.activityId)
+      .single();
+    expect(data?.kcal).toBe(earlier.body.kcal);
+  });
+
+  it('AC-PROF-04 a weight of 0 or 500 is rejected', async () => {
+    const before = (await callApi<Profile>('GET /me/profile', { user })).body.weightKg;
+
+    for (const weightKg of [0, 500]) {
+      const response = await callApi('PATCH /me/profile', { user, body: { weightKg } });
+      expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+    }
+    expect((await callApi<Profile>('GET /me/profile', { user })).body.weightKg).toBe(before);
+  });
+
+  it('rejects a time zone that is not an IANA name', async () => {
+    const response = await callApi('PATCH /me/profile', { user, body: { timezone: 'Mars/Base' } });
+
+    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+  });
+});
+
+async function insertNotifications(count: number): Promise<string[]> {
+  const rows = Array.from({ length: count }, (_, i) => ({
+    user_id: user.id,
+    type: 'personal_record',
+    channels: ['in_app'],
+    title: `通知 ${i}`,
+    body: '新的個人紀錄',
+    link: '/activities/x',
+  }));
+  const { data, error } = await admin.from('notifications').insert(rows).select('id');
+  if (error) throw error;
+  return data.map((row) => row.id);
+}
+
+async function unreadCount(): Promise<number> {
+  const response = await callApi<{ unreadCount: number }>('GET /notifications', { user });
+  return response.body.unreadCount;
+}
+
+describe('notifications', () => {
+  it('AC-NOTI-02 reading a notification marks it read', async () => {
+    const [id] = await insertNotifications(1);
+    const before = await unreadCount();
+
+    const response = await callApi(`POST /notifications/${id}/read`, { user });
+
+    expect(response.status).toBe(204);
+    expect(await unreadCount()).toBe(before - 1);
+    const list = await callApi<{ items: { id: string; readAt: number | null }[] }>(
+      'GET /notifications',
+      { user },
+    );
+    expect(list.body.items.find((item) => item.id === id)?.readAt).not.toBeNull();
+  });
+
+  it('AC-NOTI-03 marking all as read clears the count', async () => {
+    await insertNotifications(3);
+    expect(await unreadCount()).toBeGreaterThanOrEqual(3);
+
+    const response = await callApi('POST /notifications/read-all', { user });
+
+    expect(response.status).toBe(204);
+    expect(await unreadCount()).toBe(0);
+  });
+
+  it('AC-NOTI-05 account security notifications cannot be turned off', async () => {
+    const response = await callApi<{ typePrefs: Record<string, { enabled: boolean }> }>(
+      'PUT /me/notification-prefs',
+      {
+        user,
+        body: {
+          typePrefs: {
+            account_security: { enabled: false, channels: [] },
+            weekly_summary: { enabled: true, channels: ['in_app'] },
+          },
+          quietStart: '22:00',
+          quietEnd: '07:00',
+          workoutReminders: [{ weekday: 1, time: '06:30' }],
+        },
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.typePrefs.account_security).toEqual({
+      enabled: true,
+      channels: ['in_app', 'email'],
+    });
+    const read = await callApi<{ typePrefs: Record<string, unknown>; quietStart: string }>(
+      'GET /me/notification-prefs',
+      { user },
+    );
+    expect(read.body.typePrefs.account_security).toEqual({
+      enabled: true,
+      channels: ['in_app', 'email'],
+    });
+    expect(read.body.quietStart).toBe('22:00');
+  });
+
+  it('another user cannot mark my notification as read', async () => {
+    const [id] = await insertNotifications(1);
+    const other = await createTestUser();
+    try {
+      const response = await callApi(`POST /notifications/${id}/read`, { user: other });
+      expect(response).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } });
+    } finally {
+      await other.cleanup();
+    }
+  });
+});
+
+describe('badges', () => {
+  const badgeIds: string[] = [];
+
+  afterAll(async () => {
+    // badges 不屬於任何帳號，要自己刪除
+    if (badgeIds.length > 0) await admin.from('badges').delete().in('id', badgeIds);
+  });
+
+  it('earned and unearned badges are returned with their earned time', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const { data, error } = await admin
+      .from('badges')
+      .insert(
+        ['active', 'active', 'draft'].map((status, i) => ({
+          name: `測試徽章 ${tag} ${i}`,
+          description: '測試用',
+          icon_url: '/badges/test.svg',
+          category: 'count',
+          rule: {},
+          status,
+        })),
+      )
+      .select('id');
+    if (error) throw error;
+    badgeIds.push(...data.map((row) => row.id));
+    const [earned, unearned, draft] = badgeIds as [string, string, string];
+    await admin.from('user_badges').insert({
+      user_id: user.id,
+      badge_id: earned,
+      progress: 100,
+      granted_at: new Date().toISOString(),
+    });
+
+    const response = await callApi<{ items: { id: string; earnedAt: number | null }[] }>(
+      `GET /badges?q=${encodeURIComponent(tag)}`,
+      { user, headers: csrf },
+    );
+
+    expect(response.status).toBe(200);
+    const byId = new Map(response.body.items.map((item) => [item.id, item]));
+    expect(byId.get(earned)?.earnedAt).toBeGreaterThan(0);
+    expect(byId.get(unearned)?.earnedAt).toBeNull();
+    expect(byId.has(draft)).toBe(false);
+  });
+});
