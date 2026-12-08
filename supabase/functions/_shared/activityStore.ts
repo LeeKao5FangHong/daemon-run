@@ -1,7 +1,12 @@
 // get_compute_context 與 save_activity_results 的型別與呼叫。只用 service role 的 client 呼叫。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { ActivitySource, ActivityType, SnapshotReason } from '../../../src/types/enums.ts';
+import type {
+  ActivitySource,
+  ActivityType,
+  Mood,
+  SnapshotReason,
+} from '../../../src/types/enums.ts';
 import type { ComputationResult, ParamSet, TrackPoints } from './compute.ts';
 import { EndpointError } from './errors.ts';
 
@@ -45,7 +50,7 @@ export async function getComputeContext(
   });
   if (error) throw error;
   const context = data as ComputeContext | null;
-  if (!context?.paramSet || context.weightKg === null) throw new EndpointError('not_found');
+  if (!context?.paramSet || context.weightKg === null) throw new EndpointError('profile_required');
   return {
     ...context,
     weightKg: Number(context.weightKg),
@@ -81,6 +86,11 @@ export interface ActivityWrite {
   maxSpeedMps: number | null;
   hasTrack: boolean;
   note: string | null;
+  /** 1–120 字（FR-REC-13） */
+  title: string;
+  mood: Mood | null;
+  /** 有值時以它取代這筆的標籤（FR-REC-15、FR-EDIT-11）；不改標籤時不帶 */
+  tagIds?: string[];
   hidden: boolean;
   deletedAt: number | null;
   editedAt: number | null;
@@ -155,9 +165,28 @@ export async function saveActivityResults(
   if (error) {
     if (error.code === 'P0409') throw new EndpointError('conflict');
     if (error.code === 'P0404') throw new EndpointError('not_found');
+    // 23503：標籤不是這個使用者的（activity_tags 的外鍵）
+    if (error.code === '23503') throw new EndpointError('invalid_request');
     throw error;
   }
   return data as SaveResponse;
+}
+
+/** 確認標籤都屬於 userId；有別人的或不存在的標籤時回傳 invalid_request */
+export async function assertOwnTags(
+  admin: SupabaseClient,
+  userId: string,
+  tagIds: string[],
+): Promise<void> {
+  const unique = [...new Set(tagIds)];
+  if (unique.length === 0) return;
+  const { count, error } = await admin
+    .from('tags')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .in('id', unique);
+  if (error) throw error;
+  if (count !== unique.length) throw new EndpointError('invalid_request');
 }
 
 /** 讀一筆紀錄的軌跡；限定在 userId 的資料 */
@@ -186,7 +215,7 @@ export async function getProfile(admin: SupabaseClient, userId: string): Promise
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new EndpointError('not_found');
+  if (!data) throw new EndpointError('profile_required');
   return { timezone: data.timezone, weightKg: Number(data.weight_kg) };
 }
 
@@ -195,6 +224,8 @@ export interface StoredActivity extends ActivityWrite {
   expectedVersion: number;
   /** 目前快照使用的體重；還沒有快照時為 null */
   weightKgUsed: number | null;
+  /** 目前的標籤，依名稱排序 */
+  tags: { id: string; name: string }[];
 }
 
 const toMs = (value: string | null) => (value === null ? null : Date.parse(value));
@@ -208,7 +239,9 @@ export async function getActivity(
 ): Promise<StoredActivity> {
   const { data, error } = await admin
     .from('activities')
-    .select('*, snapshot:effort_snapshots!activities_current_snapshot_fk(weight_kg_used)')
+    .select(
+      '*, snapshot:effort_snapshots!activities_current_snapshot_fk(weight_kg_used), activity_tags(tag:tags(id, name))',
+    )
     .eq('id', activityId)
     .eq('user_id', userId)
     .maybeSingle();
@@ -234,9 +267,14 @@ export async function getActivity(
     maxSpeedMps: toNumber(data.max_speed_mps),
     hasTrack: data.has_track,
     note: data.note,
+    title: data.title,
+    mood: data.mood,
     hidden: data.hidden,
     deletedAt: toMs(data.deleted_at),
     editedAt: toMs(data.edited_at),
     weightKgUsed: toNumber(data.snapshot?.weight_kg_used ?? null),
+    tags: ((data.activity_tags ?? []) as { tag: { id: string; name: string } | null }[])
+      .flatMap(({ tag }) => (tag ? [tag] : []))
+      .toSorted((a, b) => a.name.localeCompare(b.name)),
   };
 }

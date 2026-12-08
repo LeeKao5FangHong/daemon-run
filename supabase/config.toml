@@ -188,10 +188,11 @@ enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-minimum_password_length = 6
+# FR-AUTH-05：密碼至少 8 碼且包含英文與數字（API 的 passwordSchema 也檢查）
+minimum_password_length = 8
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-password_requirements = ""
+password_requirements = "letters_digits"
 
 # Configure passkey sign-ins.
 # [auth.passkey]
@@ -233,7 +234,8 @@ enabled = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# FR-AUTH-03：註冊第一步送出後要先驗證信箱（64-align-member-api）
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # If enabled, users will need to provide their current password to change their password, unless
@@ -243,10 +245,10 @@ secure_password_change = false
 # 與 dev 專案一致（2026-12-06 對齊；config.toml 是雲端 Auth 設定的唯一來源）
 max_frequency = "1m0s"
 # Number of characters used in the email OTP.
-# 與 dev 專案一致（2026-12-06 對齊；config.toml 是雲端 Auth 設定的唯一來源）
-otp_length = 8
+# FR-AUTH-09：忘記密碼寄 6 位數驗證碼
+otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-# FR-AUTH-09：重設密碼連結 30 分鐘內有效（同時套用到其他 Email OTP）
+# FR-AUTH-09：驗證碼 30 分鐘內有效；同時套用到註冊驗證連結（2026-12-08 使用者決定也是 30 分鐘）
 otp_expiry = 1800
 
 # Use a production-ready SMTP server
@@ -259,11 +261,14 @@ otp_expiry = 1800
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# 重設密碼信連到前端 /reset-password，信中不出現 supabase.co。
+# 驗證信連到前端 /register/verified、驗證碼信顯示 6 位數，信中不出現 supabase.co。
 # 免費方案用內建寄信服務時不能改範本（config push 回 entitlement_required），
-# 接上自訂 SMTP（Resend 或 Postmark，寄信的 issue）後再取消註解。見 21-supabase-schema design.md。
+# 接上自訂 SMTP（Resend 或 Postmark，#40）後再取消註解。見 64-align-member-api design.md。
+# [auth.email.template.confirmation]
+# subject = "驗證你的 daemon run 信箱"
+# content_path = "./supabase/templates/confirmation.html"
 # [auth.email.template.recovery]
-# subject = "重設 daemon run 的密碼"
+# subject = "daemon run 的重設密碼驗證碼"
 # content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize email template

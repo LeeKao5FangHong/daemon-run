@@ -33,7 +33,7 @@ async function deletionRequestedAt(): Promise<string | null> {
 }
 
 describe('account-delete', () => {
-  it('AC-ACC-04 confirming deletion with the password signs the user out', async () => {
+  it('AC-ACC-03 confirming deletion with the password signs the user out', async () => {
     const token = (await user.client.auth.getSession()).data.session!.access_token;
 
     const response = await callEndpoint<{
@@ -53,14 +53,14 @@ describe('account-delete', () => {
     expect(error).not.toBeNull();
   });
 
-  it('AC-ACC-04 a wrong password returns invalid_password', async () => {
+  it('AC-ACC-03 a wrong password returns invalid_password', async () => {
     const response = await callEndpoint(requestAccountDeletion, user, { password: 'wrong-pass' });
 
     expect(response).toEqual({ status: 401, body: { error: { code: 'invalid_password' } } });
     expect(await deletionRequestedAt()).toBeNull();
   });
 
-  it('AC-ACC-05 cancelling deletion restores the account', async () => {
+  it('AC-ACC-04 cancelling deletion restores the account', async () => {
     const id = await insertRecord(user.id, { localDate: '2026-11-15' });
     await callEndpoint(requestAccountDeletion, user, { password: user.password });
 
