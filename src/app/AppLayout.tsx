@@ -14,6 +14,11 @@ const TITLES: Record<string, string> = {
   '/': zhTW.nav.home,
   '/history': zhTW.nav.history,
   '/components': zhTW.nav.components,
+  '/workout/select': zhTW.home.selectWorkout,
+  '/overview': zhTW.home.links.overview,
+  '/notifications/settings': zhTW.home.links.notificationSettings,
+  '/badges': zhTW.home.links.badges,
+  '/mood-calendar': zhTW.home.weekTitle,
   '/notifications': zhTW.nav.notifications,
   '/profile': zhTW.nav.profile,
 };
@@ -29,6 +34,7 @@ export function AppLayout() {
     <AppShell
       title={TITLES[pathname] ?? zhTW.app.name}
       hasPageHeader={hasPageHeader}
+      isBare={pathname === '/'}
       onBack={pathname === '/' ? undefined : () => void navigate('/')}
       navItems={NAV_ITEMS}
       notificationsTo="/notifications"

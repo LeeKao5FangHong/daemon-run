@@ -70,7 +70,8 @@ export function HistoryHeader({
       </div>
       <div className="relative mx-auto flex w-full max-w-240 flex-col px-6">
         <PageTitleRow
-          className="pointer-events-auto"
+          // 較窄的桌機畫面，標題讓開左上角的返回鈕與頭像
+          className="pointer-events-auto lg:max-[74rem]:pl-28"
           hideBackOnDesktop
           onBack={() => void navigate('/')}
           title={
