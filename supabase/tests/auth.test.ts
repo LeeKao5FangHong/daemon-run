@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { emailHash } from '../functions/api/services/auth.ts';
-import { callApi, cookieHeader, sentMail } from './helpers/api.ts';
+import { createApp } from '../functions/api/app.ts';
+import { EndpointError } from '../functions/_shared/errors.ts';
+import { callApi, cookieHeader, createTestDeps, sentMail } from './helpers/api.ts';
 import { insertProfile } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -164,6 +166,32 @@ describe('sign-up step one', () => {
 
     expect([unverified.status, verified.status, unknown.status]).toEqual([204, 204, 204]);
     expect(sentMail.verifications.map((mail) => mail.email)).toEqual([body.email]);
+  });
+});
+
+describe('resend when Supabase Auth refuses', () => {
+  it('resend returns rate_limited when Supabase Auth refuses to send again so soon', async () => {
+    const body = signupBody();
+    await signUp(body);
+    // 換成會被 Supabase Auth 頻率限制擋下的寄信實作（正式實作把 429 轉成 rate_limited）
+    const throttled = createApp(
+      createTestDeps({
+        signUp: async () => undefined,
+        sendPasswordResetCode: async () => undefined,
+        resendSignup: async () => {
+          throw new EndpointError('rate_limited');
+        },
+      }),
+    );
+
+    const response = await throttled.request('/api/v1/auth/signup/resend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrf },
+      body: JSON.stringify({ email: body.email }),
+    });
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({ error: { code: 'rate_limited' } });
   });
 });
 

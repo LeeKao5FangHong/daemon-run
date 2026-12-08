@@ -138,6 +138,25 @@ describe('profile', () => {
     ]);
   });
 
+  it('AC-PROF-05 the effective week starts on the Monday in the user time zone', async () => {
+    // 規格範例的日期：2026-12-08 在本週一 2026-12-07 之後；2026-11-30 那週的週一是 2026-11-30
+    const cases: [string, string, string][] = [
+      ['2026-12-08T10:00:00+08:00', 'Asia/Taipei', '2026-12-07'],
+      ['2026-11-30T09:00:00+08:00', 'Asia/Taipei', '2026-11-30'],
+      // 台北週一 00:30 在 UTC 還是週日：依使用者時區算，仍是 2026-12-07 那週
+      ['2026-12-07T00:30:00+08:00', 'Asia/Taipei', '2026-12-07'],
+      ['2026-12-07T00:30:00+08:00', 'UTC', '2026-11-30'],
+    ];
+    for (const [at, timezone, monday] of cases) {
+      const { data, error } = await admin.rpc('weekly_goal_week_start', {
+        p_timezone: timezone,
+        p_at: at,
+      });
+      expect(error).toBeNull();
+      expect(data, `${at} ${timezone}`).toBe(monday);
+    }
+  });
+
   it('AC-PROF-05 two changes in one week leave only the last one', async () => {
     // 規格範例「two changes in one week」：上週一生效的目標 3，本週改為 4 再改為 5。
     // trigger 以 now() 決定生效週，所以用「上週一」「本週一」代替範例的 2026-11-30、2026-12-07

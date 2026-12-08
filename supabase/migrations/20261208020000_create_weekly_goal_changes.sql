@@ -21,6 +21,19 @@ grant select on public.weekly_goal_changes to authenticated;
 create policy "weekly_goal_changes: read own" on public.weekly_goal_changes
   for select to authenticated using (user_id = (select auth.uid()));
 
+-- 某個時間點在使用者時區所在週的週一（週一到週日為一週，與 FR-TRD-06 相同）
+create function public.weekly_goal_week_start(p_timezone text, p_at timestamptz)
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select date_trunc('week', p_at at time zone p_timezone)::date;
+$$;
+
+revoke all on function public.weekly_goal_week_start(text, timestamptz) from public, anon, authenticated;
+grant execute on function public.weekly_goal_week_start(text, timestamptz) to service_role;
+
 create function internal.record_weekly_goal_change()
 returns trigger
 language plpgsql
@@ -32,7 +45,7 @@ begin
   values (
     new.id,
     new.weekly_goal_count,
-    date_trunc('week', now() at time zone new.timezone)::date
+    public.weekly_goal_week_start(new.timezone, now())
   )
   on conflict (user_id, effective_week_start) do update
     set weekly_goal_count = excluded.weekly_goal_count, created_at = now();
@@ -54,6 +67,6 @@ create trigger profiles_record_weekly_goal_on_update
 
 -- 既有的 profiles 補第一筆：從建立當週起生效
 insert into public.weekly_goal_changes (user_id, weekly_goal_count, effective_week_start)
-select p.id, p.weekly_goal_count, date_trunc('week', p.created_at at time zone p.timezone)::date
+select p.id, p.weekly_goal_count, public.weekly_goal_week_start(p.timezone, p.created_at)
 from public.profiles p
 on conflict (user_id, effective_week_start) do nothing;

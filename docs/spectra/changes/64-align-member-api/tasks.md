@@ -48,4 +48,4 @@
 - 3.4 的輸錯次數改為驗證前先原子地扣一次機會（`claim_password_reset_attempt`），新增測試 `AC-AUTH-12 concurrent attempts cannot claim more than 3 tries`；見 design.md「忘記密碼用 Supabase 的 recovery OTP，次數與間隔在 API 計數」。
 - 3.2 補上趨勢端點（`/trends/summary`、`/trends/weekly-kcal`、`/trends/personal-records`）在未建立角色時回傳 `profile_required`，測試併入 `endpoints that need the profile return profile_required before character creation`。
 - 1.4 的範本設定先保持註解，原因與恢復條件見 design.md「Implementation Contract」的 Supabase 設定。
-
+- 第二次 `/spectra-verify` 後：補上匯入 GPX 帶標題、心情、標籤的測試（`supabase/tests/importGpx.test.ts`）；生效週的計算改由 `weekly_goal_week_start` 函式提供，測試以 AC-PROF-05 範例的日期驗證；補上重寄驗證信回傳 `rate_limited` 的測試；設定新密碼後登出所有裝置的錯誤改為只忽略 401／404；信件範本的註解不再出現 Supabase 網域。

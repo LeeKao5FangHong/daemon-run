@@ -212,7 +212,11 @@ export async function resetPassword(
     if (updateError.code === 'weak_password') throw new EndpointError('invalid_request');
     throw updateError;
   }
-  await deps.admin.auth.admin.signOut(resetToken, 'global');
+  // 改密碼時 Supabase Auth 通常已撤銷這個使用者的 session，此時回傳 401／404，當作已登出
+  const { error: signOutError } = await deps.admin.auth.admin.signOut(resetToken, 'global');
+  if (signOutError && signOutError.status !== 401 && signOutError.status !== 404) {
+    throw signOutError;
+  }
 }
 
 /**

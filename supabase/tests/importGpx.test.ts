@@ -1,4 +1,4 @@
-// 6.4：匯入 GPX 端點
+// 匯入 GPX 端點（spec api-endpoints「Activity write endpoints validate input and reject invalid records」）
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { callEndpoint, countActivities, importGpxActivity } from './helpers/endpoint.ts';
@@ -106,5 +106,86 @@ describe('activities-import-gpx', () => {
     );
 
     expect(response).toEqual({ status: 422, body: { error: { code: 'duration_too_short' } } });
+  });
+
+  describe('title, mood and tags', () => {
+    async function ownTag(name: string): Promise<string> {
+      const { data, error } = await admin
+        .from('tags')
+        .insert({ user_id: user.id, name })
+        .select('id')
+        .single();
+      if (error) throw error;
+      return data.id;
+    }
+
+    it('stores the title, mood and tags sent with the file', async () => {
+      const tagId = await ownTag('匯入');
+      const form = gpxForm(sampleGpx('2026-10-01T01:00:00Z', 30));
+      form.append('title', '  晨間慢跑  ');
+      form.append('mood', 'happy');
+      form.append('tagIds', tagId);
+
+      const response = await callEndpoint<{ activityId: string }>(importGpxActivity, user, form);
+
+      expect(response.status).toBe(200);
+      const { data } = await admin
+        .from('activities')
+        .select('title, mood, activity_tags(tag_id)')
+        .eq('id', response.body.activityId)
+        .single();
+      expect(data).toEqual({
+        title: '晨間慢跑',
+        mood: 'happy',
+        activity_tags: [{ tag_id: tagId }],
+      });
+    });
+
+    it('stores the default title when no title is sent', async () => {
+      // 2026-10-02T10:00Z 是台北 18:00
+      const response = await callEndpoint<{ activityId: string }>(
+        importGpxActivity,
+        user,
+        gpxForm(sampleGpx('2026-10-02T10:00:00Z', 30), { type: 'run' }),
+      );
+
+      expect(response.status).toBe(200);
+      const { data } = await admin
+        .from('activities')
+        .select('title, mood')
+        .eq('id', response.body.activityId)
+        .single();
+      expect(data).toEqual({ title: '黃昏的跑步', mood: null });
+    });
+
+    it("another user's tag is rejected without creating a record", async () => {
+      const other = await createTestUser();
+      try {
+        const { data } = await admin
+          .from('tags')
+          .insert({ user_id: other.id, name: '別人的' })
+          .select('id')
+          .single();
+        const form = gpxForm(sampleGpx('2026-10-03T01:00:00Z', 30));
+        form.append('tagIds', data!.id);
+        const before = await countActivities(user.id);
+
+        const response = await callEndpoint(importGpxActivity, user, form);
+
+        expect(response).toEqual({ status: 400, body: { error: { code: 'invalid_request' } } });
+        expect(await countActivities(user.id)).toBe(before);
+      } finally {
+        await other.cleanup();
+      }
+    });
+
+    it('a title over 120 characters is rejected', async () => {
+      const form = gpxForm(sampleGpx('2026-10-04T01:00:00Z', 30));
+      form.append('title', '跑'.repeat(121));
+
+      const response = await callEndpoint(importGpxActivity, user, form);
+
+      expect(response).toEqual({ status: 400, body: { error: { code: 'invalid_request' } } });
+    });
   });
 });
