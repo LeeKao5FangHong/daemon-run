@@ -6,13 +6,13 @@ context: |
 
   Tech stack (docs/conventions/README.md "技術選型"): Vite + React + TypeScript (strict), npm. Lint: oxlint (.oxlintrc.json). Format: Prettier (.prettierrc.json).
   Styling: Tailwind CSS. Tests: Vitest + Testing Library. Libraries: React Router, TanStack Query, React Hook Form, Zod, Recharts. Ask the user before adding other libraries; once approved, state their purpose and caveats in the PR and add them to the "套件" table in react-patterns.md.
-  Backend: Supabase (Auth, database, storage), possibly replaced by a self-hosted backend later. Keep components and hooks backend-agnostic:
-  - Each feature's api.ts defines the API interface and types and exports the active implementation; the Supabase implementation lives in api.supabase.ts.
-  - Only lib/supabase.ts, lib/auth.supabase.ts and api.supabase.ts files may import @supabase/supabase-js or @/lib/supabase. Hooks call the interface only.
-  - Interfaces use frontend types, not generated Supabase table types. Select explicit columns, never select('*'); effort is never returned to the frontend (FR-EFF-05).
-  - Where calories and effort are computed on Supabase (Postgres function, Edge Function) is a per-change design decision; list it under Open questions.
-  - Tests mock the API interface (vi.spyOn on the feature's xxxApi), never a real Supabase project.
-  Still undecided — do not choose on your own, ask first: deployment platform and environments, E2E test tool.
+  Backend: Supabase (Auth, database, storage) behind our own versioned API. The frontend only calls /api/v1/... (one Edge Function named api, Hono + @hono/zod-openapi; docs in Swagger UI at /api-docs/index.html). Keep components and hooks backend-agnostic:
+  - Each feature's api.ts defines the API interface and exports the active implementation; the implementation lives in api.http.ts and calls lib/apiClient.ts.
+  - Request and response Zod schemas live in src/types/api/ and are shared with the Edge Function (imports use .ts extensions; no Vite-only syntax). The frontend never imports @supabase/supabase-js.
+  - The session lives in HttpOnly cookies set by the API (NFR-AUTH-04); writes carry X-Requested-With: daemon-run. Effort is never returned to the frontend (FR-EFF-05).
+  - Within /api/v1 only backward-compatible changes; incompatible changes go to /api/v2.
+  - Frontend tests mock the API interface (vi.spyOn on the feature's xxxApi). Database and API integration tests use npm run test:db against the shared dev project.
+  Still undecided — do not choose on your own, ask first: deployment platform and environments (Vercel is assumed for now, not confirmed), E2E test tool.
 
   Source of truth for product requirements: docs/specs/ (Traditional Chinese, FR / NFR / AC tables with IDs such as FR-KCAL-02, AC-KCAL-01, NFR-COM-06).
   - Start from docs/specs/INDEX.md and open only the files relevant to the change.
@@ -47,7 +47,7 @@ rules:
     - 'Each Scenario maps to one AC row and starts its name with the AC ID, e.g. "Scenario: AC-KCAL-03 segment at exactly 5.0 km/h uses MET 4.3".'
     - Keep the numbers, thresholds and wording of preconditions and expected results identical to the AC table; do not add behavior that docs/specs/ does not state.
   design:
-    - 遵守 docs/conventions/ 的資料夾結構、命名與 API 分層（元件 → Hook → api.ts 介面 → api.supabase.ts 實作）。
+    - 遵守 docs/conventions/ 的資料夾結構、命名與 API 分層（元件 → Hook → api.ts 介面 → api.http.ts 實作 → lib/apiClient.ts）。
     - 元件與 Hook 名稱照 docs/specs 的「元件」表；表中沒有的新名稱要說明理由。
     - 需要「待討論」的技術決定（部署平台、E2E 測試工具）、技術選型以外的套件，或 Supabase 上的計算位置時，列為 Open questions，不自行選定。
   tasks:

@@ -1,0 +1,232 @@
+// 紀錄的寫入：新增手動紀錄、匯入 GPX、編修、隱藏／取消隱藏／刪除／還原。
+// 2026-12-05 從原本 5 支 Edge Function 的 handler.ts 搬來，行為與錯誤代碼不變；請求已由路由的 schema 驗證。
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import {
+  getActivity,
+  getComputeContext,
+  getProfile,
+  type ActivityWrite,
+  type FieldChange,
+} from '../../_shared/activityStore.ts';
+import { saveActivityChange, type ChangedActivity } from '../../_shared/changeActivity.ts';
+import { saveNewActivity, type CreatedActivity } from '../../_shared/createActivity.ts';
+import { EndpointError } from '../../_shared/errors.ts';
+import { MAX_GPX_BYTES, parseGpx, summarizeTrack } from '../../_shared/gpx.ts';
+import { localDateOf } from '../../_shared/time.ts';
+import {
+  MIN_DURATION_SEC,
+  type ActivityStateAction,
+  type CreateManualActivityRequest,
+  type UpdateActivityRequest,
+} from '../../../../src/types/api/activities.ts';
+import type { ActivityType } from '../../../../src/types/enums.ts';
+
+/** FR-EDIT-08：刪除後 30 天內可還原 */
+export const RESTORE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** FR-EDIT-02：GPS／匯入紀錄由軌跡計算的欄位 */
+const TRACK_FIELDS = ['startedAt', 'elapsedSec', 'distanceM', 'ascentM'] as const;
+/** 會重算熱量與努力值的欄位（record-edit.md「可編輯的欄位」） */
+const RECOMPUTE_FIELDS = ['type', 'startedAt', 'elapsedSec', 'distanceM', 'ascentM'] as const;
+
+/** 新增手動紀錄（FR-REC-01、FR-REC-04） */
+export async function createManualActivity(
+  admin: SupabaseClient,
+  userId: string,
+  input: CreateManualActivityRequest,
+): Promise<CreatedActivity> {
+  if (input.elapsedSec < MIN_DURATION_SEC) throw new EndpointError('duration_too_short');
+
+  const profile = await getProfile(admin, userId);
+  const endedAt = input.startedAt + input.elapsedSec * 1000;
+  return saveNewActivity(
+    admin,
+    userId,
+    {
+      id: crypto.randomUUID(),
+      expectedVersion: null,
+      type: input.type,
+      source: 'manual',
+      startedAt: input.startedAt,
+      endedAt,
+      rawStartedAt: input.startedAt,
+      rawEndedAt: endedAt,
+      timezone: profile.timezone,
+      localDate: localDateOf(input.startedAt, profile.timezone),
+      elapsedSec: input.elapsedSec,
+      // 手動輸入沒有暫停資訊，移動時間等於時長
+      movingSec: input.elapsedSec,
+      distanceM: input.distanceM ?? null,
+      ascentM: input.ascentM ?? null,
+      descentM: null,
+      avgSpeedMps:
+        input.distanceM === null || input.distanceM === undefined
+          ? null
+          : Math.round((input.distanceM / input.elapsedSec) * 1000) / 1000,
+      maxSpeedMps: null,
+      hasTrack: false,
+      note: input.note ?? null,
+      hidden: false,
+      deletedAt: null,
+      editedAt: null,
+    },
+    null,
+  );
+}
+
+export interface ImportGpxInput {
+  file: Blob;
+  type: ActivityType;
+  confirmDuplicate: boolean;
+}
+
+/** 匯入 GPX（FR-REC-02、FR-REC-03、FR-REC-04、NFR-REC-03） */
+export async function importGpxActivity(
+  admin: SupabaseClient,
+  userId: string,
+  { file, type, confirmDuplicate }: ImportGpxInput,
+): Promise<CreatedActivity> {
+  if (file.size > MAX_GPX_BYTES) throw new EndpointError('file_too_large');
+  const name = file instanceof File ? file.name : '';
+  if (name !== '' && !/\.gpx$/i.test(name)) throw new EndpointError('invalid_file_type');
+
+  const track = parseGpx(await file.text());
+  const profile = await getProfile(admin, userId);
+  const localDate = localDateOf(track.t[0], profile.timezone);
+  const { paramSet } = await getComputeContext(admin, userId, localDate);
+  const summary = summarizeTrack(track, paramSet.params.idleSpeedKmh);
+  if (summary.elapsedSec < paramSet.params.minDurationSec) {
+    throw new EndpointError('duration_too_short');
+  }
+
+  // FR-REC-03：與既有、未刪除的紀錄時間重疊時，先提示可能重複
+  if (!confirmDuplicate) {
+    const { count, error } = await admin
+      .from('activities')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .lt('started_at', new Date(summary.endedAt).toISOString())
+      .gt('ended_at', new Date(summary.startedAt).toISOString());
+    if (error) throw error;
+    if ((count ?? 0) > 0) throw new EndpointError('possible_duplicate');
+  }
+
+  return saveNewActivity(
+    admin,
+    userId,
+    {
+      id: crypto.randomUUID(),
+      expectedVersion: null,
+      type,
+      source: 'gpx',
+      ...summary,
+      rawStartedAt: summary.startedAt,
+      rawEndedAt: summary.endedAt,
+      timezone: profile.timezone,
+      localDate,
+      hasTrack: true,
+      note: null,
+      hidden: false,
+      deletedAt: null,
+      editedAt: null,
+    },
+    track,
+  );
+}
+
+/** 編修紀錄（FR-EDIT-01～06、NFR-EDIT-02） */
+export async function updateActivity(
+  admin: SupabaseClient,
+  userId: string,
+  activityId: string,
+  { version, changes }: UpdateActivityRequest,
+): Promise<ChangedActivity> {
+  const current = await getActivity(admin, userId, activityId);
+  if (current.deletedAt !== null) throw new EndpointError('not_found');
+  if (current.source !== 'manual' && TRACK_FIELDS.some((field) => field in changes)) {
+    throw new EndpointError('field_read_only');
+  }
+  if (current.expectedVersion !== version) throw new EndpointError('conflict');
+
+  const startedAt = changes.startedAt ?? current.startedAt;
+  const elapsedSec = changes.elapsedSec ?? current.elapsedSec;
+  if (elapsedSec < MIN_DURATION_SEC) throw new EndpointError('duration_too_short');
+
+  const next: ActivityWrite = {
+    ...current,
+    type: changes.type ?? current.type,
+    note: changes.note === undefined ? current.note : changes.note,
+  };
+  if (current.source === 'manual') {
+    next.startedAt = startedAt;
+    next.endedAt = startedAt + elapsedSec * 1000;
+    next.elapsedSec = elapsedSec;
+    next.movingSec = elapsedSec;
+    next.localDate = localDateOf(startedAt, current.timezone);
+    next.distanceM = changes.distanceM === undefined ? current.distanceM : changes.distanceM;
+    next.ascentM = changes.ascentM === undefined ? current.ascentM : changes.ascentM;
+    next.avgSpeedMps =
+      next.distanceM === null ? null : Math.round((next.distanceM / elapsedSec) * 1000) / 1000;
+  }
+
+  const fieldChanges: FieldChange[] = Object.keys(changes)
+    .map((key) => key as keyof typeof changes)
+    .filter((field) => next[field] !== current[field])
+    .map((field) => ({ field, before: current[field], after: next[field] }));
+  if (fieldChanges.length === 0) {
+    return { activityId, version: current.expectedVersion, kcal: null, badges: [] };
+  }
+  next.editedAt = Date.now();
+
+  return saveActivityChange(admin, userId, current, next, {
+    recompute: fieldChanges.some(({ field }) =>
+      (RECOMPUTE_FIELDS as readonly string[]).includes(field),
+    ),
+    reason: 'edit',
+    changes: fieldChanges,
+  });
+}
+
+/**
+ * 隱藏、取消隱藏、刪除、還原（FR-EDIT-07、FR-EDIT-08、FR-EFF-04）。四種操作都會重算當日後續紀錄並更新每日彙總
+ * （design.md「編修、隱藏、取消隱藏、刪除、還原都重算當日後續紀錄」）。
+ */
+export async function setActivityState(
+  admin: SupabaseClient,
+  userId: string,
+  activityId: string,
+  action: ActivityStateAction,
+  version: number,
+): Promise<ChangedActivity> {
+  const current = await getActivity(admin, userId, activityId);
+  const now = Date.now();
+
+  if (action === 'restore') {
+    // 不在最近刪除，或刪除已滿 30 天
+    if (current.deletedAt === null || now - current.deletedAt >= RESTORE_WINDOW_MS) {
+      throw new EndpointError('not_found');
+    }
+  } else if (current.deletedAt !== null) {
+    throw new EndpointError('not_found');
+  }
+  if (current.expectedVersion !== version) throw new EndpointError('conflict');
+
+  const next: ActivityWrite = { ...current };
+  if (action === 'hide' || action === 'unhide') next.hidden = action === 'hide';
+  if (action === 'delete') next.deletedAt = now;
+  if (action === 'restore') next.deletedAt = null;
+
+  const field = action === 'hide' || action === 'unhide' ? 'hidden' : 'deletedAt';
+  if (next[field] === current[field]) {
+    return { activityId, version: current.expectedVersion, kcal: null, badges: [] };
+  }
+
+  return saveActivityChange(admin, userId, current, next, {
+    recompute: false,
+    // 重新計入當日時產生新快照
+    reason: 'recompute',
+    changes: [{ field, before: current[field], after: next[field] }],
+  });
+}

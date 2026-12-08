@@ -15,7 +15,7 @@ src/
 │  │  ├─ components/     # 只有這個功能用的元件（含 XxxPage）
 │  │  ├─ hooks/          # 只有這個功能用的 Hook
 │  │  ├─ api.ts          # API 介面、型別，以及目前使用的實作
-│  │  ├─ api.supabase.ts # API 的 Supabase 實作
+│  │  ├─ api.http.ts     # API 的實作：透過 lib/apiClient.ts 呼叫 /api/v1
 │  │  ├─ schemas.ts      # 表單與 API 資料的驗證規則
 │  │  ├─ types.ts        # 這個功能自己的型別
 │  │  └─ index.ts        # 對外公開的項目（唯一入口）
@@ -66,7 +66,7 @@ src/
 | Hook           | camelCase，開頭 `use`    | `useActivities.ts`                             |
 | 其他 TS 檔     | camelCase                | `formatPace.ts`、`apiClient.ts`                |
 | 功能內固定檔名 | 小寫                     | `api.ts`、`types.ts`、`schemas.ts`、`index.ts` |
-| API 實作       | `api.<後端>.ts`          | `api.supabase.ts`、`api.http.ts`               |
+| API 實作       | `api.<後端>.ts`          | `api.http.ts`                                  |
 | 資料夾         | kebab-case               | `weekly-summary/`                              |
 | 測試           | 與被測檔同名，加 `.test` | `formatPace.test.ts`                           |
 

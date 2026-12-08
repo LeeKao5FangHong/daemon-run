@@ -1,0 +1,90 @@
+// 通知中心：列表、未讀數、標為已讀（FR-NOTI-01..03）。以使用者 token 查詢，RLS 只允許改 read_at。
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { EndpointError } from '../../_shared/errors.ts';
+import type {
+  NotificationListQuery,
+  NotificationListResponse,
+} from '../../../../src/types/api/notifications.ts';
+import type { NotificationType } from '../../../../src/types/enums.ts';
+import { decodeCursor, encodeCursor, toEpochMs, toEpochMsOrNull } from './convert.ts';
+
+interface NotificationRow {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  link: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+export async function listNotifications(
+  db: SupabaseClient,
+  { cursor, limit }: NotificationListQuery,
+): Promise<NotificationListResponse> {
+  let query = db
+    .from('notifications')
+    .select('id, type, title, body, link, created_at, read_at')
+    .contains('channels', ['in_app'])
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (cursor) {
+    const after = decodeCursor(cursor);
+    const at = new Date(after.at).toISOString();
+    query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${after.id})`);
+  }
+  const unread = db
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .contains('channels', ['in_app'])
+    .is('read_at', null);
+
+  const [list, count] = await Promise.all([query.returns<NotificationRow[]>(), unread]);
+  if (list.error) throw list.error;
+  if (count.error) throw count.error;
+
+  const items = list.data.slice(0, limit).map((row) => ({
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    link: row.link,
+    createdAt: toEpochMs(row.created_at),
+    readAt: toEpochMsOrNull(row.read_at),
+  }));
+  const last = items.at(-1);
+  return {
+    items,
+    nextCursor:
+      list.data.length > limit && last ? encodeCursor({ at: last.createdAt, id: last.id }) : null,
+    unreadCount: count.count ?? 0,
+  };
+}
+
+export async function markNotificationRead(db: SupabaseClient, id: string): Promise<void> {
+  const { data, error } = await db
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('read_at', null)
+    .select('id');
+  if (error) throw error;
+  if (data.length > 0) return;
+  // 已讀過的通知也算成功；查不到才回傳 not_found
+  const { count, error: countError } = await db
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('id', id);
+  if (countError) throw countError;
+  if (!count) throw new EndpointError('not_found');
+}
+
+export async function markAllNotificationsRead(db: SupabaseClient): Promise<void> {
+  const { error } = await db
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .is('read_at', null);
+  if (error) throw error;
+}
