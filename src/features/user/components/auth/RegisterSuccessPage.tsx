@@ -25,7 +25,7 @@ export function RegisterSuccessPage({
   const dismissToast = useCallback(() => setToastMessage(undefined), []);
 
   return (
-    <AuthLayout title={text.title}>
+    <AuthLayout title={text.title} subtitle={text.subtitle}>
       <StatusIcon tone="success" />
       <Button size="block" onClick={onCreateCharacter}>
         {text.createCharacter}

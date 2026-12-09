@@ -442,10 +442,19 @@ export const zhTW = {
       progress: (current: number, total: number) => `第 ${current} 步，共 ${total} 步`,
     },
     success: {
-      // 暫定
-      title: '註冊成功',
+      // 依設計稿 31_Register_Success
+      title: '註冊成功！',
+      subtitle: '接下來，一起建立屬於你的冒險角色吧',
+      // AC-AUTH-06
       verified: '已驗證完成',
       createCharacter: '建立角色',
+    },
+    // 驗證信連結失效，暫定
+    verifyEmail: {
+      invalidTitle: '驗證連結已失效',
+      invalidDescription: '連結可能已過期或已使用過',
+      register: '重新註冊',
+      goToLogin: '前往登入',
     },
     addToHome: {
       title: '加到主畫面',
