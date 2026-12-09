@@ -12,15 +12,26 @@ import {
   type TrendSummaryResponse,
   type WeeklyKcalResponse,
 } from '../../../../src/types/api/trends.ts';
+import { EndpointError } from '../../_shared/errors.ts';
 import type { ApiDeps } from '../deps.ts';
 import { createRouter, errorResponses, jsonResponse, signedIn } from '../openapi.ts';
-import { requireSession } from '../session.ts';
+import { hasProfile } from '../services/account.ts';
+import { requireSession, type ApiEnv } from '../session.ts';
+import type { MiddlewareHandler } from 'hono';
 
 const tags = ['趨勢'];
 
 export function registerTrendRoutes(deps: ApiDeps) {
   const router = createRouter();
   const auth = requireSession(deps);
+  // 趨勢依個人資料的時區與每週目標計算；還沒建立角色時回傳 profile_required（64-align-member-api design.md
+  // 「未建立角色時，需要個人資料的端點回傳 profile_required」）
+  const profile: MiddlewareHandler<ApiEnv> = async (c, next) => {
+    if (!(await hasProfile(deps.admin, c.get('session').userId))) {
+      throw new EndpointError('profile_required');
+    }
+    return next();
+  };
 
   router.openapi(
     createRoute({
@@ -30,11 +41,11 @@ export function registerTrendRoutes(deps: ApiDeps) {
       summary: '週／月總量與上期比較',
       description: '不含隱藏與已刪除的紀錄；週為週一至週日（FR-TRD-01、02）。',
       security: signedIn,
-      middleware: [auth] as const,
+      middleware: [auth, profile] as const,
       request: { query: trendSummaryQuerySchema },
       responses: {
         200: jsonResponse(trendSummaryResponseSchema, '本期與上期總量'),
-        ...errorResponses('unauthorized', 'invalid_request'),
+        ...errorResponses('unauthorized', 'invalid_request', 'profile_required'),
       },
     }),
     async (c) => {
@@ -55,11 +66,11 @@ export function registerTrendRoutes(deps: ApiDeps) {
       summary: '每週各類型熱量',
       description: 'from 到 to 涵蓋的每一週（週一開始），沒有紀錄的週也列出（FR-TRD-03）。',
       security: signedIn,
-      middleware: [auth] as const,
+      middleware: [auth, profile] as const,
       request: { query: weeklyKcalQuerySchema },
       responses: {
         200: jsonResponse(weeklyKcalResponseSchema, '每週熱量'),
-        ...errorResponses('unauthorized', 'invalid_request'),
+        ...errorResponses('unauthorized', 'invalid_request', 'profile_required'),
       },
     }),
     async (c) => {
@@ -81,10 +92,10 @@ export function registerTrendRoutes(deps: ApiDeps) {
       description:
         '最長距離、最長時間、最大爬升、最快 5 公里跑步、目前與最長連續週數（FR-TRD-04、06）。',
       security: signedIn,
-      middleware: [auth] as const,
+      middleware: [auth, profile] as const,
       responses: {
         200: jsonResponse(personalRecordsResponseSchema, '個人紀錄'),
-        ...errorResponses('unauthorized'),
+        ...errorResponses('unauthorized', 'profile_required'),
       },
     }),
     async (c) => {

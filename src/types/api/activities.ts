@@ -5,13 +5,70 @@ import { z } from 'zod';
 import {
   activitySourceSchema,
   activityTypeSchema,
+  moodSchema,
   segmentStatusSchema,
   snapshotReasonSchema,
+  type ActivityType,
 } from '../enums.ts';
 import { epochMsSchema, localDateSchema, pageQuerySchema, uuidSchema } from './common.ts';
 
 /** FR-REC-04：未滿 10 分鐘的紀錄不能儲存（ParamSet 的 minDurationSec） */
 export const MIN_DURATION_SEC = 600;
+
+/** FR-REC-13：標題上限 120 字（以 Unicode 字元計算，與資料庫的 char_length 相同） */
+export const MAX_TITLE_LENGTH = 120;
+/** FR-REC-15：標籤名稱上限 20 字 */
+export const MAX_TAG_NAME_LENGTH = 20;
+
+const charCount = (value: string) => [...value].length;
+
+/** 標題：去掉前後空白後 1–120 字（FR-REC-13、FR-EDIT-11） */
+export const titleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => charCount(value) <= MAX_TITLE_LENGTH)
+  .describe('1–120 字（去掉前後空白後計算）');
+
+/** 標籤名稱：去掉前後空白後 1–20 字（FR-REC-15） */
+export const tagNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => charCount(value) <= MAX_TAG_NAME_LENGTH)
+  .describe('1–20 字（去掉前後空白後計算）');
+
+const ACTIVITY_TYPE_TITLE: Record<ActivityType, string> = {
+  walk: '健走',
+  run: '跑步',
+  ride: '自行車',
+};
+
+/**
+ * 預設標題「{時段}的{活動類型}」（02-activity/README.md「預設標題」）：依開始時間在紀錄時區的當地時間判斷時段，
+ * 含下限、不含上限——白天 07:00–15:30、黃昏 15:30–19:00、夜晚 19:00–07:00。前後端共用
+ * （64-align-member-api design.md「預設標題在前後端共用同一個函式」）。
+ */
+export function defaultActivityTitle(type: ActivityType, startedAtMs: number, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(startedAtMs));
+  const value = (unit: 'hour' | 'minute') =>
+    Number(parts.find((part) => part.type === unit)?.value);
+  const minutes = value('hour') * 60 + value('minute');
+  const period =
+    minutes >= 7 * 60 && minutes < 15 * 60 + 30
+      ? '白天'
+      : minutes >= 15 * 60 + 30 && minutes < 19 * 60
+        ? '黃昏'
+        : '夜晚';
+  return `${period}的${ACTIVITY_TYPE_TITLE[type]}`;
+}
+
+const tagIdsSchema = z.array(uuidSchema).describe('本人的標籤 id；別人的標籤回傳 invalid_request');
 
 const distanceMSchema = z.number().nonnegative().nullable();
 const ascentMSchema = z.number().nonnegative().nullable();
@@ -25,6 +82,9 @@ export const createManualActivityRequestSchema = z.object({
   distanceM: distanceMSchema.optional(),
   ascentM: ascentMSchema.optional(),
   note: z.string().nullable().optional(),
+  title: titleSchema.optional().describe('沒帶時存預設標題（FR-REC-13）'),
+  mood: moodSchema.nullable().optional(),
+  tagIds: tagIdsSchema.optional(),
 });
 export type CreateManualActivityRequest = z.infer<typeof createManualActivityRequestSchema>;
 
@@ -36,6 +96,9 @@ export const importGpxRequestSchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .describe('回傳 possible_duplicate 後，使用者確認仍要匯入時帶 "true"'),
+  title: z.string().optional().describe('1–120 字；沒帶時存預設標題（FR-REC-13）'),
+  mood: moodSchema.optional(),
+  tagIds: z.string().optional().describe('以逗號分隔的本人標籤 id'),
 });
 
 export const updateActivityRequestSchema = z.object({
@@ -48,10 +111,15 @@ export const updateActivityRequestSchema = z.object({
       distanceM: distanceMSchema,
       ascentM: ascentMSchema,
       note: z.string().nullable(),
+      title: titleSchema,
+      mood: moodSchema.nullable(),
+      tagIds: tagIdsSchema,
     })
     .partial()
     .strict()
-    .describe('只能改手動紀錄的時間、時長、距離、爬升；類型與備註每種紀錄都能改'),
+    .describe(
+      '只能改手動紀錄的時間、時長、距離、爬升；類型、備註、標題、心情、標籤每種紀錄都能改。改標題、心情、標籤不重算（FR-EDIT-11）',
+    ),
 });
 export type UpdateActivityRequest = z.infer<typeof updateActivityRequestSchema>;
 
@@ -99,6 +167,7 @@ export type ChangedActivityResponse = z.infer<typeof changedActivityResponseSche
 export const activityListQuerySchema = pageQuerySchema.extend({
   type: activityTypeSchema.optional(),
   includeHidden: z.enum(['true', 'false']).optional().describe('"true" 時包含已隱藏的紀錄'),
+  tagIds: z.string().optional().describe('以逗號分隔的標籤 id；回傳有任一標籤的紀錄（FR-HIST-08）'),
 });
 export type ActivityListQuery = z.input<typeof activityListQuerySchema>;
 
@@ -120,6 +189,8 @@ export const activitySummarySchema = z.object({
   hidden: z.boolean(),
   editedAt: epochMsSchema.nullable(),
   note: z.string().nullable(),
+  title: z.string(),
+  mood: moodSchema.nullable(),
 });
 export type ActivitySummary = z.infer<typeof activitySummarySchema>;
 
@@ -177,9 +248,25 @@ export const activityDetailResponseSchema = z.object({
     timezone: z.string(),
     descentM: z.number().nullable(),
     maxSpeedMps: z.number().nullable(),
+    tags: z.array(z.object({ id: uuidSchema, name: z.string() })).describe('FR-HIST-09'),
   }),
   snapshot: snapshotSchema.nullable(),
   segments: z.array(segmentSchema),
   edits: z.array(activityEditSchema).describe('新到舊（FR-DTL-04）'),
 });
 export type ActivityDetailResponse = z.infer<typeof activityDetailResponseSchema>;
+
+// ---------- 標籤（FR-REC-15、FR-EDIT-12） ----------
+
+export const tagSchema = z.object({ id: uuidSchema, name: z.string() });
+export type Tag = z.infer<typeof tagSchema>;
+
+export const tagListQuerySchema = z.object({
+  q: z.string().optional().describe('名稱包含這段文字（不分英文大小寫）'),
+});
+
+export const tagListResponseSchema = z.object({ items: z.array(tagSchema) });
+export type TagListResponse = z.infer<typeof tagListResponseSchema>;
+
+export const createTagRequestSchema = z.object({ name: tagNameSchema });
+export type CreateTagRequest = z.infer<typeof createTagRequestSchema>;

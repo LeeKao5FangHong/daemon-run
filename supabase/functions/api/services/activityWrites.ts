@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
+  assertOwnTags,
   getActivity,
   getComputeContext,
   getProfile,
@@ -15,12 +16,13 @@ import { EndpointError } from '../../_shared/errors.ts';
 import { MAX_GPX_BYTES, parseGpx, summarizeTrack } from '../../_shared/gpx.ts';
 import { localDateOf } from '../../_shared/time.ts';
 import {
+  defaultActivityTitle,
   MIN_DURATION_SEC,
   type ActivityStateAction,
   type CreateManualActivityRequest,
   type UpdateActivityRequest,
 } from '../../../../src/types/api/activities.ts';
-import type { ActivityType } from '../../../../src/types/enums.ts';
+import type { ActivityType, Mood } from '../../../../src/types/enums.ts';
 
 /** FR-EDIT-08：刪除後 30 天內可還原 */
 export const RESTORE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -30,7 +32,7 @@ const TRACK_FIELDS = ['startedAt', 'elapsedSec', 'distanceM', 'ascentM'] as cons
 /** 會重算熱量與努力值的欄位（record-edit.md「可編輯的欄位」） */
 const RECOMPUTE_FIELDS = ['type', 'startedAt', 'elapsedSec', 'distanceM', 'ascentM'] as const;
 
-/** 新增手動紀錄（FR-REC-01、FR-REC-04） */
+/** 新增手動紀錄（FR-REC-01、FR-REC-04、FR-REC-13..15）。沒帶標題時存預設標題 */
 export async function createManualActivity(
   admin: SupabaseClient,
   userId: string,
@@ -39,6 +41,7 @@ export async function createManualActivity(
   if (input.elapsedSec < MIN_DURATION_SEC) throw new EndpointError('duration_too_short');
 
   const profile = await getProfile(admin, userId);
+  if (input.tagIds) await assertOwnTags(admin, userId, input.tagIds);
   const endedAt = input.startedAt + input.elapsedSec * 1000;
   return saveNewActivity(
     admin,
@@ -67,6 +70,9 @@ export async function createManualActivity(
       maxSpeedMps: null,
       hasTrack: false,
       note: input.note ?? null,
+      title: input.title ?? defaultActivityTitle(input.type, input.startedAt, profile.timezone),
+      mood: input.mood ?? null,
+      tagIds: input.tagIds ? [...new Set(input.tagIds)] : undefined,
       hidden: false,
       deletedAt: null,
       editedAt: null,
@@ -79,13 +85,16 @@ export interface ImportGpxInput {
   file: Blob;
   type: ActivityType;
   confirmDuplicate: boolean;
+  title?: string;
+  mood?: Mood;
+  tagIds?: string[];
 }
 
-/** 匯入 GPX（FR-REC-02、FR-REC-03、FR-REC-04、NFR-REC-03） */
+/** 匯入 GPX（FR-REC-02、FR-REC-03、FR-REC-04、FR-REC-13..15、NFR-REC-03）。沒帶標題時存預設標題 */
 export async function importGpxActivity(
   admin: SupabaseClient,
   userId: string,
-  { file, type, confirmDuplicate }: ImportGpxInput,
+  { file, type, confirmDuplicate, title, mood, tagIds }: ImportGpxInput,
 ): Promise<CreatedActivity> {
   if (file.size > MAX_GPX_BYTES) throw new EndpointError('file_too_large');
   const name = file instanceof File ? file.name : '';
@@ -93,6 +102,7 @@ export async function importGpxActivity(
 
   const track = parseGpx(await file.text());
   const profile = await getProfile(admin, userId);
+  if (tagIds) await assertOwnTags(admin, userId, tagIds);
   const localDate = localDateOf(track.t[0], profile.timezone);
   const { paramSet } = await getComputeContext(admin, userId, localDate);
   const summary = summarizeTrack(track, paramSet.params.idleSpeedKmh);
@@ -128,6 +138,9 @@ export async function importGpxActivity(
       localDate,
       hasTrack: true,
       note: null,
+      title: title ?? defaultActivityTitle(type, summary.startedAt, profile.timezone),
+      mood: mood ?? null,
+      tagIds: tagIds ? [...new Set(tagIds)] : undefined,
       hidden: false,
       deletedAt: null,
       editedAt: null,
@@ -136,7 +149,10 @@ export async function importGpxActivity(
   );
 }
 
-/** 編修紀錄（FR-EDIT-01～06、NFR-EDIT-02） */
+/**
+ * 編修紀錄（FR-EDIT-01～06、FR-EDIT-11、NFR-EDIT-02）。標題、心情、標籤不重算、只留編修紀錄；
+ * 改類型或開始時間不會改標題（design.md「修改標題、心情、標籤不重算但留編修紀錄」）。
+ */
 export async function updateActivity(
   admin: SupabaseClient,
   userId: string,
@@ -149,6 +165,7 @@ export async function updateActivity(
     throw new EndpointError('field_read_only');
   }
   if (current.expectedVersion !== version) throw new EndpointError('conflict');
+  if (changes.tagIds) await assertOwnTags(admin, userId, changes.tagIds);
 
   const startedAt = changes.startedAt ?? current.startedAt;
   const elapsedSec = changes.elapsedSec ?? current.elapsedSec;
@@ -158,6 +175,8 @@ export async function updateActivity(
     ...current,
     type: changes.type ?? current.type,
     note: changes.note === undefined ? current.note : changes.note,
+    title: changes.title ?? current.title,
+    mood: changes.mood === undefined ? current.mood : changes.mood,
   };
   if (current.source === 'manual') {
     next.startedAt = startedAt;
@@ -172,9 +191,25 @@ export async function updateActivity(
   }
 
   const fieldChanges: FieldChange[] = Object.keys(changes)
-    .map((key) => key as keyof typeof changes)
+    .filter((key): key is Exclude<keyof typeof changes, 'tagIds'> => key !== 'tagIds')
     .filter((field) => next[field] !== current[field])
     .map((field) => ({ field, before: current[field], after: next[field] }));
+
+  // 標籤的編修紀錄存名稱陣列（依名稱排序），之後刪除標籤也看得出當時的內容
+  if (changes.tagIds) {
+    const tagIds = [...new Set(changes.tagIds)];
+    const currentIds = current.tags.map((tag) => tag.id);
+    const changed =
+      tagIds.length !== currentIds.length || tagIds.some((id) => !currentIds.includes(id));
+    if (changed) {
+      next.tagIds = tagIds;
+      fieldChanges.push({
+        field: 'tags',
+        before: current.tags.map((tag) => tag.name),
+        after: await tagNames(admin, userId, tagIds),
+      });
+    }
+  }
   if (fieldChanges.length === 0) {
     return { activityId, version: current.expectedVersion, kcal: null, badges: [] };
   }
@@ -187,6 +222,17 @@ export async function updateActivity(
     reason: 'edit',
     changes: fieldChanges,
   });
+}
+
+async function tagNames(admin: SupabaseClient, userId: string, tagIds: string[]) {
+  if (tagIds.length === 0) return [];
+  const { data, error } = await admin
+    .from('tags')
+    .select('name')
+    .eq('user_id', userId)
+    .in('id', tagIds);
+  if (error) throw error;
+  return data.map((row) => row.name as string).toSorted((a, b) => a.localeCompare(b));
 }
 
 /**

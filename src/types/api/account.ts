@@ -1,24 +1,28 @@
-// /api/v1/me 的請求與回應：個人資料、頭像、刪除帳號、通知設定（FR-PROF、FR-ACC、FR-NOTI-04、05）。前後端共用。
+// /api/v1/me 的請求與回應：建立角色、個人資料、刪除帳號、通知設定（FR-AUTH-02、FR-PROF、FR-ACC、FR-NOTI-04、05）。前後端共用。
 import { z } from 'zod';
 
 import {
   activityTypeSchema,
+  genderSchema,
   notificationChannelSchema,
   notificationTypeSchema,
   unitSystemSchema,
 } from '../enums.ts';
 import { epochMsSchema } from './common.ts';
 
-/** FR-AUTH-05、AC-PROF-04：體重 20–300 kg */
-export const weightKgSchema = z.number().min(20).max(300).describe('體重（kg），20–300');
+/** FR-AUTH-05、AC-PROF-03：體重 20–200 kg */
+export const weightKgSchema = z.number().min(20).max(200).describe('體重（kg），20–200');
+
+/** FR-AUTH-05、AC-PROF-03：身高 100–250 cm */
+export const heightCmSchema = z.number().min(100).max(250).describe('身高（cm），100–250');
 
 export const profileSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   nickname: z.string(),
-  hasAvatar: z.boolean().describe('true 時可用 GET /api/v1/me/avatar 取得頭像'),
   weightKg: z.number(),
-  birthYear: z.number().int().nullable(),
+  gender: genderSchema.nullable().describe('改版前建立的舊帳號可能為 null'),
+  heightCm: z.number().nullable().describe('改版前建立的舊帳號可能為 null'),
   timezone: z.string().describe('IANA 時區名稱，例如 Asia/Taipei'),
   unitSystem: unitSystemSchema,
   defaultActivityType: activityTypeSchema,
@@ -31,7 +35,8 @@ export const updateProfileRequestSchema = z
   .object({
     nickname: z.string().trim().min(1),
     weightKg: weightKgSchema,
-    birthYear: z.number().int().min(1900).max(2100).nullable(),
+    gender: genderSchema,
+    heightCm: heightCmSchema,
     timezone: z.string().min(1),
     unitSystem: unitSystemSchema,
     defaultActivityType: activityTypeSchema,
@@ -41,13 +46,14 @@ export const updateProfileRequestSchema = z
   .strict();
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 
-/** multipart/form-data 的 file 欄位：JPG 或 PNG，最大 5 MB（FR-PROF-02） */
-export const avatarUploadRequestSchema = z.object({
-  file: z
-    .any()
-    .meta({ type: 'string', format: 'binary' })
-    .describe('JPG 或 PNG，最大 5 MB；前端先裁成正方形'),
+/** 註冊第二步「建立角色」（FR-AUTH-02、FR-AUTH-13）；暱稱沿用第一步 */
+export const createProfileRequestSchema = z.object({
+  gender: genderSchema,
+  heightCm: heightCmSchema,
+  weightKg: weightKgSchema,
+  timezone: z.string().min(1).describe('IANA 時區名稱，前端自動帶入'),
 });
+export type CreateProfileRequest = z.infer<typeof createProfileRequestSchema>;
 
 export const requestDeletionRequestSchema = z.object({ password: z.string().min(1) });
 export type RequestDeletionRequest = z.infer<typeof requestDeletionRequestSchema>;

@@ -43,10 +43,11 @@ export interface TestUser {
   cleanup: () => Promise<void>;
 }
 
-export async function createTestUser(): Promise<TestUser> {
+/** password：要和規格範例的密碼一致時指定；預設隨機產生 */
+export async function createTestUser(options: { password?: string } = {}): Promise<TestUser> {
   const admin = createAdminClient();
   const email = `test-${randomUUID()}@example.com`;
-  const password = randomUUID();
+  const password = options.password ?? randomUUID();
 
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;

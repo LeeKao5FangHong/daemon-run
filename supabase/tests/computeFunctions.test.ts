@@ -51,6 +51,8 @@ function manualActivity(overrides: Partial<ActivityWrite> = {}): ActivityWrite {
     maxSpeedMps: null,
     hasTrack: false,
     note: null,
+    title: '測試紀錄',
+    mood: null,
     hidden: false,
     deletedAt: null,
     editedAt: null,

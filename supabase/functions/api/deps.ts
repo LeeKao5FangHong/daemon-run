@@ -24,11 +24,23 @@ export interface ApiDeps {
   clientIp?: string;
 }
 
+/**
+ * 會寄信的 Supabase Auth 操作（64-align-member-api design.md「寄信操作集中在 AuthMail，test:db 不寄真的信」）。
+ * 頻率限制回傳 EndpointError('rate_limited')；密碼不符規則回傳 EndpointError('invalid_request')。
+ */
 export interface AuthMail {
-  /** 寄出重設密碼信；Email 不存在時 Supabase 也回傳成功，不透露帳號是否存在 */
-  sendPasswordReset(email: string, clientIp?: string): Promise<void>;
-  /** 以使用者身分申請修改 Email；新 Email 確認後才生效（FR-ACC-01） */
-  requestEmailChange(accessToken: string, newEmail: string, clientIp?: string): Promise<void>;
+  /** 註冊第一步：建立未驗證的帳號、暱稱放進 user metadata，並寄驗證信（FR-AUTH-01、03） */
+  signUp(input: SignUpInput, clientIp?: string): Promise<void>;
+  /** 重寄驗證信給未驗證的帳號（FR-AUTH-03） */
+  resendSignup(email: string, clientIp?: string): Promise<void>;
+  /** 寄 6 位數驗證碼；Email 不存在時 Supabase 也回傳成功，不透露帳號是否存在（FR-AUTH-09） */
+  sendPasswordResetCode(email: string, clientIp?: string): Promise<void>;
+}
+
+export interface SignUpInput {
+  email: string;
+  password: string;
+  nickname: string;
 }
 
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -72,17 +84,6 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
   return { ...deps, mail: supabaseMail(deps) };
 }
 
-/** 修改 Email 時 Supabase 回傳的錯誤 */
-export class EmailChangeError extends Error {
-  readonly code: string;
-
-  constructor(code: string) {
-    super(code);
-    this.name = 'EmailChangeError';
-    this.code = code;
-  }
-}
-
 type AuthTarget = Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey' | 'clientIp'>;
 
 /** 呼叫 Supabase Auth 用的金鑰與標頭：有 secret key 與使用者 IP 時轉送 IP */
@@ -96,30 +97,35 @@ function authRequestHeaders(target: AuthTarget): { key: string; headers: Record<
 
 export function supabaseMail(deps: Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey'>): AuthMail {
   return {
-    async sendPasswordReset(email, clientIp) {
+    async signUp({ email, password, nickname }, clientIp) {
+      const { error } = await createAuthClient({ ...deps, clientIp }).auth.signUp({
+        email,
+        password,
+        options: { data: { nickname } },
+      });
+      if (!error) return;
+      if (error.status === 429) throw new EndpointError('rate_limited');
+      if (error.code === 'weak_password' || error.code === 'validation_failed') {
+        throw new EndpointError('invalid_request');
+      }
+      throw error;
+    },
+    async resendSignup(email, clientIp) {
+      const { error } = await createAuthClient({ ...deps, clientIp }).auth.resend({
+        type: 'signup',
+        email,
+      });
+      if (!error) return;
+      if (error.status === 429) throw new EndpointError('rate_limited');
+      // 其他寄信失敗只記錄，回應與成功相同
+      console.error('resend signup email failed', error.message);
+    },
+    async sendPasswordResetCode(email, clientIp) {
       const { error } = await createAuthClient({ ...deps, clientIp }).auth.resetPasswordForEmail(
         email,
       );
       // 寄信失敗（例如超過寄信上限）只記錄，不讓回應透露任何差異（NFR-AUTH-02）
-      if (error) console.error('password reset email failed', error.message);
-    },
-    async requestEmailChange(accessToken, newEmail, clientIp) {
-      // supabase-js 的 updateUser 需要完整 session；這裡只有 access token，直接呼叫 Auth 的 REST API
-      const { key, headers } = authRequestHeaders({ ...deps, clientIp });
-      const response = await fetch(`${deps.url}/auth/v1/user`, {
-        method: 'PUT',
-        headers: {
-          ...headers,
-          apikey: key,
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: newEmail }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error_code?: string };
-        throw new EmailChangeError(body.error_code ?? `http_${response.status}`);
-      }
+      if (error) console.error('password reset code email failed', error.message);
     },
   };
 }
@@ -138,7 +144,7 @@ export function createUserClient(deps: ApiDeps, accessToken: string): SupabaseCl
   });
 }
 
-/** 以前端金鑰登入一次確認密碼，立即撤銷這次的 session（FR-ACC-01..03） */
+/** 以前端金鑰登入一次確認密碼，立即撤銷這次的 session（FR-ACC-01、02、NFR-ACC-01） */
 export async function verifyPassword(
   deps: ApiDeps,
   email: string,

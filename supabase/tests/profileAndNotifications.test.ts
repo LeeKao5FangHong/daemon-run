@@ -1,4 +1,4 @@
-// 11.3、11.4：個人資料、頭像、通知、通知設定、徽章列表
+// 個人資料（含每週目標變更紀錄）、通知、通知設定、徽章列表（spec api-endpoints）
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,25 +18,36 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Storage 的檔案不會隨帳號連帶刪除，要自己清掉
-  if (user) await admin.storage.from('avatars').remove([`${user.id}/avatar`]);
   await user?.cleanup();
 });
 
 interface Profile {
   nickname: string;
+  gender: string | null;
+  heightCm: number | null;
   weightKg: number;
-  hasAvatar: boolean;
   timezone: string;
+  weeklyGoalCount: number;
 }
 
-function avatarForm(bytes: Uint8Array, name: string, type: string): FormData {
-  const form = new FormData();
-  form.set('file', new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), name);
-  return form;
+/** 台北時區本週的週一（YYYY-MM-DD），與 days 週前的週一 */
+function taipeiMonday(weeksAgo = 0): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+  const date = new Date(`${today}T00:00:00Z`);
+  const sinceMonday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - sinceMonday - weeksAgo * 7);
+  return date.toISOString().slice(0, 10);
 }
 
-const PNG_HEADER = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+async function goalChanges() {
+  const { data, error } = await admin
+    .from('weekly_goal_changes')
+    .select('weekly_goal_count, effective_week_start')
+    .eq('user_id', user.id)
+    .order('effective_week_start');
+  if (error) throw error;
+  return data;
+}
 
 describe('profile', () => {
   it('AC-PROF-01 a new nickname is returned at once', async () => {
@@ -51,37 +62,20 @@ describe('profile', () => {
     expect(read.body.nickname).toBe('小明');
   });
 
-  it('AC-PROF-02 a 6 MB image or a PDF is rejected', async () => {
-    const png = new Uint8Array(1024);
-    png.set(PNG_HEADER);
-    const first = await callApi('PUT /me/avatar', {
+  it('returns and updates gender and height without avatar or birth year', async () => {
+    const updated = await callApi<Profile>('PATCH /me/profile', {
       user,
-      body: avatarForm(png, 'a.png', 'image/png'),
-    });
-    expect(first.status).toBe(204);
-    const before = await callApi('GET /me/avatar', { user });
-
-    const big = new Uint8Array(6 * 1024 * 1024);
-    big.set(PNG_HEADER);
-    const tooLarge = await callApi('PUT /me/avatar', {
-      user,
-      body: avatarForm(big, 'big.png', 'image/png'),
-    });
-    const pdf = await callApi('PUT /me/avatar', {
-      user,
-      body: avatarForm(new TextEncoder().encode('%PDF-1.7\n'), 'a.pdf', 'application/pdf'),
+      body: { gender: 'male', heightCm: 180 },
     });
 
-    expect(tooLarge).toMatchObject({ status: 413, body: { error: { code: 'file_too_large' } } });
-    expect(pdf).toMatchObject({ status: 422, body: { error: { code: 'invalid_file_type' } } });
-    const after = await callApi('GET /me/avatar', { user });
-    expect(after.status).toBe(200);
-    expect(after.headers.get('Content-Type')).toBe('image/png');
-    expect(after.body).toBe(before.body);
-    expect((await callApi<Profile>('GET /me/profile', { user })).body.hasAvatar).toBe(true);
+    expect(updated.body).toMatchObject({ gender: 'male', heightCm: 180 });
+    expect(updated.body).not.toHaveProperty('hasAvatar');
+    expect(updated.body).not.toHaveProperty('birthYear');
+    const birthYear = await callApi('PATCH /me/profile', { user, body: { birthYear: 1990 } });
+    expect(birthYear).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
   });
 
-  it('AC-PROF-03 a weight change affects only later records', async () => {
+  it('AC-PROF-02 a weight change affects only later records', async () => {
     const run = { type: 'run', startedAt: Date.parse('2026-11-02T02:00:00Z'), elapsedSec: 1800 };
     const earlier = await callEndpoint<{ activityId: string; kcal: number }>(
       createManualActivity,
@@ -111,14 +105,76 @@ describe('profile', () => {
     expect(data?.kcal).toBe(earlier.body.kcal);
   });
 
-  it('AC-PROF-04 a weight of 0 or 500 is rejected', async () => {
-    const before = (await callApi<Profile>('GET /me/profile', { user })).body.weightKg;
+  it('AC-PROF-03 a weight of 0 or 500 or a height of 300 is rejected', async () => {
+    await callApi('PATCH /me/profile', { user, body: { heightCm: 170 } });
+    const before = (await callApi<Profile>('GET /me/profile', { user })).body;
 
-    for (const weightKg of [0, 500]) {
-      const response = await callApi('PATCH /me/profile', { user, body: { weightKg } });
+    for (const body of [{ weightKg: 0 }, { weightKg: 500 }, { heightCm: 300 }]) {
+      const response = await callApi('PATCH /me/profile', { user, body });
       expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
     }
-    expect((await callApi<Profile>('GET /me/profile', { user })).body.weightKg).toBe(before);
+    const after = (await callApi<Profile>('GET /me/profile', { user })).body;
+    expect(after.weightKg).toBe(before.weightKg);
+    expect(after.heightCm).toBe(170);
+  });
+
+  it('AC-PROF-05 changing the weekly goal records the change for this week', async () => {
+    // 前一週的目標 3（模擬上週就已設定）
+    const lastWeek = taipeiMonday(1);
+    const { error } = await admin
+      .from('weekly_goal_changes')
+      .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: lastWeek });
+    if (error) throw error;
+
+    const updated = await callApi<Profile>('PATCH /me/profile', {
+      user,
+      body: { weeklyGoalCount: 4 },
+    });
+
+    expect(updated.body.weeklyGoalCount).toBe(4);
+    expect(await goalChanges()).toEqual([
+      { weekly_goal_count: 3, effective_week_start: lastWeek },
+      { weekly_goal_count: 4, effective_week_start: taipeiMonday() },
+    ]);
+  });
+
+  it('AC-PROF-05 the effective week starts on the Monday in the user time zone', async () => {
+    // 規格範例的日期：2026-12-08 在本週一 2026-12-07 之後；2026-11-30 那週的週一是 2026-11-30
+    const cases: [string, string, string][] = [
+      ['2026-12-08T10:00:00+08:00', 'Asia/Taipei', '2026-12-07'],
+      ['2026-11-30T09:00:00+08:00', 'Asia/Taipei', '2026-11-30'],
+      // 台北週一 00:30 在 UTC 還是週日：依使用者時區算，仍是 2026-12-07 那週
+      ['2026-12-07T00:30:00+08:00', 'Asia/Taipei', '2026-12-07'],
+      ['2026-12-07T00:30:00+08:00', 'UTC', '2026-11-30'],
+    ];
+    for (const [at, timezone, monday] of cases) {
+      const { data, error } = await admin.rpc('weekly_goal_week_start', {
+        p_timezone: timezone,
+        p_at: at,
+      });
+      expect(error).toBeNull();
+      expect(data, `${at} ${timezone}`).toBe(monday);
+    }
+  });
+
+  it('AC-PROF-05 two changes in one week leave only the last one', async () => {
+    // 規格範例「two changes in one week」：上週一生效的目標 3，本週改為 4 再改為 5。
+    // trigger 以 now() 決定生效週，所以用「上週一」「本週一」代替範例的 2026-11-30、2026-12-07
+    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
+    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 3 } });
+    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
+    const { error } = await admin
+      .from('weekly_goal_changes')
+      .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: taipeiMonday(1) });
+    if (error) throw error;
+
+    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
+    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 5 } });
+
+    expect(await goalChanges()).toEqual([
+      { weekly_goal_count: 3, effective_week_start: taipeiMonday(1) },
+      { weekly_goal_count: 5, effective_week_start: taipeiMonday() },
+    ]);
   });
 
   it('rejects a time zone that is not an IANA name', async () => {

@@ -18,7 +18,11 @@ export const errorCodeSchema = z.enum([
   'invalid_credentials',
   'account_locked',
   'email_taken',
-  'reset_link_invalid',
+  'email_not_verified',
+  'verification_link_invalid',
+  'code_invalid',
+  'code_expired',
+  'profile_required',
   'csrf_rejected',
   'rate_limited',
 ]);
@@ -26,6 +30,15 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
 // meta 的 id 讓 OpenAPI 文件把它列成共用元件（components.schemas.ErrorResponse）
 export const errorResponseSchema = z
-  .object({ error: z.object({ code: errorCodeSchema }) })
+  .object({
+    error: z.object({
+      code: errorCodeSchema,
+      remainingAttempts: z
+        .number()
+        .int()
+        .optional()
+        .describe('只有 code_invalid 會帶：驗證碼還能輸錯的次數（AC-AUTH-15）'),
+    }),
+  })
   .meta({ id: 'ErrorResponse' });
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;

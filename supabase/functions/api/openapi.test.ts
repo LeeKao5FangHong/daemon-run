@@ -7,20 +7,21 @@ import { describe, expect, it } from 'vitest';
 
 import { createApp } from './app.ts';
 
-// 21-supabase-schema design.md「Implementation Contract」的路由表；改路由時兩邊一起改
+// 21-supabase-schema 與 64-align-member-api design.md「Implementation Contract」的路由表；改路由時兩邊一起改
 const designRoutes = [
   'post /auth/signup',
+  'post /auth/signup/resend',
+  'post /auth/email/verify',
   'post /auth/login',
   'post /auth/logout',
   'get /auth/session',
   'post /auth/password/forgot',
+  'post /auth/password/verify',
   'post /auth/password/reset',
-  'put /me/email',
   'put /me/password',
+  'post /me/profile',
   'get /me/profile',
   'patch /me/profile',
-  'put /me/avatar',
-  'get /me/avatar',
   'post /me/deletion',
   'delete /me/deletion',
   'get /me/notification-prefs',
@@ -32,6 +33,9 @@ const designRoutes = [
   'post /activities/import-gpx',
   'patch /activities/{id}',
   'post /activities/{id}/{action}',
+  'get /tags',
+  'post /tags',
+  'delete /tags/{id}',
   'get /trends/summary',
   'get /trends/weekly-kcal',
   'get /trends/personal-records',
@@ -53,7 +57,11 @@ async function openApiDocument() {
     url: 'http://127.0.0.1:1',
     anonKey: 'anon',
     admin: createClient('http://127.0.0.1:1', 'service'),
-    mail: { sendPasswordReset: async () => undefined, requestEmailChange: async () => undefined },
+    mail: {
+      signUp: async () => undefined,
+      resendSignup: async () => undefined,
+      sendPasswordResetCode: async () => undefined,
+    },
   });
   const response = await app.request('/api/v1/openapi.json');
   return (await response.json()) as {
@@ -63,6 +71,12 @@ async function openApiDocument() {
 }
 
 describe('OpenAPI document', () => {
+  it('the OpenAPI document no longer lists /me/email or /me/avatar', async () => {
+    const document = await openApiDocument();
+    expect(Object.keys(document.paths)).not.toContain('/api/v1/me/email');
+    expect(Object.keys(document.paths)).not.toContain('/api/v1/me/avatar');
+  });
+
   it('the document lists every route', async () => {
     const document = await openApiDocument();
     const documented = Object.entries(document.paths).flatMap(([route, operations]) =>

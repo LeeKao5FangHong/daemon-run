@@ -33,7 +33,7 @@
 | `npm run test:db -- --mode verify` | 同上，改連驗證用專案                                             | `.env.verify.local`              |
 | `npm run smoke:api`                | 部署後經由 Vite proxy 走一次註冊、登入、新增、列表、登出         | `npm run dev`、`.env.test.local` |
 
-每個測試自己建立隨機 email 的測試帳號，結束時刪除；刪除帳號會連帶刪除該帳號的資料（頭像檔案除外，測試自己刪）。API 測試在 Node 直接呼叫 `api` 函式的 Hono app（`app.request()`），與部署後走同一段程式，不必先部署。會寄信的操作（忘記密碼、修改 Email）在測試中換成記錄呼叫，不寄出真的信。
+每個測試自己建立隨機 email 的測試帳號，結束時刪除；刪除帳號會連帶刪除該帳號的資料。API 測試在 Node 直接呼叫 `api` 函式的 Hono app（`app.request()`），與部署後走同一段程式，不必先部署。會寄信的操作（註冊驗證信、重寄、忘記密碼驗證碼）在測試中換成記錄呼叫：用 admin API 的 `generateLink` 取得 token 與驗證碼，不寄出真的信（`supabase/tests/helpers/api.ts` 的 `sentMail`）。
 
 注意：Supabase Auth 依 IP 限制登入次數（實測連續約 35 次後回傳 429）。`.env.test.local` 沒有 `AUTH_SECRET_KEY` 時，`test:db` 一次跑完全部檔案可能碰到，API 會回傳 `rate_limited`；設定方式見「Auth 頻率限制與 secret key」。
 
@@ -82,7 +82,9 @@ npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
 
 不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
 
-重設密碼信範本 `supabase/templates/recovery.html`（連結開在跑著 `npm run dev` 的那台電腦的 `/reset-password`）在 `config.toml` 裡先註解：免費方案用內建寄信服務時不能改範本，`config push` 會回 `entitlement_required`。接上自訂 SMTP（Resend 或 Postmark）後再取消註解。在那之前，預設範本的連結無法完成 `POST /auth/password/reset`。
+註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
+
+信件範本 `supabase/templates/confirmation.html`（驗證連結開在跑著 `npm run dev` 的那台電腦的 `/register/verified`）與 `recovery.html`（顯示 6 位數驗證碼）在 `config.toml` 裡先註解：免費方案用內建寄信服務時不能改範本，`config push` 會回 `entitlement_required`。接上自訂 SMTP（#40）後再取消註解。在那之前，預設範本的驗證連結回不到前端、驗證碼信也不顯示 6 位數，所以這兩個流程只能用 `test:db` 測。
 
 ### Auth 頻率限制與 secret key
 
@@ -103,7 +105,9 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
   在 Swagger UI 試打要登入的路由：先用 `POST /auth/login` 登入（瀏覽器會存 Cookie），或在 **Authorize** 填 access token。
 - **型別**：請求與回應的 Zod schema 在 `src/types/api/`，前端直接使用。
 - **時間**：時間點一律 epoch 毫秒（UTC）；日期是使用者時區的 `YYYY-MM-DD`。
-- **登入**：`POST /auth/login` 成功後，API 設定 `dr_access`、`dr_refresh` 兩個 HttpOnly Cookie（30 天），過期時 API 自動換新；前端讀不到也不用處理 token。
+- **註冊**：`POST /auth/signup`（第一步，寄驗證信）→ 使用者點信中連結 → 前端 `/register/verified?token_hash=...` 呼叫 `POST /auth/email/verify`（登入）→ `POST /me/profile`（建立角色）。目前使用者的 `hasProfile` 為 false 時要導向建立角色。
+- **登入**：`POST /auth/login` 成功後，API 設定 `dr_access`、`dr_refresh` 兩個 HttpOnly Cookie，最後一次使用後 30 天內有效，過期時 API 自動換新；前端讀不到也不用處理 token。
+- **忘記密碼**：`POST /auth/password/forgot` → `POST /auth/password/verify`（6 位數驗證碼，正確時設定 10 分鐘的 `dr_reset` Cookie）→ `POST /auth/password/reset`。
 - **跨站請求防護**：POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`（`apiClient` 會自動加），缺少時回傳 `csrf_rejected`。
 - **版本**：`/api/v1` 內只做相容的變更（新增路由、回應新增欄位、請求新增選填欄位）；不相容的變更開 `/api/v2`，`v1` 保留到前端全部改完。
 - **並行修改**：編修、隱藏、刪除、還原要帶讀到的 `version`；別人先改過時回傳 `conflict`，請重新讀取。
@@ -130,22 +134,26 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
 
 失敗時回傳 `{ "error": { "code" } }`，`apiClient` 會轉成 `ApiError`。代碼清單在 `src/types/api/errors.ts`，每條路由可能的代碼列在 Swagger UI。
 
-| code                  | HTTP | 情況                                                     |
-| --------------------- | ---- | -------------------------------------------------------- |
-| `duration_too_short`  | 422  | 時長未滿 10 分鐘                                         |
-| `invalid_file_type`   | 422  | 上傳的不是 GPX，或頭像不是 JPG／PNG                      |
-| `invalid_gpx`         | 422  | GPX 毀損或含外部實體參照                                 |
-| `file_too_large`      | 413  | GPX 超過 20 MB，或頭像超過 5 MB                          |
-| `possible_duplicate`  | 409  | 匯入時間與既有紀錄重疊；確認後帶 `confirmDuplicate` 重送 |
-| `field_read_only`     | 422  | GPS／匯入紀錄修改時間、距離、爬升                        |
-| `conflict`            | 409  | 依據的版本已過期                                         |
-| `not_found`           | 404  | 紀錄不存在、不屬於本人，或刪除已滿 30 天；路徑不存在     |
-| `invalid_password`    | 401  | 刪除帳號、修改 Email 或密碼時，目前密碼錯誤              |
-| `unauthorized`        | 401  | 沒有登入，或登入已失效                                   |
-| `invalid_request`     | 400  | 請求格式錯誤                                             |
-| `invalid_credentials` | 401  | 登入時 Email 或密碼不正確                                |
-| `account_locked`      | 429  | 連續 5 次登入失敗，15 分鐘內不可登入                     |
-| `email_taken`         | 409  | 註冊或修改 Email 時，該 Email 已有帳號                   |
-| `reset_link_invalid`  | 410  | 重設密碼連結已過期或已使用                               |
-| `csrf_rejected`       | 403  | 寫入請求缺少 `X-Requested-With`                          |
-| `rate_limited`        | 429  | Supabase Auth 的頻率限制，稍後再試                       |
+| code                        | HTTP | 情況                                                     |
+| --------------------------- | ---- | -------------------------------------------------------- |
+| `duration_too_short`        | 422  | 時長未滿 10 分鐘                                         |
+| `invalid_file_type`         | 422  | 上傳的不是 GPX                                           |
+| `invalid_gpx`               | 422  | GPX 毀損或含外部實體參照                                 |
+| `file_too_large`            | 413  | GPX 超過 20 MB                                           |
+| `possible_duplicate`        | 409  | 匯入時間與既有紀錄重疊；確認後帶 `confirmDuplicate` 重送 |
+| `field_read_only`           | 422  | GPS／匯入紀錄修改時間、距離、爬升                        |
+| `conflict`                  | 409  | 依據的版本已過期                                         |
+| `not_found`                 | 404  | 紀錄不存在、不屬於本人，或刪除已滿 30 天；路徑不存在     |
+| `invalid_password`          | 401  | 刪除帳號或修改密碼時，目前密碼錯誤                       |
+| `unauthorized`              | 401  | 沒有登入，或登入已失效                                   |
+| `invalid_request`           | 400  | 請求格式錯誤                                             |
+| `invalid_credentials`       | 401  | 登入時 Email 或密碼不正確                                |
+| `account_locked`            | 429  | 連續 5 次登入失敗，15 分鐘內不可登入                     |
+| `email_taken`               | 409  | 註冊第一步的信箱已有驗證過的帳號                         |
+| `email_not_verified`        | 403  | 信箱未驗證的帳號用正確密碼登入，或未驗證就建立角色       |
+| `verification_link_invalid` | 410  | 驗證信連結已過期或已使用                                 |
+| `code_invalid`              | 422  | 驗證碼錯誤；另帶 `remainingAttempts`                     |
+| `code_expired`              | 410  | 驗證碼超過 30 分鐘、已用過或已輸錯 3 次                  |
+| `profile_required`          | 409  | 還沒建立角色                                             |
+| `csrf_rejected`             | 403  | 寫入請求缺少 `X-Requested-With`                          |
+| `rate_limited`              | 429  | Supabase Auth 的頻率限制，稍後再試                       |
