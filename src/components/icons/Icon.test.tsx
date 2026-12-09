@@ -24,7 +24,9 @@ import { RunIcon } from './RunIcon';
 import { RideIcon } from './RideIcon';
 import { EyeOffIcon } from './EyeOffIcon';
 import { PaceIcon } from './PaceIcon';
+import { LockIcon } from './LockIcon';
 import { SearchIcon } from './SearchIcon';
+import { SettingsIcon } from './SettingsIcon';
 import { ShareIcon } from './ShareIcon';
 import { SortIcon } from './SortIcon';
 import { ArrowDownIcon } from './ArrowDownIcon';
@@ -63,6 +65,8 @@ const ICONS = [
   EyeOffIcon,
   BellIcon,
   ShareIcon,
+  LockIcon,
+  SettingsIcon,
 ];
 
 describe('圖示元件', () => {

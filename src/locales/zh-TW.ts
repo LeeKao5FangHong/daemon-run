@@ -288,6 +288,7 @@ export const zhTW = {
       button: '按鈕',
       form: '表單',
       card: '卡片',
+      notifySettings: '通知設定（設定列、底部面板、時間滾輪）',
       dialog: '對話框與提示條',
       state: '空資料、載入中與錯誤',
       activity: '活動類型與數值',
