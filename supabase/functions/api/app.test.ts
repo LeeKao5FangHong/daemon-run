@@ -12,8 +12,9 @@ const offlineDeps: ApiDeps = {
   anonKey: 'anon',
   admin: createClient('http://127.0.0.1:1', 'service'),
   mail: {
-    sendPasswordReset: async () => undefined,
-    requestEmailChange: async () => undefined,
+    signUp: async () => undefined,
+    resendSignup: async () => undefined,
+    sendPasswordResetCode: async () => undefined,
   },
 };
 

@@ -8,6 +8,8 @@ import {
   badgeGrantActionSchema,
   badgeStatusSchema,
   endReasonSchema,
+  genderSchema,
+  moodSchema,
   notificationChannelSchema,
   notificationTypeSchema,
   segmentStatusSchema,
@@ -33,6 +35,15 @@ function checkValues(table: string, column: string): string[] {
   return [...match![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
+/** 找出 `add column <column> text check (<column> in ('a', 'b'))` 的值（以 alter table 新增的欄位） */
+function addedColumnCheckValues(column: string): string[] {
+  const match = new RegExp(`add column ${column} text check \\(${column} in \\(([^)]*)\\)\\)`).exec(
+    migrationsSql,
+  );
+  expect(match, `找不到新增欄位 ${column} 的 check`).not.toBeNull();
+  return [...match![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
+
 describe('enum schemas match the database check values', () => {
   it.each([
     ['activities', 'type', activityTypeSchema.options],
@@ -49,6 +60,13 @@ describe('enum schemas match the database check values', () => {
     ['badge_grant_logs', 'action', badgeGrantActionSchema.options],
   ])('%s.%s', (table, column, options) => {
     expect([...options].toSorted()).toEqual(checkValues(table, column).toSorted());
+  });
+
+  it.each([
+    ['gender', genderSchema.options],
+    ['mood', moodSchema.options],
+  ])('%s（alter table 新增）', (column, options) => {
+    expect([...options].toSorted()).toEqual(addedColumnCheckValues(column).toSorted());
   });
 
   it('notifications.channels', () => {

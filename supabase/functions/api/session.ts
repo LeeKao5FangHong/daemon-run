@@ -10,7 +10,10 @@ export const ACCESS_COOKIE = 'dr_access';
 export const REFRESH_COOKIE = 'dr_refresh';
 export const CSRF_HEADER = 'X-Requested-With';
 export const CSRF_VALUE = 'daemon-run';
-/** FR-AUTH-07：登入狀態保持 30 天，每次換新憑證時重新計算 */
+/**
+ * FR-AUTH-07：登入狀態保持「最後一次使用後 30 天」（2026-12-08 使用者決定，64-align-member-api design.md
+ * 「登入 30 天以最後一次使用起算」）。每次以 refresh token 換新 session 時重新寫 Cookie，所以 30 天沒有使用才要重新登入。
+ */
 export const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 
 export interface SessionInfo {
@@ -37,6 +40,22 @@ const cookieOptions = {
 export function setSessionCookies(c: Context, session: Session): void {
   setCookie(c, ACCESS_COOKIE, session.access_token, cookieOptions);
   setCookie(c, REFRESH_COOKIE, session.refresh_token, cookieOptions);
+}
+
+/** 驗證碼正確後，授權設定新密碼的 Cookie（design.md「驗證碼正確後以短效 Cookie 授權設定新密碼」） */
+export const RESET_COOKIE = 'dr_reset';
+const RESET_MAX_AGE_SEC = 10 * 60;
+
+export function setResetCookie(c: Context, accessToken: string): void {
+  setCookie(c, RESET_COOKIE, accessToken, { ...cookieOptions, maxAge: RESET_MAX_AGE_SEC });
+}
+
+export function readResetCookie(c: Context): string | undefined {
+  return getCookie(c, RESET_COOKIE);
+}
+
+export function clearResetCookie(c: Context): void {
+  deleteCookie(c, RESET_COOKIE, { path: cookieOptions.path, secure: true });
 }
 
 export function clearSessionCookies(c: Context): void {
@@ -78,7 +97,7 @@ export const csrfGuard: MiddlewareHandler = async (c, next) => {
 
 /**
  * 需要登入的路由：先用 Bearer 或 access cookie；無效時用 refresh cookie 換新並回寫 Cookie。
- * 用 auth.getUser 向 Supabase Auth 確認，所以登出或改密碼撤銷的 session 會立即失效（AC-AUTH-10、AC-ACC-03）。
+ * 用 auth.getUser 向 Supabase Auth 確認，所以登出或改密碼撤銷的 session 會立即失效（AC-AUTH-10、AC-ACC-02）。
  */
 export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {

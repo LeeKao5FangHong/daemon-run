@@ -14,10 +14,11 @@ import {
   createManualActivityRequestSchema,
   deletedActivityListResponseSchema,
   importGpxRequestSchema,
+  titleSchema,
   updateActivityRequestSchema,
 } from '../../../../src/types/api/activities.ts';
-import { idParamSchema } from '../../../../src/types/api/common.ts';
-import { activityTypeSchema } from '../../../../src/types/enums.ts';
+import { idParamSchema, uuidSchema } from '../../../../src/types/api/common.ts';
+import { activityTypeSchema, moodSchema } from '../../../../src/types/enums.ts';
 import type { ApiDeps } from '../deps.ts';
 import {
   createRouter,
@@ -54,7 +55,8 @@ export function registerActivityRoutes(deps: ApiDeps) {
       path: '/activities',
       tags,
       summary: '紀錄列表',
-      description: '新到舊、每頁預設 20 筆，不含已刪除；預設不含已隱藏（FR-HIST-01..04）。',
+      description:
+        '新到舊、每頁預設 20 筆，不含已刪除；預設不含已隱藏（FR-HIST-01..04）。tagIds 篩選有任一標籤的紀錄（FR-HIST-08）；項目含標題與心情，不含標籤（FR-HIST-09）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { query: activityListQuerySchema },
@@ -67,6 +69,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       const query = c.req.valid('query');
       const result = await listActivities(c.get('session').db, {
         type: query.type,
+        tagIds: parseTagIds(query.tagIds),
         includeHidden: query.includeHidden === 'true',
         cursor: query.cursor,
         limit: query.limit,
@@ -99,7 +102,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       tags,
       summary: '紀錄詳情',
       description:
-        '紀錄、熱量明細、區段與編修紀錄（FR-DTL-01..04）。他人或已刪除的紀錄回傳 not_found。',
+        '紀錄（含標題、心情、標籤）、熱量明細、區段與編修紀錄（FR-DTL-01..04、FR-HIST-09）。他人或已刪除的紀錄回傳 not_found。',
       security: signedIn,
       middleware: [auth] as const,
       request: { params: idParamSchema },
@@ -117,13 +120,19 @@ export function registerActivityRoutes(deps: ApiDeps) {
       path: '/activities/manual',
       tags,
       summary: '新增手動紀錄',
-      description: '時長至少 10 分鐘（FR-REC-01、04）。回應含打破的個人紀錄（FR-TRD-05）。',
+      description:
+        '時長至少 10 分鐘（FR-REC-01、04）。沒帶標題時存預設標題「{時段}的{活動類型}」（FR-REC-13）；可帶心情與本人的標籤（FR-REC-14、15）。回應含打破的個人紀錄（FR-TRD-05）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { body: jsonBody(createManualActivityRequestSchema) },
       responses: {
         200: jsonResponse(createdActivityResponseSchema, '已建立並計算'),
-        ...errorResponses('unauthorized', 'invalid_request', 'duration_too_short'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'duration_too_short',
+          'profile_required',
+        ),
       },
     }),
     async (c) => {
@@ -153,6 +162,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
           'invalid_gpx',
           'duration_too_short',
           'possible_duplicate',
+          'profile_required',
         ),
       },
     }),
@@ -168,6 +178,9 @@ export function registerActivityRoutes(deps: ApiDeps) {
         file,
         type: activityTypeSchema.parse(form.type),
         confirmDuplicate: form.confirmDuplicate === 'true',
+        title: form.title === undefined ? undefined : titleSchema.parse(form.title),
+        mood: form.mood === undefined || form.mood === '' ? undefined : moodSchema.parse(form.mood),
+        tagIds: parseTagIds(form.tagIds),
       });
       return c.json(created, 200);
     },
@@ -180,7 +193,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       tags,
       summary: '編修紀錄',
       description:
-        '寫入編修紀錄並重算本筆與當日後續紀錄（FR-EDIT-01..06）。GPS／匯入紀錄不能改時間、距離、爬升。',
+        '寫入編修紀錄並重算本筆與當日後續紀錄（FR-EDIT-01..06）。GPS／匯入紀錄不能改時間、距離、爬升。只改標題、心情、標籤時不重算，改類型或開始時間不改標題（FR-EDIT-11）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { params: idParamSchema, body: jsonBody(updateActivityRequestSchema) },
@@ -242,4 +255,11 @@ export function registerActivityRoutes(deps: ApiDeps) {
   );
 
   return router;
+}
+
+/** 以逗號分隔的標籤 id；有任何一個不是 UUID 時回傳 invalid_request（ZodError） */
+function parseTagIds(value: unknown): string[] | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (typeof value !== 'string') throw new EndpointError('invalid_request');
+  return value.split(',').map((id) => uuidSchema.parse(id.trim()));
 }

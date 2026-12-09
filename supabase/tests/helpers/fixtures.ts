@@ -45,6 +45,7 @@ export async function seedUserData(userId: string): Promise<SeededData> {
 
   const activity = await insertOne<{ id: string }>(admin, 'activities', {
     user_id: userId,
+    title: '測試紀錄',
     type: 'run',
     source: 'gpx',
     started_at: '2026-12-01T10:00:00Z',
@@ -78,7 +79,10 @@ export async function seedUserData(userId: string): Promise<SeededData> {
     status: 'active',
   });
 
+  const tag = await insertOne<{ id: string }>(admin, 'tags', { user_id: userId, name: '測試標籤' });
+
   const rows: [string, Record<string, unknown>][] = [
+    ['activity_tags', { activity_id: activity.id, tag_id: tag.id, user_id: userId }],
     ['activity_tracks', { activity_id: activity.id, user_id: userId, points: { t: [] } }],
     [
       'activity_edits',
@@ -163,6 +167,8 @@ export function recordWrite(options: RecordOptions): ActivityWrite {
     maxSpeedMps: null,
     hasTrack: (options.source ?? 'manual') !== 'manual',
     note: null,
+    title: '測試紀錄',
+    mood: null,
     hidden: false,
     deletedAt: null,
     editedAt: null,

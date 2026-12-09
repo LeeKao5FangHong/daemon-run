@@ -1,4 +1,4 @@
-// 紀錄的讀取：列表、最近刪除、詳情（FR-HIST-01..04、FR-DTL-01..04、FR-EDIT-08）。
+// 紀錄的讀取：列表、最近刪除、詳情（FR-HIST-01..04、08、09、FR-DTL-01..04、FR-EDIT-08）。
 // 用使用者 token 建立的 client 查詢，受 RLS 限制只看得到本人的紀錄；欄位明列，不含努力值（FR-EFF-05）。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -9,14 +9,14 @@ import type {
   ActivitySummary,
   DeletedActivity,
 } from '../../../../src/types/api/activities.ts';
-import type { ActivityType } from '../../../../src/types/enums.ts';
+import type { ActivityType, Mood } from '../../../../src/types/enums.ts';
 import { RESTORE_WINDOW_MS } from './activityWrites.ts';
 import { decodeCursor, encodeCursor, toEpochMs, toEpochMsOrNull } from './convert.ts';
 
 const DAY_MS = 86_400_000;
 
 export const ACTIVITY_COLUMNS =
-  'id, version, type, source, started_at, ended_at, local_date, elapsed_sec, moving_sec, distance_m, ascent_m, avg_speed_mps, kcal, has_track, hidden, edited_at, note';
+  'id, version, type, source, started_at, ended_at, local_date, elapsed_sec, moving_sec, distance_m, ascent_m, avg_speed_mps, kcal, has_track, hidden, edited_at, note, title, mood';
 
 export interface ActivityRow {
   id: string;
@@ -36,6 +36,8 @@ export interface ActivityRow {
   hidden: boolean;
   edited_at: string | null;
   note: string | null;
+  title: string;
+  mood: Mood | null;
 }
 
 export function toActivitySummary(row: ActivityRow): ActivitySummary {
@@ -57,11 +59,15 @@ export function toActivitySummary(row: ActivityRow): ActivitySummary {
     hidden: row.hidden,
     editedAt: toEpochMsOrNull(row.edited_at),
     note: row.note,
+    title: row.title,
+    mood: row.mood,
   };
 }
 
 interface ListOptions {
   type?: ActivityType;
+  /** 有任一標籤的紀錄（FR-HIST-08） */
+  tagIds?: string[];
   includeHidden: boolean;
   cursor?: string;
   limit: number;
@@ -70,17 +76,20 @@ interface ListOptions {
 /** 新到舊（started_at、id 遞減），未刪除；cursor 是上一頁最後一筆的位置 */
 export async function listActivities(
   db: SupabaseClient,
-  { type, includeHidden, cursor, limit }: ListOptions,
+  { type, tagIds, includeHidden, cursor, limit }: ListOptions,
 ): Promise<ActivityListResponse> {
+  const filterByTags = tagIds !== undefined && tagIds.length > 0;
+  // 依標籤篩選時以 inner join 只留下有任一標籤的紀錄；一筆紀錄符合多個標籤也只回傳一次
   let query = db
     .from('activities')
-    .select(ACTIVITY_COLUMNS)
+    .select(filterByTags ? `${ACTIVITY_COLUMNS}, activity_tags!inner(tag_id)` : ACTIVITY_COLUMNS)
     .is('deleted_at', null)
     .neq('status', 'recording')
     .order('started_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(limit + 1);
   if (type) query = query.eq('type', type);
+  if (filterByTags) query = query.in('activity_tags.tag_id', tagIds);
   if (!includeHidden) query = query.eq('hidden', false);
   if (cursor) {
     const after = decodeCursor(cursor);
@@ -158,7 +167,11 @@ interface EditRow {
   changes: { field: string; before: unknown; after: unknown }[];
 }
 
-/** 詳情：紀錄、目前快照（熱量明細）、區段、編修紀錄。查不到（含他人、已刪除）回傳 not_found */
+interface TagLinkRow {
+  tag: { id: string; name: string } | null;
+}
+
+/** 詳情：紀錄、標籤、目前快照（熱量明細）、區段、編修紀錄。查不到（含他人、已刪除）回傳 not_found */
 export async function getActivityDetail(
   db: SupabaseClient,
   id: string,
@@ -173,7 +186,7 @@ export async function getActivityDetail(
   if (!row) throw new EndpointError('not_found');
 
   const snapshotId = row.current_snapshot_id;
-  const [snapshot, segments, edits] = await Promise.all([
+  const [snapshot, segments, edits, tags] = await Promise.all([
     snapshotId
       ? db
           .from('effort_snapshots')
@@ -195,7 +208,13 @@ export async function getActivityDetail(
       .eq('activity_id', id)
       .order('edited_at', { ascending: false })
       .returns<EditRow[]>(),
+    db
+      .from('activity_tags')
+      .select('tag:tags(id, name)')
+      .eq('activity_id', id)
+      .returns<TagLinkRow[]>(),
   ]);
+  if (tags.error) throw tags.error;
   if (snapshot.error) throw snapshot.error;
   if (segments.error) throw segments.error;
   if (edits.error) throw edits.error;
@@ -206,6 +225,9 @@ export async function getActivityDetail(
       timezone: row.timezone,
       descentM: row.descent_m,
       maxSpeedMps: row.max_speed_mps,
+      tags: tags.data
+        .flatMap(({ tag }) => (tag ? [tag] : []))
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
     },
     snapshot: snapshot.data
       ? {

@@ -23,6 +23,14 @@ export type EndReason = z.infer<typeof endReasonSchema>;
 export const unitSystemSchema = z.enum(['metric', 'imperial']);
 export type UnitSystem = z.infer<typeof unitSystemSchema>;
 
+/** 01-member/README.md User.gender */
+export const genderSchema = z.enum(['male', 'female', 'undisclosed']);
+export type Gender = z.infer<typeof genderSchema>;
+
+/** 02-activity/README.md Activity.mood：開心、普通、難過（FR-REC-14） */
+export const moodSchema = z.enum(['happy', 'neutral', 'sad']);
+export type Mood = z.infer<typeof moodSchema>;
+
 /** 02-activity/README.md EffortSnapshot.reason */
 export const snapshotReasonSchema = z.enum(['initial', 'edit', 'recompute']);
 export type SnapshotReason = z.infer<typeof snapshotReasonSchema>;

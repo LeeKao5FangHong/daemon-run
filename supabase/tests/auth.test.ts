@@ -1,17 +1,19 @@
-// 12.1–12.3：註冊、登入、登出、忘記與重設密碼、修改密碼與 Email（spec auth-api）
+// 註冊兩段、信箱驗證、建立角色、登入、登出、忘記密碼、修改密碼（spec auth-api，64-align-member-api）
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { emailHash } from '../functions/api/services/auth.ts';
-import { callApi, cookieHeader, sentMail } from './helpers/api.ts';
+import { createApp } from '../functions/api/app.ts';
+import { EndpointError } from '../functions/_shared/errors.ts';
+import { callApi, cookieHeader, createTestDeps, sentMail } from './helpers/api.ts';
 import { insertProfile } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
 const admin = createAdminClient();
 const csrf = { 'X-Requested-With': 'daemon-run' };
-/** 經由註冊端點建立的帳號，測試結束時刪除 */
-const signedUpIds: string[] = [];
+/** 經由註冊端點建立帳號的信箱，測試結束時刪除 */
+const signedUpEmails: string[] = [];
 let user: TestUser;
 
 beforeEach(async () => {
@@ -22,15 +24,32 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await admin.rpc('clear_login_failures', { p_email_hash: await emailHash(user.email) });
+  await admin
+    .from('password_reset_codes')
+    .delete()
+    .eq('email_hash', await emailHash(user.email));
   await user?.cleanup();
 });
 
 afterAll(async () => {
-  for (const id of signedUpIds) await admin.auth.admin.deleteUser(id);
+  for (const email of signedUpEmails) {
+    const id = await accountId(email);
+    if (id) await admin.auth.admin.deleteUser(id);
+    await admin
+      .from('password_reset_codes')
+      .delete()
+      .eq('email_hash', await emailHash(email));
+  }
 });
 
 function newEmail(): string {
   return `test-${randomUUID()}@example.com`;
+}
+
+async function accountId(email: string): Promise<string | null> {
+  const { data, error } = await admin.rpc('auth_email_status', { p_email: email });
+  if (error) throw error;
+  return (data as { user_id: string | null }[])[0].user_id;
 }
 
 async function logIn(email: string, password: string) {
@@ -38,55 +57,265 @@ async function logIn(email: string, password: string) {
 }
 
 async function signUp(body: Record<string, unknown>) {
-  const response = await callApi<{ id: string }>('POST /auth/signup', { body, headers: csrf });
-  if (response.status === 201) signedUpIds.push(response.body.id);
-  return response;
+  if (typeof body.email === 'string') signedUpEmails.push(body.email);
+  return callApi<{ email: string }>('POST /auth/signup', { body, headers: csrf });
 }
 
-const signupBody = () => ({
-  email: newEmail(),
-  password: 'correct-pass',
-  nickname: '新朋友',
-  weightKg: 62,
+const signupBody = () => ({ nickname: '新朋友', email: newEmail(), password: 'correct-pass1' });
+
+/** 走完註冊第一步與信箱驗證，回傳已登入的 Cookie */
+async function signUpAndVerify() {
+  const body = signupBody();
+  expect((await signUp(body)).status).toBe(202);
+  const verified = await callApi('POST /auth/email/verify', {
+    body: { tokenHash: sentMail.lastVerification(body.email) },
+    headers: csrf,
+  });
+  expect(verified.status).toBe(200);
+  return { ...body, cookie: cookieHeader(verified.headers) };
+}
+
+const characterBody = () => ({
+  gender: 'female',
+  heightCm: 170,
+  weightKg: 60,
   timezone: 'Asia/Taipei',
 });
 
-describe('sign-up', () => {
-  it('AC-AUTH-05 completing sign-up creates the account and signs in', async () => {
+describe('test mail helper', () => {
+  it('test mail helper records the verification token and reset code without sending mail', async () => {
+    const body = signupBody();
+    await signUp(body);
+    await callApi('POST /auth/password/forgot', { body: { email: user.email }, headers: csrf });
+
+    expect(sentMail.lastVerification(body.email)).toMatch(/\w{20,}/);
+    expect(sentMail.lastResetCode(user.email)).toMatch(/^\d{6}$/);
+  });
+});
+
+describe('sign-up step one', () => {
+  it('AC-AUTH-03 an email that is already registered is reported at step one', async () => {
+    const response = await signUp({ ...signupBody(), email: user.email });
+
+    expect(response).toMatchObject({ status: 409, body: { error: { code: 'email_taken' } } });
+    expect(sentMail.verifications).toEqual([]);
+    expect((await logIn(user.email, user.password)).status).toBe(200);
+  });
+
+  it.each([
+    ['7 碼', 'abc1234'],
+    ['只有英文', 'abcdefgh'],
+    ['只有數字', '12345678'],
+  ])('AC-AUTH-02 a weak password is rejected：%s', async (_, password) => {
+    const body = { ...signupBody(), password };
+
+    const response = await signUp(body);
+
+    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+    expect(await accountId(body.email)).toBeNull();
+  });
+
+  it('AC-AUTH-05 step one creates the account and sends the verification email without signing in', async () => {
     const body = signupBody();
 
     const response = await signUp(body);
 
-    expect(response.status).toBe(201);
-    expect(response.body).toMatchObject({ email: body.email });
-    const session = await callApi<{ id: string }>('GET /auth/session', {
-      headers: { Cookie: cookieHeader(response.headers) },
-    });
-    expect(session).toMatchObject({ status: 200, body: { id: response.body.id } });
-    const { data } = await admin
-      .from('profiles')
-      .select('nickname, weight_kg, timezone')
-      .eq('id', response.body.id)
-      .single();
-    expect(data).toEqual({ nickname: '新朋友', weight_kg: 62, timezone: 'Asia/Taipei' });
+    expect(response).toMatchObject({ status: 202, body: { email: body.email } });
+    expect(response.headers.getSetCookie()).toEqual([]);
+    const { data } = await admin.rpc('auth_email_status', { p_email: body.email });
+    expect((data as { status: string }[])[0].status).toBe('unverified');
+    expect(sentMail.verifications.filter((mail) => mail.email === body.email)).toHaveLength(1);
   });
 
-  it('AC-AUTH-03 an email that is already registered is reported', async () => {
-    const response = await signUp({ ...signupBody(), email: user.email });
+  it('an unverified registration is replaced by a new step one', async () => {
+    const first = signupBody();
+    const second = { ...first, nickname: '第二次', password: 'second-pass2' };
 
-    expect(response).toMatchObject({ status: 409, body: { error: { code: 'email_taken' } } });
+    expect((await signUp(first)).status).toBe(202);
+    expect((await signUp(second)).status).toBe(202);
+
+    const verified = await callApi('POST /auth/email/verify', {
+      body: { tokenHash: sentMail.lastVerification(first.email) },
+      headers: csrf,
+    });
+    expect(verified.status).toBe(200);
+    const id = await accountId(first.email);
+    const { data } = await admin.auth.admin.getUserById(id!);
+    expect(data.user?.user_metadata.nickname).toBe('第二次');
+    expect((await logIn(first.email, 'second-pass2')).status).toBe(200);
+    expect((await logIn(first.email, first.password)).status).toBe(401);
+  });
+
+  it('resend answers 204 for any email and sends only to an unverified account', async () => {
+    const body = signupBody();
+    await signUp(body);
+    sentMail.clear();
+
+    const unverified = await callApi('POST /auth/signup/resend', {
+      body: { email: body.email },
+      headers: csrf,
+    });
+    const verified = await callApi('POST /auth/signup/resend', {
+      body: { email: user.email },
+      headers: csrf,
+    });
+    const unknown = await callApi('POST /auth/signup/resend', {
+      body: { email: newEmail() },
+      headers: csrf,
+    });
+
+    expect([unverified.status, verified.status, unknown.status]).toEqual([204, 204, 204]);
+    expect(sentMail.verifications.map((mail) => mail.email)).toEqual([body.email]);
+  });
+});
+
+describe('resend when Supabase Auth refuses', () => {
+  it('resend returns rate_limited when Supabase Auth refuses to send again so soon', async () => {
+    const body = signupBody();
+    await signUp(body);
+    // 換成會被 Supabase Auth 頻率限制擋下的寄信實作（正式實作把 429 轉成 rate_limited）
+    const throttled = createApp(
+      createTestDeps({
+        signUp: async () => undefined,
+        sendPasswordResetCode: async () => undefined,
+        resendSignup: async () => {
+          throw new EndpointError('rate_limited');
+        },
+      }),
+    );
+
+    const response = await throttled.request('/api/v1/auth/signup/resend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrf },
+      body: JSON.stringify({ email: body.email }),
+    });
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({ error: { code: 'rate_limited' } });
+  });
+});
+
+describe('email verification', () => {
+  it('AC-AUTH-06 the verification link signs the user in', async () => {
+    const body = signupBody();
+    await signUp(body);
+
+    const response = await callApi<{ email: string }>('POST /auth/email/verify', {
+      body: { tokenHash: sentMail.lastVerification(body.email) },
+      headers: csrf,
+    });
+
+    expect(response).toMatchObject({
+      status: 200,
+      body: { email: body.email, emailVerified: true, hasProfile: false },
+    });
+    const session = await callApi('GET /auth/session', {
+      headers: { Cookie: cookieHeader(response.headers) },
+    });
+    expect(session).toMatchObject({ status: 200, body: { hasProfile: false } });
+  });
+
+  it('a used verification link is rejected', async () => {
+    const body = signupBody();
+    await signUp(body);
+    const tokenHash = sentMail.lastVerification(body.email);
+    await callApi('POST /auth/email/verify', { body: { tokenHash }, headers: csrf });
+
+    const again = await callApi('POST /auth/email/verify', { body: { tokenHash }, headers: csrf });
+
+    expect(again).toMatchObject({
+      status: 410,
+      body: { error: { code: 'verification_link_invalid' } },
+    });
+    expect(again.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe('character creation', () => {
+  it('AC-AUTH-14 completing character creation creates the profile', async () => {
+    const { cookie } = await signUpAndVerify();
+
+    const response = await callApi('POST /me/profile', {
+      body: characterBody(),
+      headers: { Cookie: cookie, ...csrf },
+    });
+
+    expect(response).toMatchObject({
+      status: 201,
+      body: {
+        nickname: '新朋友',
+        gender: 'female',
+        heightCm: 170,
+        weightKg: 60,
+        timezone: 'Asia/Taipei',
+        defaultActivityType: 'walk',
+        weeklyGoalCount: 3,
+      },
+    });
+    const session = await callApi('GET /auth/session', { headers: { Cookie: cookie } });
+    expect(session).toMatchObject({ status: 200, body: { hasProfile: true } });
+    const twice = await callApi('POST /me/profile', {
+      body: characterBody(),
+      headers: { Cookie: cookie, ...csrf },
+    });
+    expect(twice).toMatchObject({ status: 409, body: { error: { code: 'conflict' } } });
+  });
+
+  it.each([
+    ['未選性別', { gender: undefined }],
+    ['未填身高', { heightCm: undefined }],
+    ['未填體重', { weightKg: undefined }],
+    ['身高 300', { heightCm: 300 }],
+    ['體重 500', { weightKg: 500 }],
+  ])('AC-AUTH-04 missing or out-of-range character fields are rejected：%s', async (_, change) => {
+    const { cookie } = await signUpAndVerify();
+
+    const response = await callApi('POST /me/profile', {
+      body: { ...characterBody(), ...change },
+      headers: { Cookie: cookie, ...csrf },
+    });
+
+    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+    const profile = await callApi('GET /me/profile', { headers: { Cookie: cookie } });
+    expect(profile).toMatchObject({ status: 409, body: { error: { code: 'profile_required' } } });
+  });
+
+  it('AC-AUTH-05 an unverified account cannot create the profile', async () => {
+    const body = signupBody();
+    await signUp(body);
+
+    const login = await logIn(body.email, body.password);
+    const wrong = await logIn(body.email, 'wrong-pass1');
+
+    expect(login).toMatchObject({ status: 403, body: { error: { code: 'email_not_verified' } } });
+    expect(login.headers.getSetCookie()).toEqual([]);
+    expect(wrong).toMatchObject({ status: 401, body: { error: { code: 'invalid_credentials' } } });
     const { count } = await admin
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .eq('id', user.id);
-    expect(count).toBe(1);
+      .eq('id', (await accountId(body.email))!);
+    expect(count).toBe(0);
   });
 
-  it('AC-AUTH-04 a weight outside 20–300 kg is rejected', async () => {
-    const { weightKg: _omitted, ...withoutWeight } = signupBody();
-    for (const body of [withoutWeight, { ...signupBody(), weightKg: 500 }]) {
-      const response = await signUp(body);
-      expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+  it('endpoints that need the profile return profile_required before character creation', async () => {
+    const { cookie } = await signUpAndVerify();
+
+    const manual = await callApi('POST /activities/manual', {
+      body: { type: 'walk', startedAt: Date.parse('2026-12-01T10:00:00Z'), elapsedSec: 1800 },
+      headers: { Cookie: cookie, ...csrf },
+    });
+
+    expect(manual).toMatchObject({ status: 409, body: { error: { code: 'profile_required' } } });
+    for (const route of [
+      'GET /trends/summary?period=week&anchorDate=2026-12-01',
+      'GET /trends/weekly-kcal?from=2026-11-01&to=2026-12-01',
+      'GET /trends/personal-records',
+    ]) {
+      const trend = await callApi(route, { headers: { Cookie: cookie } });
+      expect(trend, route).toMatchObject({
+        status: 409,
+        body: { error: { code: 'profile_required' } },
+      });
     }
   });
 });
@@ -109,8 +338,8 @@ describe('sign-in', () => {
   });
 
   it('AC-AUTH-08 a wrong password and an unknown email get the same error', async () => {
-    const wrongPassword = await logIn(user.email, 'wrong-pass');
-    const unknownEmail = await logIn(newEmail(), 'wrong-pass');
+    const wrongPassword = await logIn(user.email, 'wrong-pass1');
+    const unknownEmail = await logIn(newEmail(), 'wrong-pass1');
 
     expect(wrongPassword).toMatchObject({
       status: 401,
@@ -142,6 +371,21 @@ describe('sign-in', () => {
 });
 
 describe('sign-out', () => {
+  it('signing out after the password was changed on another device still succeeds', async () => {
+    const old = cookieHeader((await logIn(user.email, user.password)).headers);
+    const other = cookieHeader((await logIn(user.email, user.password)).headers);
+    const change = await callApi('PUT /me/password', {
+      body: { currentPassword: user.password, newPassword: 'changed-pass1' },
+      headers: { Cookie: other, ...csrf },
+    });
+    expect(change.status).toBe(204);
+
+    const logout = await callApi('POST /auth/logout', { headers: { Cookie: old, ...csrf } });
+
+    // 舊裝置的 session 已被撤銷：登入檢查就回傳 unauthorized，不會變成 500
+    expect(logout).toMatchObject({ status: 401, body: { error: { code: 'unauthorized' } } });
+  });
+
   it('AC-AUTH-10 after sign-out no record can be read', async () => {
     const login = await logIn(user.email, user.password);
     const cookie = cookieHeader(login.headers);
@@ -155,89 +399,172 @@ describe('sign-out', () => {
   });
 });
 
-async function recoveryToken(email: string): Promise<string> {
-  const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email });
-  if (error) throw error;
-  return data.properties.hashed_token;
+async function forgot(email: string) {
+  return callApi('POST /auth/password/forgot', { body: { email }, headers: csrf });
 }
+
+async function verifyCode(email: string, code: string | undefined) {
+  return callApi('POST /auth/password/verify', { body: { email, code }, headers: csrf });
+}
+
+/** 把這個信箱最近一次申請驗證碼的時間往前調，模擬時間經過 */
+async function moveRequestBack(email: string, seconds: number) {
+  const hash = await emailHash(email);
+  const { data } = await admin
+    .from('password_reset_codes')
+    .select('sent_at')
+    .eq('email_hash', hash)
+    .single();
+  const sentAt = new Date(Date.parse(data!.sent_at) - seconds * 1000).toISOString();
+  const { error } = await admin
+    .from('password_reset_codes')
+    .update({ sent_at: sentAt })
+    .eq('email_hash', hash);
+  if (error) throw error;
+}
+
+/** 與輸入的驗證碼不同的 6 位數 */
+const wrongCode = (code: string) => (code === '000000' ? '111111' : '000000');
 
 describe('password reset', () => {
   it('AC-AUTH-11 forgot password answers the same for registered and unknown emails', async () => {
-    const registered = await callApi('POST /auth/password/forgot', {
-      body: { email: user.email },
-      headers: csrf,
-    });
-    const unknown = await callApi('POST /auth/password/forgot', {
-      body: { email: newEmail() },
-      headers: csrf,
-    });
+    const unknownEmail = newEmail();
+    signedUpEmails.push(unknownEmail);
+
+    const registered = await forgot(user.email);
+    const unknown = await forgot(unknownEmail);
 
     expect(registered.status).toBe(204);
     expect(unknown.status).toBe(204);
     expect(unknown.body).toEqual(registered.body);
-    // 兩者都轉交給 Supabase Auth，由它只寄給已註冊的 Email；API 不先查帳號是否存在
-    expect(sentMail.passwordResets).toContain(user.email);
-    expect(sentMail.passwordResets).toHaveLength(2);
+    expect(sentMail.resetCodes.map((mail) => mail.email)).toEqual([user.email]);
   });
 
-  it('AC-AUTH-12 an expired or used reset link is rejected', async () => {
-    const token = await recoveryToken(user.email);
-    const reset = (password: string) =>
-      callApi('POST /auth/password/reset', { body: { tokenHash: token, password }, headers: csrf });
+  it('AC-AUTH-12 an expired, used or exhausted code is rejected：超過 30 分鐘', async () => {
+    await forgot(user.email);
+    const code = sentMail.lastResetCode(user.email)!;
+    await moveRequestBack(user.email, 31 * 60);
 
-    expect((await reset('new-pass-1')).status).toBe(204);
-    const again = await reset('new-pass-2');
+    const response = await verifyCode(user.email, code);
 
-    expect(again).toMatchObject({ status: 410, body: { error: { code: 'reset_link_invalid' } } });
-    expect((await logIn(user.email, 'new-pass-1')).status).toBe(200);
+    expect(response).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
+    expect((await logIn(user.email, user.password)).status).toBe(200);
+  });
+
+  it('AC-AUTH-12 an expired, used or exhausted code is rejected：已用過', async () => {
+    await forgot(user.email);
+    const code = sentMail.lastResetCode(user.email)!;
+    expect((await verifyCode(user.email, code)).status).toBe(204);
+
+    const again = await verifyCode(user.email, code);
+
+    expect(again).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
+  });
+
+  it('AC-AUTH-12 an expired, used or exhausted code is rejected：已輸錯 3 次', async () => {
+    await forgot(user.email);
+    const code = sentMail.lastResetCode(user.email)!;
+    for (let attempt = 0; attempt < 3; attempt += 1) await verifyCode(user.email, wrongCode(code));
+
+    const correct = await verifyCode(user.email, code);
+
+    expect(correct).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
+    expect((await logIn(user.email, user.password)).status).toBe(200);
+  });
+
+  it('AC-AUTH-12 concurrent attempts cannot claim more than 3 tries', async () => {
+    await forgot(user.email);
+    const hash = await emailHash(user.email);
+
+    // 每次驗證前先原子地扣一次機會；同時送出 6 個也只有 3 個拿得到（剩餘次數 2、1、0）
+    const claims = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        admin.rpc('claim_password_reset_attempt', { p_email_hash: hash }),
+      ),
+    );
+
+    for (const claim of claims) expect(claim.error).toBeNull();
+    const granted = claims.map((claim) => claim.data).filter((left) => left !== null);
+    expect(granted.toSorted()).toEqual([0, 1, 2]);
+    const correct = await verifyCode(user.email, sentMail.lastResetCode(user.email));
+    expect(correct).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
+  });
+
+  it('AC-AUTH-15 a wrong code reports the remaining attempts', async () => {
+    await forgot(user.email);
+    const code = sentMail.lastResetCode(user.email)!;
+
+    const first = await verifyCode(user.email, wrongCode(code));
+    const second = await verifyCode(user.email, wrongCode(code));
+
+    expect(first).toMatchObject({
+      status: 422,
+      body: { error: { code: 'code_invalid', remainingAttempts: 2 } },
+    });
+    expect(second).toMatchObject({
+      status: 422,
+      body: { error: { code: 'code_invalid', remainingAttempts: 1 } },
+    });
+  });
+
+  it('AC-AUTH-16 a new code cannot be requested within 60 seconds', async () => {
+    expect((await forgot(user.email)).status).toBe(204);
+
+    const tooSoon = await forgot(user.email);
+    await moveRequestBack(user.email, 61);
+    const later = await forgot(user.email);
+
+    expect(tooSoon).toMatchObject({ status: 429, body: { error: { code: 'rate_limited' } } });
+    expect(later.status).toBe(204);
+    expect(sentMail.resetCodes).toHaveLength(2);
   });
 
   it('AC-AUTH-13 the new password replaces the old one', async () => {
-    const token = await recoveryToken(user.email);
+    const otherSession = cookieHeader((await logIn(user.email, user.password)).headers);
+    await forgot(user.email);
+    const verified = await verifyCode(user.email, sentMail.lastResetCode(user.email));
 
     const response = await callApi('POST /auth/password/reset', {
-      body: { tokenHash: token, password: 'brand-new-pass' },
-      headers: csrf,
+      body: { password: 'brand-new-pass1' },
+      headers: { Cookie: cookieHeader(verified.headers), ...csrf },
     });
 
     expect(response.status).toBe(204);
     expect((await logIn(user.email, user.password)).body).toEqual({
       error: { code: 'invalid_credentials' },
     });
-    expect((await logIn(user.email, 'brand-new-pass')).status).toBe(200);
+    expect((await logIn(user.email, 'brand-new-pass1')).status).toBe(200);
+    const old = await callApi('GET /activities', { headers: { Cookie: otherSession } });
+    expect(old.status).toBe(401);
+  });
+
+  it('the reset endpoint without a verified code returns code_expired', async () => {
+    const response = await callApi('POST /auth/password/reset', {
+      body: { password: 'brand-new-pass1' },
+      headers: csrf,
+    });
+
+    expect(response).toMatchObject({ status: 410, body: { error: { code: 'code_expired' } } });
   });
 });
 
-describe('changing the email or password', () => {
+describe('changing the password', () => {
   it('AC-ACC-01 a wrong current password leaves the password unchanged', async () => {
     const response = await callApi('PUT /me/password', {
       user,
-      body: { currentPassword: 'wrong-pass', newPassword: 'another-pass' },
+      body: { currentPassword: 'wrong-pass1', newPassword: 'another-pass1' },
     });
 
     expect(response).toMatchObject({ status: 401, body: { error: { code: 'invalid_password' } } });
     expect((await logIn(user.email, user.password)).status).toBe(200);
   });
 
-  it('AC-ACC-02 the new email takes effect only after confirmation', async () => {
-    const target = newEmail();
-
-    const response = await callApi('PUT /me/email', {
-      user,
-      body: { password: user.password, newEmail: target },
-    });
-
-    expect(response.status).toBe(202);
-    expect(sentMail.emailChanges).toEqual([expect.objectContaining({ newEmail: target })]);
-    expect((await logIn(user.email, user.password)).status).toBe(200);
-  });
-
-  it('AC-ACC-03 changing the password signs out the other session', async () => {
+  it('AC-ACC-02 changing the password signs out the other session', async () => {
     const first = cookieHeader((await logIn(user.email, user.password)).headers);
     const second = cookieHeader((await logIn(user.email, user.password)).headers);
 
     const change = await callApi('PUT /me/password', {
-      body: { currentPassword: user.password, newPassword: 'changed-pass' },
+      body: { currentPassword: user.password, newPassword: 'changed-pass1' },
       headers: { Cookie: first, ...csrf },
     });
     const other = await callApi('GET /activities', { headers: { Cookie: second } });
@@ -249,5 +576,14 @@ describe('changing the email or password', () => {
     expect(change.status).toBe(204);
     expect(other).toMatchObject({ status: 401, body: { error: { code: 'unauthorized' } } });
     expect(self.status).toBe(200);
+  });
+
+  it('the new password follows the sign-up rules', async () => {
+    const response = await callApi('PUT /me/password', {
+      user,
+      body: { currentPassword: user.password, newPassword: 'onlyletters' },
+    });
+
+    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
   });
 });

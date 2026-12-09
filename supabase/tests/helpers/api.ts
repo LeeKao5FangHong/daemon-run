@@ -1,25 +1,69 @@
 // 在 Node 直接呼叫 api 函式的 Hono app（app.request），連 dev 專案；與部署後走同一段程式（index.ts 只是包裝）。
 import { createApp } from '../../functions/api/app.ts';
 import { createDeps, type ApiDeps, type AuthMail } from '../../functions/api/deps.ts';
+import { EndpointError } from '../../functions/_shared/errors.ts';
 import { randomTestIp } from './ip.ts';
-import type { TestUser } from './testUser.ts';
+import { createAdminClient, type TestUser } from './testUser.ts';
 
-/** 會寄信的操作改成記錄呼叫，不寄出真的信（Supabase 內建寄信服務有每小時上限） */
+/**
+ * 會寄信的操作改成記錄呼叫，不寄出真的信（Supabase 內建寄信服務有每小時上限，也只寄得到專案成員）。
+ * 以 admin API 的 generateLink 建立帳號或產生 token，不會寄信；測試用記下的 token 與驗證碼完成流程
+ * （64-align-member-api design.md「寄信操作集中在 AuthMail，test:db 不寄真的信」）。
+ */
 export const sentMail = {
-  passwordResets: [] as string[],
-  emailChanges: [] as { accessToken: string; newEmail: string }[],
+  /** 驗證信：信箱與連結中的 token_hash */
+  verifications: [] as { email: string; tokenHash: string }[],
+  /** 驗證碼信：只有已註冊的信箱會有 */
+  resetCodes: [] as { email: string; code: string }[],
   clear() {
-    this.passwordResets.length = 0;
-    this.emailChanges.length = 0;
+    this.verifications.length = 0;
+    this.resetCodes.length = 0;
+  },
+  /** 最近一次寄給這個信箱的驗證信 token */
+  lastVerification(email: string): string | undefined {
+    return this.verifications.findLast((mail) => mail.email === email.toLowerCase())?.tokenHash;
+  },
+  /** 最近一次寄給這個信箱的驗證碼 */
+  lastResetCode(email: string): string | undefined {
+    return this.resetCodes.findLast((mail) => mail.email === email.toLowerCase())?.code;
   },
 };
 
+const testAdmin = createAdminClient();
+
 const recordingMail: AuthMail = {
-  async sendPasswordReset(email) {
-    sentMail.passwordResets.push(email);
+  async signUp({ email, password, nickname }) {
+    const { data, error } = await testAdmin.auth.admin.generateLink({
+      type: 'signup',
+      email,
+      password,
+      options: { data: { nickname } },
+    });
+    if (error) {
+      if (error.code === 'weak_password' || error.code === 'validation_failed') {
+        throw new EndpointError('invalid_request');
+      }
+      throw error;
+    }
+    sentMail.verifications.push({
+      email: email.toLowerCase(),
+      tokenHash: data.properties.hashed_token,
+    });
   },
-  async requestEmailChange(accessToken, newEmail) {
-    sentMail.emailChanges.push({ accessToken, newEmail });
+  async resendSignup(email) {
+    // 未驗證的帳號用 magiclink 產生新的 token；驗證時同樣以 type email 驗證並完成信箱驗證
+    const { data, error } = await testAdmin.auth.admin.generateLink({ type: 'magiclink', email });
+    if (error) throw error;
+    sentMail.verifications.push({
+      email: email.toLowerCase(),
+      tokenHash: data.properties.hashed_token,
+    });
+  },
+  async sendPasswordResetCode(email) {
+    const { data, error } = await testAdmin.auth.admin.generateLink({ type: 'recovery', email });
+    // 未註冊的信箱：Supabase 不寄信，這裡也不記錄
+    if (error) return;
+    sentMail.resetCodes.push({ email: email.toLowerCase(), code: data.properties.email_otp });
   },
 };
 
