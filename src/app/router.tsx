@@ -1,8 +1,11 @@
 import { createBrowserRouter } from 'react-router';
 
+import { CreateRecordPage } from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
 
+import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
+import { HistoryShell } from './HistoryShell';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 
@@ -12,6 +15,16 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/', element: <PlaceholderPage /> },
+      {
+        element: <HistoryShell />,
+        children: [
+          // 列表由 HistoryShell 自己畫，詳情與建立紀錄蓋在上面時才不會重新載入
+          { path: '/history', element: null },
+          // 網址暫定
+          { path: '/history/:activityId', element: <ActivityDetailRoute /> },
+          { path: '/record/new', element: <CreateRecordPage /> },
+        ],
+      },
       { path: '/components', element: <ComponentShowcaseRoute /> },
       // 通知與個人資料頁尚未開發，先顯示暫時頁面
       { path: '/notifications', element: <PlaceholderPage /> },

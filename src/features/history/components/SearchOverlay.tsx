@@ -1,0 +1,252 @@
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+
+import { BackIcon } from '@/components/icons/BackIcon';
+import { CloseIcon } from '@/components/icons/CloseIcon';
+import { SearchIcon } from '@/components/icons/SearchIcon';
+import { TimeIcon } from '@/components/icons/TimeIcon';
+import { zhTW } from '@/locales/zh-TW';
+
+import { useTags } from '../hooks/useTags';
+import { addRecentSearch, readRecentSearches, writeRecentSearches } from '../recentSearches';
+
+type SearchOverlayProps = {
+  // 頁首的搜尋列
+  originRef: RefObject<HTMLElement | null>;
+  draft: string;
+  onDraftChange: (draft: string) => void;
+  onSearch: (keyword: string) => void;
+  onClose: () => void;
+};
+
+const MOVE: KeyframeAnimationOptions = {
+  duration: 260,
+  easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  fill: 'both',
+};
+
+const LABEL_CLASS = 'mb-1.5 text-small font-bold text-muted';
+const ROW_CLASS =
+  'focus-ring press-bounce flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full text-left text-body';
+
+// 點搜尋欄後蓋住整頁的搜尋畫面（Penpot「56_Search_Typing」）
+export function SearchOverlay({
+  originRef,
+  draft,
+  onDraftChange,
+  onSearch,
+  onClose,
+}: SearchOverlayProps) {
+  const copy = zhTW.history.searchOverlay;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const backgroundRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const isLeaving = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  const [recent, setRecent] = useState(readRecentSearches);
+  const tags = useTags().data ?? [];
+
+  const text = draft.trim();
+  const word = text.replace(/^#/, '').toLowerCase();
+  const matchedTags = word ? tags.filter((tag) => tag.name.toLowerCase().includes(word)) : [];
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    dialog.showModal();
+    inputRef.current?.focus();
+    animate('normal');
+    // 點到按鈕與搜尋列以外的地方（空白處）就離開，和按返回一樣；鍵盤使用者按 Escape
+    const closeOnBlank = (event: MouseEvent) => {
+      if (!(event.target as Element).closest('button, [data-search-bar]')) {
+        leave(() => onCloseRef.current());
+      }
+    };
+    dialog.addEventListener('click', closeOnBlank);
+    return () => {
+      dialog.removeEventListener('click', closeOnBlank);
+      dialog.close();
+    };
+    // 只在開啟時執行一次
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 像 Instagram 的搜尋：搜尋列從原位移到上方，米白底與返回箭頭同時出現；離開時倒著播
+  function animate(direction: PlaybackDirection): Animation | undefined {
+    const bar = barRef.current;
+    const origin = originRef.current?.getBoundingClientRect();
+    // 不支援動畫或使用者要求減少動態時直接切換
+    if (!bar?.animate || !origin) return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const target = bar.parentElement!.getBoundingClientRect();
+    const options = { ...MOVE, direction };
+    backgroundRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], options);
+    contentRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], options);
+    backRef.current?.animate(
+      [
+        { opacity: 0, transform: 'translateX(-1rem)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      options,
+    );
+    return bar.animate(
+      [
+        {
+          left: `${origin.left - target.left}px`,
+          top: `${origin.top - target.top}px`,
+          width: `${origin.width}px`,
+        },
+        { left: '0px', top: '0px', width: `${target.width}px` },
+      ],
+      options,
+    );
+  }
+
+  // 動畫播完才真正離開
+  function leave(then: () => void) {
+    if (isLeaving.current) return;
+    isLeaving.current = true;
+    const animation = animate('reverse');
+    if (animation) void animation.finished.then(then, then);
+    else then();
+  }
+
+  // 送出空白代表取消目前的搜尋
+  function search(value: string) {
+    const next = value.trim();
+    if (next) addRecentSearch(next);
+    onDraftChange(next);
+    leave(() => onSearch(next));
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label={zhTW.history.search}
+      onCancel={(event) => {
+        event.preventDefault();
+        leave(onClose);
+      }}
+      className="m-0 h-dvh max-h-none w-full max-w-none overflow-x-hidden overflow-y-auto bg-transparent text-primary backdrop:bg-transparent"
+    >
+      <div ref={backgroundRef} aria-hidden="true" className="fixed inset-0 bg-cream" />
+      <div className="relative mx-auto w-full max-w-240 px-6 pt-5 pb-6">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            search(draft);
+          }}
+        >
+          <button
+            ref={backRef}
+            type="button"
+            aria-label={zhTW.nav.back}
+            onClick={() => leave(onClose)}
+            className="focus-ring press-bounce -ml-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full"
+          >
+            <BackIcon />
+          </button>
+          <div className="relative h-11 min-w-0 flex-1">
+            <div
+              ref={barRef}
+              data-search-bar
+              className="absolute top-0 left-0 flex h-11 w-full items-center gap-2 rounded-full border-2 border-primary bg-surface pr-2 pl-3.5 shadow-chip"
+            >
+              <SearchIcon />
+              <input
+                ref={inputRef}
+                type="search"
+                enterKeyHint="search"
+                aria-label={zhTW.history.search}
+                placeholder={zhTW.history.searchPlaceholder}
+                value={draft}
+                onChange={(event) => onDraftChange(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+              />
+              {draft && (
+                <button
+                  type="button"
+                  aria-label={copy.clearInput}
+                  onClick={() => {
+                    onDraftChange('');
+                    inputRef.current?.focus();
+                  }}
+                  className="focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary/30 text-surface"
+                >
+                  <CloseIcon className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
+        <div ref={contentRef}>
+          {matchedTags.length > 0 && (
+            <section className="mt-6">
+              <h2 className={LABEL_CLASS}>{copy.tags}</h2>
+              <ul className="flex flex-wrap gap-2.5">
+                {matchedTags.map((tag) => (
+                  <li key={tag.id}>
+                    <button
+                      type="button"
+                      // 以 # 開頭代表只找標籤
+                      onClick={() => search(`#${tag.name}`)}
+                      className="focus-ring press-bounce h-9 cursor-pointer rounded-full border-2 border-primary bg-lime px-4 text-small font-bold"
+                    >
+                      #{tag.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {word && (
+            <section className="mt-6">
+              <h2 className={LABEL_CLASS}>{copy.byKeyword}</h2>
+              <button
+                type="button"
+                onClick={() => search(text.replace(/^#/, ''))}
+                className={`${ROW_CLASS} w-full`}
+              >
+                <SearchIcon className="size-5" />
+                {copy.searchFor(text.replace(/^#/, ''))}
+              </button>
+            </section>
+          )}
+
+          {recent.length > 0 && (
+            <section className="mt-6">
+              <h2 className={LABEL_CLASS}>{copy.recent}</h2>
+              <ul>
+                {recent.map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <button type="button" onClick={() => search(item)} className={ROW_CLASS}>
+                      <TimeIcon className="size-5 shrink-0 text-muted" />
+                      <span className="truncate">{item}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={copy.remove(item)}
+                      onClick={() =>
+                        setRecent(writeRecentSearches(recent.filter((other) => other !== item)))
+                      }
+                      className="focus-ring press-bounce flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted"
+                    >
+                      <CloseIcon className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </dialog>
+  );
+}

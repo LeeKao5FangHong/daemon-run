@@ -34,9 +34,9 @@ status: draft
 | timezone                  | string（IANA）                                 |                                                                                                                           |
 | localDate                 | string（YYYY-MM-DD）                           | 依開始時間的當地日期，決定月曆與每日彙總歸屬                                                                              |
 | elapsedSec / movingSec    | number                                         | movingSec 扣掉閒置與暫停                                                                                                  |
-| distanceM                 | number                                         |                                                                                                                           |
-| ascentM / descentM        | number                                         | 濾波後累計值                                                                                                              |
-| avgSpeedMps / maxSpeedMps | number                                         | 平均 = distanceM ÷ movingSec                                                                                              |
+| distanceM | number \| null | 手動輸入未填時為 null（FR-REC-01） |
+| ascentM / descentM | number \| null | 濾波後累計值；手動輸入不填爬升時為 null，descentM 手動輸入一律為 null |
+| avgSpeedMps / maxSpeedMps | number \| null | 平均 = distanceM ÷ movingSec；沒有距離時為 null，手動輸入沒有 maxSpeedMps |
 | kcal                      | number                                         | 快取最新快照的熱量，前台核心指標                                                                                          |
 | hasTrack                  | boolean                                        | manual 為 false                                                                                                           |
 | currentSnapshotId         | string                                         | 指向最新的 EffortSnapshot                                                                                                 |
@@ -46,6 +46,7 @@ status: draft
 | note                      | string \| null                                 |                                                                                                                           |
 | hidden                    | boolean                                        |                                                                                                                           |
 | editedAt                  | number \| null                                 | 有值就顯示「已編輯」                                                                                                      |
+| version | number（整數） | 防止同時編修互相覆蓋（NFR-EDIT-02）：建立時為 1，每次寫入加 1；編修、隱藏、刪除、還原都要帶上讀到的值，與目前值不同時不寫入並回傳衝突 |
 | deletedAt                 | number \| null                                 | 軟刪除，30 天後永久刪除                                                                                                   |
 | createdAt                 | number（epoch ms）                             |                                                                                                                           |
 

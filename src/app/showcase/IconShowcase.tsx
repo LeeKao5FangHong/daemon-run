@@ -1,4 +1,5 @@
 import { AlertIcon } from '@/components/icons/AlertIcon';
+import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
 import { BackIcon } from '@/components/icons/BackIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
@@ -11,6 +12,7 @@ import { EyeIcon } from '@/components/icons/EyeIcon';
 import { EyeOffIcon } from '@/components/icons/EyeOffIcon';
 import { FilterIcon } from '@/components/icons/FilterIcon';
 import { GiftIcon } from '@/components/icons/GiftIcon';
+import { GridIcon } from '@/components/icons/GridIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
 import { MenuIcon } from '@/components/icons/MenuIcon';
 import { MoodHappyIcon } from '@/components/icons/MoodHappyIcon';
@@ -20,6 +22,8 @@ import { PaceIcon } from '@/components/icons/PaceIcon';
 import { RideIcon } from '@/components/icons/RideIcon';
 import { RunIcon } from '@/components/icons/RunIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
+import { ShareIcon } from '@/components/icons/ShareIcon';
+import { SortIcon } from '@/components/icons/SortIcon';
 import { StopIcon } from '@/components/icons/StopIcon';
 import { TimeIcon } from '@/components/icons/TimeIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
@@ -30,6 +34,7 @@ import { ShowcaseSection } from './ShowcaseSection';
 
 const ICONS = {
   AlertIcon,
+  ArrowDownIcon,
   BackIcon,
   BellIcon,
   CalendarIcon,
@@ -42,6 +47,7 @@ const ICONS = {
   EyeOffIcon,
   FilterIcon,
   GiftIcon,
+  GridIcon,
   InfoIcon,
   MenuIcon,
   MoodHappyIcon,
@@ -51,6 +57,8 @@ const ICONS = {
   RideIcon,
   RunIcon,
   SearchIcon,
+  ShareIcon,
+  SortIcon,
   StopIcon,
   TimeIcon,
   TrashIcon,

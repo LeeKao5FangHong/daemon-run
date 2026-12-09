@@ -1,0 +1,192 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+
+import { HeaderScenery } from '@/components/HeaderScenery';
+import { MenuIcon } from '@/components/icons/MenuIcon';
+import { SearchIcon } from '@/components/icons/SearchIcon';
+import { PageTitleRow } from '@/components/PageTitleRow';
+import { zhTW } from '@/locales/zh-TW';
+
+import { useSearchDraft } from '../hooks/useSearchDraft';
+import { SearchOverlay } from './SearchOverlay';
+
+type HistoryHeaderProps = {
+  // 目前套用的關鍵字
+  keyword: string;
+  onSearch: (keyword: string) => void;
+  isFilterActive: boolean;
+  onOpenFilter: () => void;
+  // 搜尋列右側的檢視切換鈕
+  viewToggle?: ReactNode;
+  // 第三排右側的排序按鈕
+  sortMenu?: ReactNode;
+  isSelecting: boolean;
+  canSelect: boolean;
+  canDelete: boolean;
+  onToggleSelect: () => void;
+  // 選取模式下取消所有選中的紀錄
+  onClear: () => void;
+  onDelete: () => void;
+};
+
+const PILL_CLASS =
+  'focus-ring press-bounce pointer-events-auto inline-flex h-11 items-center justify-center gap-2 rounded-full bg-surface text-body shadow-chip enabled:cursor-pointer enabled:hover:shadow-hover';
+
+// 搜尋欄裡的按鈕：hover 時底色變淺藍
+const INNER_BUTTON_CLASS =
+  'flex h-8 shrink-0 items-center justify-center rounded-full px-2 hover:bg-sky/40';
+
+// 依 Penpot「紀錄-圖鑑」的頁首，在捲動區之外，不會跟著移動。
+export function HistoryHeader({
+  keyword,
+  onSearch,
+  isFilterActive,
+  onOpenFilter,
+  viewToggle,
+  sortMenu,
+  isSelecting,
+  canSelect,
+  canDelete,
+  onToggleSelect,
+  onClear,
+  onDelete,
+}: HistoryHeaderProps) {
+  const navigate = useNavigate();
+  const [isSearching, setIsSearching] = useState(false);
+  const openSearch = () => setIsSearching(true);
+  const [draft, setDraft] = useSearchDraft(keyword);
+  // 搜尋畫面的進出動畫以這個搜尋列為起點與終點
+  const searchBarRef = useRef<HTMLDivElement>(null);
+
+  // 只有漸層部分有底色，紀錄捲動時從第三排按鈕下方通過；透明處不擋點擊
+  return (
+    <header className="pointer-events-none relative z-10 w-full shrink-0">
+      {/* 漸層從頂端到第三排按鈕的垂直中心 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-auto absolute top-0 right-[calc(-1*var(--scrollbar,0px))] bottom-5.5 left-0 overflow-hidden bg-sky-morning lg:[--peak-height:92px]"
+      >
+        <HeaderScenery />
+      </div>
+      <div className="relative mx-auto flex w-full max-w-240 flex-col px-6">
+        <PageTitleRow
+          className="pointer-events-auto"
+          hideBackOnDesktop
+          onBack={() => void navigate('/')}
+          title={
+            <>
+              <span className="lg:hidden">{zhTW.history.title}</span>
+              <span aria-hidden="true" className="hidden lg:inline">
+                {zhTW.history.desktopTitle}
+              </span>
+            </>
+          }
+        />
+        <div className="flex flex-col">
+          <div className="pointer-events-auto flex items-center gap-2.5">
+            {/* 搜尋畫面開著時由那邊的搜尋列接手，這裡先隱形 */}
+            <div
+              ref={searchBarRef}
+              className={`flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-transparent bg-surface pr-1.5 pl-2 shadow-chip focus-within:border-green-deep focus-within:bg-surface-hover ${isSearching ? 'opacity-0' : ''}`}
+            >
+              {/* 放大鏡與搜尋欄都開啟搜尋畫面；這裡顯示輸入中的文字，送出後才過濾 */}
+              <button
+                type="button"
+                aria-label={zhTW.history.search}
+                onClick={openSearch}
+                className={`focus-ring cursor-pointer ${INNER_BUTTON_CLASS}`}
+              >
+                <SearchIcon />
+              </button>
+              <input
+                type="search"
+                readOnly
+                aria-label={zhTW.history.search}
+                aria-haspopup="dialog"
+                placeholder={zhTW.history.searchPlaceholder}
+                value={draft}
+                onClick={openSearch}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return;
+                  event.preventDefault();
+                  openSearch();
+                }}
+                className="min-w-0 flex-1 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+              />
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={onOpenFilter}
+                // 有套用篩選時維持淺藍底
+                className={`focus-ring cursor-pointer ${INNER_BUTTON_CLASS} gap-1 text-body whitespace-nowrap ${isFilterActive ? 'bg-sky' : ''}`}
+              >
+                {zhTW.history.filter}
+                <MenuIcon className="size-5" />
+              </button>
+            </div>
+            {viewToggle}
+          </div>
+          {/* 「建立」「選取」固定寬度與間距，進出選取模式時位置不變 */}
+          <div className="pointer-events-auto mt-4 flex items-center gap-4">
+            {isSelecting ? (
+              // 選取模式：「建立」改為「清除」，留在選取畫面
+              <button
+                type="button"
+                disabled={!canDelete}
+                onClick={onClear}
+                className={`${PILL_CLASS} w-16 shrink-0`}
+              >
+                {zhTW.history.clear}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void navigate('/record/new')}
+                className={`${PILL_CLASS} w-16 shrink-0`}
+              >
+                {zhTW.history.create}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!canSelect}
+              onClick={onToggleSelect}
+              // 選取模式下改為淺藍底的「取消」，按了離開選取模式
+              className={`${PILL_CLASS} w-16 shrink-0 ${isSelecting ? 'enabled:bg-sky' : ''}`}
+            >
+              {isSelecting ? zhTW.history.cancel : zhTW.history.select}
+            </button>
+            {isSelecting && (
+              // 只用「選取」與排序之間剩下的空間
+              <div className="-mx-2 flex min-w-0 flex-1">
+                <button
+                  type="button"
+                  disabled={!canDelete}
+                  onClick={onDelete}
+                  className={`${PILL_CLASS} w-full max-w-16 enabled:bg-rose enabled:text-error disabled:bg-disabled disabled:text-disabled-text`}
+                >
+                  {zhTW.history.delete}
+                </button>
+              </div>
+            )}
+            {sortMenu}
+          </div>
+        </div>
+      </div>
+      {isSearching && (
+        <div className="pointer-events-auto">
+          <SearchOverlay
+            originRef={searchBarRef}
+            draft={draft}
+            onDraftChange={setDraft}
+            onClose={() => setIsSearching(false)}
+            onSearch={(next) => {
+              setIsSearching(false);
+              if (next !== keyword) onSearch(next);
+            }}
+          />
+        </div>
+      )}
+    </header>
+  );
+}
