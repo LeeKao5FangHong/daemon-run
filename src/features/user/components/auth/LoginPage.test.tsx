@@ -31,6 +31,7 @@ function renderLogin(initialEntry: string | { pathname: string; state: unknown }
       { path: '/login', element: <LoginPage /> },
       { path: '/', element: <p>首頁內容</p> },
       { path: '/history', element: <p>歷史紀錄</p> },
+      { path: '/register/profile', element: <p>建立角色頁</p> },
     ],
     { initialEntries: [initialEntry] },
   );
@@ -67,6 +68,15 @@ it('登入後回到原本要去的頁面', async () => {
   await submit(USER.email, 'abcd1234');
 
   expect(await screen.findByText('歷史紀錄')).toBeInTheDocument();
+});
+
+it('FR-AUTH-13 未建立角色的帳號登入後進入建立角色', async () => {
+  vi.spyOn(authService, 'login').mockResolvedValue({ ...USER, hasProfile: false });
+  renderLogin({ pathname: '/login', state: { from: { pathname: '/history' } } });
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
 });
 
 it.each([

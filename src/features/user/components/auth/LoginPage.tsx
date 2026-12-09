@@ -44,8 +44,8 @@ export function LoginPage() {
     setIsCredentialsInvalid(false);
     setErrorMessage(undefined);
     try {
-      await login(values);
-      void navigate(redirectPathAfterLogin(location.state), { replace: true });
+      const user = await login(values);
+      void navigate(redirectPathAfterLogin(location.state, user), { replace: true });
     } catch (error) {
       const message = loginErrorMessage(error);
       setIsCredentialsInvalid(message.credentials ?? false);
