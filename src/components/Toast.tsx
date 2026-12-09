@@ -8,13 +8,15 @@ type ToastProps = {
   message?: string;
   tone?: 'success' | 'error';
   onDismiss: () => void;
+  // 預設在畫面下方；規格要求在上方顯示時用 top（例如 AC-AUTH-06）
+  position?: 'top' | 'bottom';
 };
 
 const DURATION_MS = 2000;
 // 消失時淡出的時間
 const FADE_MS = 700;
 
-export function Toast({ message, tone = 'success', onDismiss }: ToastProps) {
+export function Toast({ message, tone = 'success', onDismiss, position = 'bottom' }: ToastProps) {
   // 訊息被清掉後，先留著最後一則並慢慢淡出，淡完才移除
   const [last, setLast] = useState<{ message: string; tone: 'success' | 'error' }>();
   const [hasEntered, setHasEntered] = useState(false);
@@ -57,7 +59,8 @@ export function Toast({ message, tone = 'success', onDismiss }: ToastProps) {
     <div
       ref={regionRef}
       role={tone === 'error' ? 'alert' : 'status'}
-      className="pointer-events-none fixed inset-x-4 top-auto bottom-6 z-50 m-0 flex w-auto justify-center overflow-visible border-0 bg-transparent p-0"
+      // popover 預設 inset: 0，上下兩邊都要明確指定
+      className={`pointer-events-none fixed inset-x-4 z-50 m-0 flex w-auto justify-center overflow-visible border-0 bg-transparent p-0 ${position === 'top' ? 'top-6 bottom-auto' : 'top-auto bottom-6'}`}
     >
       {shown && (
         <p

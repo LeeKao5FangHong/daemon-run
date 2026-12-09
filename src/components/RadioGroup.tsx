@@ -12,7 +12,8 @@ type RadioOption<T extends string> = {
 type RadioGroupProps<T extends string> = {
   label: string;
   options: readonly RadioOption<T>[];
-  value: T;
+  // undefined 代表還沒選（例如註冊時的性別）
+  value: T | undefined;
   onChange: (value: T) => void;
   disabled?: boolean;
   error?: string;

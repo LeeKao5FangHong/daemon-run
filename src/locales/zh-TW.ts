@@ -349,4 +349,99 @@ export const zhTW = {
       weeklyGoalRange: '請輸入 1–7 次',
     },
   },
+  // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
+  auth: {
+    password: {
+      show: '顯示密碼',
+    },
+    submitting: '送出中',
+    fields: {
+      email: '信箱',
+      password: '密碼',
+      confirmPassword: '確認密碼',
+    },
+    validation: {
+      // AC-AUTH-01
+      emailInvalid: '信箱格式不正確',
+      // 依設計稿 30_Register_Error
+      passwordRule: '至少 8 碼，需包含英文與數字',
+      passwordMismatch: '兩次輸入的密碼不一致',
+      // 以下暫定
+      emailRequired: '請輸入信箱',
+      passwordRequired: '請輸入密碼',
+    },
+    // 密碼規則清單，依設計稿 04_Register、28_Password_Invalid
+    passwordRules: {
+      title: '密碼規則',
+      invalidTitle: '密碼尚未符合規則',
+      minLength: '至少 8 個字元',
+      letterAndDigit: '包含英文與數字',
+      match: '兩次輸入一致',
+      // 螢幕閱讀器用，暫定
+      met: '已符合',
+      unmet: '未符合',
+    },
+    register: {
+      next: '下一步',
+      // AC-AUTH-03
+      emailTaken: '此信箱已註冊',
+      goToLogin: '前往登入',
+      changeEmail: '換一個信箱',
+    },
+    login: {
+      // 依設計稿 03_Login、23_Login_Error
+      title: '回來繼續你的冒險',
+      submit: '登入',
+      failedToast: '登入失敗，請檢查帳號密碼',
+      // AC-AUTH-08
+      failed: '信箱或密碼錯誤，請再試一次',
+      // AC-AUTH-09
+      locked: '請 15 分鐘後再試',
+      // 暫定
+      unknownError: '登入失敗，請稍後再試',
+    },
+    profile: {
+      // AC-AUTH-14
+      submit: '完成設定',
+    },
+    emailVerify: {
+      // AC-AUTH-05
+      message: '請到信箱驗證',
+      // 暫定
+      resend: '重寄驗證信',
+    },
+    verifyCode: {
+      label: '驗證碼',
+      digit: (index: number) => `驗證碼第 ${index} 位`,
+      // AC-AUTH-15
+      wrong: (remaining: number) => `驗證碼錯誤，請重新輸入（剩餘 ${remaining} 次）`,
+      // AC-AUTH-16；依設計稿 25_Verify_Code、26_Verify_Code_Error
+      resend: '重新發送驗證碼',
+      resendIn: (seconds: number) => `沒收到？ ${seconds} 秒後可重新發送`,
+    },
+    logout: {
+      // 暫定
+      label: '登出',
+      failed: '登出失敗，請稍後再試',
+    },
+    stepper: {
+      label: '註冊步驟',
+      // 暫定
+      steps: ['帳號資料', '建立角色'],
+      progress: (current: number, total: number) => `第 ${current} 步，共 ${total} 步`,
+    },
+    success: {
+      // 暫定
+      title: '註冊成功',
+      verified: '已驗證完成',
+      createCharacter: '建立角色',
+    },
+    addToHome: {
+      title: '加到主畫面',
+      // 暫定
+      description: '把 App 加到主畫面，下次可以直接開啟',
+      accept: '立即加入',
+      dismiss: '稍後再說',
+    },
+  },
 } as const;

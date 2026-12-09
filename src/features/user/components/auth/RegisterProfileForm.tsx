@@ -1,0 +1,77 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
+
+import { RadioGroup } from '@/components/RadioGroup';
+import { SubmitButton } from '@/components/SubmitButton';
+import { TextField } from '@/components/TextField';
+import { WeightInput } from '@/features/user/components/WeightInput';
+import { registerProfileSchema, type RegisterProfileFormValues } from '@/features/user/schemas';
+import { getBrowserTimeZone } from '@/lib/timezone';
+import { zhTW } from '@/locales/zh-TW';
+import { GENDERS } from '@/types/user';
+
+type RegisterProfileFormProps = {
+  onSubmit: (values: RegisterProfileFormValues & { timezone: string }) => void;
+  isSubmitting?: boolean;
+};
+
+const GENDER_OPTIONS = GENDERS.map((gender) => ({ value: gender, label: zhTW.gender[gender] }));
+
+// 註冊第二步「建立角色」：性別、身高、體重皆必填，時區由瀏覽器自動帶入（FR-AUTH-02、05）。
+// 新帳號還沒有單位偏好，體重一律以 kg 輸入。
+export function RegisterProfileForm({ onSubmit, isSubmitting = false }: RegisterProfileFormProps) {
+  const {
+    control,
+    register,
+    handleSubmit,
+    formState: { errors, isValid },
+  } = useForm<RegisterProfileFormValues>({
+    resolver: zodResolver(registerProfileSchema),
+    mode: 'onTouched',
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={handleSubmit((values) => onSubmit({ ...values, timezone: getBrowserTimeZone() }))}
+      className="flex w-full flex-col items-center gap-4"
+    >
+      <Controller
+        control={control}
+        name="gender"
+        render={({ field }) => (
+          <RadioGroup
+            label={zhTW.user.fields.gender}
+            options={GENDER_OPTIONS}
+            value={field.value}
+            onChange={field.onChange}
+            error={errors.gender?.message}
+          />
+        )}
+      />
+      <TextField
+        label={zhTW.user.fields.heightCm}
+        type="number"
+        inputMode="decimal"
+        error={errors.heightCm?.message}
+        {...register('heightCm', { valueAsNumber: true })}
+      />
+      <Controller
+        control={control}
+        name="weightKg"
+        render={({ field }) => (
+          <WeightInput
+            unitSystem="metric"
+            valueKg={field.value}
+            onChangeKg={field.onChange}
+            onBlur={field.onBlur}
+            error={errors.weightKg?.message}
+          />
+        )}
+      />
+      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+        {zhTW.auth.profile.submit}
+      </SubmitButton>
+    </form>
+  );
+}

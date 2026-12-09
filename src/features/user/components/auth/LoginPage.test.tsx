@@ -1,0 +1,109 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { ApiError } from '@/lib/apiError';
+import { authService } from '@/lib/auth';
+
+import { AuthProvider } from './AuthProvider';
+import { LoginPage } from './LoginPage';
+
+const USER = {
+  id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
+  email: 'ming@example.com',
+  emailVerified: true,
+  hasProfile: true,
+};
+
+beforeEach(() => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(null);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function renderLogin(initialEntry: string | { pathname: string; state: unknown } = '/login') {
+  const router = createMemoryRouter(
+    [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/', element: <p>首頁內容</p> },
+      { path: '/history', element: <p>歷史紀錄</p> },
+    ],
+    { initialEntries: [initialEntry] },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+async function submit(email: string, password: string) {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('信箱'), email);
+  await user.type(screen.getByLabelText('密碼'), password);
+  await user.click(screen.getByRole('button', { name: '登入' }));
+}
+
+it('AC-AUTH-07 正確帳密登入後進入首頁', async () => {
+  const login = vi.spyOn(authService, 'login').mockResolvedValue(USER);
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('首頁內容')).toBeInTheDocument();
+  expect(login).toHaveBeenCalledWith({ email: USER.email, password: 'abcd1234' });
+});
+
+it('登入後回到原本要去的頁面', async () => {
+  vi.spyOn(authService, 'login').mockResolvedValue(USER);
+  renderLogin({ pathname: '/login', state: { from: { pathname: '/history' } } });
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('歷史紀錄')).toBeInTheDocument();
+});
+
+it.each([
+  ['錯誤密碼', 'ming@example.com'],
+  ['不存在的信箱', 'nobody@example.com'],
+])('AC-AUTH-08 %s顯示「信箱或密碼錯誤，請再試一次」與失敗 toast', async (_case, email) => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(401, 'invalid_credentials'));
+  renderLogin();
+
+  await submit(email, 'wrong1234');
+
+  expect(await screen.findByText('信箱或密碼錯誤，請再試一次')).toBeInTheDocument();
+  // 設計稿 23_Login_Error：上方 toast
+  const toasts = screen.getAllByRole('alert');
+  expect(toasts.some((toast) => toast.textContent?.includes('登入失敗，請檢查帳號密碼'))).toBe(
+    true,
+  );
+  expect(screen.getByRole('button', { name: '登入' })).toBeEnabled();
+});
+
+it('AC-AUTH-09 帳號鎖定時以 toast 顯示「請 15 分鐘後再試」', async () => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(429, 'account_locked'));
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  const toasts = await screen.findAllByRole('alert');
+  expect(toasts.some((toast) => toast.textContent?.includes('請 15 分鐘後再試'))).toBe(true);
+  expect(screen.queryByText('首頁內容')).not.toBeInTheDocument();
+});
+
+it('NFR-COM-08 網路錯誤時以一般用語說明，不顯示錯誤碼', async () => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(0, 'network'));
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('請檢查網路連線後再試一次')).toBeInTheDocument();
+  expect(screen.queryByText(/network/)).not.toBeInTheDocument();
+});
