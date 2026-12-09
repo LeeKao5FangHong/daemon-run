@@ -439,6 +439,8 @@ export const zhTW = {
       // 暫定
       resend: '重寄驗證信',
       resent: '驗證信已重寄',
+      // 登入時信箱未驗證（規格缺漏，2026-12-09 與使用者確認）
+      notVerified: '請先到信箱完成驗證',
     },
     verifyCode: {
       // 依設計稿 25_Verify_Code；「驗證碼已寄至」為 AC-AUTH-11

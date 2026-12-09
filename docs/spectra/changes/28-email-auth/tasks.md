@@ -44,7 +44,7 @@
 - [x] 5.7 實作 `ForgotPasswordPage`、`ForgotPasswordForm` 與遮罩信箱的函式，滿足 Forgot password with a 6-digit code (FR-AUTH-09)：送出後一律進入 `/forgot-password/verify` 並帶入信箱；`LoginPage` 依設計稿 03_Login 加「忘記密碼？」與「還沒有帳號？立即註冊」連結。驗證：`ForgotPasswordPage.test.tsx` 的 `AC-AUTH-11 已註冊與未註冊的信箱都進入驗證碼畫面並顯示遮罩後的信箱`；遮罩函式的單元測試。（AC-AUTH-11）
 - [x] 5.8 實作 `VerifyCodePage`：`VerifyCodeInput` 輸滿 6 碼後按「確認」呼叫 `verifyResetCode`，成功進入 `/forgot-password/reset`；`code_invalid` 顯示剩餘次數；`code_expired` 以 toast 顯示已失效並導回登入頁；重新發送呼叫 `forgotPassword` 並重新倒數；沒有信箱時回到 `/forgot-password`。驗證：`VerifyCodePage.test.tsx` 的 `AC-AUTH-12 驗證碼失效時導回登入頁`、`AC-AUTH-15 輸錯時顯示剩餘次數並遞減`、`AC-AUTH-16 滿 60 秒後重新發送並重新倒數`。（AC-AUTH-12、AC-AUTH-15、AC-AUTH-16）
 - [x] 5.9 實作 `ResetPasswordPage`、`ResetPasswordForm`，滿足 Reset password and notify the account (FR-AUTH-10)：新密碼與確認密碼沿用註冊的規則與 `PasswordRuleList`；成功以 toast 顯示完成並導回登入頁；`code_expired` 同 5.8。驗證：`ResetPasswordPage.test.tsx` 的 `AC-AUTH-13 設定新密碼後顯示完成並導回登入頁`、`AC-AUTH-12 授權過期時導回登入頁`。（AC-AUTH-13、AC-AUTH-12）
-- [ ] 5.10 `LoginPage` 處理 `email_not_verified`：表單上方顯示「請先到信箱完成驗證」並提供重寄驗證信（design.md「第 5 組依 #70 的 API 串接」）。驗證：`LoginPage.test.tsx` 的 `FR-AUTH-03 信箱未驗證時提示到信箱驗證`。
+- [x] 5.10 `LoginPage` 處理 `email_not_verified`：表單上方顯示「請先到信箱完成驗證」並提供重寄驗證信（design.md「第 5 組依 #70 的 API 串接」）。驗證：`LoginPage.test.tsx` 的 `FR-AUTH-03 信箱未驗證時提示到信箱驗證`。
 - [ ] 5.11 依「第 5 組依 #70 的 API 串接」更新路由：新增註冊與忘記密碼的路由與守門；`AppLayout` 底下除 `/components` 外包進 `AuthGuard require="signedIn"`。**改路由前先在群組通知**。驗證：既有的頁面測試全部通過（需要時補上登入狀態）；手動在瀏覽器走完註冊與忘記密碼流程。
 - [ ] 5.12 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 

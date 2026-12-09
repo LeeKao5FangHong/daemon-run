@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { Toast } from '@/components/Toast';
+import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
   FORGOT_PASSWORD_PATH,
   readLoginNotice,
@@ -12,9 +13,11 @@ import {
 import { useAuth } from '@/features/user/hooks/useAuth';
 import type { LoginFormValues } from '@/features/user/schemas';
 import { ApiError } from '@/lib/apiError';
+import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
 import { AuthLayout } from './AuthLayout';
+import { EmailVerifyBanner } from './EmailVerifyBanner';
 import { LoginForm } from './LoginForm';
 
 const text = zhTW.auth.login;
@@ -51,15 +54,38 @@ export function LoginPage() {
     readLoginNotice(location.state),
   );
   const dismissToast = useCallback(() => setToast(undefined), []);
+  // 登入時回應信箱未驗證的信箱；有值時顯示提示條與重寄
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
+  const [isResending, setIsResending] = useState(false);
+
+  async function handleResend() {
+    if (!unverifiedEmail) return;
+    setIsResending(true);
+    try {
+      await authService.resendSignup(unverifiedEmail);
+      setToast({ message: zhTW.auth.emailVerify.resent, tone: 'success' });
+    } catch (error) {
+      setToast({ message: generalAuthErrorMessage(error), tone: 'error' });
+    } finally {
+      setIsResending(false);
+    }
+  }
 
   async function handleSubmit(values: LoginFormValues) {
     setIsSubmitting(true);
     setIsCredentialsInvalid(false);
     setErrorMessage(undefined);
+    setUnverifiedEmail(undefined);
     try {
       const user = await login(values);
       void navigate(redirectPathAfterLogin(location.state, user), { replace: true });
     } catch (error) {
+      // 信箱未驗證：提示到信箱驗證並可重寄（規格缺漏，design.md「第 5 組依 #70 的 API 串接」）
+      if (error instanceof ApiError && error.code === 'email_not_verified') {
+        setUnverifiedEmail(values.email);
+        setIsSubmitting(false);
+        return;
+      }
       const message = loginErrorMessage(error);
       setIsCredentialsInvalid(message.credentials ?? false);
       setErrorMessage(message.inline);
@@ -70,6 +96,13 @@ export function LoginPage() {
 
   return (
     <AuthLayout title={text.title}>
+      {unverifiedEmail && (
+        <EmailVerifyBanner
+          message={zhTW.auth.emailVerify.notVerified}
+          onResend={() => void handleResend()}
+          isResending={isResending}
+        />
+      )}
       <LoginForm
         onSubmit={(values) => void handleSubmit(values)}
         isSubmitting={isSubmitting}

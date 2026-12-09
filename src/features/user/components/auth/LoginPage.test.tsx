@@ -79,6 +79,23 @@ it('AC-AUTH-12 從驗證碼頁導回時，上方 toast 顯示帶回來的提示'
   expect(await screen.findByText('驗證碼已失效，請重新申請')).toBeInTheDocument();
 });
 
+it('FR-AUTH-03 信箱未驗證時提示到信箱驗證，並可重寄驗證信', async () => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(403, 'email_not_verified'));
+  const resend = vi.spyOn(authService, 'resendSignup').mockResolvedValue();
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('請先到信箱完成驗證')).toBeInTheDocument();
+  // 不是帳密錯誤：欄位不標紅、不顯示帳密錯誤
+  expect(screen.queryByText('信箱或密碼錯誤，請再試一次')).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: '重寄驗證信' }));
+
+  expect(resend).toHaveBeenCalledWith(USER.email);
+  expect(await screen.findByText('驗證信已重寄')).toBeInTheDocument();
+});
+
 it('依設計稿提供「忘記密碼？」與「立即註冊」連結', async () => {
   renderLogin();
 
