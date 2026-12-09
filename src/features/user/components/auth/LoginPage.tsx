@@ -4,8 +4,10 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { Toast } from '@/components/Toast';
 import {
   FORGOT_PASSWORD_PATH,
+  readLoginNotice,
   REGISTER_PATH,
   redirectPathAfterLogin,
+  type LoginNotice,
 } from '@/features/user/authRoutes';
 import { useAuth } from '@/features/user/hooks/useAuth';
 import type { LoginFormValues } from '@/features/user/schemas';
@@ -44,8 +46,11 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCredentialsInvalid, setIsCredentialsInvalid] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
-  const [toastMessage, setToastMessage] = useState<string>();
-  const dismissToast = useCallback(() => setToastMessage(undefined), []);
+  // 從驗證碼、重設密碼頁導回來時帶的提示（AC-AUTH-12、13）
+  const [toast, setToast] = useState<LoginNotice | undefined>(() =>
+    readLoginNotice(location.state),
+  );
+  const dismissToast = useCallback(() => setToast(undefined), []);
 
   async function handleSubmit(values: LoginFormValues) {
     setIsSubmitting(true);
@@ -58,7 +63,7 @@ export function LoginPage() {
       const message = loginErrorMessage(error);
       setIsCredentialsInvalid(message.credentials ?? false);
       setErrorMessage(message.inline);
-      setToastMessage(message.toast);
+      setToast(message.toast ? { message: message.toast, tone: 'error' } : undefined);
       setIsSubmitting(false);
     }
   }
@@ -83,7 +88,7 @@ export function LoginPage() {
         </Link>
       </p>
       {/* 設計稿 23_Login_Error：toast 在上方 */}
-      <Toast message={toastMessage} tone="error" position="top" onDismiss={dismissToast} />
+      <Toast message={toast?.message} tone={toast?.tone} position="top" onDismiss={dismissToast} />
     </AuthLayout>
   );
 }

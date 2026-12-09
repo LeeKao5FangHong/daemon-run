@@ -432,6 +432,12 @@ export const zhTW = {
       resent: '驗證信已重寄',
     },
     verifyCode: {
+      // 依設計稿 25_Verify_Code；「驗證碼已寄至」為 AC-AUTH-11
+      title: '輸入驗證碼',
+      sentTo: (maskedEmail: string) => `驗證碼已寄至 ${maskedEmail}`,
+      submit: '確認',
+      // AC-AUTH-12 只寫「已失效」，後半句暫定
+      expired: '驗證碼已失效，請重新申請',
       label: '驗證碼',
       digit: (index: number) => `驗證碼第 ${index} 位`,
       // AC-AUTH-15

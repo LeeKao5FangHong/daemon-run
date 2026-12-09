@@ -70,6 +70,15 @@ it('登入後回到原本要去的頁面', async () => {
   expect(await screen.findByText('歷史紀錄')).toBeInTheDocument();
 });
 
+it('AC-AUTH-12 從驗證碼頁導回時，上方 toast 顯示帶回來的提示', async () => {
+  renderLogin({
+    pathname: '/login',
+    state: { notice: { message: '驗證碼已失效，請重新申請', tone: 'error' } },
+  });
+
+  expect(await screen.findByText('驗證碼已失效，請重新申請')).toBeInTheDocument();
+});
+
 it('依設計稿提供「忘記密碼？」與「立即註冊」連結', async () => {
   renderLogin();
 

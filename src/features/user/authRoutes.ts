@@ -31,6 +31,22 @@ export function readResetFlowEmail(state: unknown): string | undefined {
   return undefined;
 }
 
+/** 導回登入頁時要顯示的提示，例如驗證碼失效（AC-AUTH-12）、密碼已重設（AC-AUTH-13） */
+export type LoginNotice = { message: string; tone: 'success' | 'error' };
+
+export function readLoginNotice(state: unknown): LoginNotice | undefined {
+  if (typeof state === 'object' && state !== null && 'notice' in state) {
+    const { notice } = state as { notice?: Partial<LoginNotice> };
+    if (
+      typeof notice?.message === 'string' &&
+      (notice.tone === 'success' || notice.tone === 'error')
+    ) {
+      return { message: notice.message, tone: notice.tone };
+    }
+  }
+  return undefined;
+}
+
 /** 遮罩信箱，畫面只顯示前兩個字與網域，例如 es***@mail.com（AC-AUTH-11） */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');

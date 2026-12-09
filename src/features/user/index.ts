@@ -5,5 +5,6 @@ export { LoginPage } from './components/auth/LoginPage';
 export { LogoutButton } from './components/auth/LogoutButton';
 export { ForgotPasswordPage } from './components/auth/ForgotPasswordPage';
 export { RegisterPage } from './components/auth/RegisterPage';
+export { VerifyCodePage } from './components/auth/VerifyCodePage';
 export { VerifyEmailPage } from './components/auth/VerifyEmailPage';
 export { useAuth } from './hooks/useAuth';

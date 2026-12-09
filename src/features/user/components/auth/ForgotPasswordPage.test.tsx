@@ -70,3 +70,19 @@ it('NFR-COM-08 申請太頻繁時以一般用語提示並停在原頁', async ()
   expect(await screen.findByRole('alert')).toHaveTextContent('操作太頻繁，請稍後再試');
   expect(router.state.location.pathname).toBe('/forgot-password');
 });
+
+it('按左上角返回回到登入頁', async () => {
+  const user = userEvent.setup();
+  const router = createMemoryRouter(
+    [
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/login', element: <p>登入頁</p> },
+    ],
+    { initialEntries: ['/forgot-password'] },
+  );
+  render(<RouterProvider router={router} />);
+
+  await user.click(screen.getByRole('button', { name: '返回' }));
+
+  expect(screen.getByText('登入頁')).toBeInTheDocument();
+});

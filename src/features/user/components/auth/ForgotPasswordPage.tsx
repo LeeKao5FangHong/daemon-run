@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
-import { VERIFY_CODE_PATH, type ResetFlowState } from '@/features/user/authRoutes';
+import { LOGIN_PATH, VERIFY_CODE_PATH, type ResetFlowState } from '@/features/user/authRoutes';
 import type { ForgotPasswordFormValues } from '@/features/user/schemas';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
@@ -32,7 +32,11 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title={text.title} subtitle={text.description}>
+    <AuthLayout
+      title={text.title}
+      subtitle={text.description}
+      onBack={() => void navigate(LOGIN_PATH)}
+    >
       <ForgotPasswordForm
         onSubmit={(values) => void handleSubmit(values)}
         isSubmitting={isSubmitting}
