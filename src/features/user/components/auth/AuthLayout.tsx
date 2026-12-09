@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react';
 
-import { IconButton } from '@/components/IconButton';
 import { BackIcon } from '@/components/icons/BackIcon';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -19,12 +18,16 @@ export function AuthLayout({ title, subtitle, onBack, children }: AuthLayoutProp
 
   return (
     <main className="relative flex min-h-dvh items-center justify-center bg-cream px-4 py-8 text-primary">
+      {/* 設計稿 24–28：沒有圓框的箭頭 28 px，可點範圍 48 px，位置 (12, 46) */}
       {onBack && (
-        <div className="absolute top-4 left-4">
-          <IconButton aria-label={zhTW.nav.back} onClick={onBack}>
-            <BackIcon />
-          </IconButton>
-        </div>
+        <button
+          type="button"
+          aria-label={zhTW.nav.back}
+          onClick={onBack}
+          className="focus-ring absolute top-11.5 left-3 inline-flex size-12 cursor-pointer items-center justify-center rounded-full text-primary"
+        >
+          <BackIcon className="size-7" />
+        </button>
       )}
       <section
         aria-labelledby={titleId}
