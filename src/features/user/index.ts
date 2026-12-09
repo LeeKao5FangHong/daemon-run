@@ -3,4 +3,5 @@ export { AuthGuard } from './components/auth/AuthGuard';
 export { AuthProvider } from './components/auth/AuthProvider';
 export { LoginPage } from './components/auth/LoginPage';
 export { LogoutButton } from './components/auth/LogoutButton';
+export { RegisterPage } from './components/auth/RegisterPage';
 export { useAuth } from './hooks/useAuth';

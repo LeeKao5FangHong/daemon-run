@@ -355,6 +355,11 @@ export const zhTW = {
       show: '顯示密碼',
     },
     submitting: '送出中',
+    // 註冊、忘記密碼共用的一般錯誤，暫定（NFR-COM-08）
+    errors: {
+      rateLimited: '操作太頻繁，請稍後再試',
+      failed: '發生錯誤，請稍後再試',
+    },
     fields: {
       email: '信箱',
       password: '密碼',
@@ -382,9 +387,14 @@ export const zhTW = {
       unmet: '未符合',
     },
     register: {
+      // 依設計稿 04_Register
+      title: '建立帳號',
+      subtitle: '開啟你的運動之旅',
       next: '下一步',
       // AC-AUTH-03
       emailTaken: '此信箱已註冊',
+      // 依設計稿 29_Register_Duplicate
+      emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -409,6 +419,7 @@ export const zhTW = {
       message: '請到信箱驗證',
       // 暫定
       resend: '重寄驗證信',
+      resent: '驗證信已重寄',
     },
     verifyCode: {
       label: '驗證碼',

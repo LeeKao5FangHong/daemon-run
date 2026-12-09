@@ -71,7 +71,8 @@ export function RegisterAccountForm({
       />
       {isEmailTaken && (
         <div role="alert" className="flex w-full max-w-80 flex-col items-center gap-3">
-          <p className="text-body text-error">{text.register.emailTaken}</p>
+          <p className="text-body font-bold text-error">{text.register.emailTaken}</p>
+          <p className="text-center text-body">{text.register.emailTakenDescription}</p>
           <div className="flex gap-3">
             <Button size="pill" onClick={onGoToLogin}>
               {text.register.goToLogin}
