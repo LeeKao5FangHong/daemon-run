@@ -99,6 +99,18 @@ export const forgotPasswordSchema = z.object({
 });
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
+// 設定新密碼：規則與註冊相同（FR-AUTH-05、10）
+export const resetPasswordSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: authMessages.passwordMismatch,
+  });
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+
 // 建立角色：與個人資料用同一組範圍（FR-AUTH-02、05，AC-AUTH-04）；時區由瀏覽器帶入，不在表單驗證
 export const registerProfileSchema = profileFormSchema.pick({
   gender: true,

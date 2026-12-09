@@ -11,6 +11,8 @@ import { zhTW } from '@/locales/zh-TW';
 type ForgotPasswordFormProps = {
   onSubmit: (values: ForgotPasswordFormValues) => void;
   isSubmitting?: boolean;
+  // 從設定新密碼頁返回時帶入的信箱
+  defaultEmail?: string;
   // 送出失敗（例如太頻繁、網路）顯示在表單上方
   errorMessage?: string;
 };
@@ -22,6 +24,7 @@ export function ForgotPasswordForm({
   onSubmit,
   isSubmitting = false,
   errorMessage,
+  defaultEmail = '',
 }: ForgotPasswordFormProps) {
   const errorId = useId();
   const {
@@ -31,7 +34,7 @@ export function ForgotPasswordForm({
   } = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
     mode: 'onTouched',
-    defaultValues: { email: '' },
+    defaultValues: { email: defaultEmail },
   });
 
   return (

@@ -420,6 +420,15 @@ export const zhTW = {
       description: '輸入註冊時的信箱，我們會寄送 6 位數驗證碼給你',
       submit: '發送驗證碼',
     },
+    // 依設計稿 27_New_Password
+    resetPassword: {
+      title: '設定新密碼',
+      password: '輸入新密碼',
+      confirmPassword: '再次輸入新密碼確認',
+      submit: '完成',
+      // AC-AUTH-13 只寫「顯示完成」，文字暫定
+      done: '密碼已重設，請用新密碼登入',
+    },
     profile: {
       // AC-AUTH-14
       submit: '完成設定',

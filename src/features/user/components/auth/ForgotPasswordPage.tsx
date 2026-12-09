@@ -1,8 +1,13 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
-import { LOGIN_PATH, VERIFY_CODE_PATH, type ResetFlowState } from '@/features/user/authRoutes';
+import {
+  LOGIN_PATH,
+  readResetFlowEmail,
+  VERIFY_CODE_PATH,
+  type ResetFlowState,
+} from '@/features/user/authRoutes';
 import type { ForgotPasswordFormValues } from '@/features/user/schemas';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
@@ -15,6 +20,7 @@ const text = zhTW.auth.forgotPassword;
 // 忘記密碼第一步（FR-AUTH-09）。不論信箱是否註冊，API 都成功，畫面都進入輸入驗證碼（NFR-AUTH-02，AC-AUTH-11）
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
 
@@ -41,6 +47,7 @@ export function ForgotPasswordPage() {
         onSubmit={(values) => void handleSubmit(values)}
         isSubmitting={isSubmitting}
         errorMessage={errorMessage}
+        defaultEmail={readResetFlowEmail(location.state)}
       />
     </AuthLayout>
   );

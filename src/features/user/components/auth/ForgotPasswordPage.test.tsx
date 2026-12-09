@@ -86,3 +86,23 @@ it('按左上角返回回到登入頁', async () => {
 
   expect(screen.getByText('登入頁')).toBeInTheDocument();
 });
+
+it('從設定新密碼頁返回時自動填好信箱，可以直接重新發送', async () => {
+  const user = userEvent.setup();
+  const forgot = vi.spyOn(authService, 'forgotPassword').mockResolvedValue();
+  const router = createMemoryRouter(
+    [
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/forgot-password/verify', element: <p>驗證碼頁</p> },
+    ],
+    { initialEntries: [{ pathname: '/forgot-password', state: { email: 'esther@mail.com' } }] },
+  );
+  render(<RouterProvider router={router} />);
+
+  expect(screen.getByLabelText('信箱')).toHaveValue('esther@mail.com');
+
+  await user.click(await screen.findByRole('button', { name: '發送驗證碼' }));
+
+  expect(await screen.findByText('驗證碼頁')).toBeInTheDocument();
+  expect(forgot).toHaveBeenCalledWith('esther@mail.com');
+});
