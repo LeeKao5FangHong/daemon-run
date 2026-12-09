@@ -14,6 +14,7 @@ import { EyeIcon } from './EyeIcon';
 import { FilterIcon } from './FilterIcon';
 import { GiftIcon } from './GiftIcon';
 import { GridIcon } from './GridIcon';
+import { HomeIcon } from './HomeIcon';
 import { InfoIcon } from './InfoIcon';
 import { MenuIcon } from './MenuIcon';
 import { MoodHappyIcon } from './MoodHappyIcon';
@@ -63,6 +64,7 @@ const ICONS = [
   EyeOffIcon,
   BellIcon,
   ShareIcon,
+  HomeIcon,
 ];
 
 describe('圖示元件', () => {

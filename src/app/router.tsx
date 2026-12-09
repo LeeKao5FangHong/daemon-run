@@ -1,11 +1,13 @@
 import { createBrowserRouter } from 'react-router';
 
+import { HistoryPage } from '@/features/history';
 import { CreateRecordPage } from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
 import { HistoryShell } from './HistoryShell';
+import { HomePage } from './home/HomePage';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 
@@ -14,7 +16,7 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <PlaceholderPage /> },
+      { path: '/', element: <HomePage /> },
       {
         element: <HistoryShell />,
         children: [
@@ -25,10 +27,20 @@ export const router = createBrowserRouter([
           { path: '/record/new', element: <CreateRecordPage /> },
         ],
       },
+      // 以下頁面尚未開發，先顯示暫時頁面
+      // 選擇運動畫面，網址暫定
+      { path: '/workout/select', element: <PlaceholderPage /> },
+      { path: '/overview', element: <PlaceholderPage /> },
+      { path: '/badges', element: <PlaceholderPage /> },
+      { path: '/mood-calendar', element: <PlaceholderPage /> },
+      // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
+      { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
       { path: '/components', element: <ComponentShowcaseRoute /> },
       // 通知與個人資料頁尚未開發，先顯示暫時頁面
       { path: '/notifications', element: <PlaceholderPage /> },
       { path: '/profile', element: <PlaceholderPage /> },
+      // 通知設定的暫時頁面。放在最後，讓正式頁面（#69）的同名路由優先；#69 合併後可刪
+      { path: '/notifications/settings', element: <PlaceholderPage /> },
     ],
   },
   // 登入後不該再看到登入頁。既有頁面等註冊流程可用（#64）後再包進 AuthGuard require="signedIn"（28-email-auth tasks 5.1）
