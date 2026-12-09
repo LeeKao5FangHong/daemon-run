@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
-import { LOGIN_PATH, REGISTER_PROFILE_PATH } from '@/features/user/authRoutes';
+import { LOGIN_PATH, REGISTER_PATH, REGISTER_PROFILE_PATH } from '@/features/user/authRoutes';
 import { authKeys } from '@/features/user/queryKeys';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
@@ -45,7 +45,7 @@ export function VerifyEmailPage() {
     return (
       <AuthLayout title={text.invalidTitle} subtitle={text.invalidDescription}>
         <div className="flex w-full flex-col gap-3">
-          <Button size="block" onClick={() => void navigate('/register')}>
+          <Button size="block" onClick={() => void navigate(REGISTER_PATH)}>
             {text.register}
           </Button>
           <Button size="block" variant="white" onClick={() => void navigate(LOGIN_PATH)}>

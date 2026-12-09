@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FieldError } from '@/components/FieldError';
@@ -16,6 +16,8 @@ type LoginFormProps = {
   isCredentialsInvalid?: boolean;
   // 其他錯誤（例如網路）顯示在表單上方，欄位不標紅
   errorMessage?: string;
+  // 放在密碼欄與登入按鈕之間，例如「忘記密碼？」連結（設計稿 03_Login）；表單本身不依賴路由
+  passwordAction?: ReactNode;
 };
 
 const text = zhTW.auth;
@@ -26,6 +28,7 @@ export function LoginForm({
   isSubmitting = false,
   isCredentialsInvalid = false,
   errorMessage,
+  passwordAction,
 }: LoginFormProps) {
   const errorId = useId();
   const passwordId = useId();
@@ -66,6 +69,7 @@ export function LoginForm({
         error={errors.password?.message ?? (isCredentialsInvalid ? text.login.failed : undefined)}
         {...register('password')}
       />
+      {passwordAction && <div className="flex w-full max-w-80 justify-end">{passwordAction}</div>}
       <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
         {text.login.submit}
       </SubmitButton>

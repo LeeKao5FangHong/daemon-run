@@ -1,9 +1,14 @@
-// 登入相關的路徑與導頁規則，AuthGuard、LoginPage、LogoutButton 與註冊頁共用
+// 登入相關的路徑與導頁規則，AuthGuard、LoginPage、LogoutButton 與註冊、忘記密碼頁共用
+// 網址規格沒有定（28-email-auth design.md「第 5 組依 #70 的 API 串接」）
 import type { CurrentUser } from '@/lib/auth';
 
 export const LOGIN_PATH = '/login';
-/** 註冊第二步「建立角色」（28-email-auth design.md「第 5 組依 #70 的 API 串接」，網址規格沒有定） */
+export const REGISTER_PATH = '/register';
+/** 註冊第二步「建立角色」 */
 export const REGISTER_PROFILE_PATH = '/register/profile';
+export const FORGOT_PASSWORD_PATH = '/forgot-password';
+export const VERIFY_CODE_PATH = '/forgot-password/verify';
+export const RESET_PASSWORD_PATH = '/forgot-password/reset';
 
 /** 登入後要去的頁面：還沒建立角色先去建立角色；否則回 AuthGuard 記下的原頁面，沒有就回首頁 */
 export function redirectPathAfterLogin(state: unknown, user?: CurrentUser): string {
@@ -13,4 +18,24 @@ export function redirectPathAfterLogin(state: unknown, user?: CurrentUser): stri
     if (typeof from?.pathname === 'string' && from.pathname !== LOGIN_PATH) return from.pathname;
   }
   return '/';
+}
+
+/** 忘記密碼流程在頁面之間用 router state 傳遞信箱；重新整理後就沒有了 */
+export type ResetFlowState = { email: string };
+
+export function readResetFlowEmail(state: unknown): string | undefined {
+  if (typeof state === 'object' && state !== null && 'email' in state) {
+    const { email } = state as { email?: unknown };
+    if (typeof email === 'string' && email !== '') return email;
+  }
+  return undefined;
+}
+
+/** 遮罩信箱，畫面只顯示前兩個字與網域，例如 es***@mail.com（AC-AUTH-11） */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return email;
+  const local = email.slice(0, at);
+  const visible = local.length > 2 ? local.slice(0, 2) : local.slice(0, 1);
+  return `${visible}***${email.slice(at)}`;
 }

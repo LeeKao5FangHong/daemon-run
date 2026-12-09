@@ -409,6 +409,16 @@ export const zhTW = {
       locked: '請 15 分鐘後再試',
       // 暫定
       unknownError: '登入失敗，請稍後再試',
+      // 依設計稿 03_Login
+      forgotPassword: '忘記密碼？',
+      noAccount: '還沒有帳號？',
+      register: '立即註冊',
+    },
+    // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
+    forgotPassword: {
+      title: '忘記密碼',
+      description: '輸入註冊時的信箱，我們會寄送 6 位數驗證碼給你',
+      submit: '發送驗證碼',
     },
     profile: {
       // AC-AUTH-14

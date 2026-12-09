@@ -93,6 +93,12 @@ export const loginSchema = z.object({
 });
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
+// 忘記密碼：信箱格式與註冊相同（FR-AUTH-09）
+export const forgotPasswordSchema = z.object({
+  email: z.email(authMessages.emailInvalid),
+});
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+
 // 建立角色：與個人資料用同一組範圍（FR-AUTH-02、05，AC-AUTH-04）；時區由瀏覽器帶入，不在表單驗證
 export const registerProfileSchema = profileFormSchema.pick({
   gender: true,

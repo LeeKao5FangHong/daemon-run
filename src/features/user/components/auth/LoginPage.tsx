@@ -1,8 +1,12 @@
 import { useCallback, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { Toast } from '@/components/Toast';
-import { redirectPathAfterLogin } from '@/features/user/authRoutes';
+import {
+  FORGOT_PASSWORD_PATH,
+  REGISTER_PATH,
+  redirectPathAfterLogin,
+} from '@/features/user/authRoutes';
 import { useAuth } from '@/features/user/hooks/useAuth';
 import type { LoginFormValues } from '@/features/user/schemas';
 import { ApiError } from '@/lib/apiError';
@@ -12,6 +16,10 @@ import { AuthLayout } from './AuthLayout';
 import { LoginForm } from './LoginForm';
 
 const text = zhTW.auth.login;
+
+// 文字連結：與驗證碼的「重新發送」相同樣式
+const TEXT_LINK_CLASS =
+  'focus-ring rounded-sm px-1 text-body font-bold text-primary underline-offset-4 hover:underline';
 
 // 依錯誤代碼決定提示（28-email-auth design.md「登入錯誤依錯誤代碼顯示」）
 function loginErrorMessage(error: unknown): {
@@ -62,7 +70,18 @@ export function LoginPage() {
         isSubmitting={isSubmitting}
         isCredentialsInvalid={isCredentialsInvalid}
         errorMessage={errorMessage}
+        passwordAction={
+          <Link to={FORGOT_PASSWORD_PATH} className={TEXT_LINK_CLASS}>
+            {text.forgotPassword}
+          </Link>
+        }
       />
+      <p className="text-body">
+        {text.noAccount}
+        <Link to={REGISTER_PATH} className={TEXT_LINK_CLASS}>
+          {text.register}
+        </Link>
+      </p>
       {/* 設計稿 23_Login_Error：toast 在上方 */}
       <Toast message={toastMessage} tone="error" position="top" onDismiss={dismissToast} />
     </AuthLayout>

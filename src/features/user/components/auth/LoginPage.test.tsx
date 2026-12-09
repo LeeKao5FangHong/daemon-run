@@ -70,6 +70,17 @@ it('登入後回到原本要去的頁面', async () => {
   expect(await screen.findByText('歷史紀錄')).toBeInTheDocument();
 });
 
+it('依設計稿提供「忘記密碼？」與「立即註冊」連結', async () => {
+  renderLogin();
+
+  expect(await screen.findByRole('link', { name: '忘記密碼？' })).toHaveAttribute(
+    'href',
+    '/forgot-password',
+  );
+  expect(screen.getByText('還沒有帳號？')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '立即註冊' })).toHaveAttribute('href', '/register');
+});
+
 it('FR-AUTH-13 未建立角色的帳號登入後進入建立角色', async () => {
   vi.spyOn(authService, 'login').mockResolvedValue({ ...USER, hasProfile: false });
   renderLogin({ pathname: '/login', state: { from: { pathname: '/history' } } });
