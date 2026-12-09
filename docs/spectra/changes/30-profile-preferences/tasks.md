@@ -15,11 +15,11 @@
 ## 3. 會員資料 API 與 Hook（依 #70 的 /api/v1/me/profile，2026-12-09 更新）
 
 - [x] 3.1 確認 #55（或後續 migration）的 profiles 已有 `gender`、`height_cm`，體重限制改為 20–200，並移除 `avatar_url`、`birth_year`；沒有的話停下來回報，不自行修改 #21 的 migration。驗證：#70 合併後 `src/types/api/account.ts` 的 `profileSchema` 有 `gender`、`heightCm`，`weightKgSchema` 為 20–200，沒有頭像與出生年。（design.md Open Questions 1）
-- [ ] 3.2 依「會員資料 API 透過 /api/v1/me/profile」，在 `src/features/user/api.ts` 定義 `UserApi` 並匯出 `userApi`，`api.http.ts` 以 `apiClient` 呼叫 `GET /me/profile`、`PATCH /me/profile`（只送要改的欄位），回應用 `profileSchema` 驗證；型別沿用 `src/types/api/account.ts` 的 `Profile`、`UpdateProfileRequest`。驗證：`api.http.test.ts` 以 `vi.spyOn(apiClient, …)` 確認路徑、請求本文與回傳值；`grep -rn "supabase" src/features/user` 沒有結果。（NFR-COM-02）
-- [ ] 3.3 依「儲存後以回應更新快取」與「單位偏好從 useProfile 推導，不另建 Context」實作 `useProfile`：讀取用 `userKeys.profile()`，更新成功後 `setQueryData` 寫入回應。驗證：`useProfile.test.tsx` 的 `NFR-PROF-01 儲存後不重新整理就能讀到新值`，用 `vi.spyOn(userApi, 'updateProfile')`。（Saved changes reflect within one second (NFR-PROF-01)）
-- [ ] 3.4 實作 `useUnits`，回傳已帶入使用者單位與時區的格式化函式，profile 還沒載入時用公制與瀏覽器時區；由 `src/features/user/index.ts` 匯出。驗證：`useUnits.test.tsx` 的 `AC-PROF-04 unitSystem 改為 imperial 後 formatDistance(5000) 回傳 3.11 mi`（`{ value: '3.11', unit: 'mi' }`）。（AC-PROF-04）
-- [ ] 3.5 依任務 2.2 的規劃，`Gender` 改用 `src/types/enums.ts` 的 `genderSchema`，移除暫放的 `src/types/user.ts` 並更新引用（`schemas.ts`、`RegisterProfileForm`）。驗證：`npm run typecheck` 通過；`src/types/user.ts` 不存在。
-- [ ] 3.6 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [x] 3.2 依「會員資料 API 透過 /api/v1/me/profile」，在 `src/features/user/api.ts` 定義 `UserApi` 並匯出 `userApi`，`api.http.ts` 以 `apiClient` 呼叫 `GET /me/profile`、`PATCH /me/profile`（只送要改的欄位），回應用 `profileSchema` 驗證；型別沿用 `src/types/api/account.ts` 的 `Profile`、`UpdateProfileRequest`。驗證：`api.http.test.ts` 以 `vi.spyOn(apiClient, …)` 確認路徑、請求本文與回傳值；`grep -rn "supabase" src/features/user` 沒有結果。（NFR-COM-02）
+- [x] 3.3 依「儲存後以回應更新快取」與「單位偏好從 useProfile 推導，不另建 Context」實作 `useProfile`：讀取用 `userKeys.profile()`，更新成功後 `setQueryData` 寫入回應。驗證：`useProfile.test.tsx` 的 `NFR-PROF-01 儲存後不重新整理就能讀到新值`，用 `vi.spyOn(userApi, 'updateProfile')`。（Saved changes reflect within one second (NFR-PROF-01)）
+- [x] 3.4 實作 `useUnits`，回傳已帶入使用者單位與時區的格式化函式，profile 還沒載入時用公制與瀏覽器時區；由 `src/features/user/index.ts` 匯出。驗證：`useUnits.test.tsx` 的 `AC-PROF-04 unitSystem 改為 imperial 後 formatDistance(5000) 回傳 3.11 mi`（`{ value: '3.11', unit: 'mi' }`）。（AC-PROF-04）
+- [x] 3.5 依任務 2.2 的規劃，`Gender` 改用 `src/types/enums.ts` 的 `genderSchema`，移除暫放的 `src/types/user.ts` 並更新引用（`schemas.ts`、`RegisterProfileForm`）。驗證：`npm run typecheck` 通過；`src/types/user.ts` 不存在。
+- [x] 3.6 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 
 ## 4. 個人資料頁與偏好設定頁（依賴 #28）
 
