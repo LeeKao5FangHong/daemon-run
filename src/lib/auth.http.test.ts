@@ -8,6 +8,7 @@ const USER = {
   id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
   email: 'ming@example.com',
   emailVerified: true,
+  hasProfile: true,
 };
 
 afterEach(() => {
