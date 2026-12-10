@@ -1,8 +1,8 @@
 ## 1. 型別、資料庫與參數版本
 
 - [x] 1.1 擴充計算介面的型別：`SegmentStatus` 加入 `signal_lost`（`src/types/enums.ts`、`supabase/functions/api/services/activityReads.ts` 的區段型別），`Params` 新增選填 `signalLost: { gapSec, hAccM }`，`ComputeInput` 新增必填 `pauses: { from, to }[]`，所有既有呼叫端（`recomputeDay`、測試）先傳 `pauses: []`（設計「預留暫停時段與 signal_lost 區段」）。完成條件：`npm run typecheck` 通過，既有 `npm run test` 全數通過且暫時實作的數值不變。
-- [ ] 1.2 新增 migration 與 seed：`segments.status` check constraint 接受 `signal_lost`；`create or replace` 的 `get_compute_context` 為每筆紀錄回傳目前快照的 `paramsVersion`（無快照為 null），頂層新增 `paramSets`（全部版本，取消隱藏、還原的紀錄也找得到自己的版本），`paramSet` 維持最新版本，權限仍只給 `service_role`；`supabase/seed.sql` 新增 ParamSet `2026-12-10.1`（內容同 `2026-12-03.1`，另加 `signalLost: { gapSec: 30, hAccM: 50 }`）。完成條件：`npm run test:db` 新增的整合測試確認 `get_compute_context` 的兩個新欄位，以及寫入 `signal_lost` 區段不被 check constraint 拒絕。
-- [ ] 1.3 [after: 1.2] 熱量明細的儲存與回傳（設計「快照保存各速度區間的熱量明細」）：同一個 migration 在 `public.effort_snapshots` 新增 `kcal_breakdown jsonb not null default '[]'`，`create or replace` 的 `save_activity_results` 寫入 result 的 `kcalBreakdown`；`ComputationResult` 新增 `kcalBreakdown`（暫時實作先回傳空陣列）；`src/types/api/activities.ts` 的 `snapshotSchema` 新增 `kcalBreakdown`、`kcalByMet` 的描述改為「MET → 分鐘數」，`activityReads.ts` 讀出並回傳。完成條件：`npm run test:db` 的整合測試寫入一份帶兩列明細的結果後，`GET /api/v1/activities/{id}` 的 `snapshot.kcalBreakdown` 與寫入內容相同，且回應仍沒有努力值欄位。
+- [x] 1.2 新增 migration 與 seed：`segments.status` check constraint 接受 `signal_lost`；`create or replace` 的 `get_compute_context` 為每筆紀錄回傳目前快照的 `paramsVersion`（無快照為 null），頂層新增 `paramSets`（全部版本，取消隱藏、還原的紀錄也找得到自己的版本），`paramSet` 維持最新版本，權限仍只給 `service_role`；`supabase/seed.sql` 新增 ParamSet `2026-12-10.1`（內容同 `2026-12-03.1`，另加 `signalLost: { gapSec: 30, hAccM: 50 }`）。完成條件：`npm run test:db` 新增的整合測試確認 `get_compute_context` 的兩個新欄位，以及寫入 `signal_lost` 區段不被 check constraint 拒絕。
+- [x] 1.3 [after: 1.2] 熱量明細的儲存與回傳（設計「快照保存各速度區間的熱量明細」）：同一個 migration 在 `public.effort_snapshots` 新增 `kcal_breakdown jsonb not null default '[]'`，`create or replace` 的 `save_activity_results` 寫入 result 的 `kcalBreakdown`；`ComputationResult` 新增 `kcalBreakdown`（暫時實作先回傳空陣列）；`src/types/api/activities.ts` 的 `snapshotSchema` 新增 `kcalBreakdown`、`kcalByMet` 的描述改為「MET → 分鐘數」，`activityReads.ts` 讀出並回傳。完成條件：`npm run test:db` 的整合測試寫入一份帶兩列明細的結果後，`GET /api/v1/activities/{id}` 的 `snapshot.kcalBreakdown` 與寫入內容相同，且回應仍沒有努力值欄位。
 
 ## 2. 區段、熱量與努力值
 
@@ -23,7 +23,7 @@
 
 ## 5. 收尾檢查
 
-- [ ] 5.1 [after: 3.2, 4.2, 2.4] 確認前台不回傳努力值且區段新狀態可讀：既有 `supabase/tests/rls.test.ts` 的 `AC-EFF-05` 與 API 測試仍通過，紀錄詳情 API 回傳 `signal_lost` 區段時 Zod 回應 schema 不報錯。完成條件：`npm run test` 與 `npm run test:db` 全數通過。
+- [x] 5.1 [after: 3.2, 4.2, 2.4] 確認前台不回傳努力值且區段新狀態可讀：既有 `supabase/tests/rls.test.ts` 的 `AC-EFF-05` 與 API 測試仍通過，紀錄詳情 API 回傳 `signal_lost` 區段時 Zod 回應 schema 不報錯。完成條件：`npm run test` 與 `npm run test:db` 全數通過。
 - [x] 5.2 [after: 5.1] NFR-COM 檢查項：NFR-COM-12（計算結果可重現）由 2.3、4.2 的測試涵蓋；時區與單位——計算內部只用公尺、秒、m/s 與 epoch 毫秒（UTC），km/h 只在查表比較時換算；本 change 沒有前端畫面，無障礙、載入與錯誤提示不適用，在 PR 說明註明。完成條件：PR 說明列出上述三項的檢查結果，且 `npm run lint`、`npm run format:check`、`npm run typecheck` 通過。
 - [x] 5.3 [after: 5.1] 處理待補 AC 編號：查 #80 規格 PR（分支 `docs/80-live-recording-spec`）是否已合併到 `dev`。已合併時執行 `/spectra-ingest 29-kcal-effort-compute`，把 spec 與測試名稱中 `PENDING-80` 改為正式 AC 編號，門檻與規格不同時以規格為準；未合併時在 PR 說明列出待補項目。完成條件：`spectra validate 29-kcal-effort-compute` 通過，且 spec 與測試名稱沒有殘留 `PENDING-80`，或 PR 說明已列出待補項目。
 - [ ] 5.4 [after: 5.1] 上線後對開發環境全量重算一次：新增 `supabase/scripts/recompute-all.ts`，逐日以 `getComputeContext` → `recomputeDay`（當日全部重算、reason `recompute`、沿用原快照的參數版本與體重）→ `saveActivityResults` 寫入，版本衝突時跳過該日並在結尾列出。先以 `recompute-all` 的單元測試（用假的 store）驗證只呼叫一次每個日期、跳過衝突日期；部署後向使用者確認目標為共用開發專案再執行一次。完成條件：腳本輸出的重算天數與紀錄數寫進 PR 說明；抽查任一既有紀錄的目前快照 `kcalBreakdown` 不為空、熱量與新公式一致。
