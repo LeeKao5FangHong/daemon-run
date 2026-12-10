@@ -2,7 +2,7 @@
 
 資料表、權限、資料庫函式與 `/api/v1` 的 Edge Function 都在這個資料夾。設計理由見 `docs/spectra/changes/archive/2026-12-07-21-supabase-schema/design.md`，已實作的行為見 `docs/spectra/specs/`（`api-gateway`、`api-endpoints`、`auth-api`、`data-schema`）。
 
-團隊不使用 Docker，所有人連同一組雲端專案。Supabase CLI 已固定為 devDependency，指令一律用 `npx supabase`。
+日常開發不需要 Docker，所有人連同一組雲端專案；有 Docker 的人可以選用本機 Supabase（見「在本機測試 PR」）。Supabase CLI 已固定為 devDependency，指令一律用 `npx supabase`。
 
 ## 兩個雲端專案
 
@@ -58,6 +58,21 @@
 已推到 dev 專案的 migration 不要再修改，要改就新增一個 migration。
 
 注意：Supabase 預設會把 public schema 新函式的執行權限給 anon 與 authenticated。只給後台用的函式要明確 `revoke ... from public, anon, authenticated`。
+
+## 在本機測試 PR
+
+`npm run dev` 預設轉到 dev 專案，只有已合併的 migration 與函式。PR 有改後端時，依改動選後端（Claude Code：`/pr-local-test <PR 編號>`；Codex：`$pr-local-test`，會照下表自動處理）：
+
+| PR 的改動                                             | 後端                            | 前端啟動                        |
+| ----------------------------------------------------- | ------------------------------- | ------------------------------- |
+| 只有前端                                              | dev 專案                        | `npm run dev`                   |
+| `supabase/functions/` 或 `src/types/`，沒有 migration | verify：部署 `api`              | `npm run dev -- --mode verify`  |
+| 有 migration，verify 上沒有別人未合併的 migration     | verify：`db push` 或 `db reset` | `npm run dev -- --mode verify`  |
+| 有 migration，verify 上有別人未合併的 PR 的 migration | 本機 Supabase（需要 Docker）    | `npm run dev -- --mode localdb` |
+
+- `--mode verify` 讀 `.env.verify.local`，裡面加一行 `API_PROXY_TARGET=https://qsccqyhvgoxvnzhtsonk.supabase.co`；`--mode localdb` 讀 `.env.localdb.local`。切換後端不必改 `.env.local`。
+- verify 只有一個：重設前先確認上面多出來的 migration 都已合併或所屬 PR 已關閉；重設了別人還在用的 verify 時，到對方 PR 留言。
+- 本機 Supabase：`npx supabase start -x studio,logflare,vector,imgproxy,realtime,supavisor`，再 `npx supabase functions serve api`。第一次要下載數 GB 的 image；`supabase/.temp/rest-version` 等檔案指定的版本找不到 image 時，移走該檔案改用 CLI 內建版本。不用時 `npx supabase stop`。
 
 ## 部署 Edge Function
 
