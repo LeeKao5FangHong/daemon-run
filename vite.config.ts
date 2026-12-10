@@ -35,8 +35,9 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       // 連資料庫的整合測試用 npm run test:db（vitest.db.config.ts）；supabase/functions 的純計算模組照常在這裡測
+      // e2e/ 是 Playwright 的測試，用 npm run test:e2e 跑
       // .claude/ 下可能有其他 session 的 worktree，不屬於這個分支
-      exclude: ['**/node_modules/**', 'supabase/tests/**', '.claude/**'],
+      exclude: ['**/node_modules/**', 'supabase/tests/**', 'e2e/**', '.claude/**'],
     },
   };
 });

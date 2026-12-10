@@ -9,6 +9,7 @@
 | 樣式                                                 | Tailwind CSS                                | 專案初始化                |
 | 字體（Noto Sans TC，OFL-1.1，自行託管）              | `@fontsource-variable/noto-sans-tc`         | 匯入共用元件樣式          |
 | 測試                                                 | Vitest、Testing Library                     | 專案初始化                |
+| E2E 測試（跨頁流程、定位、真實瀏覽器行為）           | `@playwright/test`（devDependency）         | #87                       |
 | 表單                                                 | React Hook Form                             | 第一個有表單的功能        |
 | 資料驗證（表單、API 回應）                           | Zod                                         | 第一個有表單或 API 的功能 |
 | 表單接 Zod 驗證                                      | `@hookform/resolvers`（只用 `zodResolver`） | 第一個有表單的功能        |
@@ -175,6 +176,18 @@
 - **必須**：元件測試用 Testing Library 的 `getByRole`、`getByLabelText` 等查詢，模擬使用者看得到的操作，不測內部 state。
 - **必須**：前端測試不連真正的後端。Hook 與元件的測試用 `vi.spyOn(activityApi, 'getActivities')` 換掉 API 實作，這樣換後端時測試不用改。後端的資料庫與 API 整合測試另用 `npm run test:db`（見 `supabase/README.md`）。
 - **建議**：純函式（單位換算、配速格式）優先寫單元測試，不需要 render 元件。
+
+### E2E 測試
+
+跨頁流程與 jsdom 測不到的瀏覽器行為（定位權限、IndexedDB、斷網重送、長時間計時）用 Playwright，指令為 `npm run test:e2e`。
+
+- **必須**：測試放在 `e2e/`，檔名加 `.test`；共用輔助放在 `e2e/helpers/`。Vitest 不會跑這個資料夾。
+- **必須**：測試名稱和元件測試一樣以 AC 編號開頭。同一列 AC 已有元件測試時，E2E 只補 jsdom 測不到的部分。
+- **必須**：後端連共用 dev 專案，需要 `.env.test.local`（同 `npm run test:db`，見 `.env.test.example`）。測試帳號用 `e2e/helpers/auth.ts` 的 `testUser`，每個測試建立自己的帳號、結束時刪除，斷言只看自己帳號的資料。
+- **必須**：只在本機執行，不進 CI。改到 GPS 即時紀錄（定位來源、紀錄中畫面、暫停與結束判斷）的 PR，開 PR 前必須在本機跑過 `npm run test:e2e`，並在 PR 描述寫上結果。
+- **建議**：定位權限與瀏覽器定位 API 用 `walkRoute`（`e2e/helpers/geolocation.ts`，以 `setGeolocation` 逐點送出）；閒置、暫停、爬升、長時間等需要高度、速度或時間戳記的案例，用 App 內建的 GPX 重播加 `page.clock` 快轉（#82 完成後加入）。
+- **建議**：查詢元素和元件測試一樣用 `getByRole`、`getByLabel`，不依賴 class 或 DOM 結構。
+- 測試預設跑兩個專案：Chromium（Pixel 7）與 WebKit（iPhone 14）。第一次執行前用 `npx playwright install chromium webkit` 安裝瀏覽器；只跑一個時加 `--project=chromium`。失敗時的追蹤檔用 `npx playwright show-report` 查看。
 
 ## 效能
 
