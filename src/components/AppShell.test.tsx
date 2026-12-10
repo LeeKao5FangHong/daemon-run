@@ -49,7 +49,7 @@ it('選單可開啟與關閉，目前頁面有標示', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-it('頁面自帶頁首時，手機版不顯示框架頁首的標題與返回鈕，桌機導覽列保留', () => {
+it('頁面自帶頁首時，手機版不顯示框架頁首，桌機版只有通知、個人資料與選單', () => {
   render(
     <MemoryRouter>
       <AppShell
@@ -66,7 +66,35 @@ it('頁面自帶頁首時，手機版不顯示框架頁首的標題與返回鈕�
   );
 
   expect(screen.queryByRole('heading', { name: '運動紀錄' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: zhTW.nav.back })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: zhTW.nav.back })).toBeInTheDocument();
   expect(screen.getByRole('banner')).toHaveClass('hidden', 'lg:flex');
-  expect(screen.getByRole('navigation', { name: zhTW.nav.main })).toBeInTheDocument();
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: zhTW.nav.notifications })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: zhTW.nav.profile })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: zhTW.nav.openMenu })).toBeInTheDocument();
+});
+
+it('首頁模式只留通知與選單，沒有導覽列', () => {
+  render(
+    <MemoryRouter>
+      <AppShell
+        isBare
+        title="首頁"
+        navItems={[{ to: '/', label: zhTW.nav.home }]}
+        notificationsTo="/notifications"
+        profileTo="/profile"
+      >
+        內容
+      </AppShell>
+    </MemoryRouter>,
+  );
+
+  expect(screen.getByRole('link', { name: zhTW.nav.notifications })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: zhTW.nav.openMenu })).toBeInTheDocument();
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  // 個人資料只在桌機版顯示
+  expect(screen.getByRole('link', { name: zhTW.nav.profile })).toHaveClass(
+    'hidden',
+    'lg:inline-flex',
+  );
 });
