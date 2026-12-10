@@ -1,4 +1,5 @@
 import { ActivityShowcase } from './ActivityShowcase';
+import { BadgeEarnedShowcase } from './BadgeEarnedShowcase';
 import { ButtonShowcase } from './ButtonShowcase';
 import { CardShowcase } from './CardShowcase';
 import { DialogShowcase } from './DialogShowcase';
@@ -16,6 +17,7 @@ export function ComponentShowcasePage() {
       <DialogShowcase />
       <StateShowcase />
       <ActivityShowcase />
+      <BadgeEarnedShowcase />
       <IconShowcase />
     </div>
   );

@@ -7,6 +7,7 @@ import { CaloriesIcon } from '@/components/icons/CaloriesIcon';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { ChevronDownIcon } from '@/components/icons/ChevronDownIcon';
 import { CloseIcon } from '@/components/icons/CloseIcon';
+import { DiamondIcon } from '@/components/icons/DiamondIcon';
 import { DistanceIcon } from '@/components/icons/DistanceIcon';
 import { EyeIcon } from '@/components/icons/EyeIcon';
 import { EyeOffIcon } from '@/components/icons/EyeOffIcon';
@@ -21,6 +22,7 @@ import { MoodSadIcon } from '@/components/icons/MoodSadIcon';
 import { PaceIcon } from '@/components/icons/PaceIcon';
 import { RideIcon } from '@/components/icons/RideIcon';
 import { RunIcon } from '@/components/icons/RunIcon';
+import { RibbonIcon } from '@/components/icons/RibbonIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
 import { ShareIcon } from '@/components/icons/ShareIcon';
 import { SortIcon } from '@/components/icons/SortIcon';
@@ -42,6 +44,7 @@ const ICONS = {
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
+  DiamondIcon,
   DistanceIcon,
   EyeIcon,
   EyeOffIcon,
@@ -56,6 +59,7 @@ const ICONS = {
   PaceIcon,
   RideIcon,
   RunIcon,
+  RibbonIcon,
   SearchIcon,
   ShareIcon,
   SortIcon,
