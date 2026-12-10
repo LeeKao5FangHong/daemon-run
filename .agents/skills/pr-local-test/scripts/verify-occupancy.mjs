@@ -7,8 +7,11 @@
 //     closed   來自已關閉但沒合併的 PR → 沒人在用
 //     open     來自還開著的 PR → 有人可能正在用 verify，不要重設
 //     unknown  找不到來源（PR 後來改了版本號、或從沒開 PR）→ 當成有人在用
+//   changed：verify 已套用、但內容和目前分支的檔案不同的 migration（作者推上 verify 後又改了同一支）
+//            db push 會略過它們，要重設 verify 或走本機
 //   behindDev：origin/dev 已有、目前分支還沒有的 migration 檔名
 import { execFileSync, execSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const VERIFY_REF = 'qsccqyhvgoxvnzhtsonk';
 const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
@@ -23,6 +26,32 @@ const { migrations } = JSON.parse(jsonLine);
 
 const pending = migrations.filter((m) => m.local && !m.remote).map((m) => m.local);
 const foreignVersions = migrations.filter((m) => m.remote && !m.local).map((m) => m.remote);
+
+// verify 存的是拆成一句一句、去掉分號的 SQL；比對時去掉所有空白與分號
+const normalize = (sql) => sql.replace(/[\s;]+/g, '');
+const appliedVersions = migrations.filter((m) => m.local && m.remote).map((m) => m.local);
+let changed = [];
+if (appliedVersions.length > 0) {
+  // --read-only 不需要確認；結果在 rows 裡
+  const queryOutput = execSync(
+    `npx supabase db query --remote=${VERIFY_REF} --read-only --output-format json "select version, statements from supabase_migrations.schema_migrations where version in (${appliedVersions.map((v) => `'${v}'`).join(',')})"`,
+    options,
+  );
+  const { rows } = JSON.parse(
+    queryOutput.slice(queryOutput.indexOf('{'), queryOutput.lastIndexOf('}') + 1),
+  );
+  const files = readdirSync('supabase/migrations');
+  changed = rows
+    .filter((row) => {
+      const file = files.find((name) => name.startsWith(`${row.version}_`));
+      return (
+        file &&
+        normalize(readFileSync(`supabase/migrations/${file}`, 'utf8')) !==
+          normalize(row.statements.join(''))
+      );
+    })
+    .map((row) => row.version);
+}
 
 let prs = [];
 if (foreignVersions.length > 0) {
@@ -82,4 +111,4 @@ const behindDev = run('git', [
   .filter(Boolean)
   .map((path) => path.replace(/^supabase\/migrations\//, ''));
 
-process.stdout.write(`${JSON.stringify({ pending, foreign, behindDev }, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify({ pending, changed, foreign, behindDev }, null, 2)}\n`);

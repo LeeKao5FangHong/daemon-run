@@ -59,22 +59,31 @@ git diff --name-only origin/dev...HEAD
 - **migration**：`supabase/migrations/` 有變動
 - **函式**：`supabase/functions/` 或 `src/types/` 有變動（`api` 函式會匯入 `src/types/`）
 - **Auth 設定**：`supabase/config.toml` 有變動
+- **種子資料**：`supabase/seed.sql` 有變動。`db push` 不會套用 seed，只有 `db reset` 會
+- **新函式**：`supabase/functions/` 下多了 `api`、`_shared` 以外的資料夾。之後部署、啟動都要包含它
+- **新環境變數**：函式新增了讀取的環境變數。用 `git diff origin/dev...HEAD -- supabase/functions` 找新增的 `env.get(`，和 `supabase/functions/api/deps.ts` 原有的比對。有的話停下來問使用者值要填什麼（多半是 API key），不要自己編
+- **寄信流程**：PR 要測註冊、重寄驗證信、重設密碼等會寄信的功能
 
 ### 4. 選路線
 
-| PR 的改動              | 路線                                                           |
-| ---------------------- | -------------------------------------------------------------- |
-| 都沒有（只有前端）     | **dev**：直接 `npm run dev`                                    |
-| 有函式、沒有 migration | **verify**：部署 `api`，不動資料庫                             |
-| 有 migration           | 先跑 `node scripts/verify-occupancy.mjs`，依結果決定（見下表） |
+| PR 的改動               | 路線                                                           |
+| ----------------------- | -------------------------------------------------------------- |
+| 都沒有（只有前端）      | **dev**：直接 `npm run dev`                                    |
+| 有函式、沒有 migration  | **verify**：部署函式，不動資料庫                               |
+| 有 migration 或種子資料 | 先跑 `node scripts/verify-occupancy.mjs`，依結果決定（見下表） |
+| 要測寄信流程            | 第 0 步的 `docker` 是 `ok` 就走 **本機**（見下方說明）         |
 
-`verify-occupancy.mjs` 輸出 `pending`（這個 PR 有、verify 還沒有）、`foreign`（verify 有、這個 PR 沒有，各自標 `status`）、`behindDev`（`dev` 有、這個 PR 還沒有）。
+寄信：verify 用 Supabase 內建的寄信服務，只寄給 organization 成員、每小時有上限，`@example.com` 的測試帳號收不到。本機的信都會進 Mailpit（`http://127.0.0.1:54324`），可以直接看內容。沒有 Docker 時照常走 verify，並告訴使用者寄信的部分要用自己的信箱測。
+
+`verify-occupancy.mjs` 輸出 `pending`（這個 PR 有、verify 還沒有）、`changed`（verify 套用過、但內容和這個 PR 的檔案不同：作者推上 verify 後又改了同一支 migration）、`foreign`（verify 有、這個 PR 沒有，各自標 `status`）、`behindDev`（`dev` 有、這個 PR 還沒有）。
 
 | `foreign` 的狀況            | 做法                                                                                                                                                                                                                                |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 空的                        | **verify**：`db push`                                                                                                                                                                                                               |
+| 空的                        | **verify**：`db push`；`changed` 不是空的或改了種子資料時改用 `db reset`（`db push` 會略過它們）                                                                                                                                    |
 | 全部是 `merged` 或 `closed` | **verify**：`db reset`，不必問（沒人在用）；告訴使用者重設了                                                                                                                                                                        |
 | 有 `open` 或 `unknown`      | 別人可能正在用 verify，不要動。第 0 步的 `docker` 是 `ok` 就走 **本機**；沒有 Docker 就列出那些 PR（編號、標題、作者），請使用者選「仍然重設 verify」或「先停下」。使用者選重設時，事後在對方 PR 留言說明 verify 被重設、請他重新推 |
+
+`changed` 只看得出內容不同，看不出誰的版本比較新；照上表重設 verify 或走本機，不要用 `migration repair` 修改紀錄。
 
 `behindDev` 不是空的時，告訴使用者 PR 落後 `dev`，測到的資料表和合併後不同；問要不要先在本機 `git merge origin/dev`（不推）再測。
 
@@ -93,10 +102,11 @@ npm run dev
 1. 資料庫（有 migration 時）：
    - `npx supabase db push --remote=qsccqyhvgoxvnzhtsonk --yes`
    - 或依上表重設：`npx supabase db reset --remote=qsccqyhvgoxvnzhtsonk --yes`（會清空資料與帳號，並套用 `seed.sql`）
-2. 函式：`npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes`
-3. Auth 設定有變時：先 `npx supabase config diff --remote=qsccqyhvgoxvnzhtsonk` 給使用者看，同意後才 `config push`。
-4. `.env.verify.local` 沒有 `API_PROXY_TARGET` 時加上一行 `API_PROXY_TARGET=https://qsccqyhvgoxvnzhtsonk.supabase.co`。
-5. 啟動：`npm run dev -- --mode verify`。`--mode verify` 只讀 `.env.verify.local`（與 `.env`、`.env.local`），不必修改其他環境檔，測完也不用改回來。
+2. 新環境變數：使用者給了值之後才 `npx supabase secrets set <名稱>=<值> --remote=qsccqyhvgoxvnzhtsonk --yes`。不要把值寫進回覆或任何進版控的檔案。`secrets set` 會對 verify 上所有函式生效，測完不必移除。
+3. 函式：`npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes`；有新函式時把 `api` 換成它的資料夾名稱再部署一次。
+4. Auth 設定有變時：先 `npx supabase config diff --remote=qsccqyhvgoxvnzhtsonk` 給使用者看，同意後才 `config push`。
+5. `.env.verify.local` 沒有 `API_PROXY_TARGET` 時加上一行 `API_PROXY_TARGET=https://qsccqyhvgoxvnzhtsonk.supabase.co`。
+6. 啟動：`npm run dev -- --mode verify`。`--mode verify` 只讀 `.env.verify.local`（與 `.env`、`.env.local`），不必修改其他環境檔，測完也不用改回來。
 
 ### 5c. 路線本機（Docker）
 
@@ -116,6 +126,9 @@ npm run dev
    ```bash
    npx supabase functions serve api
    ```
+
+   - 有新函式時拿掉 `api`，改成 `npx supabase functions serve`，啟動所有函式。
+   - 有新環境變數時，把使用者給的值寫進 `supabase/functions/.env.local`（已在 `supabase/.gitignore`；不要用 `.env`，它沒被忽略），重新啟動時加上 `--env-file supabase/functions/.env.local`。
 
    確認：`curl http://127.0.0.1:54321/functions/v1/api/v1/openapi.json` 回傳 200。
 
@@ -165,6 +178,8 @@ Vite 第一次啟動或 `package-lock.json` 改過時會重新打包依賴，頁
 
 - 走了哪條路線、為什麼。
 - verify 被 push、重設或部署時明確說出來；重設時列出被清掉的 migration 來源。
+- 設定了哪些環境變數（只寫名稱，不寫值）、部署了哪些函式。
+- 寄信流程沒辦法在 verify 用測試帳號測時說出來；本機路線告訴使用者 Mailpit 的網址。
 - `behindDev` 不是空的時再提醒一次。
 - 登入狀態只在你操作的瀏覽器裡，回報時說清楚是哪一個，不要只寫「已登入」。告訴使用者：
   - 帳密檔位置：`.test-user.<路線>.local`（不要在回覆裡寫出密碼）。
