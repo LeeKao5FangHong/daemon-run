@@ -140,7 +140,8 @@ function TimeWheel({ label, value, onChange }: TimeWheelProps) {
         {options.map((time) => (
           <label
             key={time}
-            className={`flex h-10 shrink-0 cursor-pointer snap-center items-center justify-center rounded-input border-2 has-focus-visible:outline-3 has-focus-visible:outline-primary ${time === value ? 'border-green bg-lime/40 text-body font-bold' : 'border-transparent text-body text-muted'}`}
+            // relative：讓 sr-only 的 radio 以這一列為定位基準，否則會以 dialog 為基準撐開面板高度
+            className={`relative flex h-10 shrink-0 cursor-pointer snap-center items-center justify-center rounded-input border-2 has-focus-visible:outline-3 has-focus-visible:outline-primary ${time === value ? 'border-green bg-lime/40 text-body font-bold' : 'border-transparent text-body text-muted'}`}
           >
             <input
               type="radio"
