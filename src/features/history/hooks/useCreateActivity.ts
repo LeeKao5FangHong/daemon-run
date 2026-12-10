@@ -7,6 +7,7 @@ import type { NewActivity } from '../types';
 export function useCreateActivity() {
   const queryClient = useQueryClient();
 
+  // 成功時的資料是 CreatedActivity，結果畫面用它顯示熱量、破紀錄與徽章（FR-REC-06）
   return useMutation({
     mutationFn: (input: NewActivity) => activityApi.createActivity(input),
     // 列表、最長距離與標籤都可能改變

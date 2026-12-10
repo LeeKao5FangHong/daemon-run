@@ -189,9 +189,9 @@ describe('範例資料實作', () => {
   });
 
   // 會改到範例資料的內容，放在最後
-  it('建立的紀錄出現在列表，可依新標籤搜尋並讀取詳情', async () => {
+  it('AC-REC-01 建立的紀錄回傳 activityId 與熱量，出現在列表，可依新標籤搜尋並讀取詳情', async () => {
     const startedAt = Date.parse('2026-12-20T00:00:00Z');
-    const id = await sampleActivityApi.createActivity({
+    const created = await sampleActivityApi.createActivity({
       title: '新紀錄',
       type: 'run',
       startedAt,
@@ -203,9 +203,11 @@ describe('範例資料實作', () => {
       mood: 'happy',
     });
 
+    const id = created.activityId;
     const found = await getAll({ keyword: '#新標籤' });
     const detail = await sampleActivityApi.getActivity(id);
 
+    expect(created).toEqual({ activityId: id, kcal: detail.kcal, brokenRecords: [], badges: [] });
     expect(found.map((item) => item.id)).toEqual([id]);
     expect(detail).toMatchObject({ note: '備註', route: null, movingSec: 3840 });
     expect(detail.kcalBreakdown.reduce((sum, row) => sum + row.kcal, 0)).toBeCloseTo(

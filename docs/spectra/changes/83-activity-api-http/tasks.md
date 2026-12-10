@@ -2,8 +2,8 @@
 
 ## 1. 建立回傳型別（不等 #79，先給 #31 使用）
 
-- [ ] 1.1 createActivity 回傳建立結果：在 `src/features/history/types.ts` 定義 `CreatedActivity`（取自 `CreatedActivityResponse` 的 `activityId`、`kcal`、`brokenRecords`、`badges`），`ActivityApi.createActivity` 改為回傳它，`sampleActivityApi.createActivity` 回傳新 id、範例計算的 `kcal`、`brokenRecords: []`、`badges: []`。完成時 Creating an activity returns the calculated result 的範例實作部分成立。驗證：`api.sample.test.ts` 新增 `AC-REC-01 建立手動跑步回傳 activityId 與熱量`，並確認列表出現同一個 id。
-- [ ] 1.2 [after: 1.1] `useCreateActivity` 把 `CreatedActivity` 交給 `onSuccess`／`mutateAsync` 的呼叫端；`CreateRecordPage` 行為不變（顯示「建立成功」並返回），`CreateRecordPage.test.tsx` 中 `mockResolvedValue('new')` 改為回傳 `CreatedActivity` 物件。驗證：`CreateRecordPage.test.tsx` 全部通過、`npm run typecheck` 沒有 `createActivity` 回傳型別的錯誤。
+- [x] 1.1 createActivity 回傳建立結果：在 `src/features/history/types.ts` 定義 `CreatedActivity`（取自 `CreatedActivityResponse` 的 `activityId`、`kcal`、`brokenRecords`、`badges`），`ActivityApi.createActivity` 改為回傳它，`sampleActivityApi.createActivity` 回傳新 id、範例計算的 `kcal`、`brokenRecords: []`、`badges: []`。完成時 Creating an activity returns the calculated result 的範例實作部分成立。驗證：`api.sample.test.ts` 新增 `AC-REC-01 建立手動跑步回傳 activityId 與熱量`，並確認列表出現同一個 id。
+- [x] 1.2 [after: 1.1] `useCreateActivity` 把 `CreatedActivity` 交給 `onSuccess`／`mutateAsync` 的呼叫端；`CreateRecordPage` 行為不變（顯示「建立成功」並返回），`CreateRecordPage.test.tsx` 中 `mockResolvedValue('new')` 改為回傳 `CreatedActivity` 物件。驗證：`CreateRecordPage.test.tsx` 全部通過、`npm run typecheck` 沒有 `createActivity` 回傳型別的錯誤。
 
 ## 2. 以現有端點實作 HTTP 版（activityApi 仍為範例）
 
