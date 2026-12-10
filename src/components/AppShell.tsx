@@ -4,6 +4,7 @@ import { Link, NavLink } from 'react-router';
 import mascotAvatar from '@/assets/mascot/mascot-avatar.png';
 import { zhTW } from '@/locales/zh-TW';
 
+import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
 import { MenuDrawer } from './MenuDrawer';
 import { navLinkClass } from './navLinkClass';
@@ -88,7 +89,22 @@ export function AppShell({
       <main
         className={hasPageHeader ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto w-full max-w-240 p-6'}
       >
-        {children}
+        <HeaderActionsContext
+          value={
+            <div className="flex gap-3 lg:hidden">
+              <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+              <IconButton
+                aria-label={zhTW.nav.openMenu}
+                aria-haspopup="dialog"
+                onClick={() => setIsMenuOpen(true)}
+              >
+                <MenuIcon />
+              </IconButton>
+            </div>
+          }
+        >
+          {children}
+        </HeaderActionsContext>
       </main>
       <MenuDrawer isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
     </div>

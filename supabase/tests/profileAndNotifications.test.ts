@@ -262,6 +262,52 @@ describe('notifications', () => {
     expect(read.body.quietStart).toBe('22:00');
   });
 
+  it('AC-NOTI-08 a 91 day old or not yet due notification is not listed or counted', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const base = { user_id: user.id, type: 'personal_record', channels: ['in_app'], body: '-' };
+    const now = new Date().toISOString();
+    const { data, error } = await admin
+      .from('notifications')
+      .insert([
+        {
+          ...base,
+          title: '過期',
+          created_at: new Date(Date.now() - 91 * day).toISOString(),
+          scheduled_at: null,
+        },
+        {
+          ...base,
+          title: '未到時間',
+          created_at: now,
+          scheduled_at: new Date(Date.now() + day).toISOString(),
+        },
+      ])
+      .select('id');
+    if (error) throw error;
+    const hidden = data.map((row) => row.id);
+    await callApi('POST /notifications/read-all', { user });
+
+    const list = await callApi<{ items: { id: string }[]; unreadCount: number }>(
+      'GET /notifications',
+      { user },
+    );
+    const rows = await admin.from('notifications').select('read_at').in('id', hidden);
+
+    expect(list.body.items.filter((item) => hidden.includes(item.id))).toEqual([]);
+    expect(list.body.unreadCount).toBe(0);
+    expect(rows.data?.map((row) => row.read_at)).toEqual([null, null]);
+  });
+
+  it('a user who never saved settings gets the default quiet hours', async () => {
+    const other = await createTestUser();
+    try {
+      const response = await callApi('GET /me/notification-prefs', { user: other });
+      expect(response.body).toMatchObject({ quietStart: '22:00', quietEnd: '08:00' });
+    } finally {
+      await other.cleanup();
+    }
+  });
+
   it('another user cannot mark my notification as read', async () => {
     const [id] = await insertNotifications(1);
     const other = await createTestUser();

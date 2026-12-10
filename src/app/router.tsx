@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 
+import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import { CreateRecordPage } from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
 
@@ -26,8 +27,9 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '/components', element: <ComponentShowcaseRoute /> },
-      // 通知與個人資料頁尚未開發，先顯示暫時頁面
-      { path: '/notifications', element: <PlaceholderPage /> },
+      { path: '/notifications', element: <NotificationCenterPage /> },
+      { path: '/notifications/settings', element: <NotificationSettingsPage /> },
+      // 個人資料頁尚未開發，先顯示暫時頁面
       { path: '/profile', element: <PlaceholderPage /> },
     ],
   },
