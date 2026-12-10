@@ -80,7 +80,7 @@
 
 ### 重算沿用原快照的參數版本與體重
 
-- 新 migration 以 `create or replace` 更新 `get_compute_context`：每筆紀錄加上 `paramsVersion`（目前快照的 `params_version`，沒有快照時為 null）；頂層加上 `paramSets`，內容是最新版本加上當日紀錄引用的所有版本（`version → params`）。`paramSet` 欄位保留，仍為最新版本。
+- 新 migration 以 `create or replace` 更新 `get_compute_context`：每筆紀錄加上 `paramsVersion`（目前快照的 `params_version`，沒有快照時為 null）；頂層加上 `paramSets`，內容是全部版本（`version → params`）；取消隱藏或還原的那筆在查詢當下不屬於當日計入的紀錄，若只取當日引用的版本會找不到它自己的版本。`paramSet` 欄位保留，仍為最新版本。
 - `DayActivity` 與 `StoredActivity` 新增 `paramsVersion: string | null`；`getActivity` 一併讀出目前快照的 `params_version`；`saveActivityChange` 把它帶進 `after`，與既有的 `weightKgUsed` 相同做法。
 - `recomputeDay` 對每筆紀錄：`paramsVersion` 有值就用 `paramSets[paramsVersion]`，沒有就用最新 `paramSet`；體重維持 `weightKgUsed ?? weightKg`。找不到該版本時丟錯，不默默改用最新版本。
 

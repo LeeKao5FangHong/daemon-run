@@ -114,8 +114,9 @@ describe('get_compute_context', () => {
 
     const found = context.activities.find((a) => a.id === activity.id)!;
     expect(found.paramsVersion).toBe(SEED_PARAMS_VERSION);
-    expect(Object.keys(context.paramSets).toSorted()).toEqual(
-      [SEED_PARAMS_VERSION, LATEST_PARAMS.version].toSorted(),
+    // 全部版本都回傳：取消隱藏、還原的紀錄不在當日清單裡，也要找得到自己快照的版本
+    expect(Object.keys(context.paramSets)).toEqual(
+      expect.arrayContaining([SEED_PARAMS_VERSION, LATEST_PARAMS.version]),
     );
     expect(context.paramSets[SEED_PARAMS_VERSION]).toEqual(PARAMS_2026_12_03.params);
   });
