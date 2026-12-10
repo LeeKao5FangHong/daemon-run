@@ -66,6 +66,8 @@ const ICONS = [
   EyeOffIcon,
   BellIcon,
   ShareIcon,
+  LockIcon,
+  SettingsIcon,
   HomeIcon,
 ];
 

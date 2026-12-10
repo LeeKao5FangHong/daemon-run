@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
 import { HistoryPage } from '@/features/history';
+import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import { CreateRecordPage } from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
 
