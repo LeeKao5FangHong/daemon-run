@@ -3,17 +3,9 @@ import { performance } from 'node:perf_hooks';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { saveActivityResults } from '../functions/_shared/activityStore.ts';
-import { computeActivity, type Params } from '../functions/_shared/compute.ts';
 import { callApi } from './helpers/api.ts';
 import { callEndpoint, updateActivity } from './helpers/endpoint.ts';
-import {
-  insertProfile,
-  insertRecord,
-  recordWrite,
-  SEED_PARAMS_VERSION,
-  type RecordOptions,
-} from './helpers/fixtures.ts';
+import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
 const admin = createAdminClient();
@@ -47,48 +39,19 @@ interface ListPage {
 
 interface Detail {
   activity: ListItem & { editedAt: number | null };
-  snapshot: { kcal: number; kcalByMet: Record<string, number> } | null;
+  snapshot: {
+    kcal: number;
+    kcalByMet: Record<string, number>;
+    kcalBreakdown: {
+      minKmh: number;
+      maxKmh: number | null;
+      met: number;
+      durationSec: number;
+      kcal: number;
+    }[];
+  } | null;
   segments: { idx: number; status: string }[];
   edits: { editedAt: number; changes: { field: string; before: unknown; after: unknown }[] }[];
-}
-
-/** 用指定的熱量明細與區段寫入一筆紀錄（暫時的計算模組不產生明細，真正的明細在 #29） */
-async function insertComputed(
-  userId: string,
-  options: RecordOptions,
-  override: { kcalByMet?: Record<string, number>; overSpeedSegment?: boolean },
-): Promise<string> {
-  const activity = recordWrite(options);
-  const computation = computeActivity(
-    { ...activity, activityId: activity.id, weightKg: 60, track: null },
-    { version: SEED_PARAMS_VERSION, params: {} as Params },
-    { dailyEffortBefore: 0 },
-  );
-  if (override.kcalByMet) {
-    computation.kcalByMet = override.kcalByMet;
-    computation.kcal = Object.values(override.kcalByMet).reduce((sum, value) => sum + value, 0);
-  }
-  if (override.overSpeedSegment) {
-    const [first] = computation.segments;
-    const middle = first!.startT + (first!.endT - first!.startT) / 2;
-    computation.segments = [
-      { ...first!, endT: middle, durationSec: first!.durationSec / 2 },
-      {
-        ...first!,
-        idx: 1,
-        startT: middle,
-        durationSec: first!.durationSec / 2,
-        status: 'over_speed',
-      },
-    ];
-  }
-  await saveActivityResults(admin, {
-    userId,
-    activity,
-    results: [{ activityId: activity.id, expectedVersion: null, reason: 'initial', computation }],
-    refreshDates: [activity.localDate],
-  });
-  return activity.id;
 }
 
 describe('GET /activities', () => {
@@ -160,12 +123,8 @@ describe('GET /activities/{id}', () => {
     user = await newUser();
   });
 
-  it('AC-DTL-01 the kcal breakdown adds up to the record kcal', async () => {
-    const id = await insertComputed(
-      user.id,
-      { localDate: '2026-10-01' },
-      { kcalByMet: { '4.3': 120.5, '7.0': 80 } },
-    );
+  it('AC-KCAL-07 the kcal breakdown adds up to the record kcal', async () => {
+    const id = await insertRecord(user.id, { localDate: '2026-10-01', distanceM: 5000 });
 
     const detail = await callApi<Detail>(`GET /activities/${id}`, { user });
     const list = await callApi<ListPage>('GET /activities', { user });
@@ -173,24 +132,27 @@ describe('GET /activities/{id}', () => {
     expect(detail.status).toBe(200);
     const listed = list.body.items.find((item) => item.id === id)!;
     expect(detail.body.activity).toMatchObject(listed);
-    const subtotal = Object.values(detail.body.snapshot!.kcalByMet).reduce((a, b) => a + b, 0);
-    expect(subtotal).toBeCloseTo(detail.body.activity.kcal, 1);
+    // 跑步 5 km、30 分鐘：10 km/h，MET 9.8
+    expect(detail.body.snapshot!.kcalBreakdown).toEqual([
+      { minKmh: 9, maxKmh: 12, met: 9.8, durationSec: 1800, kcal: 294 },
+    ]);
+    const subtotal = detail.body.snapshot!.kcalBreakdown.reduce((sum, row) => sum + row.kcal, 0);
+    expect(Math.abs(subtotal - detail.body.activity.kcal)).toBeLessThanOrEqual(1);
+    expect(detail.body.snapshot!.kcalByMet).toEqual({ '9.8': 30 });
     expect(JSON.stringify(detail.body)).not.toMatch(/effort|coef/i);
   });
 
   it('AC-DTL-02 an over-speed segment is returned with its status', async () => {
-    const id = await insertComputed(
-      user.id,
-      { localDate: '2026-10-02' },
-      { overSpeedSegment: true },
-    );
+    // 手動跑步 30 分鐘 15 km（30 km/h）超過跑步上限 25 km/h，每一段都是 over_speed
+    const id = await insertRecord(user.id, { localDate: '2026-10-02', distanceM: 15000 });
 
     const detail = await callApi<Detail>(`GET /activities/${id}`, { user });
 
-    expect(detail.body.segments.map((segment) => segment.status)).toEqual([
-      'counted',
-      'over_speed',
-    ]);
+    expect(detail.body.segments).toHaveLength(30);
+    expect(new Set(detail.body.segments.map((segment) => segment.status))).toEqual(
+      new Set(['over_speed']),
+    );
+    expect(detail.body.activity.kcal).toBe(0);
   });
 
   it('AC-DTL-03 the edit history shows the type change', async () => {

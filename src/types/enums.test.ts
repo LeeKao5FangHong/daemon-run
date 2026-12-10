@@ -25,8 +25,19 @@ const migrationFiles = import.meta.glob<string>('../../supabase/migrations/*.sql
 });
 const migrationsSql = Object.values(migrationFiles).join('\n');
 
-/** 找出 `<table> (... <column> text ... check (<column> in ('a', 'b')) ...)` 的值 */
+/**
+ * 找出 `<table> (... <column> text ... check (<column> in ('a', 'b')) ...)` 的值；
+ * 之後的 migration 以 `add constraint <table>_<column>_check check (...)` 改過時，以最後一次為準
+ */
 function checkValues(table: string, column: string): string[] {
+  const replaced = migrationsSql.lastIndexOf(`add constraint ${table}_${column}_check`);
+  if (replaced >= 0) {
+    const match = new RegExp(`check \\(${column} in \\(([^)]*)\\)\\)`).exec(
+      migrationsSql.slice(replaced),
+    );
+    expect(match, `找不到 ${table}.${column} 改過的 check`).not.toBeNull();
+    return [...match![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  }
   const tableStart = migrationsSql.indexOf(`create table public.${table} (`);
   expect(tableStart, `找不到 public.${table}`).toBeGreaterThanOrEqual(0);
   const tableSql = migrationsSql.slice(tableStart, migrationsSql.indexOf('\n);', tableStart));
