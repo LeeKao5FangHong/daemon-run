@@ -10,9 +10,12 @@ import { MenuDrawer } from './MenuDrawer';
 import { navLinkClass } from './navLinkClass';
 import { NotificationLink } from './NotificationLink';
 import { BackIcon } from './icons/BackIcon';
+import { BellIcon } from './icons/BellIcon';
+import { SettingsIcon } from './icons/SettingsIcon';
 import { MenuIcon } from './icons/MenuIcon';
 
-type NavItem = { to: string; label: string };
+// menuLast：側邊選單中排在通知與個人資料之後（桌機導覽列照原順序）
+type NavItem = { to: string; label: string; icon?: ReactNode; menuLast?: boolean };
 
 type AppShellProps = {
   title: string;
@@ -20,12 +23,16 @@ type AppShellProps = {
   onBack?: () => void;
   // 路由由各功能決定，這裡不寫死網址
   navItems: readonly NavItem[];
+  // 只出現在側邊選單最下方的項目（上面有分隔線）
+  extraMenuItems?: readonly NavItem[];
   notificationsTo: string;
   profileTo: string;
   unreadCount?: number;
   // 頁面自己畫頁首時，手機版不顯示通知與選單；桌機版只在右上角放通知、個人資料與選單。
   // 版面固定為一個畫面高，捲動範圍由頁面自己決定
   hasPageHeader?: boolean;
+  // 頁面自帶頁首、但手機版仍要通知與選單（運動紀錄列表）
+  hasMobileActions?: boolean;
   // 首頁：不畫頁首列與桌機導覽，只在右上角留通知與選單
   isBare?: boolean;
   children: ReactNode;
@@ -35,18 +42,21 @@ export function AppShell({
   title,
   onBack,
   navItems,
+  extraMenuItems = [],
   notificationsTo,
   profileTo,
   unreadCount = 0,
   hasPageHeader = false,
   isBare = false,
+  hasMobileActions = false,
   children,
 }: AppShellProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuItems = [
-    ...navItems,
-    { to: notificationsTo, label: zhTW.nav.notifications },
-    { to: profileTo, label: zhTW.nav.profile },
+    ...navItems.filter((item) => !item.menuLast),
+    { to: notificationsTo, label: zhTW.nav.notifications, icon: <BellIcon /> },
+    { to: profileTo, label: zhTW.nav.profile, icon: <SettingsIcon /> },
+    ...navItems.filter((item) => item.menuLast),
   ];
 
   const profileLink = (display: string) => (
@@ -76,11 +86,16 @@ export function AppShell({
       {isBare || hasPageHeader ? (
         // 沒有頁首列：右上角放通知與選單，桌機版左上角放返回（子頁）與個人資料。頁面自帶頁首時只有桌機版顯示
         <header
-          className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-18 items-center justify-end gap-3 px-4 *:pointer-events-auto print:hidden lg:px-6 ${hasPageHeader ? 'hidden lg:flex' : 'flex'}`}
+          className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-18 items-center justify-end gap-3 px-4 *:pointer-events-auto print:hidden lg:px-6 ${hasPageHeader && !hasMobileActions ? 'hidden lg:flex' : 'flex'}`}
         >
           {isBare && <h1 className="sr-only">{title}</h1>}
           {onBack && (
-            <IconButton aria-label={zhTW.nav.back} onClick={onBack}>
+            // 手機版的返回鈕由頁面自己的標題列提供
+            <IconButton
+              aria-label={zhTW.nav.back}
+              onClick={onBack}
+              className={hasMobileActions ? 'max-lg:hidden' : ''}
+            >
               <BackIcon />
             </IconButton>
           )}
@@ -89,7 +104,8 @@ export function AppShell({
           {menuButton()}
         </header>
       ) : (
-        <header className="flex h-18 shrink-0 items-center gap-3 border-b-2 border-primary bg-surface px-4 lg:px-6">
+        // 鈴鐺與選單位置比照首頁：pt-0.5 抵銷下框線，垂直中心相同；頭像放在鈴鐺左邊
+        <header className="flex h-18 shrink-0 items-center gap-3 border-b-2 border-primary bg-surface px-4 pt-0.5 lg:px-6">
           {onBack && (
             <IconButton aria-label={zhTW.nav.back} onClick={onBack}>
               <BackIcon />
@@ -104,9 +120,9 @@ export function AppShell({
               </NavLink>
             ))}
           </nav>
-          <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
           {profileLink('hidden lg:inline-flex')}
-          {menuButton('lg:hidden')}
+          <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+          {menuButton()}
         </header>
       )}
       <main
@@ -133,7 +149,12 @@ export function AppShell({
           {children}
         </HeaderActionsContext>
       </main>
-      <MenuDrawer isOpen={isMenuOpen} items={menuItems} onClose={() => setIsMenuOpen(false)} />
+      <MenuDrawer
+        isOpen={isMenuOpen}
+        items={menuItems}
+        footerItems={extraMenuItems}
+        onClose={() => setIsMenuOpen(false)}
+      />
     </div>
   );
 }
