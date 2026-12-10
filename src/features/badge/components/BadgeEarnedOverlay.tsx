@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { CloseIcon } from '@/components/icons/CloseIcon';
+import { SkipToLastIcon } from '@/components/icons/SkipToLastIcon';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -129,18 +131,9 @@ export function BadgeEarnedOverlay({ badges, onClose }: BadgeEarnedOverlayProps)
           type="button"
           aria-label={copy.skipToLast}
           onClick={skipToLast}
-          className="focus-ring absolute top-4 right-17 flex size-11 cursor-pointer items-center justify-center rounded-full"
+          className="focus-ring absolute top-4 right-17 flex size-11 cursor-pointer items-center justify-center rounded-full text-surface"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-8">
-            <path
-              d="M5 5l7 7-7 7M13 5l7 7-7 7"
-              fill="none"
-              stroke="white"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <SkipToLastIcon className="size-8" />
         </button>
       )}
       <button
@@ -148,17 +141,9 @@ export function BadgeEarnedOverlay({ badges, onClose }: BadgeEarnedOverlayProps)
         type="button"
         aria-label={hasNext ? copy.next : copy.close}
         onClick={dismiss}
-        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full"
+        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-surface"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-8">
-          <path
-            d="M5 5l14 14M19 5L5 19"
-            fill="none"
-            stroke="white"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
+        <CloseIcon className="size-8" />
       </button>
       {!isReducedMotion && <ConfettiRain />}
       {/* key 換成下一批徽章時，動畫從頭播放 */}

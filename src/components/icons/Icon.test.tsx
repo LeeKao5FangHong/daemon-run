@@ -9,6 +9,7 @@ import { CaloriesIcon } from './CaloriesIcon';
 import { CheckIcon } from './CheckIcon';
 import { ChevronDownIcon } from './ChevronDownIcon';
 import { CloseIcon } from './CloseIcon';
+import { DiamondIcon } from './DiamondIcon';
 import { DistanceIcon } from './DistanceIcon';
 import { EyeIcon } from './EyeIcon';
 import { FilterIcon } from './FilterIcon';
@@ -25,6 +26,8 @@ import { RunIcon } from './RunIcon';
 import { RideIcon } from './RideIcon';
 import { EyeOffIcon } from './EyeOffIcon';
 import { PaceIcon } from './PaceIcon';
+import { RibbonIcon } from './RibbonIcon';
+import { SkipToLastIcon } from './SkipToLastIcon';
 import { SearchIcon } from './SearchIcon';
 import { ShareIcon } from './ShareIcon';
 import { SortIcon } from './SortIcon';
@@ -65,6 +68,9 @@ const ICONS = [
   BellIcon,
   ShareIcon,
   HomeIcon,
+  DiamondIcon,
+  RibbonIcon,
+  SkipToLastIcon,
 ];
 
 describe('圖示元件', () => {
