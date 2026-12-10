@@ -1,0 +1,5 @@
+<!-- 註冊驗證信（FR-AUTH-03、AC-AUTH-06）：連結到前端的註冊成功頁，信中不出現 Supabase 的網域；前端把 token_hash 送到 POST /api/v1/auth/email/verify -->
+<h2>驗證你的 daemon run 信箱</h2>
+<p>請在 30 分鐘內點擊下面的連結完成驗證，接著就能建立角色。連結只能使用一次。</p>
+<p><a href="{{ .SiteURL }}/register/verified?token_hash={{ .TokenHash }}">驗證信箱</a></p>
+<p>連結過期時，可以回到註冊頁按「重寄驗證信」。如果不是你申請的，可以忽略這封信。</p>

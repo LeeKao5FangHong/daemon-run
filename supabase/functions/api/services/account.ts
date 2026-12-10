@@ -1,9 +1,11 @@
-// 本人的個人資料、頭像、通知設定、刪除帳號（FR-PROF、FR-NOTI-04、05、FR-ACC-03、04）。
-// 個人資料與通知設定以使用者 token 讀寫（RLS 限制在本人那一列）；刪除帳號要用 service role。
+// 本人的個人資料、建立角色、通知設定、刪除帳號（FR-AUTH-02、FR-PROF、FR-NOTI-04、05、FR-ACC-02、03）。
+// 個人資料與通知設定以使用者 token 讀寫（RLS 限制在本人那一列）；建立角色與刪除帳號要用 service role。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { EndpointError } from '../../_shared/errors.ts';
+import { DEFAULT_QUIET_HOURS } from '../../_shared/notify.ts';
 import type {
+  CreateProfileRequest,
   NotificationPrefs,
   Profile,
   RequestDeletionResponse,
@@ -13,21 +15,18 @@ import { verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
 import { toEpochMsOrNull } from './convert.ts';
 
-/** FR-ACC-03：待刪除期 30 天 */
+/** FR-ACC-02：待刪除期 30 天 */
 export const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
-/** FR-PROF-02：頭像最大 5 MB */
-export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
-const AVATAR_BUCKET = 'avatars';
 
 const PROFILE_COLUMNS =
-  'id, nickname, avatar_url, weight_kg, birth_year, timezone, unit_system, default_activity_type, weekly_goal_count, deletion_requested_at';
+  'id, nickname, gender, height_cm, weight_kg, timezone, unit_system, default_activity_type, weekly_goal_count, deletion_requested_at';
 
 interface ProfileRow {
   id: string;
   nickname: string;
-  avatar_url: string | null;
-  weight_kg: number;
-  birth_year: number | null;
+  gender: Profile['gender'];
+  height_cm: number | string | null;
+  weight_kg: number | string;
   timezone: string;
   unit_system: Profile['unitSystem'];
   default_activity_type: Profile['defaultActivityType'];
@@ -40,9 +39,9 @@ function toProfile(row: ProfileRow, email: string): Profile {
     id: row.id,
     email,
     nickname: row.nickname,
-    hasAvatar: row.avatar_url !== null,
-    weightKg: row.weight_kg,
-    birthYear: row.birth_year,
+    gender: row.gender,
+    heightCm: row.height_cm === null ? null : Number(row.height_cm),
+    weightKg: Number(row.weight_kg),
     timezone: row.timezone,
     unitSystem: row.unit_system,
     defaultActivityType: row.default_activity_type,
@@ -51,6 +50,7 @@ function toProfile(row: ProfileRow, email: string): Profile {
   };
 }
 
+/** 讀個人資料；還沒建立角色時回傳 profile_required（design.md「未建立角色時，需要個人資料的端點回傳 profile_required」） */
 export async function getProfile(session: SessionInfo): Promise<Profile> {
   const { data, error } = await session.db
     .from('profiles')
@@ -58,21 +58,74 @@ export async function getProfile(session: SessionInfo): Promise<Profile> {
     .eq('id', session.userId)
     .maybeSingle<ProfileRow>();
   if (error) throw error;
-  if (!data) throw new EndpointError('not_found');
+  if (!data) throw new EndpointError('profile_required');
   return toProfile(data, session.email);
+}
+
+/** 這個使用者是否已建立角色（目前使用者回應的 hasProfile） */
+export async function hasProfile(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { data, error } = await admin.from('profiles').select('id').eq('id', userId).maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+/**
+ * 建立角色（FR-AUTH-02、05、13、AC-AUTH-04、14）：信箱已驗證才能建立，暱稱沿用註冊第一步存在
+ * user metadata 的值。前端角色沒有 profiles 的 insert 權限，所以用 service role 寫入
+ * （design.md「建立角色由 API 以 service role 寫入，前端角色不能直接新增 profiles」）。
+ */
+export async function createProfile(
+  deps: ApiDeps,
+  session: SessionInfo,
+  input: CreateProfileRequest,
+): Promise<Profile> {
+  if (!session.emailVerified) throw new EndpointError('email_not_verified');
+
+  const { data: validTimezone, error: timezoneError } = await deps.admin.rpc('is_valid_timezone', {
+    tz: input.timezone,
+  });
+  if (timezoneError) throw timezoneError;
+  if (!validTimezone) throw new EndpointError('invalid_request');
+
+  const { data: userData, error: userError } = await deps.admin.auth.admin.getUserById(
+    session.userId,
+  );
+  if (userError) throw userError;
+  const nickname = userData.user.user_metadata?.nickname;
+  if (typeof nickname !== 'string' || nickname.trim() === '') {
+    throw new EndpointError('invalid_request');
+  }
+
+  const { error } = await deps.admin.from('profiles').insert({
+    id: session.userId,
+    nickname: nickname.trim(),
+    gender: input.gender,
+    height_cm: input.heightCm,
+    weight_kg: input.weightKg,
+    timezone: input.timezone,
+  });
+  // 23505：已經建立過
+  if (error?.code === '23505') throw new EndpointError('conflict');
+  if (error?.code === '23514') throw new EndpointError('invalid_request');
+  if (error) throw error;
+  return getProfile(session);
 }
 
 const PROFILE_FIELD_COLUMNS: Record<keyof UpdateProfileRequest, string> = {
   nickname: 'nickname',
+  gender: 'gender',
+  heightCm: 'height_cm',
   weightKg: 'weight_kg',
-  birthYear: 'birth_year',
   timezone: 'timezone',
   unitSystem: 'unit_system',
   defaultActivityType: 'default_activity_type',
   weeklyGoalCount: 'weekly_goal_count',
 };
 
-/** 修改個人資料（FR-PROF-01、03..07）。改體重不會改舊紀錄的熱量：快照保留當時的體重（FR-PROF-03） */
+/**
+ * 修改個人資料（FR-PROF-01、03..06）。改體重不會改舊紀錄的熱量：快照保留當時的體重（FR-PROF-02）。
+ * 改每週目標時，資料庫的 trigger 會記一筆 WeeklyGoalChange（FR-PROF-06）。
+ */
 export async function updateProfile(
   session: SessionInfo,
   changes: UpdateProfileRequest,
@@ -94,63 +147,12 @@ export async function updateProfile(
   // 23514：check 限制（例如不是 IANA 時區名稱）
   if (error?.code === '23514') throw new EndpointError('invalid_request');
   if (error) throw error;
-  if (!data) throw new EndpointError('not_found');
+  if (!data) throw new EndpointError('profile_required');
   return toProfile(data, session.email);
 }
 
-const IMAGE_SIGNATURES: { type: 'image/jpeg' | 'image/png'; bytes: number[] }[] = [
-  { type: 'image/jpeg', bytes: [0xff, 0xd8, 0xff] },
-  { type: 'image/png', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
-];
-
-/** 依檔案開頭的位元組判斷，不信任副檔名與 Content-Type */
-function detectImageType(head: Uint8Array): 'image/jpeg' | 'image/png' | null {
-  const match = IMAGE_SIGNATURES.find(({ bytes }) => bytes.every((byte, i) => head[i] === byte));
-  return match?.type ?? null;
-}
-
-function avatarPath(userId: string): string {
-  return `${userId}/avatar`;
-}
-
-/** 上傳頭像（FR-PROF-02、AC-PROF-02）：只接受 JPG、PNG，最大 5 MB；不符時頭像不變 */
-export async function uploadAvatar(session: SessionInfo, file: Blob): Promise<void> {
-  if (file.size > MAX_AVATAR_BYTES) throw new EndpointError('file_too_large');
-  const content = new Uint8Array(await file.arrayBuffer());
-  const contentType = detectImageType(content.subarray(0, 8));
-  if (!contentType) throw new EndpointError('invalid_file_type');
-
-  const path = avatarPath(session.userId);
-  const { error } = await session.db.storage
-    .from(AVATAR_BUCKET)
-    .upload(path, content, { contentType, upsert: true });
-  if (error) throw error;
-
-  const { error: updateError } = await session.db
-    .from('profiles')
-    .update({ avatar_url: path })
-    .eq('id', session.userId);
-  if (updateError) throw updateError;
-}
-
-export async function downloadAvatar(session: SessionInfo): Promise<Blob> {
-  const { data: profile, error } = await session.db
-    .from('profiles')
-    .select('avatar_url')
-    .eq('id', session.userId)
-    .maybeSingle<{ avatar_url: string | null }>();
-  if (error) throw error;
-  if (!profile?.avatar_url) throw new EndpointError('not_found');
-
-  const { data, error: downloadError } = await session.db.storage
-    .from(AVATAR_BUCKET)
-    .download(profile.avatar_url);
-  if (downloadError || !data) throw new EndpointError('not_found');
-  return data;
-}
-
 /**
- * 申請刪除帳號（FR-ACC-03、AC-ACC-04）：確認密碼後進入 30 天待刪除期，並登出這個使用者所有 session。
+ * 申請刪除帳號（FR-ACC-02、AC-ACC-03）：確認密碼後進入 30 天待刪除期，並登出這個使用者所有 session。
  * 通知信與期滿後的永久刪除排程不在本 change。
  */
 export async function requestAccountDeletion(
@@ -169,7 +171,7 @@ export async function requestAccountDeletion(
     .eq('id', session.userId)
     .select('id');
   if (error) throw error;
-  if (updated.length === 0) throw new EndpointError('not_found');
+  if (updated.length === 0) throw new EndpointError('profile_required');
 
   // 登出所有裝置（全域撤銷 refresh token 與 session）
   const { error: signOutError } = await deps.admin.auth.admin.signOut(
@@ -181,7 +183,7 @@ export async function requestAccountDeletion(
   return { deletionRequestedAt: requestedAt, deletionScheduledAt: requestedAt + DELETION_GRACE_MS };
 }
 
-/** 取消刪除（FR-ACC-04）：呼叫只更新 auth.uid() 那一列的 Postgres function */
+/** 取消刪除（FR-ACC-03、AC-ACC-04）：呼叫只更新 auth.uid() 那一列的 Postgres function */
 export async function cancelAccountDeletion(db: SupabaseClient): Promise<{ cancelled: boolean }> {
   const { data, error } = await db.rpc('cancel_account_deletion');
   if (error) throw error;
@@ -211,8 +213,10 @@ function toPrefs(row: NotificationPrefsRow | null): NotificationPrefs {
       ...row?.type_prefs,
       account_security: { ...ACCOUNT_SECURITY_PREF, channels: [...ACCOUNT_SECURITY_PREF.channels] },
     },
-    quietStart: toHourMinute(row?.quiet_start ?? null),
-    quietEnd: toHourMinute(row?.quiet_end ?? null),
+    // 沒有存過設定時用預設值；存過且為 null 表示沒有勿擾時段
+    ...(row
+      ? { quietStart: toHourMinute(row.quiet_start), quietEnd: toHourMinute(row.quiet_end) }
+      : DEFAULT_QUIET_HOURS),
     workoutReminders: row?.workout_reminders ?? [],
   };
 }

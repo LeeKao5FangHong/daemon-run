@@ -16,7 +16,11 @@ export const endpointErrorStatus = {
   invalid_credentials: 401,
   account_locked: 429,
   email_taken: 409,
-  reset_link_invalid: 410,
+  email_not_verified: 403,
+  verification_link_invalid: 410,
+  code_invalid: 422,
+  code_expired: 410,
+  profile_required: 409,
   csrf_rejected: 403,
   rate_limited: 429,
 } as const;
@@ -26,11 +30,14 @@ export type EndpointErrorCode = keyof typeof endpointErrorStatus;
 export class EndpointError extends Error {
   readonly code: EndpointErrorCode;
   readonly status: number;
+  /** code_invalid 時的剩餘次數（AC-AUTH-15） */
+  readonly remainingAttempts?: number;
 
-  constructor(code: EndpointErrorCode) {
+  constructor(code: EndpointErrorCode, options: { remainingAttempts?: number } = {}) {
     super(code);
     this.name = 'EndpointError';
     this.code = code;
     this.status = endpointErrorStatus[code];
+    this.remainingAttempts = options.remainingAttempts;
   }
 }

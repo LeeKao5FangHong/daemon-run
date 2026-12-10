@@ -1,0 +1,549 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { activityApi } from '@/features/history';
+import { getToast } from '@/lib/toastStore';
+import { zhTW } from '@/locales/zh-TW';
+
+import { CreateRecordPage } from './CreateRecordPage';
+
+function ListMarker() {
+  const { search } = useLocation();
+  return <p>{`列表頁${search}`}</p>;
+}
+
+function renderPage(entries: string[] = ['/record/new'], index?: number) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={entries} initialIndex={index}>
+        <Routes>
+          <Route path="/record/new" element={<CreateRecordPage />} />
+          <Route path="/history" element={<ListMarker />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const { fields } = zhTW.record;
+
+beforeEach(() => {
+  // 台灣時間 2026-12-10 07:46
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T23:46:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('建立紀錄頁', () => {
+  it('標題為「建立紀錄」，欄位依設計稿排列', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: zhTW.record.createTitle })).toBeInTheDocument();
+    for (const label of [fields.title, fields.type, fields.start, fields.end, fields.distance]) {
+      expect(screen.getByText(label, { exact: false })).toBeInTheDocument();
+    }
+  });
+
+  it('開始與結束時間之間有淺藍色、透明度 80% 的箭頭', () => {
+    renderPage();
+    const start = screen.getByRole('button', { name: new RegExp(`^${fields.start}：`) });
+    const arrow =
+      start.closest('[data-field]')?.parentElement?.nextElementSibling?.firstElementChild;
+
+    expect(arrow?.tagName.toLowerCase()).toBe('svg');
+    expect(arrow).toHaveClass('text-sky', 'opacity-80');
+  });
+
+  it('標題可以輸入', async () => {
+    renderPage();
+    const input = screen.getByLabelText(new RegExp(fields.title));
+
+    await userEvent.type(input, '晨跑・河濱公園');
+    expect(input).toHaveValue('晨跑・河濱公園');
+  });
+
+  it('運動類型三選一（跑步、自行車、健走），預設健走', async () => {
+    renderPage();
+    const group = screen.getByRole('group', { name: fields.type });
+    const radios = within(group).getAllByRole('radio');
+
+    expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual([
+      'run',
+      'ride',
+      'walk',
+    ]);
+    expect(within(group).getByLabelText(zhTW.activityType.walk)).toBeChecked();
+
+    await userEvent.click(within(group).getByLabelText(zhTW.activityType.ride));
+    expect(within(group).getByLabelText(zhTW.activityType.ride)).toBeChecked();
+    expect(within(group).getByLabelText(zhTW.activityType.walk)).not.toBeChecked();
+  });
+
+  it('時間預設：結束是現在，開始是昨天同一時間', () => {
+    renderPage();
+
+    expect(
+      screen.getByRole('button', { name: `${fields.end}：2026.12.10｜07:46` }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: `${fields.start}：2026.12.09｜07:46` }),
+    ).toBeInTheDocument();
+  });
+
+  it('心情在「更多選項」裡，三個圖示切換，再按一次取消', async () => {
+    renderPage();
+    expect(screen.queryByRole('button', { name: zhTW.history.mood.happy })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
+    const happy = screen.getByRole('button', { name: zhTW.history.mood.happy });
+    const sad = screen.getByRole('button', { name: zhTW.history.mood.sad });
+    expect(screen.getByLabelText(new RegExp(fields.note))).toBeInTheDocument();
+
+    await userEvent.click(happy);
+    expect(happy).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(sad);
+    expect(happy).toHaveAttribute('aria-pressed', 'false');
+    expect(sad).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(sad);
+    expect(sad).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('更多選項裡有「標籤」欄位，收起時有輸入就保留', async () => {
+    renderPage();
+    expect(screen.queryByLabelText(fields.tags)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
+    await userEvent.type(screen.getByLabelText(fields.tags), '河濱');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.lessOptions }));
+
+    expect(screen.getByLabelText(fields.tags)).toHaveValue('河濱');
+    expect(screen.queryByLabelText(fields.note)).not.toBeInTheDocument();
+  });
+
+  it('收起更多選項時，有輸入內容的選項仍然顯示，只收起沒輸入的', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
+    await userEvent.type(screen.getByLabelText(new RegExp(fields.note)), '天氣很好');
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.lessOptions }));
+    expect(screen.getByLabelText(new RegExp(fields.note))).toHaveValue('天氣很好');
+    expect(screen.queryByRole('button', { name: zhTW.history.mood.happy })).not.toBeInTheDocument();
+
+    // 選了心情、清空備註後，換成只顯示心情
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
+    await userEvent.click(screen.getByRole('button', { name: zhTW.history.mood.sad }));
+    await userEvent.clear(screen.getByLabelText(new RegExp(fields.note)));
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.lessOptions }));
+    expect(screen.queryByLabelText(new RegExp(fields.note))).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: zhTW.history.mood.sad })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('輸入距離後依時間算出配速；自行車改顯示時速', async () => {
+    renderPage();
+    // 24 小時 / 144 km = 6 km/h = 10'00"
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '144');
+    expect(screen.getByTestId('pace')).toHaveTextContent(`10'00" ${zhTW.unit.pace}`);
+
+    await userEvent.click(screen.getByLabelText(zhTW.activityType.ride));
+    expect(screen.getByTestId('pace')).toHaveTextContent(`6.0 ${zhTW.unit.speed}`);
+  });
+
+  it('距離標題後面有「最多輸入小數點後二位數」的提示', () => {
+    renderPage();
+
+    expect(screen.getByText(zhTW.record.distanceHint)).toBeInTheDocument();
+    expect(screen.getByLabelText(fields.distance, { exact: false })).toHaveAccessibleDescription(
+      zhTW.record.distanceHint,
+    );
+  });
+
+  it('距離只能輸入數字，離開欄位時自動四捨五入到小數點後二位', async () => {
+    renderPage();
+    const input = screen.getByLabelText(fields.distance, { exact: false });
+
+    await userEvent.type(input, 'a5.1286');
+    expect(input).toHaveValue('5.1286');
+    await userEvent.tab();
+    expect(input).toHaveValue('5.13');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '1.005');
+    await userEvent.tab();
+    expect(input).toHaveValue('1.01');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '7');
+    await userEvent.tab();
+    expect(input).toHaveValue('7.00');
+  });
+
+  it('運動類型切換時，選中那格的底色換成該運動的代表色並水平滑動', async () => {
+    renderPage();
+    const group = screen.getByRole('group', { name: fields.type });
+    const thumb = group.querySelector('span[aria-hidden="true"]') as HTMLElement;
+
+    expect(thumb).toHaveClass('bg-activity-walk');
+    expect(thumb.style.transform).toBe('translateX(200%)');
+    expect(thumb).toHaveClass('transition-[transform,background-color]');
+
+    await userEvent.click(within(group).getByLabelText(zhTW.activityType.run));
+    expect(thumb).toHaveClass('bg-activity-run');
+    expect(thumb.style.transform).toBe('translateX(0%)');
+    await userEvent.click(within(group).getByLabelText(zhTW.activityType.ride));
+    expect(thumb).toHaveClass('bg-activity-ride');
+    expect(thumb.style.transform).toBe('translateX(100%)');
+  });
+
+  it('每個運動類型前面有該運動的圖示', () => {
+    renderPage();
+    const group = screen.getByRole('group', { name: fields.type });
+
+    for (const label of Array.from(group.querySelectorAll('label'))) {
+      expect(label.querySelector('svg')).toBeInTheDocument();
+    }
+  });
+
+  it('必填資料（時間區間、距離）還沒填齊時「建立」停用，填齊後可以按；標題不是必填', async () => {
+    renderPage();
+    const create = screen.getByRole('button', { name: zhTW.record.create });
+    expect(create).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '3.5');
+    expect(create).toBeEnabled();
+
+    await userEvent.clear(screen.getByLabelText(fields.distance, { exact: false }));
+    expect(create).toBeDisabled();
+  });
+
+  it('標題沒填時，預設為「開始日期-運動類型」並隨類型與開始時間變化', async () => {
+    renderPage();
+    const input = screen.getByLabelText(new RegExp(fields.title));
+
+    expect(input).toHaveAttribute('placeholder', '2026.12.09-健走');
+    await userEvent.click(screen.getByLabelText(zhTW.activityType.run));
+    expect(input).toHaveAttribute('placeholder', '2026.12.09-跑步');
+  });
+
+  it('沒填標題按「建立」，提示窗特別註記尚未填寫標題並寫出預設名稱', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '3.5');
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    const dialog = screen.getByRole('dialog', { name: zhTW.record.confirmUntitledTitle });
+    expect(dialog).toHaveTextContent(zhTW.record.confirmUntitledDescription('2026.12.09-健走'));
+  });
+
+  it('在提示窗按「建立」後存下紀錄、顯示「建立成功」並回到列表', async () => {
+    const create = vi.spyOn(activityApi, 'createActivity');
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    const dialog = screen.getByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.create }));
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(zhTW.toast.created);
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '2026.12.09-健走', distanceM: 5000, source: 'manual' }),
+    );
+  });
+
+  it('標籤可用逗號、頓號、空格或 # 分隔，重複的只算一個', async () => {
+    const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue('new');
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
+    await userEvent.type(screen.getByLabelText(fields.tags), '#sunset、晨跑,通勤 晨跑');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ tagNames: ['sunset', '晨跑', '通勤'] }),
+    );
+  });
+
+  it('按「建立」先跳出確認提示窗，取消後關閉', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(new RegExp(fields.title)), '晨跑');
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '3.5');
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    const dialog = screen.getByRole('dialog', { name: zhTW.record.confirmTitle });
+    expect(dialog).toHaveTextContent(zhTW.record.confirmDescription);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.cancel }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+async function openStart() {
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${fields.start}：`) }));
+  return screen.getByRole('dialog', { name: fields.start });
+}
+
+describe('日期時間選擇', () => {
+  it('點開始時間欄位會升起選擇畫面，目前的日期與時間是選中的', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    expect(within(sheet).getByRole('button', { name: '12月9日 週三' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const hour = within(sheet).getByRole('group', { name: zhTW.record.pickerHour });
+    const minute = within(sheet).getByRole('group', { name: zhTW.record.pickerMinute });
+    expect(within(hour).getByRole('button', { name: '07' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(minute).getByRole('button', { name: '46' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('選了日期與時間按「確定」才會套用', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月8日 週二' }));
+    await userEvent.click(
+      within(within(sheet).getByRole('group', { name: zhTW.record.pickerHour })).getByRole(
+        'button',
+        { name: '06' },
+      ),
+    );
+    await userEvent.click(
+      within(within(sheet).getByRole('group', { name: zhTW.record.pickerMinute })).getByRole(
+        'button',
+        { name: '30' },
+      ),
+    );
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.confirm }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: `${fields.start}：2026.12.08｜06:30` }),
+    ).toBeInTheDocument();
+  });
+
+  it('按「取消」不改變時間', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月8日 週二' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.cancel }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: `${fields.start}：2026.12.09｜07:46` }),
+    ).toBeInTheDocument();
+  });
+
+  it('點選中的日期開啟月曆，收起月曆後時間選單仍在，日期不變', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月9日 週三' }));
+    const calendar = screen.getByRole('dialog', { name: zhTW.record.datePickerTitle });
+    await userEvent.click(within(calendar).getByRole('button', { name: '2026.12.01' }));
+    await userEvent.click(
+      within(calendar).getByRole('button', { name: zhTW.record.closeDatePicker }),
+    );
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(within(sheet).getByRole('button', { name: '12月9日 週三' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('月曆按「確定」後，滾輪換到那一天', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月9日 週三' }));
+    const calendar = screen.getByRole('dialog', { name: zhTW.record.datePickerTitle });
+    await userEvent.click(within(calendar).getByRole('button', { name: '2026.12.01' }));
+    await userEvent.click(within(calendar).getByRole('button', { name: zhTW.record.confirm }));
+
+    expect(within(sheet).getByRole('button', { name: '12月1日 週二' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('「今天」把日期切到今天', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.today }));
+    expect(within(sheet).getByRole('button', { name: '12月10日 週四' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('抓住上方橫條往下拖超過距離就收起，不改變輸入的資料', async () => {
+    renderPage();
+    const sheet = await openStart();
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月8日 週二' }));
+
+    const handle = within(sheet).getByRole('button', { name: zhTW.record.closePicker });
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 140, pointerId: 1 });
+    // 拖曳中畫面跟著手往下移
+    expect(sheet.style.transform).toBe('translateY(40px)');
+    fireEvent.pointerMove(handle, { clientY: 220, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 220, pointerId: 1 });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: `${fields.start}：2026.12.09｜07:46` }),
+    ).toBeInTheDocument();
+  });
+
+  it('往下拖的距離不夠就彈回原位，不收起', async () => {
+    renderPage();
+    const sheet = await openStart();
+
+    const handle = within(sheet).getByRole('button', { name: zhTW.record.closePicker });
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 130, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 130, pointerId: 1 });
+
+    expect(screen.getByRole('dialog', { name: fields.start })).toBeInTheDocument();
+    expect(sheet.style.transform).toBe('translateY(0px)');
+  });
+
+  it('點一下上方橫條也能收起，按 Esc 同樣不改變資料', async () => {
+    renderPage();
+    let sheet = await openStart();
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.closePicker }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    sheet = await openStart();
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月8日 週二' }));
+    // 瀏覽器按 Esc 時會對 dialog 觸發 cancel 事件（jsdom 不會自己觸發）
+    fireEvent(sheet, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: `${fields.start}：2026.12.09｜07:46` }),
+    ).toBeInTheDocument();
+  });
+
+  it('結束時間不晚於開始時間時顯示提示', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${fields.end}：`) }));
+    const sheet = screen.getByRole('dialog', { name: fields.end });
+
+    await userEvent.click(within(sheet).getByRole('button', { name: '12月8日 週二' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.confirm }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(zhTW.record.endBeforeStart);
+  });
+
+  it('日期滾輪可以用上下鍵切換', async () => {
+    renderPage();
+    const sheet = await openStart();
+    const selected = within(sheet).getByRole('button', { name: '12月9日 週三' });
+
+    selected.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(within(sheet).getByRole('button', { name: '12月10日 週四' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});
+
+describe('時間最晚只能選到現在', () => {
+  it('最新那天的小時只列到現在的小時，分鐘只列到現在的分鐘', async () => {
+    renderPage();
+    const sheet = await openStart();
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.today }));
+
+    const hour = within(sheet).getByRole('group', { name: zhTW.record.pickerHour });
+    const minute = within(sheet).getByRole('group', { name: zhTW.record.pickerMinute });
+    expect(within(hour).getByRole('button', { name: '07' })).toBeInTheDocument();
+    expect(within(hour).queryByRole('button', { name: '08' })).not.toBeInTheDocument();
+    expect(within(minute).getByRole('button', { name: '46' })).toBeInTheDocument();
+    expect(within(minute).queryByRole('button', { name: '47' })).not.toBeInTheDocument();
+  });
+
+  it('日期沒有今天之後的選項；同一小時以前的小時可選滿 59 分', async () => {
+    renderPage();
+    const sheet = await openStart();
+    expect(within(sheet).queryByRole('button', { name: '12月11日 週五' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.today }));
+    await userEvent.click(
+      within(within(sheet).getByRole('group', { name: zhTW.record.pickerHour })).getByRole(
+        'button',
+        { name: '05' },
+      ),
+    );
+    const minute = within(sheet).getByRole('group', { name: zhTW.record.pickerMinute });
+    expect(within(minute).getByRole('button', { name: '59' })).toBeInTheDocument();
+  });
+
+  it('選到今天 07 點後再選 46 分以後的值，換成今天會縮回現在的分鐘', async () => {
+    renderPage();
+    const sheet = await openStart();
+    // 昨天 07:46 → 改成昨天 23:59，再切到今天：時分縮回 07:46
+    await userEvent.click(
+      within(within(sheet).getByRole('group', { name: zhTW.record.pickerHour })).getByRole(
+        'button',
+        { name: '23' },
+      ),
+    );
+    await userEvent.click(
+      within(within(sheet).getByRole('group', { name: zhTW.record.pickerMinute })).getByRole(
+        'button',
+        { name: '59' },
+      ),
+    );
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.today }));
+    await userEvent.click(within(sheet).getByRole('button', { name: zhTW.record.confirm }));
+
+    expect(
+      screen.getByRole('button', { name: `${fields.start}：2026.12.10｜07:46` }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('返回與取消', () => {
+  it('從列表按「建立」進入時，返回回到列表並保留列表的網址參數', async () => {
+    renderPage(['/history?sort=kcalDesc', '/record/new'], 1);
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.nav.back }));
+    expect(await screen.findByText('列表頁?sort=kcalDesc')).toBeInTheDocument();
+  });
+
+  it('直接開啟網址時返回回到列表', async () => {
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.nav.back }));
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+  });
+
+  it('「取消」與返回一樣回到列表', async () => {
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.cancel }));
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+  });
+});

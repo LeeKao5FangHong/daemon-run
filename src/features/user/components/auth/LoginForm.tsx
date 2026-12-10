@@ -1,0 +1,74 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useId } from 'react';
+import { useForm } from 'react-hook-form';
+
+import { FieldError } from '@/components/FieldError';
+import { PasswordInput } from '@/components/PasswordInput';
+import { SubmitButton } from '@/components/SubmitButton';
+import { TextField } from '@/components/TextField';
+import { loginSchema, type LoginFormValues } from '@/features/user/schemas';
+import { zhTW } from '@/locales/zh-TW';
+
+type LoginFormProps = {
+  onSubmit: (values: LoginFormValues) => void;
+  isSubmitting?: boolean;
+  // 帳密錯誤：兩個欄位標紅，密碼欄下方顯示「信箱或密碼錯誤，請再試一次」（AC-AUTH-08，設計稿 23_Login_Error）
+  isCredentialsInvalid?: boolean;
+  // 其他錯誤（例如網路）顯示在表單上方，欄位不標紅
+  errorMessage?: string;
+};
+
+const text = zhTW.auth;
+
+// 信箱與密碼登入（FR-AUTH-06）。只負責欄位與送出，呼叫 API 與導頁由頁面處理
+export function LoginForm({
+  onSubmit,
+  isSubmitting = false,
+  isCredentialsInvalid = false,
+  errorMessage,
+}: LoginFormProps) {
+  const errorId = useId();
+  const passwordId = useId();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isValid },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
+    defaultValues: { email: '', password: '' },
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={handleSubmit((values) => onSubmit(values))}
+      className="flex w-full flex-col items-center gap-4"
+    >
+      {/* 用 role="alert" 讓螢幕閱讀器在訊息出現時讀出 */}
+      <div role="alert" className="w-full max-w-80 empty:hidden">
+        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
+      </div>
+      <TextField
+        label={text.fields.email}
+        type="email"
+        autoComplete="email"
+        error={errors.email?.message}
+        invalid={isCredentialsInvalid}
+        // 信箱欄也讀出密碼欄下方的錯誤；`-error` 是 TextField 產生錯誤 id 的規則
+        aria-describedby={isCredentialsInvalid ? `${passwordId}-error` : undefined}
+        {...register('email')}
+      />
+      <PasswordInput
+        label={text.fields.password}
+        autoComplete="current-password"
+        id={passwordId}
+        error={errors.password?.message ?? (isCredentialsInvalid ? text.login.failed : undefined)}
+        {...register('password')}
+      />
+      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+        {text.login.submit}
+      </SubmitButton>
+    </form>
+  );
+}

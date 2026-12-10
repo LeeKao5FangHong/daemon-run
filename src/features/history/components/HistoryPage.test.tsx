@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { formatDate } from '@/lib/formatActivity';
+import { DAY_MS, startOfDay } from '@/lib/taipeiTime';
+import { getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import { scrollToBottom, setIntersecting } from '@/test/intersection';
 
@@ -11,20 +14,31 @@ import { activityApi } from '../api';
 import type { ActivitySummary } from '../types';
 import { HistoryPage } from './HistoryPage';
 
+// 平常是「選取」，選取模式下同一顆按鈕改叫「取消」
 function selectButton() {
-  return screen.getByRole('button', { name: zhTW.history.select });
+  return screen.getByRole('button', {
+    name: new RegExp(`^(${zhTW.history.select}|${zhTW.history.cancel})$`),
+  });
 }
 
 function recordToggle(title: string) {
   return screen.getByRole('button', { name: new RegExp(`^${zhTW.history.selectRecord(title)}`) });
 }
 
-function isSortMenuOpen() {
-  return screen.queryByRole('list', { name: zhTW.history.sortMenu }) !== null;
-}
-
 function sortButton() {
   return screen.getByRole('button', { name: new RegExp(`^${zhTW.history.sortBy}`) });
+}
+
+const copy = zhTW.history.filterSheet;
+
+async function openFilter() {
+  await userEvent.click(screen.getByRole('button', { name: zhTW.history.filter }));
+  return within(screen.getByRole('dialog', { name: copy.title }));
+}
+
+async function openSearch() {
+  await userEvent.click(screen.getByRole('searchbox', { name: zhTW.history.search }));
+  return within(screen.getByRole('dialog', { name: zhTW.history.search }));
 }
 
 // 滑到底後會停留約 1 秒才載入下一批
@@ -100,10 +114,11 @@ function mockPages(items: ActivitySummary[]) {
 function mockFiltered(items: (ActivitySummary & { tagIds?: string[] })[]) {
   return vi
     .spyOn(activityApi, 'getActivities')
-    .mockImplementation(async ({ type, tagIds, includeHidden }) => ({
+    .mockImplementation(async ({ keyword, types, tagIds, includeHidden }) => ({
       items: items.filter(
         (item) =>
-          (type === null || item.type === type) &&
+          item.title.includes(keyword) &&
+          (types.length === 0 || types.includes(item.type)) &&
           (includeHidden || !item.isHidden) &&
           (tagIds.length === 0 || (item.tagIds ?? []).some((id) => tagIds.includes(id))),
       ),
@@ -126,6 +141,12 @@ afterEach(() => {
 });
 
 describe('歷史列表', () => {
+  // 最近搜尋存在 localStorage，每個測試從空的開始
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
   it('AC-HIST-01 每筆依設計稿顯示數值，順序照回傳的新到舊，並連到詳情', async () => {
     vi.spyOn(activityApi, 'getActivities').mockResolvedValue({
       items: [
@@ -217,7 +238,7 @@ describe('歷史列表', () => {
     const getActivities = mockFiltered([activity({ id: 'run' })]);
     renderPage('/history?type=ride&tag=t1&hidden=1');
     expect(
-      await screen.findByRole('heading', { name: zhTW.history.noResultTitle }),
+      await screen.findByRole('heading', { name: zhTW.history.noResultTitle('') }),
     ).toBeInTheDocument();
     expect(screen.getByText(zhTW.history.noResultDescription)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: zhTW.history.add })).not.toBeInTheDocument();
@@ -226,7 +247,7 @@ describe('歷史列表', () => {
 
     expect(await findRecords()).toHaveLength(1);
     expect(getActivities).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: null, tagIds: [], includeHidden: true }),
+      expect.objectContaining({ types: [], tagIds: [], includeHidden: true }),
     );
   });
 
@@ -543,67 +564,67 @@ describe('歷史列表', () => {
     expect(screen.queryByTestId('scroll-arrow')).not.toBeInTheDocument();
   });
 
-  it('預設依開始時間新到舊，排序按鈕顯示「新到舊」', async () => {
+  it('預設依開始時間新到舊，排序按鈕顯示「預設」', async () => {
     const getActivities = mockFiltered([activity()]);
     renderPage();
     await findRecords();
 
-    expect(sortButton()).toHaveTextContent(zhTW.history.sort.default);
+    expect(sortButton()).toHaveTextContent(zhTW.history.sortSheet.defaultLabel);
     expect(getActivities).toHaveBeenLastCalledWith(
       expect.objectContaining({ sort: 'default', cursor: null }),
     );
   });
 
-  it('排序選單列出其他五個選項，選「熱量高」後收起並從第一批重新查詢', async () => {
+  it('在排序面板選「距離」「升序」，按「套用」後收起並從第一批重新查詢', async () => {
     const getActivities = mockFiltered([activity()]);
     renderPage();
     await findRecords();
+    const { names, ascending, apply } = zhTW.history.sortSheet;
 
     await userEvent.click(sortButton());
-    const menu = screen.getByRole('list', { name: zhTW.history.sortMenu });
-    expect(
-      within(menu)
-        .getAllByRole('button')
-        .map((item) => item.textContent),
-    ).toEqual(['舊到新', '熱量高', '熱量低', '速度快', '速度慢']);
-    await userEvent.click(within(menu).getByRole('button', { name: '熱量高' }));
+    await userEvent.click(screen.getByRole('radio', { name: names.distance }));
+    await userEvent.click(screen.getByRole('button', { name: ascending.distance }));
+    expect(getActivities).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: apply }));
 
-    expect(screen.queryByRole('list', { name: zhTW.history.sortMenu })).not.toBeInTheDocument();
-    expect(sortButton()).toHaveTextContent('熱量高');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sortButton()).toHaveTextContent('距離 ↑');
     await vi.waitFor(() =>
       expect(getActivities).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort: 'kcalDesc', cursor: null }),
+        expect.objectContaining({ sort: 'distanceAsc', cursor: null }),
       ),
     );
   });
 
-  it('排序選單按 Escape 或點外面時收起', async () => {
+  it('排序面板收起而不套用時，排序不變', async () => {
     mockFiltered([activity()]);
     renderPage();
     await findRecords();
+    const { names, close, defaultLabel } = zhTW.history.sortSheet;
 
     await userEvent.click(sortButton());
-    await userEvent.keyboard('{Escape}');
-    expect(isSortMenuOpen()).toBe(false);
-    await userEvent.click(sortButton());
-    await userEvent.click(screen.getByRole('heading', { name: zhTW.history.title }));
+    await userEvent.click(screen.getByRole('radio', { name: names.kcal }));
+    await userEvent.click(screen.getByRole('button', { name: close }));
 
-    expect(isSortMenuOpen()).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sortButton()).toHaveTextContent(defaultLabel);
   });
 
   it('切換檢視時保留排序', async () => {
     const getActivities = mockFiltered([activity()]);
-    renderPage('/history?sort=speedAsc');
+    renderPage('/history?sort=distanceAsc');
     await findRecords();
 
     await userEvent.click(screen.getByRole('button', { name: zhTW.history.toGrid }));
     await findCards();
 
-    expect(sortButton()).toHaveTextContent('速度慢');
-    expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'speedAsc' }));
+    expect(sortButton()).toHaveTextContent('距離 ↑');
+    expect(getActivities).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort: 'distanceAsc' }),
+    );
   });
 
-  it('按「選取」出現刪除按鈕與遮罩，沒有選中時刪除停用；再按一次離開', async () => {
+  it('按「選取」出現刪除按鈕、沒有遮罩，按鈕改為淺藍底「取消」；按「取消」離開', async () => {
     mockFiltered([activity()]);
     renderPage();
     await findRecords();
@@ -612,10 +633,12 @@ describe('歷史列表', () => {
 
     await userEvent.click(selectButton());
 
-    expect(selectButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton()).toHaveTextContent(zhTW.history.cancel);
+    expect(selectButton()).toHaveClass('enabled:bg-sky');
     expect(screen.getByRole('button', { name: zhTW.history.delete })).toBeDisabled();
-    expect(screen.getByTestId('select-mask')).toBeInTheDocument();
+    expect(screen.queryByTestId('select-mask')).not.toBeInTheDocument();
     await userEvent.click(selectButton());
+    expect(selectButton()).toHaveTextContent(zhTW.history.select);
 
     expect(screen.queryByTestId('select-mask')).not.toBeInTheDocument();
     expect(await findRecords()).toHaveLength(1);
@@ -629,18 +652,19 @@ describe('歷史列表', () => {
     const record = recordToggle('晨間跑步');
     const content = record.previousElementSibling;
     expect(record).toHaveAttribute('aria-pressed', 'false');
-    expect(content).toHaveClass('opacity-50');
+    expect(content).toHaveClass('opacity-70');
 
     await userEvent.click(record);
 
     expect(record).toHaveAttribute('aria-pressed', 'true');
-    expect(content).not.toHaveClass('opacity-50');
+    expect(content).not.toHaveClass('opacity-70');
+    expect(content).toHaveClass('inset-ring-2', 'inset-ring-primary');
     expect(screen.queryByText('詳情頁')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: zhTW.history.delete })).toBeEnabled();
     await userEvent.click(record);
 
     expect(record).toHaveAttribute('aria-pressed', 'false');
-    expect(content).toHaveClass('opacity-50');
+    expect(content).toHaveClass('opacity-70');
   });
 
   it('按 Escape 離開選取模式並清除選取', async () => {
@@ -652,7 +676,7 @@ describe('歷史列表', () => {
 
     await userEvent.keyboard('{Escape}');
 
-    expect(screen.queryByTestId('select-mask')).not.toBeInTheDocument();
+    expect(selectButton()).toHaveTextContent(zhTW.history.select);
     await userEvent.click(selectButton());
     expect(recordToggle('晨間跑步')).toHaveAttribute('aria-pressed', 'false');
   });
@@ -700,6 +724,7 @@ describe('歷史列表', () => {
     );
 
     await vi.waitFor(() => expect(screen.getByTestId('history-scroll')).toHaveFocus());
+    expect(getToast()).toBe(zhTW.toast.deleted);
   });
 
   it('確認畫面按「取消」不刪除，保留選取', async () => {
@@ -711,7 +736,9 @@ describe('歷史列表', () => {
     await userEvent.click(recordToggle('甲'));
     await userEvent.click(screen.getByRole('button', { name: zhTW.history.delete }));
 
-    await userEvent.click(screen.getByRole('button', { name: zhTW.history.cancel }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.history.cancel }),
+    );
 
     expect(remove).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -782,7 +809,7 @@ describe('歷史列表', () => {
     expect(secret).toHaveTextContent(zhTW.history.hidden);
     expect(secret).toHaveClass('opacity-50');
     expect(getActivities).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: 'run', tagIds: ['t1'], includeHidden: true }),
+      expect.objectContaining({ types: ['run'], tagIds: ['t1'], includeHidden: true }),
     );
   });
 
@@ -919,13 +946,26 @@ describe('歷史列表', () => {
 
     expect(recordToggle('甲')).toHaveAttribute('aria-pressed', 'false');
     expect(recordToggle('乙')).toHaveAttribute('aria-pressed', 'false');
-    expect(selectButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton()).toHaveTextContent(zhTW.history.cancel);
     expect(clear).toBeDisabled();
 
     await userEvent.click(selectButton());
 
     expect(screen.getByRole('button', { name: zhTW.history.create })).toBeEnabled();
   });
+
+  it.each(['list', 'grid'])(
+    '進入選取模式（%s）時，圓圈與「詳細」佔同樣大小的位置',
+    async (view) => {
+      mockFiltered([activity({ mood: 'happy' })]);
+      renderPage(view === 'grid' ? '/history?view=grid' : '/history');
+      const before = (await screen.findByTestId('trailing-slot')).className;
+
+      await userEvent.click(selectButton());
+
+      expect(screen.getByTestId('trailing-slot').className).toBe(before);
+    },
+  );
 
   it('選取圓圈上方留 8 px', async () => {
     mockFiltered([activity()]);
@@ -959,14 +999,15 @@ describe('歷史列表', () => {
     expect(slot).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('放大鏡按下後搜尋欄取得焦點', async () => {
+  it.each(['searchbox', 'button'] as const)('點搜尋列的 %s 開啟搜尋畫面', async (role) => {
     mockFiltered([activity()]);
     renderPage();
     await findRecords();
 
-    await userEvent.click(screen.getByRole('button', { name: zhTW.history.search }));
+    await userEvent.click(screen.getByRole(role, { name: zhTW.history.search }));
 
-    expect(screen.getByRole('searchbox')).toHaveFocus();
+    const overlay = within(screen.getByRole('dialog', { name: zhTW.history.search }));
+    expect(overlay.getByRole('searchbox')).toHaveFocus();
   });
 
   it('依熱量排序時不分組', async () => {
@@ -982,7 +1023,7 @@ describe('歷史列表', () => {
     renderPage('/history?type=swim');
     await findRecords();
 
-    expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ type: null }));
+    expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ types: [] }));
   });
 
   it('NFR-COM-05 頁首顯示標題與按鈕，按「建立」前往新增紀錄', async () => {
@@ -995,14 +1036,104 @@ describe('歷史列表', () => {
     expect(screen.getByText('新增紀錄頁')).toBeInTheDocument();
   });
 
-  it('NFR-COM-05 尚未實作的篩選是停用的', async () => {
+  it('篩選面板預設：類型全部、心情不選、距離 0–10 km、日期顯示昨天到今天', async () => {
+    vi.spyOn(activityApi, 'getMaxDistanceM').mockResolvedValue(4800);
     mockFiltered([activity()]);
     renderPage();
     await findRecords();
 
-    for (const name of [zhTW.history.filter]) {
-      expect(screen.getByRole('button', { name })).toBeDisabled();
+    const sheet = await openFilter();
+
+    expect(sheet.getByRole('button', { name: copy.allTypes })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(sheet.getByRole('button', { name: zhTW.history.mood.happy })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(sheet.getByText(copy.kmRange(0, 10))).toBeInTheDocument();
+    const today = startOfDay(Date.now());
+    expect(
+      sheet.getByRole('button', { name: `${copy.startDate} ${formatDate(today - DAY_MS)}` }),
+    ).toBeInTheDocument();
+    expect(
+      sheet.getByRole('button', { name: `${copy.endDate} ${formatDate(today)}` }),
+    ).toBeInTheDocument();
+  });
+
+  it('有超過 10 km 的紀錄時，距離上限用最長的那筆', async () => {
+    vi.spyOn(activityApi, 'getMaxDistanceM').mockResolvedValue(86_400);
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+
+    const sheet = await openFilter();
+
+    expect(sheet.getByText(copy.longest(86.4))).toBeInTheDocument();
+    expect(sheet.getByRole('slider', { name: copy.maxDistance })).toHaveAttribute('max', '86.4');
+  });
+
+  it('按「套用篩選」才生效；沒選日期就不限日期', async () => {
+    const getActivities = mockFiltered([activity(), activity({ id: 'w', type: 'walk' })]);
+    renderPage();
+    await findRecords();
+    const sheet = await openFilter();
+
+    await userEvent.click(sheet.getByRole('button', { name: zhTW.activityType.walk }));
+    await userEvent.click(sheet.getByRole('button', { name: zhTW.history.mood.sad }));
+    expect(getActivities).toHaveBeenCalledTimes(1);
+    await userEvent.click(sheet.getByRole('button', { name: copy.apply }));
+
+    expect(getActivities).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        types: ['walk'],
+        moods: ['sad'],
+        minDistanceM: null,
+        maxDistanceM: null,
+        fromDay: null,
+        toDay: null,
+      }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('在日期視窗按「確定」後套用日期範圍', async () => {
+    const getActivities = mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const sheet = await openFilter();
+    const today = startOfDay(Date.now());
+
+    await userEvent.click(
+      sheet.getByRole('button', { name: `${copy.endDate} ${formatDate(today)}` }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: zhTW.history.datePicker.confirm }));
+    await userEvent.click(screen.getByRole('button', { name: copy.apply }));
+
+    expect(getActivities).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fromDay: today - DAY_MS, toDay: today }),
+    );
+  });
+
+  it('三種運動都選中時自動跳回「全部」', async () => {
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const sheet = await openFilter();
+
+    for (const type of ['walk', 'run', 'ride'] as const) {
+      await userEvent.click(sheet.getByRole('button', { name: zhTW.activityType[type] }));
     }
+
+    expect(sheet.getByRole('button', { name: copy.allTypes })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(sheet.getByRole('button', { name: zhTW.activityType.ride })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('頁首的返回鈕回首頁', async () => {
@@ -1055,17 +1186,80 @@ describe('歷史列表', () => {
     expect(await findCards()).toHaveLength(1);
   });
 
-  it('NFR-COM-05 搜尋欄可以輸入文字，目前不影響紀錄', async () => {
+  it('輸入中的文字會保留，返回再開啟仍在，但不影響紀錄', async () => {
+    const getActivities = mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+
+    await userEvent.type(overlay.getByRole('searchbox'), '河濱');
+    await userEvent.click(overlay.getByRole('button', { name: zhTW.nav.back }));
+
+    expect(screen.getByRole('searchbox', { name: zhTW.history.search })).toHaveValue('河濱');
+    expect((await openSearch()).getByRole('searchbox')).toHaveValue('河濱');
+    expect(getActivities).toHaveBeenCalledTimes(1);
+  });
+
+  it('點搜尋畫面的空白處就離開，點搜尋列不會', async () => {
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+    await userEvent.type(overlay.getByRole('searchbox'), '河濱');
+
+    await userEvent.click(overlay.getByRole('searchbox'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('dialog'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: zhTW.history.search })).toHaveValue('河濱');
+  });
+
+  it('送出關鍵字後依關鍵字查詢，清除條件後搜尋欄也清空', async () => {
     const getActivities = mockFiltered([activity()]);
     renderPage();
     await findRecords();
     const search = screen.getByRole('searchbox', { name: zhTW.history.search });
+    expect(search).toHaveAttribute('placeholder', zhTW.history.searchPlaceholder);
+    const overlay = await openSearch();
 
-    await userEvent.type(search, '晨跑');
-
-    expect(search).toHaveValue('晨跑');
-    expect(await findRecords()).toHaveLength(1);
+    await userEvent.type(overlay.getByRole('searchbox'), '游泳');
     expect(getActivities).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Enter}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(search).toHaveValue('游泳');
+    expect(await screen.findByText('查無符合「游泳」的紀錄')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: zhTW.history.clearFilters }));
+    expect(getActivities).toHaveBeenCalledWith(expect.objectContaining({ keyword: '游泳' }));
+    expect(search).toHaveValue('');
+  });
+
+  it('輸入時列出符合的標籤，點標籤以 #標籤 搜尋並記到最近搜尋', async () => {
+    vi.spyOn(activityApi, 'getTags').mockResolvedValue([
+      { id: 't1', name: '河濱公園' },
+      { id: 't2', name: '通勤' },
+    ]);
+    const getActivities = mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+
+    await userEvent.type(overlay.getByRole('searchbox'), '河濱');
+    expect(overlay.queryByRole('button', { name: '#通勤' })).not.toBeInTheDocument();
+    await userEvent.click(await overlay.findByRole('button', { name: '#河濱公園' }));
+
+    await vi.waitFor(() =>
+      expect(getActivities).toHaveBeenLastCalledWith(
+        expect.objectContaining({ keyword: '#河濱公園' }),
+      ),
+    );
+    const reopened = await openSearch();
+    expect(reopened.getByText(zhTW.history.searchOverlay.recent)).toBeInTheDocument();
+    await userEvent.click(
+      reopened.getByRole('button', { name: zhTW.history.searchOverlay.remove('#河濱公園') }),
+    );
+    expect(reopened.queryByText(zhTW.history.searchOverlay.recent)).not.toBeInTheDocument();
   });
 
   it('AC-HIST-07 切換鈕在清單顯示格狀圖示，在圖鑑顯示三線圖示', async () => {

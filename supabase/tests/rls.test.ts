@@ -16,6 +16,10 @@ const userTables: [table: string, ownerColumn: string][] = [
   ['notifications', 'user_id'],
   ['notification_prefs', 'user_id'],
   ['user_badges', 'user_id'],
+  ['tags', 'user_id'],
+  ['activity_tags', 'user_id'],
+  // profiles 新增時由 trigger 寫入第一筆（64-align-member-api）
+  ['weekly_goal_changes', 'user_id'],
 ];
 
 let accountA: TestUser;
@@ -44,6 +48,13 @@ describe("AC-DTL-04 account A cannot read account B's data", () => {
     const other = await accountA.client.from(table).select('*').eq(ownerColumn, accountB.id);
     expect(other.error).toBeNull();
     expect(other.data).toHaveLength(0);
+  });
+
+  it('the password reset code table is not readable with frontend credentials', async () => {
+    const { data, error } = await accountA.client.from('password_reset_codes').select('*');
+
+    expect(data ?? []).toHaveLength(0);
+    expect(error?.code).toBe('42501');
   });
 
   it("selecting B's activity by id returns zero rows without an error", async () => {

@@ -6,11 +6,16 @@ import { expect, it } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
 
+import { Providers } from '../providers';
 import { router } from '../router';
 
 it('從選單切換到元件展示頁，看得到各區塊', async () => {
   const memoryRouter = createMemoryRouter(router.routes);
-  render(<RouterProvider router={memoryRouter} />);
+  render(
+    <Providers>
+      <RouterProvider router={memoryRouter} />
+    </Providers>,
+  );
 
   await userEvent.click(screen.getByRole('button', { name: zhTW.nav.openMenu }));
   const drawer = screen.getByRole('dialog', { name: zhTW.nav.menu });

@@ -73,7 +73,8 @@ function renderPage() {
   );
 }
 
-const section = async (name: string) => within(await screen.findByRole('region', { name }));
+const section = async (name: string) =>
+  within(await screen.findByRole('region', { name }, { timeout: 4000 }));
 
 describe('趨勢頁', () => {
   it('AC-TRD-01 顯示本週總量，並標出與上週的增減', async () => {

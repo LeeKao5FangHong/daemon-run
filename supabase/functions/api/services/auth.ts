@@ -1,18 +1,18 @@
-// 註冊、登入、重設密碼、修改密碼與 Email（FR-AUTH-01..09、FR-ACC-01、02、NFR-AUTH-02、03）。
+// 註冊、信箱驗證、登入、忘記密碼與修改密碼（FR-AUTH-01..09、FR-ACC-01、NFR-AUTH-02、03）。
 // 前端不直接接觸 Supabase Auth；登入結果由路由寫進 HttpOnly Cookie。
-import type { Session, User } from '@supabase/supabase-js';
+import type { AuthError, Session, User } from '@supabase/supabase-js';
 
 import { EndpointError } from '../../_shared/errors.ts';
 import type {
-  ChangeEmailRequest,
   ChangePasswordRequest,
   CurrentUser,
   LoginRequest,
-  ResetPasswordRequest,
   SignupRequest,
+  VerifyResetCodeRequest,
 } from '../../../../src/types/api/auth.ts';
-import { createAuthClient, EmailChangeError, verifyPassword, type ApiDeps } from '../deps.ts';
+import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
+import { hasProfile } from './account.ts';
 
 export interface SignedIn {
   user: CurrentUser;
@@ -21,63 +21,84 @@ export interface SignedIn {
 
 export function toCurrentUser(
   user: Pick<User, 'id' | 'email' | 'email_confirmed_at'>,
+  profileExists: boolean,
 ): CurrentUser {
-  return { id: user.id, email: user.email ?? '', emailVerified: Boolean(user.email_confirmed_at) };
+  return {
+    id: user.id,
+    email: user.email ?? '',
+    emailVerified: Boolean(user.email_confirmed_at),
+    hasProfile: profileExists,
+  };
 }
 
-/** 鎖定以 Email 計算：小寫後取 SHA-256，不存明文 */
+/** 鎖定與驗證碼都以 Email 計算：小寫後取 SHA-256，不存明文 */
 export async function emailHash(email: string): Promise<string> {
   const bytes = new TextEncoder().encode(email.trim().toLowerCase());
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+interface EmailStatus {
+  status: 'none' | 'unverified' | 'verified';
+  user_id: string | null;
+}
+
+async function emailStatus(deps: ApiDeps, email: string): Promise<EmailStatus> {
+  const { data, error } = await deps.admin.rpc('auth_email_status', { p_email: email });
+  if (error) throw error;
+  return (data as EmailStatus[])[0];
+}
+
 /**
- * 註冊並登入（FR-AUTH-01、02、04、AC-AUTH-05）：建立帳號與 profiles，回傳 session。
- * profiles 建立失敗時刪除剛建立的帳號，不留下沒有個人資料的帳號。
+ * 註冊第一步（FR-AUTH-01、03、04、AC-AUTH-03、05）：建立未驗證的帳號並寄驗證信，不登入、不建立 profiles。
+ * 已驗證的信箱回傳 email_taken；未驗證的信箱刪掉舊帳號後重建（design.md「用 service role 函式查信箱狀態，
+ * 決定 email_taken 或取代未驗證帳號」）。
  */
-export async function signUp(deps: ApiDeps, input: SignupRequest): Promise<SignedIn> {
-  const { data: validTimezone, error: timezoneError } = await deps.admin.rpc('is_valid_timezone', {
-    tz: input.timezone,
-  });
-  if (timezoneError) throw timezoneError;
-  if (!validTimezone) throw new EndpointError('invalid_request');
-
-  const { data, error } = await createAuthClient(deps).auth.signUp({
-    email: input.email,
-    password: input.password,
-  });
-  if (error) {
-    if (error.status === 429) throw new EndpointError('rate_limited');
-    if (error.code === 'user_already_exists' || error.code === 'email_exists') {
-      throw new EndpointError('email_taken');
-    }
-    if (error.code === 'weak_password' || error.code === 'validation_failed') {
-      throw new EndpointError('invalid_request');
-    }
-    throw error;
+export async function signUp(deps: ApiDeps, input: SignupRequest): Promise<void> {
+  const email = input.email.trim();
+  const current = await emailStatus(deps, email);
+  if (current.status === 'verified') throw new EndpointError('email_taken');
+  if (current.status === 'unverified' && current.user_id) {
+    // 未驗證的帳號不會有 profiles；有的話不刪（改版前的舊資料），當作已註冊
+    if (await hasProfile(deps.admin, current.user_id)) throw new EndpointError('email_taken');
+    const { error } = await deps.admin.auth.admin.deleteUser(current.user_id);
+    if (error) throw error;
   }
-  // 專案開啟 Email 驗證時 signUp 不回傳 session；dev 專案已關閉（見 design.md Open Questions「Email 驗證信」）
-  if (!data.user || !data.session) throw new Error('signUp did not return a session');
-  // 關閉驗證時，已存在的 Email 也可能回傳一個沒有 identities 的假使用者
-  if (data.user.identities?.length === 0) throw new EndpointError('email_taken');
+  await deps.mail.signUp(
+    { email, password: input.password, nickname: input.nickname.trim() },
+    deps.clientIp,
+  );
+}
 
-  const { error: profileError } = await deps.admin.from('profiles').insert({
-    id: data.user.id,
-    nickname: input.nickname,
-    weight_kg: input.weightKg,
-    timezone: input.timezone,
+/** 重寄驗證信（FR-AUTH-03）：只寄給未驗證的帳號；回應一律相同 */
+export async function resendSignup(deps: ApiDeps, email: string): Promise<void> {
+  const current = await emailStatus(deps, email.trim());
+  if (current.status !== 'unverified') return;
+  await deps.mail.resendSignup(email.trim(), deps.clientIp);
+}
+
+/**
+ * 驗證信箱並登入（FR-AUTH-03、13、AC-AUTH-06）：驗證連結過期或用過回傳 verification_link_invalid
+ * （design.md「信箱驗證連結指向前端，由 API 驗證並登入」）。
+ */
+export async function verifyEmail(deps: ApiDeps, tokenHash: string): Promise<SignedIn> {
+  const { data, error } = await createAuthClient(deps).auth.verifyOtp({
+    token_hash: tokenHash,
+    type: 'email',
   });
-  if (profileError) {
-    await deps.admin.auth.admin.deleteUser(data.user.id);
-    throw profileError;
-  }
-  return { user: toCurrentUser(data.user), session: data.session };
+  if (error?.status === 429) throw new EndpointError('rate_limited');
+  if (error || !data.user || !data.session) throw new EndpointError('verification_link_invalid');
+  return {
+    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    session: data.session,
+  };
 }
 
 /**
  * 登入（FR-AUTH-06、NFR-AUTH-02、03）：Email 或密碼錯誤都回傳 invalid_credentials；
  * 連續 5 次失敗後 15 分鐘內一律回傳 account_locked，即使密碼正確。
+ * 信箱未驗證的帳號用正確密碼登入回傳 email_not_verified，不計入失敗次數
+ * （design.md「未驗證信箱登入回傳 email_not_verified」）。
  */
 export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): Promise<SignedIn> {
   const hash = await emailHash(email);
@@ -91,6 +112,8 @@ export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): P
   if (error || !data.session || !data.user) {
     // Supabase Auth 依 IP 的頻率限制：不是密碼錯，不計入鎖定次數（2026-12-05 實測回傳 429 over_request_rate_limit）
     if (error?.status === 429) throw new EndpointError('rate_limited');
+    // Supabase Auth 確認密碼正確後，才回報信箱未驗證
+    if (error?.code === 'email_not_confirmed') throw new EndpointError('email_not_verified');
     if (error && error.status !== undefined && error.status >= 500) throw error;
     const { error: recordError } = await deps.admin.rpc('record_login_failure', {
       p_email_hash: hash,
@@ -103,38 +126,92 @@ export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): P
     p_email_hash: hash,
   });
   if (clearError) throw clearError;
-  return { user: toCurrentUser(data.user), session: data.session };
+  return {
+    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    session: data.session,
+  };
 }
 
-/** 登出（FR-AUTH-08）：撤銷這個 session 的 refresh token */
+/**
+ * 登出時 Supabase Auth 回報 session 已經不存在：401、404，或改密碼後撤銷 session 時的
+ * 400 AuthSessionMissingError（2026-12-08 實測）。這些都當作已登出，其他錯誤照常回報。
+ */
+export function isAlreadySignedOut(error: AuthError | null): boolean {
+  if (!error) return false;
+  return error.name === 'AuthSessionMissingError' || error.status === 401 || error.status === 404;
+}
+
+/** 登出（FR-AUTH-08）：撤銷這個 session 的 refresh token；session 已經失效時當作已登出 */
 export async function logOut(deps: ApiDeps, session: SessionInfo): Promise<void> {
   const { error } = await deps.admin.auth.admin.signOut(session.accessToken, 'local');
-  // session 已經失效時當作已登出
-  if (error && error.status !== 401 && error.status !== 404) throw error;
+  if (error && !isAlreadySignedOut(error)) throw error;
 }
 
-/** 忘記密碼（FR-AUTH-09、NFR-AUTH-02）：只有存在的 Email 會收到信；回應一律相同 */
-export async function requestPasswordReset(deps: ApiDeps, email: string): Promise<void> {
+/**
+ * 忘記密碼（FR-AUTH-09、NFR-AUTH-02、AC-AUTH-11、16）：已註冊與未註冊的 Email 回應相同，只有已註冊者收到信。
+ * 兩次申請須間隔 60 秒，對任何 Email 都一樣計算，所以 rate_limited 不透露帳號是否存在
+ * （design.md「忘記密碼用 Supabase 的 recovery OTP，次數與間隔在 API 計數」）。
+ */
+export async function requestPasswordResetCode(deps: ApiDeps, email: string): Promise<void> {
+  const { data: allowed, error } = await deps.admin.rpc('request_password_reset_code', {
+    p_email_hash: await emailHash(email),
+  });
+  if (error) throw error;
+  if (!allowed) throw new EndpointError('rate_limited');
   try {
-    await deps.mail.sendPasswordReset(email.trim(), deps.clientIp);
-  } catch (error) {
-    console.error('password reset request failed', error);
+    await deps.mail.sendPasswordResetCode(email.trim(), deps.clientIp);
+  } catch (mailError) {
+    console.error('password reset code request failed', mailError);
   }
 }
 
 /**
- * 重設密碼（FR-AUTH-09、AC-AUTH-12、13）：token 過期或用過回傳 reset_link_invalid。
- * 成功後撤銷這個帳號的所有 session，舊裝置要用新密碼重新登入。
+ * 驗證 6 位數驗證碼（FR-AUTH-09、AC-AUTH-12、15）：過期、已用過或已輸錯 3 次回傳 code_expired；
+ * 輸錯回傳 code_invalid 與剩餘次數。正確時回傳可用來設定新密碼的 access token
+ * （design.md「驗證碼正確後以短效 Cookie 授權設定新密碼」）。
+ */
+export async function verifyResetCode(
+  deps: ApiDeps,
+  { email, code }: VerifyResetCodeRequest,
+): Promise<string> {
+  const hash = await emailHash(email);
+  // 先原子地扣一次機會再驗證，同時送出多個請求也最多驗證 3 次（AC-AUTH-12）
+  const { data: remaining, error } = await deps.admin.rpc('claim_password_reset_attempt', {
+    p_email_hash: hash,
+  });
+  if (error) throw error;
+  if (typeof remaining !== 'number') throw new EndpointError('code_expired');
+
+  const { data, error: verifyError } = await createAuthClient(deps).auth.verifyOtp({
+    email: email.trim(),
+    token: code,
+    type: 'recovery',
+  });
+  if (verifyError?.status === 429) throw new EndpointError('rate_limited');
+  if (verifyError || !data.session) {
+    if (remaining <= 0) throw new EndpointError('code_expired');
+    throw new EndpointError('code_invalid', { remainingAttempts: remaining });
+  }
+
+  const { error: consumeError } = await deps.admin.rpc('consume_password_reset_code', {
+    p_email_hash: hash,
+  });
+  if (consumeError) throw consumeError;
+  return data.session.access_token;
+}
+
+/**
+ * 設定新密碼（FR-AUTH-09、AC-AUTH-13）：用驗證碼換到的 access token 修改密碼，
+ * 成功後撤銷這個帳號的所有 session，舊裝置要用新密碼重新登入。token 無效時回傳 code_expired。
  */
 export async function resetPassword(
   deps: ApiDeps,
-  { tokenHash, password }: ResetPasswordRequest,
+  resetToken: string | undefined,
+  password: string,
 ): Promise<void> {
-  const { data, error } = await createAuthClient(deps).auth.verifyOtp({
-    token_hash: tokenHash,
-    type: 'recovery',
-  });
-  if (error || !data.user || !data.session) throw new EndpointError('reset_link_invalid');
+  if (!resetToken) throw new EndpointError('code_expired');
+  const { data, error } = await deps.admin.auth.getUser(resetToken);
+  if (error || !data.user) throw new EndpointError('code_expired');
 
   const { error: updateError } = await deps.admin.auth.admin.updateUserById(data.user.id, {
     password,
@@ -143,11 +220,13 @@ export async function resetPassword(
     if (updateError.code === 'weak_password') throw new EndpointError('invalid_request');
     throw updateError;
   }
-  await deps.admin.auth.admin.signOut(data.session.access_token, 'global');
+  // 改密碼時 Supabase Auth 已撤銷這個使用者的 session，signOut 會回報 session 已不存在
+  const { error: signOutError } = await deps.admin.auth.admin.signOut(resetToken, 'global');
+  if (signOutError && !isAlreadySignedOut(signOutError)) throw signOutError;
 }
 
 /**
- * 修改密碼（FR-ACC-02、NFR-ACC-02、AC-ACC-01、03）：確認目前密碼，成功後登出其他裝置。
+ * 修改密碼（FR-ACC-01、NFR-ACC-01、02、AC-ACC-01、02）：確認目前密碼，成功後登出其他裝置。
  * Supabase Auth 改密碼時會撤銷這個使用者全部的 session（2026-12-05 實測），所以用新密碼再登入一次，
  * 回傳新的 session 給路由寫回 Cookie，讓目前這個裝置維持登入。
  */
@@ -186,23 +265,4 @@ export async function changePassword(
     return null;
   }
   return data.session;
-}
-
-/** 修改 Email（FR-ACC-01、AC-ACC-02）：確認密碼後交給 Supabase Auth 的確認流程，確認前仍用舊 Email */
-export async function changeEmail(
-  deps: ApiDeps,
-  session: SessionInfo,
-  { password, newEmail }: ChangeEmailRequest,
-): Promise<void> {
-  if (!(await verifyPassword(deps, session.email, password))) {
-    throw new EndpointError('invalid_password');
-  }
-  try {
-    await deps.mail.requestEmailChange(session.accessToken, newEmail, deps.clientIp);
-  } catch (error) {
-    if (error instanceof EmailChangeError && error.code === 'email_exists') {
-      throw new EndpointError('email_taken');
-    }
-    throw error;
-  }
 }

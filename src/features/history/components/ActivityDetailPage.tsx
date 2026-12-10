@@ -1,0 +1,214 @@
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+
+import { ActivityTag } from '@/components/ActivityTag';
+import { ErrorState } from '@/components/ErrorState';
+import { LoadingState } from '@/components/LoadingState';
+import { Toast } from '@/components/Toast';
+import { Skeleton } from '@/components/Skeleton';
+import { HeaderScenery } from '@/components/HeaderScenery';
+import { PageTitleRow } from '@/components/PageTitleRow';
+import { useGoBack } from '@/hooks/useGoBack';
+import { ApiError } from '@/lib/apiError';
+import { formatDate, formatTimeRange } from '@/lib/formatActivity';
+import { showToast } from '@/lib/toastStore';
+import { zhTW } from '@/locales/zh-TW';
+
+import type { ActivityDetail } from '../types';
+import { useActivity } from '../hooks/useActivity';
+import { useDeleteActivities } from '../hooks/useDeleteActivities';
+import { DeleteConfirmDialog } from './DeleteConfirmDialog';
+import { DetailStats } from './DetailStats';
+import { KcalBreakdownTable } from './KcalBreakdownTable';
+import { MoodMark } from './MoodMark';
+import { SegmentNotes } from './SegmentNotes';
+import { ShareMenu } from './ShareMenu';
+
+// 地圖程式較大，沒有軌跡的紀錄不載入
+const RouteMap = lazy(() => import('./RouteMap').then((module) => ({ default: module.RouteMap })));
+
+const ACTION_CLASS =
+  'focus-ring press-bounce inline-flex h-12 cursor-pointer items-center justify-center rounded-full border-2 text-button font-bold';
+
+// 紀錄詳情（FR-DTL-01～03），外觀依 Penpot「46_Record_Detail」的內容，背景與建立紀錄頁相同。
+// 頁首由本頁自己畫（AppShell 的 hasPageHeader），只有下面的內容捲動。
+// 按「編輯紀錄」後原地換成編輯表單；表單屬建立紀錄功能，由路由層傳入
+type ActivityDetailPageProps = {
+  renderEditor: (activity: ActivityDetail, close: () => void) => ReactNode;
+};
+
+export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const { activityId = '' } = useParams();
+  const { data: activity, error, isPending, refetch } = useActivity(activityId);
+  const goBack = useGoBack('/history');
+  const navigate = useNavigate();
+  const remove = useDeleteActivities();
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' }>();
+
+  function closeConfirm() {
+    setIsConfirming(false);
+    remove.reset();
+  }
+
+  // 刪除後移到「最近刪除」，回列表（取代這一頁的歷史紀錄，返回不會再回到已刪除的紀錄）
+  function confirmDelete() {
+    remove.mutate([activityId], {
+      onSuccess: () => {
+        showToast(zhTW.toast.deleted);
+        void navigate('/history', { replace: true });
+      },
+    });
+  }
+
+  function renderBody() {
+    if (isPending) {
+      return (
+        <LoadingState>
+          <Skeleton className="h-16" />
+          <Skeleton className="h-40 rounded-card" />
+          <Skeleton className="h-24 rounded-card" />
+        </LoadingState>
+      );
+    }
+
+    // 不存在與屬於他人都顯示同樣的畫面，不透露差別（NFR-COM-02）
+    if (error instanceof ApiError && error.status === 404) {
+      return (
+        <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+          <h2 className="text-title">{zhTW.detail.notFoundTitle}</h2>
+          <p className="text-body text-muted">{zhTW.detail.notFoundDescription}</p>
+          <Link
+            to="/history"
+            className="focus-ring press-bounce mt-3 inline-flex h-13 w-37.5 items-center justify-center rounded-input border-2 bg-pink text-button-l"
+          >
+            {zhTW.detail.backToHistory}
+          </Link>
+        </div>
+      );
+    }
+
+    if (error || !activity) return <ErrorState onRetry={() => void refetch()} />;
+
+    return (
+      <>
+        {/* 標題與日期時間在左，運動心情（只顯示選擇的）靠右 */}
+        <div className="flex items-center justify-between gap-3 wide:col-span-2">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h2 className="text-title">{activity.title}</h2>
+            <div className="flex flex-wrap items-center gap-2 text-small text-muted">
+              <ActivityTag type={activity.type} />
+              <span>
+                {formatDate(activity.startedAt)}{' '}
+                {formatTimeRange(activity.startedAt, activity.endedAt)}
+              </span>
+            </div>
+          </div>
+          {activity.mood && <MoodMark mood={activity.mood} className="size-12 shrink-0" />}
+        </div>
+        {/* 寬到放得下兩欄（或列印）時分左右兩欄：左邊地圖與必填資料，右邊其餘資訊；窄螢幕維持單欄 */}
+        <div className="contents wide:flex wide:flex-col wide:gap-2">
+          {activity.route && (
+            <Suspense fallback={<Skeleton className="h-44 rounded-card" />}>
+              <RouteMap route={activity.route} />
+            </Suspense>
+          )}
+          <DetailStats
+            activity={activity}
+            onCopy={(ok) =>
+              setToast(
+                ok
+                  ? { message: zhTW.detail.copied, tone: 'success' }
+                  : { message: zhTW.detail.copyFailed, tone: 'error' },
+              )
+            }
+          />
+        </div>
+        <div className="contents wide:flex wide:flex-col wide:gap-2">
+          <KcalBreakdownTable activity={activity} />
+          {activity.note !== null && (
+            <section className="flex flex-col gap-2 rounded-card border-2 border-primary bg-surface px-5 py-4 shadow-card">
+              <h2 className="text-body font-bold">{zhTW.detail.note}</h2>
+              {/* 「備註」下方的分隔線，在卡片裡 */}
+              <hr className="border-t-2 border-primary/30" />
+              <p className="text-body">{activity.note}</p>
+            </section>
+          )}
+
+          <SegmentNotes activity={activity} />
+        </div>
+        <p className="text-small text-muted wide:col-span-2">
+          {zhTW.detail.sourceLabel(zhTW.detail.source[activity.source])}
+        </p>
+        <div className="flex gap-3 wide:col-span-2 wide:pt-2 print:hidden">
+          <button
+            type="button"
+            onClick={() => setIsConfirming(true)}
+            className={`${ACTION_CLASS} w-28 shrink-0 border-error bg-surface text-error`}
+          >
+            {zhTW.detail.delete}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className={`${ACTION_CLASS} flex-1 border-primary bg-primary text-surface`}
+          >
+            {zhTW.detail.edit}
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* 與建立紀錄頁相同：手機版整頁漸層，山露在底部；電腦版是米白底 */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 overflow-hidden bg-sky-morning lg:hidden print:hidden"
+      >
+        <HeaderScenery />
+      </div>
+      <header className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6 print:max-w-none print:px-0">
+        {/* 分享按鈕離右邊 16 px，比標題列的 24 px 多往右 8 px */}
+        <PageTitleRow
+          title={isEditing ? zhTW.detail.edit : zhTW.detail.title}
+          // 編輯中按返回只離開編輯，不儲存
+          onBack={isEditing ? () => setIsEditing(false) : goBack}
+          action={
+            isEditing ? undefined : (
+              <div className="-mr-2 print:hidden">
+                <ShareMenu title={activity?.title} />
+              </div>
+            )
+          }
+          className="wide:border-b-2 wide:border-primary/30"
+          titleClassName="print:text-body"
+        />
+      </header>
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible">
+        <div className="mx-auto w-full max-w-100 px-3.5 pt-2 pb-16 md:max-w-240 md:px-6 print:max-w-none print:p-0">
+          {isEditing && activity ? (
+            renderEditor(activity, () => setIsEditing(false))
+          ) : (
+            // 資料放在與建立紀錄頁相同的米白圓角卡片裡
+            <div className="flex flex-col gap-4 rounded-card border-2 border-sky bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:border-0 wide:bg-transparent wide:p-0">
+              {renderBody()}
+            </div>
+          )}
+        </div>
+      </div>
+      <Toast message={toast?.message} tone={toast?.tone} onDismiss={() => setToast(undefined)} />
+      <DeleteConfirmDialog
+        isOpen={isConfirming}
+        count={1}
+        title={zhTW.detail.deleteTitle}
+        isDeleting={remove.isPending}
+        hasError={remove.isError}
+        onCancel={closeConfirm}
+        onConfirm={confirmDelete}
+      />
+    </div>
+  );
+}

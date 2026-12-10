@@ -1,6 +1,17 @@
 @import '@fontsource-variable/noto-sans-tc/index.css';
 @import 'tailwindcss';
 
+/* 寬到放得下兩欄卡片的螢幕（768px 以上）或列印時，用兩欄排列 */
+@custom-variant wide {
+  @media (min-width: 48rem) {
+    @slot;
+  }
+
+  @media print {
+    @slot;
+  }
+}
+
 /* 設計變數（顏色、字級、間距）集中在這裡，元件用對應的 class，例如 bg-primary。
    數值來源與暫定項目見 docs/conventions/design-system.md。 */
 @theme {
@@ -104,6 +115,30 @@
   --animate-cloud-drift: cloud-drift 26s linear forwards;
   --animate-arrow-bounce: arrow-bounce 600ms ease-in-out infinite alternate;
 
+  /* 底部面板：從畫面下緣滑上來。用 translate，不和拖曳用的 transform 打架 */
+  --animate-sheet-up: sheet-up 300ms cubic-bezier(0.32, 0.72, 0, 1);
+
+  @keyframes sheet-up {
+    from {
+      translate: 0 100%;
+    }
+    to {
+      translate: 0 0;
+    }
+  }
+
+  /* 置中視窗：從畫面下方滑到中央。百分比以視窗自身高度計，這裡要用畫面高度 */
+  --animate-modal-up: modal-up 300ms cubic-bezier(0.32, 0.72, 0, 1);
+
+  @keyframes modal-up {
+    from {
+      translate: 0 100dvh;
+    }
+    to {
+      translate: 0 0;
+    }
+  }
+
   @keyframes rebound {
     0% {
       transform: translateY(0);
@@ -204,5 +239,55 @@
     background-color: var(--color-cream);
     color: var(--color-primary);
     font-family: var(--font-sans);
+  }
+
+  /* Edge 會在密碼欄自動加上顯示密碼按鈕，與 PasswordInput 自己的按鈕重複 */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+}
+
+/* 列印（下載成 PDF）：A4，四邊留 10mm */
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+
+  * {
+    box-shadow: none !important;
+  }
+}
+
+/* 距離篩選的雙滑桿：軌道由元件自己畫，這裡只定義圓鈕 */
+@utility range-thumb {
+  &::-webkit-slider-thumb {
+    appearance: none;
+    pointer-events: auto;
+    cursor: pointer;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    border: 2px solid var(--color-primary);
+    background: var(--color-lime);
+  }
+  &::-moz-range-thumb {
+    pointer-events: auto;
+    cursor: pointer;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    border: 2px solid var(--color-primary);
+    background: var(--color-lime);
+  }
+  &:focus-visible::-webkit-slider-thumb {
+    outline: 3px solid var(--color-green-deep);
+    outline-offset: 2px;
   }
 }

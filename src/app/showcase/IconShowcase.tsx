@@ -22,6 +22,8 @@ import { PaceIcon } from '@/components/icons/PaceIcon';
 import { RideIcon } from '@/components/icons/RideIcon';
 import { RunIcon } from '@/components/icons/RunIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
+import { SettingsIcon } from '@/components/icons/SettingsIcon';
+import { ShareIcon } from '@/components/icons/ShareIcon';
 import { SortIcon } from '@/components/icons/SortIcon';
 import { StopIcon } from '@/components/icons/StopIcon';
 import { TimeIcon } from '@/components/icons/TimeIcon';
@@ -56,6 +58,8 @@ const ICONS = {
   RideIcon,
   RunIcon,
   SearchIcon,
+  SettingsIcon,
+  ShareIcon,
   SortIcon,
   StopIcon,
   TimeIcon,

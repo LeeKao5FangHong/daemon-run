@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
+import { AuthProvider } from '@/features/user';
+
 type ProvidersProps = {
   children: ReactNode;
 };
 
-// AuthProvider 等第一個登入功能再加入（見 react-patterns.md「狀態」）
+// 登入狀態存在 Query 快取，AuthProvider 要放在 QueryClientProvider 裡面（react-patterns.md「狀態」）
 export function Providers({ children }: ProvidersProps) {
   const [queryClient] = useState(
     () =>
@@ -15,5 +17,9 @@ export function Providers({ children }: ProvidersProps) {
       }),
   );
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>{children}</AuthProvider>
+    </QueryClientProvider>
+  );
 }

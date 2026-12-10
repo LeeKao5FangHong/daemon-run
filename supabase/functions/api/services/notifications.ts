@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { EndpointError } from '../../_shared/errors.ts';
+import { NOTIFICATION_RETENTION_DAYS } from '../../_shared/notify.ts';
 import type {
   NotificationListQuery,
   NotificationListResponse,
@@ -19,14 +20,26 @@ interface NotificationRow {
   read_at: string | null;
 }
 
+/** 看得到的範圍：90 天內，且已到排定時間（NFR-NOTI-05、FR-NOTI-05） */
+function visibleWindow() {
+  const now = Date.now();
+  return {
+    since: new Date(now - NOTIFICATION_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    due: `scheduled_at.is.null,scheduled_at.lte.${new Date(now).toISOString()}`,
+  };
+}
+
 export async function listNotifications(
   db: SupabaseClient,
   { cursor, limit }: NotificationListQuery,
 ): Promise<NotificationListResponse> {
+  const visible = visibleWindow();
   let query = db
     .from('notifications')
     .select('id, type, title, body, link, created_at, read_at')
     .contains('channels', ['in_app'])
+    .gte('created_at', visible.since)
+    .or(visible.due)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(limit + 1);
@@ -39,6 +52,8 @@ export async function listNotifications(
     .from('notifications')
     .select('id', { count: 'exact', head: true })
     .contains('channels', ['in_app'])
+    .gte('created_at', visible.since)
+    .or(visible.due)
     .is('read_at', null);
 
   const [list, count] = await Promise.all([query.returns<NotificationRow[]>(), unread]);
@@ -82,9 +97,12 @@ export async function markNotificationRead(db: SupabaseClient, id: string): Prom
 }
 
 export async function markAllNotificationsRead(db: SupabaseClient): Promise<void> {
+  const visible = visibleWindow();
   const { error } = await db
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
+    .gte('created_at', visible.since)
+    .or(visible.due)
     .is('read_at', null);
   if (error) throw error;
 }
