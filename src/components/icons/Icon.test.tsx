@@ -26,9 +26,11 @@ import { RunIcon } from './RunIcon';
 import { RideIcon } from './RideIcon';
 import { EyeOffIcon } from './EyeOffIcon';
 import { PaceIcon } from './PaceIcon';
+import { LockIcon } from './LockIcon';
 import { RibbonIcon } from './RibbonIcon';
 import { SkipToLastIcon } from './SkipToLastIcon';
 import { SearchIcon } from './SearchIcon';
+import { SettingsIcon } from './SettingsIcon';
 import { ShareIcon } from './ShareIcon';
 import { SortIcon } from './SortIcon';
 import { ArrowDownIcon } from './ArrowDownIcon';
@@ -71,6 +73,8 @@ const ICONS = [
   DiamondIcon,
   RibbonIcon,
   SkipToLastIcon,
+  LockIcon,
+  SettingsIcon,
 ];
 
 describe('圖示元件', () => {

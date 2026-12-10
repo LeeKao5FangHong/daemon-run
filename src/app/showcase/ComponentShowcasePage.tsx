@@ -5,6 +5,7 @@ import { CardShowcase } from './CardShowcase';
 import { DialogShowcase } from './DialogShowcase';
 import { FormShowcase } from './FormShowcase';
 import { IconShowcase } from './IconShowcase';
+import { NotifySettingsShowcase } from './NotifySettingsShowcase';
 import { StateShowcase } from './StateShowcase';
 
 // 所有共用元件的展示頁，從選單「元件展示」進入
@@ -15,6 +16,7 @@ export function ComponentShowcasePage() {
       <FormShowcase />
       <CardShowcase />
       <DialogShowcase />
+      <NotifySettingsShowcase />
       <StateShowcase />
       <ActivityShowcase />
       <BadgeEarnedShowcase />

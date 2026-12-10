@@ -24,6 +24,7 @@ import { RideIcon } from '@/components/icons/RideIcon';
 import { RunIcon } from '@/components/icons/RunIcon';
 import { RibbonIcon } from '@/components/icons/RibbonIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
+import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { ShareIcon } from '@/components/icons/ShareIcon';
 import { SortIcon } from '@/components/icons/SortIcon';
 import { StopIcon } from '@/components/icons/StopIcon';
@@ -61,6 +62,7 @@ const ICONS = {
   RunIcon,
   RibbonIcon,
   SearchIcon,
+  SettingsIcon,
   ShareIcon,
   SortIcon,
   StopIcon,
