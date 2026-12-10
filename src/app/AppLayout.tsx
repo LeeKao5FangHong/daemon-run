@@ -6,6 +6,7 @@ import { NotebookIcon } from '@/components/icons/NotebookIcon';
 import { TimeIcon } from '@/components/icons/TimeIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { ToastHost } from '@/components/ToastHost';
+import { useUnreadCount } from '@/features/notify';
 import { zhTW } from '@/locales/zh-TW';
 
 const NAV_ITEMS = [
@@ -36,9 +37,13 @@ const TITLES: Record<string, string> = {
 export function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  // 列表、詳情與建立紀錄自己畫頁首（返回在頁面內）
+  const unreadCount = useUnreadCount(pathname);
+  // 列表、詳情、建立紀錄與通知的兩頁自己畫頁首（返回在頁面內）
   const hasPageHeader =
-    pathname === '/history' || /^\/history\/[^/]+$/.test(pathname) || pathname === '/record/new';
+    pathname === '/history' ||
+    /^\/history\/[^/]+$/.test(pathname) ||
+    pathname === '/record/new' ||
+    pathname.startsWith('/notifications');
 
   // 運動紀錄列表與最近刪除頁：選單最下方是「最近刪除」；紀錄詳情頁：最下方是「編修紀錄」，開啟面板
   const isRecordPage = pathname === '/history' || pathname === '/history/deleted';
@@ -64,6 +69,7 @@ export function AppLayout() {
       navItems={NAV_ITEMS}
       notificationsTo="/notifications"
       profileTo="/profile"
+      unreadCount={unreadCount}
     >
       <Outlet />
       {/* 放在版面上，換頁後提示仍看得到 */}

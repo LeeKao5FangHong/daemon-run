@@ -36,8 +36,9 @@ export const router = createBrowserRouter([
       // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
       { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
       { path: '/components', element: <ComponentShowcaseRoute /> },
-      // 通知與個人資料頁尚未開發，先顯示暫時頁面
-      { path: '/notifications', element: <PlaceholderPage /> },
+      { path: '/notifications', element: <NotificationCenterPage /> },
+      { path: '/notifications/settings', element: <NotificationSettingsPage /> },
+      // 個人資料頁尚未開發，先顯示暫時頁面
       { path: '/profile', element: <PlaceholderPage /> },
       // 通知設定的暫時頁面。放在最後，讓正式頁面（#69）的同名路由優先；#69 合併後可刪
       { path: '/notifications/settings', element: <PlaceholderPage /> },

@@ -1,0 +1,188 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AppLayout } from '@/app/AppLayout';
+import { Providers } from '@/app/providers';
+import { zhTW } from '@/locales/zh-TW';
+import type { NotificationPrefs } from '@/types/api/account';
+import type { Notification } from '@/types/api/notifications';
+
+import { notifyApi } from './api';
+import { NotificationCenterPage, NotificationSettingsPage } from './index';
+
+const text = zhTW.notify;
+let items: Notification[];
+let prefs: NotificationPrefs;
+
+const record = (id: string): Notification => ({
+  id,
+  type: 'personal_record',
+  title: `新的個人紀錄 ${id}`,
+  body: '最遠距離 8.2 km',
+  link: '/activities/1',
+  createdAt: Date.now(),
+  readAt: null,
+});
+
+const unread = () => items.filter((item) => item.readAt === null).length;
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  items = [];
+  prefs = {
+    typePrefs: { account_security: { enabled: true, channels: ['in_app', 'email'] } },
+    quietStart: '22:00',
+    quietEnd: '08:00',
+    workoutReminders: [],
+  };
+  vi.spyOn(notifyApi, 'getNotifications').mockImplementation(async () => ({
+    items: [...items],
+    nextCursor: null,
+    unreadCount: unread(),
+  }));
+  vi.spyOn(notifyApi, 'markRead').mockImplementation(async (id) => {
+    items = items.map((item) => (item.id === id ? { ...item, readAt: 1 } : item));
+  });
+  vi.spyOn(notifyApi, 'markAllRead').mockImplementation(async () => {
+    items = items.map((item) => ({ ...item, readAt: 1 }));
+  });
+  vi.spyOn(notifyApi, 'getPrefs').mockImplementation(async () => prefs);
+  vi.spyOn(notifyApi, 'savePrefs').mockImplementation(async (next) => (prefs = next));
+});
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <AppLayout />,
+        children: [
+          { path: '/notifications', element: <NotificationCenterPage /> },
+          { path: '/notifications/settings', element: <NotificationSettingsPage /> },
+          { path: '/activities/:id', element: <p>紀錄詳情</p> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>,
+  );
+}
+
+// 桌機導覽列與手機頁首各有一個鈴鐺，jsdom 不套用版面所以兩個都在
+const bell = async (count: number) =>
+  (await screen.findAllByRole('link', { name: zhTW.nav.unread(count) }))[0];
+
+describe('通知中心', () => {
+  it('AC-NOTI-01 一則未讀通知出現在清單，鈴鐺顯示 1', async () => {
+    items = [record('a')];
+    renderAt('/notifications');
+
+    expect(await screen.findByText('新的個人紀錄 a')).toBeInTheDocument();
+    expect(await bell(1)).toBeInTheDocument();
+  });
+
+  it('AC-NOTI-02 點擊通知標為已讀並開啟紀錄詳情', async () => {
+    items = [record('a')];
+    renderAt('/notifications');
+
+    await userEvent.click(await screen.findByRole('button', { name: /新的個人紀錄 a/ }));
+
+    expect(await screen.findByText('紀錄詳情')).toBeInTheDocument();
+    expect(notifyApi.markRead).toHaveBeenCalledWith('a');
+  });
+
+  it('AC-NOTI-03 全部標為已讀後鈴鐺歸零', async () => {
+    items = [record('a'), record('b'), record('c')];
+    renderAt('/notifications');
+    expect(await bell(3)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: text.markAllRead }));
+
+    expect(await screen.findByText(text.allReadDone)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: zhTW.nav.notifications })).toHaveLength(2),
+    );
+  });
+
+  it('沒有通知時顯示空狀態', async () => {
+    renderAt('/notifications');
+
+    expect(await screen.findByText(text.emptyTitle)).toBeInTheDocument();
+  });
+
+  it('載入失敗可以重試', async () => {
+    vi.mocked(notifyApi.getNotifications).mockRejectedValue(new Error('x'));
+    renderAt('/notifications');
+
+    expect(
+      await screen.findByText(text.errorTitle, undefined, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: zhTW.state.retry })).toBeInTheDocument();
+  }, 20_000);
+});
+
+const group = async (name: string) => within(await screen.findByRole('group', { name }));
+
+describe('通知設定', () => {
+  it('AC-NOTI-05 帳號安全固定開啟，無法操作', async () => {
+    renderAt('/notifications/settings');
+
+    const toggle = (await group(text.types.account_security.title)).getByRole('switch');
+
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
+  });
+
+  it('AC-NOTI-04 關閉每週摘要的信箱，只保留 App 內', async () => {
+    renderAt('/notifications/settings');
+    const weekly = await group(text.types.weekly_summary.title);
+
+    await userEvent.click(weekly.getByRole('checkbox', { name: text.channels.email }));
+
+    await waitFor(() =>
+      expect(prefs.typePrefs.weekly_summary).toEqual({ enabled: true, channels: ['in_app'] }),
+    );
+    expect(weekly.getByRole('checkbox', { name: text.channels.email })).not.toBeChecked();
+
+    await userEvent.click(weekly.getByRole('switch'));
+
+    await waitFor(() =>
+      expect(prefs.typePrefs.weekly_summary).toEqual({ enabled: false, channels: [] }),
+    );
+  });
+
+  it('儲存失敗時提示並還原', async () => {
+    vi.mocked(notifyApi.savePrefs).mockRejectedValue(new Error('x'));
+    renderAt('/notifications/settings');
+    const toggle = (await group(text.types.badge_earned.title)).getByRole('switch');
+
+    await userEvent.click(toggle);
+
+    expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+    expect(toggle).toBeChecked();
+  });
+
+  it('在勿擾時段面板改開始時間，按確定才送出', async () => {
+    renderAt('/notifications/settings');
+    const card = await screen.findByRole('button', { name: /22:00 – 08:00/ });
+    const pickStart = async () => {
+      await userEvent.click(card);
+      const start = within(screen.getByRole('group', { name: text.quietStart }));
+      await userEvent.click(start.getByRole('radio', { name: '23:00' }));
+    };
+
+    await pickStart();
+    await userEvent.click(screen.getByRole('button', { name: text.cancel }));
+    expect(notifyApi.savePrefs).not.toHaveBeenCalled();
+
+    await pickStart();
+    await userEvent.click(screen.getByRole('button', { name: text.confirm }));
+    await waitFor(() => expect(prefs).toMatchObject({ quietStart: '23:00', quietEnd: '08:00' }));
+  });
+});
