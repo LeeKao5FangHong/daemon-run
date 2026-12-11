@@ -10,7 +10,7 @@ import { toMonthDay } from './deletionDate';
 const text = zhTW.user.account;
 const GRACE_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
 
-// 待刪除期間登入時的提示與「取消刪除」（FR-ACC-03，AC-ACC-04）。放在 App 版面，每一頁都看得到。
+// 待刪除期間登入時的提示與「取消刪除」（FR-ACC-03，AC-ACC-04）。放在 App 版面底部，每一頁都看得到，不擋頁首的返回與選單。
 // 刪除日期是申請時間加 30 天（account.md），依使用者時區顯示
 export function PendingDeletionNotice() {
   const { profile } = useProfile();
@@ -21,7 +21,7 @@ export function PendingDeletionNotice() {
   const [month, day] = toMonthDay(requestedAt + GRACE_PERIOD_MS, profile.timezone);
 
   return (
-    <output className="fixed inset-x-3 top-3 z-40 mx-auto flex max-w-120 items-center gap-3 rounded-card border-2 border-error bg-error-soft px-4 py-3 text-primary shadow-card">
+    <output className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-120 items-center gap-3 rounded-card border-2 border-error bg-error-soft px-4 py-3 text-primary shadow-card">
       <AlertIcon className="size-5 shrink-0 text-error" />
       <p className="flex-1 text-small font-bold">{text.pendingDeletion(month, day)}</p>
       <Button

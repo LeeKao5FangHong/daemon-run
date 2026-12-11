@@ -39,7 +39,7 @@
 
 ### 待刪除提示放在 App 版面
 
-`PendingDeletionNotice` 放在 `AppLayout`（登入後的版面），讀 `useProfile().profile?.deletionRequestedAt`，不為 null 時在頁面上方顯示提示與「取消刪除」。取消成功後把個人資料快取的 `deletionRequestedAt` 設為 null，提示消失，並顯示「已取消刪除」（暫定）。待刪除期間其他功能照常可用（後端沒有擋），規格也沒有要求擋。
+`PendingDeletionNotice` 放在 `AppLayout`（登入後的版面），讀 `useProfile().profile?.deletionRequestedAt`，不為 null 時在畫面底部固定顯示提示與「取消刪除」（放上方會擋住頁首的返回與選單）。取消成功後把個人資料快取的 `deletionRequestedAt` 設為 null，提示消失，並顯示「已取消刪除」（暫定）。待刪除期間其他功能照常可用（後端沒有擋），規格也沒有要求擋。
 
 ### 未登入時全域清除登入狀態
 

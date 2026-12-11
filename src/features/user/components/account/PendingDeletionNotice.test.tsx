@@ -44,9 +44,7 @@ it('AC-ACC-04 待刪除期間登入並按取消刪除後帳號恢復', async () 
   const cancel = vi.spyOn(accountApi, 'cancelDeletion').mockResolvedValue();
   renderNotice(PROFILE);
 
-  expect(
-    await screen.findByText('帳號將於 1 月 11 日刪除，取消後可以繼續使用'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('帳號將於 1 月 11 日刪除')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '取消刪除' }));
 
   expect(cancel).toHaveBeenCalledTimes(1);

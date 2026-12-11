@@ -486,8 +486,7 @@ export const zhTW = {
       confirmDelete: '確認刪除',
       wrongPassword: '密碼錯誤',
       deletionScheduled: (month: number, day: number) => `帳號將於 ${month} 月 ${day} 日刪除`,
-      pendingDeletion: (month: number, day: number) =>
-        `帳號將於 ${month} 月 ${day} 日刪除，取消後可以繼續使用`,
+      pendingDeletion: (month: number, day: number) => `帳號將於 ${month} 月 ${day} 日刪除`,
       cancelDeletion: '取消刪除',
       deletionCancelled: '已取消刪除',
     },
