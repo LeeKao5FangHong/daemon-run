@@ -34,7 +34,7 @@ function PreferencesContent() {
     updateProfile(changes).catch(() => setSaveError(zhTW.user.saveFailed));
 
   return (
-    <Card>
+    <Card className="max-w-none">
       <div className="flex flex-col gap-6">
         <UnitSystemPicker
           value={profile.unitSystem}

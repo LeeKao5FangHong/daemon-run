@@ -40,7 +40,7 @@ function ProfileContent() {
   };
 
   return (
-    <Card>
+    <Card className="max-w-none">
       <ProfileForm
         // 儲存成功後快取換成新資料，表單以新的值重新開始
         key={JSON.stringify(profile)}
