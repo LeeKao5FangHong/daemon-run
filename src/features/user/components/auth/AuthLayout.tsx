@@ -7,6 +7,8 @@ type AuthLayoutProps = {
   title: string;
   // 標題下方的說明，例如註冊頁的「開啟你的運動之旅」
   subtitle?: string;
+  // 副標題和標題同字級（設計稿 04_Register 的「開啟你的運動之旅」）
+  isSubtitleLarge?: boolean;
   // 有值時左上角顯示返回圖示（設計稿忘記密碼流程）
   onBack?: () => void;
   // 標題下方的吉祥物等插圖（設計稿 05、31）
@@ -16,7 +18,14 @@ type AuthLayoutProps = {
 
 // 登入、註冊、忘記密碼共用的版型（設計稿 03–05、24–31）：沒有卡片，標題在上方，欄位直接放在背景上。
 // 背景由路由的 AuthBackground 提供；未登入的頁面不顯示 AppShell 頁首
-export function AuthLayout({ title, subtitle, onBack, illustration, children }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  subtitle,
+  isSubtitleLarge = false,
+  onBack,
+  illustration,
+  children,
+}: AuthLayoutProps) {
   const titleId = useId();
 
   return (
@@ -40,7 +49,11 @@ export function AuthLayout({ title, subtitle, onBack, illustration, children }: 
           <h1 id={titleId} className="text-title whitespace-pre-line">
             {title}
           </h1>
-          {subtitle && <p className="text-body whitespace-pre-line">{subtitle}</p>}
+          {subtitle && (
+            <p className={`whitespace-pre-line ${isSubtitleLarge ? 'text-title' : 'text-body'}`}>
+              {subtitle}
+            </p>
+          )}
         </hgroup>
         {illustration}
         {children}

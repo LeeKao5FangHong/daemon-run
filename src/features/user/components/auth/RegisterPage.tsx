@@ -60,7 +60,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout title={text.register.title} subtitle={text.register.subtitle}>
+    <AuthLayout title={text.register.title} subtitle={text.register.subtitle} isSubtitleLarge>
       <RegisterStepper currentStep={1} />
       {sentEmail && (
         <EmailVerifyBanner onResend={() => void handleResend()} isResending={isResending} />
