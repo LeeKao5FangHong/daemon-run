@@ -122,7 +122,7 @@ PR #70（#64）已合併，Open Questions 1–5 由 API 回答：註冊分兩步
   - 欄位名稱用浮動標籤（`TextField`、`SelectField` 的 `floatingLabel`）：沒有值時在框內，聚焦或有值時移到框的上緣，標籤一直存在，符合 NFR-COM-06。
   - 性別改用下拉選單 `SelectField`；主要按鈕用 `Button` 的 `xl`；建立角色頁與註冊成功頁加上吉祥物；驗證碼欄位的「驗證碼」標籤只給螢幕閱讀器。
   - 登入頁加上「其他登入方式」與 Google 按鈕（使用者 2026-12-11 決定）：Google 登入是後續（FR-AUTH-12），按下只以 toast 提示「Google 登入即將開放」（暫定）。標誌用 Google 官方四色「G」（`src/assets/brand/google-g.svg`）。
-  - 信箱欄左側加信封 `MailIcon`（取自設計稿 24），密碼欄左側加鎖頭 `LockIcon`；設計稿只有忘記密碼頁有信封，使用者決定全部信箱、密碼欄統一加上（`TextField` 的 `startIcon`）。註冊頁副標題與標題同字級（設計稿 04）。
+  - 信箱欄左側加信封 `MailIcon`（取自設計稿 24），密碼欄左側加空心鎖頭 `PasswordLockIcon`（取自設計稿 23、27、28；實心的 `LockIcon` 是通知設定用的，不共用）。設計稿只有忘記密碼頁的信箱欄有信封，使用者決定全部信箱欄統一加上。兩個圖示已加進 Penpot 元件庫「Icon / Mail 信箱」「Icon / Password Lock 密碼」（`TextField` 的 `startIcon`）。註冊頁副標題與標題同字級（設計稿 04）。
   - 沒有照做：驗證碼格子的方形外框（沿用共用元件）。
 - **導回登入頁時的提示**：全站的 `ToastHost` 只在 `AppLayout`，登入頁看不到，所以驗證碼失效、密碼已重設時用 router state 帶 `notice`（訊息與成功或錯誤），由 `LoginPage` 以上方 toast 顯示。
 - **登入時信箱未驗證（`email_not_verified`）**：規格沒有寫（規格缺漏，站立會議回報）。2026-12-09 與使用者確認先這樣做：在表單上方顯示「請先到信箱完成驗證」，並提供重寄驗證信。

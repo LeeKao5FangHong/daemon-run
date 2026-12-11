@@ -27,6 +27,7 @@ import { EyeOffIcon } from './EyeOffIcon';
 import { PaceIcon } from './PaceIcon';
 import { LockIcon } from './LockIcon';
 import { MailIcon } from './MailIcon';
+import { PasswordLockIcon } from './PasswordLockIcon';
 import { SearchIcon } from './SearchIcon';
 import { SettingsIcon } from './SettingsIcon';
 import { ShareIcon } from './ShareIcon';
@@ -69,6 +70,7 @@ const ICONS = [
   ShareIcon,
   LockIcon,
   MailIcon,
+  PasswordLockIcon,
   SettingsIcon,
   HomeIcon,
 ];

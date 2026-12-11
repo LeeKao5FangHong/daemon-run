@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { LockIcon } from '@/components/icons/LockIcon';
+import { PasswordLockIcon } from '@/components/icons/PasswordLockIcon';
 import { MailIcon } from '@/components/icons/MailIcon';
 import { FieldError } from '@/components/FieldError';
 import { PasswordInput } from '@/components/PasswordInput';
@@ -69,7 +69,7 @@ export function LoginForm({
       <PasswordInput
         floatingLabel
         label={text.fields.password}
-        startIcon={<LockIcon className="size-5.5" />}
+        startIcon={<PasswordLockIcon className="size-5.5" />}
         autoComplete="current-password"
         id={passwordId}
         error={errors.password?.message ?? (isCredentialsInvalid ? text.login.failed : undefined)}
