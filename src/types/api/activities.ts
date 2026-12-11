@@ -202,7 +202,7 @@ export type ActivityListResponse = z.infer<typeof activityListResponseSchema>;
 
 export const deletedActivitySchema = activitySummarySchema.extend({
   deletedAt: epochMsSchema,
-  remainingDays: z.number().int().describe('還能還原的天數（FR-EDIT-08）'),
+  remainingDays: z.number().int().min(0).max(30).describe('還能還原的天數（FR-EDIT-08）'),
 });
 export type DeletedActivity = z.infer<typeof deletedActivitySchema>;
 

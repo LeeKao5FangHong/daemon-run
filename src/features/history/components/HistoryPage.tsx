@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router';
 
 import { Switch } from '@/components/Switch';
 import { ErrorState } from '@/components/ErrorState';
@@ -9,6 +10,7 @@ import { zhTW } from '@/locales/zh-TW';
 import { useActivities } from '../hooks/useActivities';
 import { hasSheetFilters, NO_FILTERS } from '../filters';
 import { useDeleteActivities } from '../hooks/useDeleteActivities';
+import { useRestoreActivities } from '../hooks/useRestoreActivities';
 import { useMaxDistance } from '../hooks/useMaxDistance';
 import type { ActivityFilters } from '../types';
 import { useHistoryFilters } from '../hooks/useHistoryFilters';
@@ -28,7 +30,8 @@ import { LoadMoreArea } from './LoadMoreArea';
 import { SortMenu } from './SortMenu';
 import { ViewModeToggle } from './ViewModeToggle';
 
-export function HistoryPage() {
+// isDeletedView：同一個版面顯示「最近刪除」（FR-EDIT-08），沒有「建立」，選取後的動作是還原
+export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean }) {
   const { filters, setFilters, sort, setSort, viewMode, toggleViewMode } = useHistoryFilters();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const hiddenToggleRef = useRef<HTMLDivElement>(null);
@@ -42,13 +45,14 @@ export function HistoryPage() {
     isFetchingNextPage,
     isFetchNextPageError,
     fetchNextPage,
-  } = useActivities(filters, sort);
+  } = useActivities(filters, sort, isDeletedView);
 
   const activities = data?.pages.flatMap((page) => page.items) ?? [];
 
   const { isSelecting, selectedIds, toggleMode, toggle, clear, exit } = useSelection();
   const [isConfirming, setIsConfirming] = useState(false);
   const remove = useDeleteActivities();
+  const restore = useRestoreActivities();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const maxDistance = useMaxDistance();
   const selection = isSelecting ? { selectedIds, onToggle: toggle } : undefined;
@@ -105,6 +109,17 @@ export function HistoryPage() {
     });
   }
 
+  // 還原沒有危險，不另外確認
+  function restoreSelected() {
+    restore.mutate([...selectedIds], {
+      onSuccess: () => {
+        exit();
+        showToast(zhTW.history.restored);
+      },
+      onError: () => showToast(zhTW.history.restoreError),
+    });
+  }
+
   // 頁首固定，只有下面的紀錄區捲動
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -123,16 +138,27 @@ export function HistoryPage() {
           onOpenFilter={() => setIsFilterOpen(true)}
           viewToggle={<ViewModeToggle viewMode={viewMode} onToggle={toggleViewMode} />}
           sortMenu={
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-4">
+              {/* 電腦版才有：手機版的入口在側邊選單最下方 */}
+              {!isDeletedView && (
+                <Link
+                  to="/history/deleted"
+                  className="focus-ring press-bounce pointer-events-auto hidden h-11 items-center justify-center rounded-full bg-surface px-5 text-body shadow-chip hover:shadow-hover lg:inline-flex"
+                >
+                  {zhTW.history.recentlyDeleted}
+                </Link>
+              )}
               <SortMenu value={sort} onChange={setSort} />
             </div>
           }
           isSelecting={isSelecting}
           canSelect={activities.length > 0}
-          canDelete={selectedIds.size > 0}
+          canDelete={selectedIds.size > 0 && !restore.isPending}
           onToggleSelect={toggleMode}
           onClear={clear}
-          onDelete={() => setIsConfirming(true)}
+          onDelete={isDeletedView ? restoreSelected : () => setIsConfirming(true)}
+          isDeletedView={isDeletedView}
+          selectedCount={selectedIds.size}
         />
       </div>
       {/* 往上拉半顆按鈕，紀錄從第三排按鈕下方通過 */}
@@ -144,7 +170,11 @@ export function HistoryPage() {
       >
         <div className="mx-auto flex w-full max-w-240 flex-col gap-2.5 px-6 pt-8 pb-6">
           {/* 在紀錄區最上方，跟著紀錄一起捲走 */}
-          <div ref={hiddenToggleRef} data-testid="hidden-toggle-row">
+          <div
+            ref={hiddenToggleRef}
+            data-testid="hidden-toggle-row"
+            className="flex items-center justify-end gap-3"
+          >
             <Switch
               label={zhTW.history.showHidden}
               isCompact
@@ -169,6 +199,7 @@ export function HistoryPage() {
                 filters.keyword !== '' || filters.tagIds.length > 0 || hasSheetFilters(filters)
               }
               onClearFilters={() => applyFilters({ ...filters, ...NO_FILTERS })}
+              isDeletedView={isDeletedView}
             />
           ) : (
             <>
