@@ -209,6 +209,15 @@ describe('趨勢頁', () => {
     expect(await screen.findByText(zhTW.state.loading)).toBeInTheDocument();
   });
 
+  it('NFR-TRD-02 以使用者時區的日期查詢', async () => {
+    // UTC 是 12/09 晚上，台灣時間已是 12/10
+    vi.setSystemTime(new Date('2026-12-09T20:00:00Z'));
+    renderPage();
+    await section(text.metrics.kcal);
+
+    expect(trendsApi.getSummary).toHaveBeenCalledWith({ period: 'week', anchorDate: '2026-12-10' });
+  });
+
   it('AC-TRD-01 載入失敗可以重試', async () => {
     vi.mocked(trendsApi.getSummary).mockRejectedValueOnce(new Error('x'));
     renderPage();
