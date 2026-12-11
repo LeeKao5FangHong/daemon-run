@@ -9,6 +9,7 @@ const text = zhTW.trends;
 const OPTIONS = [
   { value: 'week', label: text.periods.week },
   { value: 'month', label: text.periods.month },
+  { value: 'year', label: text.periods.year },
 ] as const;
 const ARROW_CLASS =
   'focus-ring press-bounce flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip disabled:cursor-not-allowed disabled:text-disabled-text';
@@ -26,12 +27,21 @@ export function PeriodSwitcher({ period, offset, range, onChange }: PeriodSwitch
 
   return (
     <div className="flex flex-col gap-3">
-      <fieldset className="flex rounded-full bg-surface p-1 shadow-chip">
+      <fieldset className="relative flex rounded-full bg-surface p-1 shadow-chip">
         <legend className="sr-only">{text.periodLabel}</legend>
+        {/* 深色底塊在選項間滑動；系統開啟「減少動態」時直接切換 */}
+        <span
+          aria-hidden="true"
+          style={{
+            width: `calc((100% - 0.5rem) / ${OPTIONS.length})`,
+            transform: `translateX(${OPTIONS.findIndex((option) => option.value === period) * 100}%)`,
+          }}
+          className={`absolute inset-y-1 left-1 rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none`}
+        />
         {OPTIONS.map((option) => (
           <label
             key={option.value}
-            className={`flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-body font-bold has-focus-visible:outline-3 has-focus-visible:outline-primary ${option.value === period ? 'bg-primary text-surface' : ''}`}
+            className={`relative flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-body font-bold has-focus-visible:outline-3 has-focus-visible:outline-primary transition-colors duration-300 motion-reduce:transition-none ${option.value === period ? 'text-surface' : ''}`}
           >
             <input
               type="radio"

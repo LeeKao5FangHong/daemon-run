@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
@@ -68,7 +69,9 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <TrendsPage />
+      <MemoryRouter>
+        <TrendsPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -103,6 +106,27 @@ describe('趨勢頁', () => {
       expect(trendsApi.getSummary).toHaveBeenCalledWith({
         period: 'month',
         anchorDate: '2026-11-01',
+      }),
+    );
+  });
+
+  it('切換到年，以本年 1 月 1 日為起點查詢；可往前一年', async () => {
+    renderPage();
+    await section(text.metrics.kcal);
+
+    await userEvent.click(screen.getByRole('radio', { name: text.periods.year }));
+    await waitFor(() =>
+      expect(trendsApi.getSummary).toHaveBeenCalledWith({
+        period: 'year',
+        anchorDate: '2026-12-09',
+      }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: text.previous('year') }));
+    await waitFor(() =>
+      expect(trendsApi.getSummary).toHaveBeenCalledWith({
+        period: 'year',
+        anchorDate: '2025-01-01',
       }),
     );
   });

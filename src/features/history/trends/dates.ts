@@ -12,11 +12,12 @@ export function addDays(date: string, days: number): string {
   return toText(next);
 }
 
-// offset 0 是本期，-1 是上一期。月份落在該月 1 日，避免 31 日跳月
+// offset 0 是本期，-1 是上一期。月、年落在該期的 1 日，避免 31 日跳月
 export function anchorFor(today: string, period: Period, offset: number): string {
   if (offset === 0) return today;
   if (period === 'week') return addDays(today, offset * 7);
   const date = toDate(today);
+  if (period === 'year') return toText(new Date(Date.UTC(date.getUTCFullYear() + offset, 0, 1)));
   return toText(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1)));
 }
 

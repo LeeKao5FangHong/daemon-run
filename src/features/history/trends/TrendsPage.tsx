@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { ActivityIcon } from '@/components/ActivityIcon';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
+import { PageFrame } from '@/components/PageFrame';
 import { formatDistance } from '@/lib/units';
 import { zhTW } from '@/locales/zh-TW';
 import { activityTypeSchema } from '@/types/enums';
@@ -11,7 +12,7 @@ import type { Period } from './dates';
 import { MetricCard } from './MetricCard';
 import { PeriodSwitcher } from './PeriodSwitcher';
 import { PersonalRecordList } from './PersonalRecordList';
-import { StreakCard } from './StreakCard';
+import { StreakCard, StreakRing } from './StreakCard';
 import { usePersonalRecords } from './usePersonalRecords';
 import { useTrends } from './useTrends';
 
@@ -133,8 +134,11 @@ export function TrendsPage() {
             <WeeklyKcalBarChart weeks={weekly.data.weeks} />
           </Suspense>
         </section>
-        <div className="grid gap-3 md:grid-cols-2">
-          <StreakCard currentWeeks={records.data.currentStreakWeeks} />
+        <div className="grid gap-3">
+          <StreakCard
+            currentWeeks={records.data.currentStreakWeeks}
+            longestWeeks={records.data.longestStreakWeeks}
+          />
           <PersonalRecordList records={records.data} unitSystem={unitSystem} />
         </div>
       </>
@@ -142,14 +146,27 @@ export function TrendsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PeriodSwitcher
-        period={period}
-        offset={offset}
-        range={summary.data?.current}
-        onChange={(nextPeriod, nextOffset) => setView({ period: nextPeriod, offset: nextOffset })}
-      />
-      {renderBody()}
-    </div>
+    <PageFrame
+      title={zhTW.nav.trends}
+      backTo="/"
+      headerContent={
+        records.data && (
+          <StreakRing
+            currentWeeks={records.data.currentStreakWeeks}
+            longestWeeks={records.data.longestStreakWeeks}
+          />
+        )
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <PeriodSwitcher
+          period={period}
+          offset={offset}
+          range={summary.data?.current}
+          onChange={(nextPeriod, nextOffset) => setView({ period: nextPeriod, offset: nextOffset })}
+        />
+        {renderBody()}
+      </div>
+    </PageFrame>
   );
 }

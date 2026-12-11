@@ -35,6 +35,7 @@ export function AppLayout() {
     pathname === '/history' ||
     /^\/history\/[^/]+$/.test(pathname) ||
     pathname === '/record/new' ||
+    pathname === '/trends' ||
     pathname.startsWith('/notifications');
 
   return (

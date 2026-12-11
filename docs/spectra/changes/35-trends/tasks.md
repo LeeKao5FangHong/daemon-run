@@ -10,4 +10,4 @@
 
 ## 3. 檢查
 
-- [ ] 3.1 360 px 與桌機版面、鍵盤操作、不只靠顏色（NFR-COM-05、06、NFR-TRD-03）[after: 2.3]。完成條件：瀏覽器人工確認；lint、format:check、typecheck、test、build 通過。
+- [x] 3.1 360 px 與桌機版面、鍵盤操作、不只靠顏色（NFR-COM-05、06、NFR-TRD-03）[after: 2.3]。完成條件：瀏覽器人工確認；lint、format:check、typecheck、test、build 通過。

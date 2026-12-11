@@ -5,16 +5,18 @@ import { HeaderScenery } from '@/components/HeaderScenery';
 import { HeaderActionsContext } from '@/components/headerActions';
 import { PageTitleRow } from '@/components/PageTitleRow';
 
-type NotifyPageFrameProps = {
+type PageFrameProps = {
   title: string;
   backTo: string;
   // 跨在天空與內容交界上的一排按鈕
   toolbar?: ReactNode;
+  // 標題列下方、天空裡的內容
+  headerContent?: ReactNode;
   children: ReactNode;
 };
 
-// 頁首沿用運動紀錄列表的天空與山景（PR #67），頁首跟著內容一起捲走，不佔畫面
-export function NotifyPageFrame({ title, backTo, toolbar, children }: NotifyPageFrameProps) {
+// 通知與趨勢頁共用的頁首：沿用運動紀錄列表的天空與山景（PR #67），頁首跟著內容一起捲走，不佔畫面
+export function PageFrame({ title, backTo, toolbar, headerContent, children }: PageFrameProps) {
   const navigate = useNavigate();
   const actions = use(HeaderActionsContext);
 
@@ -24,6 +26,7 @@ export function NotifyPageFrame({ title, backTo, toolbar, children }: NotifyPage
         <HeaderScenery />
         <div className="relative mx-auto w-full max-w-240 px-6">
           <PageTitleRow title={title} onBack={() => void navigate(backTo)} action={actions} />
+          {headerContent}
         </div>
       </header>
       {toolbar && (

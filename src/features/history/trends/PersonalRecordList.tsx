@@ -40,23 +40,31 @@ export function PersonalRecordList({ records, unitSystem }: PersonalRecordListPr
     [text.recordNames.streak, text.weeks(records.longestStreakWeeks)],
   ] as const;
 
+  // 桌機版分成左右兩張卡：左 3 項、右 2 項；手機版上下排列
+  const renderCard = (cardRows: readonly (typeof rows)[number][]) => (
+    <dl className="rounded-card bg-surface px-4 py-2 shadow-card">
+      {cardRows.map(([name, value]) => (
+        <div
+          key={name}
+          className="flex items-center justify-between gap-3 border-line py-2 not-last:border-b-2"
+        >
+          <dt className="text-body">{name}</dt>
+          <dd className="text-title">{value || '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+
   return (
-    <section aria-labelledby={titleId} className="rounded-card bg-surface p-4 shadow-card">
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <h2 id={titleId} className="flex items-center gap-2 text-body font-bold">
         <TrophyIcon />
         {text.records}
       </h2>
-      <dl>
-        {rows.map(([name, value]) => (
-          <div
-            key={name}
-            className="flex items-center justify-between gap-3 border-line py-2 not-last:border-b-2"
-          >
-            <dt className="text-body">{name}</dt>
-            <dd className="text-title">{value || '—'}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="grid gap-3 md:grid-cols-2 md:items-start">
+        {renderCard(rows.slice(0, 3))}
+        {renderCard(rows.slice(3))}
+      </div>
     </section>
   );
 }

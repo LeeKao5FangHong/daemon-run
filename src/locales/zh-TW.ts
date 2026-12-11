@@ -1,4 +1,6 @@
 // 介面文字集中在這裡，不寫死在元件（NFR-COM-11）
+const PERIOD_UNIT = { week: '週', month: '月', year: '年' } as const;
+
 export const zhTW = {
   app: {
     // 產品名稱未定（P-3），先用 repo 名稱
@@ -369,12 +371,12 @@ export const zhTW = {
     periodLabel: '時間範圍',
     all: '全部運動',
     countLine: (count: number) => `運動 ${count} 次`,
-    periods: { week: '週', month: '月' },
-    previous: (period: 'week' | 'month') => (period === 'week' ? '上一週' : '上一月'),
-    next: (period: 'week' | 'month') => (period === 'week' ? '下一週' : '下一月'),
-    change: (period: 'week' | 'month', amount: string) =>
-      `比上${period === 'week' ? '週' : '月'} ${amount}`,
-    same: (period: 'week' | 'month') => `和上${period === 'week' ? '週' : '月'}持平`,
+    periods: { week: '週', month: '月', year: '年' },
+    previous: (period: 'week' | 'month' | 'year') => `上一${PERIOD_UNIT[period]}`,
+    next: (period: 'week' | 'month' | 'year') => `下一${PERIOD_UNIT[period]}`,
+    change: (period: 'week' | 'month' | 'year', amount: string) =>
+      `比上${PERIOD_UNIT[period]} ${amount}`,
+    same: (period: 'week' | 'month' | 'year') => `和上${PERIOD_UNIT[period]}持平`,
     metrics: { kcal: '消耗熱量', time: '運動時間', count: '運動次數', days: '運動天數' },
     distanceOf: (type: string) => `${type}距離`,
     hours: '小時',
