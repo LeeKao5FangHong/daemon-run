@@ -2,7 +2,7 @@
 id: record-view-history
 title: 歷史列表與詳情
 module: record-view
-covers: [FR-HIST-01..11, FR-DTL-01..06, NFR-HIST-01..02, AC-HIST-01..08, AC-DTL-01..04]
+covers: [FR-HIST-01..11, FR-DTL-01..06, NFR-HIST-01..02, AC-HIST-01..08, AC-DTL-01..05]
 depends_on:
   [
     README.md,
@@ -34,7 +34,7 @@ status: draft
 - 分段配速圖與爬升剖面。
 - 強度分布：各強度區間的分鐘數。
 - 熱量明細：各速度區間的分鐘數、對應 MET、使用的體重與合計。
-- 異常與閒置區段：以灰色顯示並說明原因，例如「這段速度超過跑步上限，未計入」。
+- 異常、閒置與 GPS 訊號中斷區段：以灰色顯示並說明原因，例如「這段速度超過跑步上限，未計入」「GPS 訊號中斷」。
 - 備註與編修紀錄：編輯過的紀錄標示「已編輯」，見 [04 紀錄編修](../04-record-edit/record-edit.md)。
 
 ## 功能需求（FR）
@@ -54,7 +54,7 @@ status: draft
 | FR-HIST-11 | 卡片檢視在手機為兩欄，每張顯示標題（最多兩行）、熱量、配速或速度、類型、日期與起訖時間、距離、心情，不顯示標籤；點選開啟詳情 | MVP  |
 | FR-DTL-01  | 詳情顯示基本數據：時間、距離、配速或速度、爬升、熱量                                                                         | MVP  |
 | FR-DTL-02  | 顯示熱量明細                                                                                                                 | MVP  |
-| FR-DTL-03  | 異常與閒置區段以灰色顯示並附原因                                                                                             | MVP  |
+| FR-DTL-03  | 異常、閒置與 GPS 訊號中斷（signal_lost）區段以灰色顯示並附原因                                                               | MVP  |
 | FR-DTL-04  | 編輯過的紀錄標示「已編輯」，可展開編修紀錄                                                                                   | MVP  |
 | FR-DTL-05  | 從詳情進入編輯、隱藏、刪除                                                                                                   | MVP  |
 | FR-DTL-06  | 路線地圖、分段配速圖、爬升剖面、強度分布                                                                                     | 後續 |
@@ -97,6 +97,7 @@ status: draft
 | AC-DTL-02  | FR-DTL-03      | 紀錄含異常區段                                                     | 開啟詳情                       | 該段灰色顯示，註明「這段速度超過跑步上限，未計入」                                         |
 | AC-DTL-03  | FR-DTL-04      | 紀錄曾由健走改為跑步                                               | 開啟詳情並展開編修紀錄         | 顯示「已編輯」，可看到改前、改後的類型與修改時間                                           |
 | AC-DTL-04  | NFR-COM-02     | 以帳號 A 登入                                                      | 開啟帳號 B 某筆紀錄的網址      | 顯示「找不到這筆紀錄」，API 回應 404                                                       |
+| AC-DTL-05  | FR-DTL-03      | GPS 紀錄含 signal_lost 區段                                        | 開啟詳情                       | 該段灰色顯示，註明「GPS 訊號中斷」                                                         |
 
 ## 元件
 
@@ -114,7 +115,7 @@ status: draft
 | ActivityDetailPage                                     | 頁面 | 單筆詳情                       |
 | StatsSummary                                           | 區塊 | 基本數據                       |
 | KcalBreakdownTable                                     | 共用 | 熱量明細（與「消耗熱量」共用） |
-| SegmentNotes                                           | 區塊 | 異常與閒置區段說明             |
+| SegmentNotes                                           | 區塊 | 異常、閒置與訊號中斷區段說明   |
 | EditedBadge / EditHistoryPanel                         | 區塊 | 已編輯標示與編修紀錄           |
 | ActivityActionsMenu                                    | 區塊 | 編輯、隱藏、刪除               |
 | CalendarView / DateRangeFilter                         | 區塊 | （後續）月曆與日期篩選         |

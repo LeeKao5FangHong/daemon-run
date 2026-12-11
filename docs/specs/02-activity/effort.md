@@ -2,7 +2,7 @@
 id: activity-effort
 title: 努力值（只在後台）
 module: activity
-covers: [FR-EFF-01..06, NFR-EFF-01..03, AC-EFF-01..06]
+covers: [FR-EFF-01..07, NFR-EFF-01..03, AC-EFF-01..07]
 depends_on: [README.md, ../shared/nfr-common.md]
 status: draft
 ---
@@ -26,6 +26,7 @@ status: draft
 
 **規則**
 
+- 區段狀態：counted 依區段平均速度選係數；GPS 訊號中斷（signal_lost）區段以該活動最低速度區間的係數計算；閒置（idle）與異常（over_speed）區段係數為 0。
 - 爬升加成：每爬升 10 公尺 +1 努力值。
 - 每日軟上限：當日累計超過 150 努力值後，超出部分只算一半。當日多筆紀錄依開始時間順序累計。
 - 範例：30 分鐘快走 ≈ 39；30 分鐘慢跑 ≈ 60；60 分鐘中速騎車 ≈ 114。
@@ -41,6 +42,7 @@ status: draft
 | FR-EFF-04 | 同日較早的紀錄被編修、隱藏、取消隱藏、刪除或還原時，依序重算當日後續紀錄；被隱藏的那筆本身不重算 | MVP  |
 | FR-EFF-05 | 前台 API 不回傳任何努力值欄位                            | MVP  |
 | FR-EFF-06 | 提供「當週努力值與過去四週平均」給循序漸進提醒使用       | 後續 |
+| FR-EFF-07 | GPS 訊號中斷（signal_lost）區段的努力值 = 分鐘數 × 該活動最低速度區間的係數；idle、over_speed 區段為 0 | MVP  |
 
 ## 非功能需求（NFR）
 
@@ -67,6 +69,7 @@ status: draft
 | AC-EFF-04 | FR-EFF-04 | 當日有兩筆紀錄   | 刪除較早的那筆                   | 第二筆重算 effortFinal，並產生 reason 為 recompute 的新快照 |
 | AC-EFF-05 | FR-EFF-05 | 已有任一紀錄     | 呼叫取得紀錄、列表、趨勢的 API   | 回應中沒有任何 effort 相關欄位                              |
 | AC-EFF-06 | FR-EFF-04 | 當日有兩筆紀錄，較早的那筆已隱藏 | 取消隱藏較早的那筆 | 第二筆重算 effortFinal，並產生 reason 為 recompute 的新快照 |
+| AC-EFF-07 | FR-EFF-07 | 跑步 GPS 紀錄中有 10 分鐘 signal_lost 區段 | 計算努力值 | 該 10 分鐘以係數 2.0 計算，努力值為 20，計入 effortFromSegments |
 
 ## 元件
 
