@@ -34,7 +34,7 @@ status: draft
 | timezone            | string（IANA）          | 例如 Asia/Taipei              |
 | unitSystem          | enum：metric / imperial | 只影響顯示                    |
 | defaultActivityType | enum：walk / run / ride | 預設 walk；註冊流程不填 |
-| dailyGoalMinutes | number（整數） | 每日運動目標分鐘數，5–180，5 的倍數，預設 30 |
+| dailyGoalMinutes | number（整數）或 null | 每日運動目標分鐘數，5–180，5 的倍數；預設 null（未設定） |
 | createdAt           | number（epoch ms）      |                               |
 | deletionRequestedAt | number \| null          | 待刪除期起點，30 天後永久刪除 |
 
