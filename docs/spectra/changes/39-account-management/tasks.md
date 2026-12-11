@@ -1,7 +1,7 @@
 ## 1. API 介面與 Hook
 
-- [ ] 1.1 依「帳號 API 放在 features/user 的 accountApi」新增 `src/features/user/accountApi.ts`（介面）與 `accountApi.http.ts`：`changePassword` 送 `PUT /me/password`、`requestDeletion` 送 `POST /me/deletion` 並以 `requestDeletionResponseSchema` 驗證回應、`cancelDeletion` 送 `DELETE /me/deletion`。驗證：`accountApi.http.test.ts` 斷言方法、路徑與請求內容。
-- [ ] 1.2 實作 `useAccount`：`changePassword`、`requestDeletion` 成功後清除登入狀態與其他快取（同登出）、`cancelDeletion` 成功後把個人資料快取的 `deletionRequestedAt` 設為 null。驗證：`useAccount.test.tsx`。（FR-ACC-01..03）
+- [x] 1.1 依「帳號 API 放在 features/user 的 accountApi」新增 `src/features/user/accountApi.ts`（介面）與 `accountApi.http.ts`：`changePassword` 送 `PUT /me/password`、`requestDeletion` 送 `POST /me/deletion` 並以 `requestDeletionResponseSchema` 驗證回應、`cancelDeletion` 送 `DELETE /me/deletion`。驗證：`accountApi.http.test.ts` 斷言方法、路徑與請求內容。
+- [x] 1.2 實作 `useAccount`：`changePassword`、`requestDeletion` 成功後清除登入狀態與其他快取（同登出）、`cancelDeletion` 成功後把個人資料快取的 `deletionRequestedAt` 設為 null。驗證：`useAccount.test.tsx`。（FR-ACC-01..03）
 
 ## 2. 修改密碼
 
