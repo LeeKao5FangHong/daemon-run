@@ -19,6 +19,7 @@ import { PlayIcon } from '@/components/icons/PlayIcon';
 import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
+import { BadgeNewMark, BadgeTestGrant, useNewBadges } from '@/features/badge';
 import { zhTW } from '@/locales/zh-TW';
 
 import { loadSampleHome, type HomeData } from './api';
@@ -28,6 +29,7 @@ import { getTodayProgress, getWeekProgress, type AchievedDay } from './progress'
 const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, ok: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
+const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
 const LINKS = [
   { to: '/history', label: copy.links.records, Icon: NotebookIcon },
   { to: '/overview', label: copy.links.overview, Icon: ChartIcon },
@@ -59,6 +61,7 @@ function DayMark({ day }: { day?: AchievedDay }) {
 
 function HomeContent({ data }: { data: HomeData }) {
   const [now] = useState(Date.now);
+  const hasNewBadge = useNewBadges().unseenIds.length > 0;
   const { dailyGoal, weeklyGoalCount, activities, nickname } = data;
   const today = getTodayProgress(activities, dailyGoal, now);
   const days = getWeekProgress(activities, dailyGoal, now);
@@ -144,16 +147,38 @@ function HomeContent({ data }: { data: HomeData }) {
           aria-label={copy.shortcuts}
           className="grid grid-cols-3 gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid-cols-3 lg:grid-rows-3 lg:gap-4"
         >
-          {LINKS.map(({ to, label, Icon, isDesktopOnly }) => (
-            <Link
-              key={to}
-              to={to}
-              className={`focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center ${isDesktopOnly ? 'max-lg:hidden' : ''}`}
-            >
-              <Icon className="mx-auto mb-1 size-9" />
-              {label}
-            </Link>
-          ))}
+          {LINKS.map(({ to, label, Icon, isDesktopOnly }) => {
+            const isNewBadge = to === '/badges' && hasNewBadge;
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={`${TILE_CLASS} relative ${isDesktopOnly ? 'max-lg:hidden' : ''}`}
+              >
+                {to === '/badges' ? (
+                  <BadgeIcon className="mx-auto mb-1 size-12" isHighlighted={isNewBadge} />
+                ) : (
+                  <span className="mx-auto mb-1 flex size-12 items-center justify-center">
+                    {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
+                    <Icon className={to === '/profile' ? 'size-10' : 'size-12'} />
+                  </span>
+                )}
+                {/* 有還沒看過的徽章：圖示上色，按鈕右上角加紅色「!」（不蓋住圖示）；進過徽章列表後恢復 */}
+                {isNewBadge && (
+                  <span className="absolute top-4 right-4 size-0">
+                    <BadgeNewMark
+                      variant="alert"
+                      className="size-8"
+                      style={{ animationDelay: '0s' }}
+                    />
+                  </span>
+                )}
+                {label}
+                {isNewBadge && <span className="sr-only">{zhTW.badge.hasNewBadge}</span>}
+              </Link>
+            );
+          })}
+          <BadgeTestGrant className={`${TILE_CLASS} cursor-pointer bg-lime!`} />
         </nav>
       </div>
     </div>

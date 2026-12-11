@@ -43,6 +43,7 @@ export function AppLayout() {
     pathname === '/history' ||
     /^\/history\/[^/]+$/.test(pathname) ||
     pathname === '/record/new' ||
+    pathname === '/badges' ||
     pathname.startsWith('/notifications');
 
   // 運動紀錄列表與最近刪除頁：選單最下方是「最近刪除」；紀錄詳情頁：最下方是「編修紀錄」，開啟面板
@@ -58,7 +59,7 @@ export function AppLayout() {
     <AppShell
       title={TITLES[pathname] ?? zhTW.app.name}
       hasPageHeader={hasPageHeader}
-      hasMobileActions={isRecordPage || isDetailPage}
+      hasMobileActions={isRecordPage || isDetailPage || pathname === '/badges'}
       extraMenuItems={footerItems}
       isBare={pathname === '/'}
       onBack={
