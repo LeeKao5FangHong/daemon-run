@@ -11,7 +11,7 @@ type AddToHomeDialogProps = {
 };
 
 // 建立角色完成、進入首頁時詢問是否加到主畫面（FR-AUTH-13）。
-// 實際的安裝行為依瀏覽器而定，由 AddToHomePrompt 處理（design.md Open Questions 8）
+// 按鈕順序依設計稿 31b：「稍後再說」在左。實際的安裝行為依瀏覽器而定，由 AddToHomePrompt 處理（design.md Open Questions 8）
 export function AddToHomeDialog({
   isOpen,
   showManualHint = false,
@@ -25,23 +25,25 @@ export function AddToHomeDialog({
       isOpen={isOpen}
       title={text.title}
       description={
-        showManualHint ? (
-          <>
-            {text.description}
-            <br />
-            {text.manualHint}
-          </>
-        ) : (
-          text.description
-        )
+        <>
+          {text.description[0]}
+          <br />
+          {text.description[1]}
+          {showManualHint && (
+            <>
+              <br />
+              {text.manualHint}
+            </>
+          )}
+        </>
       }
       onClose={onDismiss}
     >
-      <Button size="dialog" onClick={onAccept}>
-        {text.accept}
-      </Button>
       <Button size="dialog" variant="white" onClick={onDismiss}>
         {text.dismiss}
+      </Button>
+      <Button size="dialog" onClick={onAccept}>
+        {text.accept}
       </Button>
     </Dialog>
   );

@@ -33,3 +33,15 @@ it('關閉時不顯示', () => {
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('依設計稿 31b 顯示兩行說明，「稍後再說」在「立即加入」左邊', () => {
+  render(<AddToHomeDialog isOpen showManualHint onAccept={vi.fn()} onDismiss={vi.fn()} />);
+
+  const dialog = screen.getByRole('dialog', { name: '加到主畫面' });
+  expect(dialog).toHaveTextContent('把 daemon run 放到手機主畫面每天一鍵開始運動冒險！');
+  expect(dialog).toHaveTextContent('點選瀏覽器「分享」→「加入主畫面」');
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+    '稍後再說',
+    '立即加入',
+  ]);
+});

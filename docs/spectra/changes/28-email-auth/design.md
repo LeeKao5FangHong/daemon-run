@@ -109,7 +109,7 @@ PR #70（#64）已合併，Open Questions 1–5 由 API 回答：註冊分兩步
 
   驗證碼頁與重設密碼頁要用到信箱，從上一頁以 router state 傳入；重新整理後沒有信箱時回到 `/forgot-password`。驗證連結的網址由後端的信件樣板決定（`supabase/templates/confirmation.html`）。
 - **既有頁面包進 `AuthGuard require="signedIn"`**：`AppLayout` 底下的路由全部包進去，元件展示頁 `/components` 除外（開發用，不需要帳號）。合併前先在群組通知：之後本機開發要先註冊帳號。
-- **加到主畫面**：建立角色完成後以 router state 帶 `justRegistered` 進首頁，由 `AppLayout` 內的 `AddToHomePrompt` 顯示 `AddToHomeDialog`，不改首頁本身（#68）。專案還沒有 PWA 設定，「立即加入」在瀏覽器提供安裝提示（`beforeinstallprompt`）時呼叫它，沒有時（例如 iOS Safari）彈窗照設計稿 31b_Add_To_Home 顯示操作說明「點選瀏覽器「分享」→「加入主畫面」」，按「立即加入」只關閉彈窗（Open Questions 8）。
+- **加到主畫面**：建立角色完成後以 router state 帶 `justRegistered` 進首頁，由 `AppLayout` 內的 `AddToHomePrompt` 顯示 `AddToHomeDialog`，不改首頁本身（#68）。專案還沒有 PWA 設定，「立即加入」在瀏覽器提供安裝提示（`beforeinstallprompt`）時呼叫它，沒有時（例如 iOS Safari）彈窗照設計稿 31b_Add_To_Home 顯示操作說明「點選瀏覽器「分享」→「加入主畫面」」，按「立即加入」只關閉彈窗（Open Questions 8）。與設計稿 31b 的差異（2026-12-11 對照）：設計稿把彈窗畫在註冊成功畫面上，本 change 依 FR-AUTH-13、AC-AUTH-14 在首頁跳出；設計稿一律顯示「分享 → 加入主畫面」說明，本 change 只在瀏覽器沒有安裝提示時顯示，避免 Chrome 使用者照著找不到的按鈕操作。站立會議告知設計師。
 - **錯誤處理**：
   - 驗證連結 `verification_link_invalid`：顯示連結已失效，提供「重新註冊」「前往登入」。
   - 驗證碼 `code_invalid`：顯示剩餘次數（AC-AUTH-15）；`code_expired`（含重設密碼時 Cookie 過期）：以 toast 顯示驗證碼已失效並導回登入頁（AC-AUTH-12）。
@@ -174,7 +174,7 @@ PR #70（#64）已合併，Open Questions 1–5 由 API 回答：註冊分兩步
 | 登入欄位空白       | 請輸入信箱、請輸入密碼               | 暫定   |
 | 登入按鈕           | 登入                                 | 暫定   |
 | 註冊成功           | 註冊成功！；接下來，一起建立屬於你的冒險角色吧 | 設計稿（2026-12-09 更新） |
-| 加到主畫面說明     | 把 daemon run 放到手機主畫面，每天一鍵開始運動冒險！；點選瀏覽器「分享」→「加入主畫面」 | 設計稿（2026-12-09 更新） |
+| 加到主畫面說明     | 把 daemon run 放到手機主畫面（換行）每天一鍵開始運動冒險！；點選瀏覽器「分享」→「加入主畫面」 | 設計稿（2026-12-09 更新） |
 | 登入標題 | 回來繼續你的冒險 | 設計稿 |
 | 登入其他錯誤 | 登入失敗，請稍後再試 | 暫定 |
 | 帳號鎖定 | 請 15 分鐘後再試 | AC-AUTH-09 |

@@ -590,7 +590,8 @@ export const zhTW = {
     // 依設計稿 31_Add_To_Home、31b_Add_To_Home；按鈕文字依 AC-AUTH-14
     addToHome: {
       title: '加到主畫面',
-      description: '把 daemon run 放到手機主畫面，每天一鍵開始運動冒險！',
+      // 設計稿為兩行
+      description: ['把 daemon run 放到手機主畫面', '每天一鍵開始運動冒險！'],
       // 瀏覽器沒有安裝提示時（例如 iOS Safari）的操作說明
       manualHint: '點選瀏覽器「分享」→「加入主畫面」',
       accept: '立即加入',
