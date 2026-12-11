@@ -154,6 +154,61 @@ describe('趨勢頁', () => {
     expect(records.getByText('—')).toBeInTheDocument();
   });
 
+  it('AC-TRD-06 手機版卡片與桌機版圓環都顯示目前連續週數', async () => {
+    const records = await trendsApi.getPersonalRecords();
+    vi.mocked(trendsApi.getPersonalRecords).mockResolvedValue({
+      ...records,
+      currentStreakWeeks: 4,
+    });
+    renderPage();
+    await section(text.records);
+
+    // 測試環境不套用版面樣式，兩種版面同時存在
+    const streaks = await screen.findAllByRole('region', { name: text.streak });
+    expect(streaks).toHaveLength(2);
+    for (const streak of streaks) {
+      expect(within(streak).getByText(text.weeks(4))).toBeInTheDocument();
+    }
+  });
+
+  it('AC-TRD-01 本期較少或相同時標出減少與持平', async () => {
+    vi.mocked(trendsApi.getSummary).mockResolvedValue({
+      current: totals(480, 2),
+      previous: { ...totals(720, 2), movingSec: 3600 },
+    });
+    renderPage();
+
+    const kcal = await section(text.metrics.kcal);
+    expect(kcal.getByText(text.change('week', '-240 kcal'))).toBeInTheDocument();
+    const count = await section(text.metrics.count);
+    expect(count.getByText(text.same('week'))).toBeInTheDocument();
+  });
+
+  it('NFR-COM-10 英制單位以英里與英尺顯示個人紀錄', async () => {
+    vi.mocked(trendsApi.getProfile).mockResolvedValue({
+      timezone: 'Asia/Taipei',
+      unitSystem: 'imperial',
+    });
+    const records = await trendsApi.getPersonalRecords();
+    vi.mocked(trendsApi.getPersonalRecords).mockResolvedValue({
+      ...records,
+      largestAscent: { activityId: 'a', value: 100 },
+    });
+    renderPage();
+
+    const list = await section(text.records);
+    expect(await list.findByText('7.46 mi')).toBeInTheDocument();
+    expect(list.getByText('328 ft')).toBeInTheDocument();
+  });
+
+  it('載入中顯示載入狀態', async () => {
+    vi.mocked(trendsApi.getSummary).mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    // 超過 300 ms 才顯示（NFR-COM-08）
+    expect(await screen.findByText(zhTW.state.loading)).toBeInTheDocument();
+  });
+
   it('AC-TRD-01 載入失敗可以重試', async () => {
     vi.mocked(trendsApi.getSummary).mockRejectedValueOnce(new Error('x'));
     renderPage();

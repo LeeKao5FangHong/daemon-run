@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { toLocalDate } from '@/lib/timezone';
 
+import { trendKeys } from '../queryKeys';
 import { trendsApi } from './api';
 import { addDays, anchorFor, type Period } from './dates';
 
@@ -10,14 +11,14 @@ import { addDays, anchorFor, type Period } from './dates';
 const CHART_WEEKS = 8;
 
 export function useTrends(period: Period, offset: number) {
-  const profile = useQuery({ queryKey: ['trends', 'profile'], queryFn: trendsApi.getProfile });
+  const profile = useQuery({ queryKey: trendKeys.profile, queryFn: trendsApi.getProfile });
   // 進頁面時的時間；停在頁面上跨日不重算
   const [now] = useState(() => Date.now());
   const today = profile.data ? toLocalDate(now, profile.data.timezone) : '';
   const anchorDate = today && anchorFor(today, period, offset);
 
   const summary = useQuery({
-    queryKey: ['trends', 'summary', period, anchorDate],
+    queryKey: trendKeys.summary(period, anchorDate),
     queryFn: () => trendsApi.getSummary({ period, anchorDate }),
     enabled: anchorDate !== '',
   });
@@ -26,7 +27,7 @@ export function useTrends(period: Period, offset: number) {
   const periodEnd = summary.data?.current.to;
   const to = periodEnd && (periodEnd < today ? periodEnd : today);
   const weekly = useQuery({
-    queryKey: ['trends', 'weekly', to],
+    queryKey: trendKeys.weekly(to),
     queryFn: () => trendsApi.getWeeklyKcal({ from: addDays(to!, -7 * (CHART_WEEKS - 1)), to: to! }),
     enabled: to !== undefined,
   });

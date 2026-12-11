@@ -366,7 +366,6 @@ export const zhTW = {
       kcal: '大卡',
     },
   },
-  // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合
   trends: {
     periodLabel: '時間範圍',
     all: '全部運動',
@@ -400,6 +399,7 @@ export const zhTW = {
       return minutes < 60 ? `${minutes} 分` : `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
     },
   },
+  // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合
   units: {
     km: 'km',
     mi: 'mi',
