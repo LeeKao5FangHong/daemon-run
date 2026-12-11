@@ -28,7 +28,7 @@
 - [x] 4.3 滿足 Weight change applies only to later records (FR-PROF-02)：儲存體重只呼叫 `updateProfile({ weightKg })`，不呼叫任何紀錄重算 API，也不讓紀錄相關的 Query 失效。驗證：`ProfilePage.test.tsx` 的 `AC-PROF-02 體重改為 65 kg 只更新個人資料，不重算舊紀錄`；後端的熱量快照由 #21 的資料庫測試涵蓋，在 PR 說明。（AC-PROF-02）
 - [x] 4.4 滿足 Timezone defaults to the browser and can be changed (FR-PROF-03)：個人資料頁選擇其他時區並儲存後，送出的是選取的 IANA 名稱。驗證：`ProfilePage.test.tsx` 的 `FR-PROF-03 選擇 America/New_York 並儲存後送出該時區`。（FR-PROF-03）
 - [ ] 4.5 實作 `WeeklyGoalInput` 與 `PreferencesPage`，滿足 Unit system switch applies site-wide (FR-PROF-04)、Default activity type preference (FR-PROF-05)、Weekly goal count (FR-PROF-06)：切換單位只送出 `unitSystem`，儲存後使用 `useUnits` 的畫面立即改用新單位。驗證：`PreferencesPage.test.tsx` 的 `AC-PROF-04 切換為英制後只更新 unitSystem，距離改顯示 mi`、`FR-PROF-05 預設活動類型改為跑步並儲存`、`AC-PROF-05 每週目標由 3 改為 4 後儲存值為 4`。「上週仍算達成」由後端記錄（#70），在 PR 說明。（AC-PROF-04、AC-PROF-05、FR-PROF-05）
-- [ ] 4.6 兩個頁面處理載入與錯誤：超過 300 ms 顯示載入中，失敗以一般用語說明並提供重試，不顯示錯誤碼；儲存失敗時保留輸入值。驗證：`ProfilePage.test.tsx` 的 `NFR-COM-08 載入失敗顯示重試按鈕，按下後重新讀取`。（NFR-COM-08）
+- [x] 4.6 兩個頁面處理載入與錯誤：超過 300 ms 顯示載入中，失敗以一般用語說明並提供重試，不顯示錯誤碼；儲存失敗時保留輸入值。驗證：`ProfilePage.test.tsx` 的 `NFR-COM-08 載入失敗顯示重試按鈕，按下後重新讀取`。（NFR-COM-08）
 - [ ] 4.7 在 `src/app/router.tsx` 新增 `/profile`、`/preferences`，掛在 #28 的受保護路由下；頁面用 `React.lazy` 載入。驗證：手動執行 `npm run dev`，登入後兩個網址都能開啟，未登入時被導向登入頁。
 
 ## 5. 收尾檢查
