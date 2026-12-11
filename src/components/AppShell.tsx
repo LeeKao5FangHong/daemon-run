@@ -6,7 +6,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
-import { MenuDrawer } from './MenuDrawer';
+import { MenuDrawer, type MenuProfile } from './MenuDrawer';
 import { navLinkClass } from './navLinkClass';
 import { NotificationLink } from './NotificationLink';
 import { BackIcon } from './icons/BackIcon';
@@ -35,6 +35,11 @@ type AppShellProps = {
   hasMobileActions?: boolean;
   // 首頁：不畫頁首列與桌機導覽，只在右上角留通知與選單
   isBare?: boolean;
+  // 頁首是否放通知鈕（計時頁拿掉；選單裡仍有通知）
+  hasNotificationButton?: boolean;
+  // 側邊選單的項目與個人資訊；沒給就用導覽項目加通知、個人資料
+  drawerItems?: readonly NavItem[];
+  menuProfile?: MenuProfile;
   children: ReactNode;
 };
 
@@ -49,10 +54,13 @@ export function AppShell({
   hasPageHeader = false,
   isBare = false,
   hasMobileActions = false,
+  hasNotificationButton = true,
+  drawerItems,
+  menuProfile,
   children,
 }: AppShellProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const menuItems = [
+  const menuItems = drawerItems ?? [
     ...navItems.filter((item) => !item.menuLast),
     { to: notificationsTo, label: zhTW.nav.notifications, icon: <BellIcon /> },
     { to: profileTo, label: zhTW.nav.profile, icon: <SettingsIcon /> },
@@ -100,7 +108,9 @@ export function AppShell({
             </IconButton>
           )}
           {profileLink('mr-auto hidden lg:inline-flex')}
-          <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+          {hasNotificationButton && (
+            <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+          )}
           {menuButton()}
         </header>
       ) : (
@@ -152,6 +162,7 @@ export function AppShell({
       <MenuDrawer
         isOpen={isMenuOpen}
         items={menuItems}
+        profile={menuProfile}
         footerItems={extraMenuItems}
         onClose={() => setIsMenuOpen(false)}
       />

@@ -54,6 +54,8 @@ type BottomSheetProps = {
   children: ReactNode;
   // 整頁內容用的置中視窗：內容自己畫標題列，title 只給螢幕閱讀器
   isPage?: boolean;
+  // 加在置中視窗上的 class（isPage 時）
+  pageClassName?: string;
 };
 
 // 從畫面下方升起的面板
@@ -64,6 +66,7 @@ export function BottomSheet({
   onCancel,
   children,
   isPage,
+  pageClassName = '',
 }: BottomSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -150,7 +153,7 @@ export function BottomSheet({
       }}
       className={`motion-reduce:animate-none border-primary text-primary shadow-dialog backdrop:bg-overlay/45 ${
         isPage
-          ? 'animate-modal-up m-auto h-fit max-h-[calc(100dvh-4rem)] w-[calc(100%-4rem)] max-w-260 flex-col overflow-hidden rounded-[28px] border-2 bg-cream py-3 open:flex print:static print:inset-0 print:bottom-auto print:m-0 print:h-auto print:max-h-none print:w-full print:max-w-none print:transform-none! print:animate-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none print:backdrop:hidden'
+          ? `${pageClassName} animate-modal-up m-auto h-fit max-h-[calc(100dvh-4rem)] w-[calc(100%-4rem)] max-w-260 flex-col overflow-hidden rounded-[28px] border-2 bg-cream py-3 open:flex print:static print:inset-0 print:bottom-auto print:m-0 print:h-auto print:max-h-none print:w-full print:max-w-none print:transform-none! print:animate-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none print:backdrop:hidden`
           : 'animate-sheet-up m-0 mx-auto mt-auto w-full max-w-100 rounded-t-[28px] border-2 border-b-0 bg-surface px-5 pt-3 pb-6'
       }`}
     >

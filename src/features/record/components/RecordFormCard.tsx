@@ -9,6 +9,7 @@ import type { ActivityDetail, Mood, NewActivity } from '@/features/history';
 import { formatDate, formatPace, formatSpeedKmh } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
+import { MIN_DURATION_SEC } from '@/types/api/activities';
 
 import { defaultTitle as periodTitle } from '@/lib/defaultTitle';
 import { floorToMinute, toParts, DAY_MS } from '@/lib/taipeiTime';
@@ -30,8 +31,6 @@ function roundKm(text: string): string {
   if (text === '' || text === '.' || Number.isNaN(Number(text))) return '';
   return Number(`${Math.round(Number(`${text}e2`))}e-2`).toFixed(2);
 }
-// 手動紀錄編輯後至少要這麼長（FR-EDIT-04）
-const MIN_EDIT_SEC = 600;
 
 const SOURCE_KEYS = ['manual', 'healthkit', 'gpx', 'fit'] as const;
 const SOURCE_OPTIONS = SOURCE_KEYS.map((key) => ({ value: key, label: zhTW.detail.source[key] }));
@@ -50,6 +49,8 @@ function SectionDivider({ label }: { label: string }) {
 type RecordFormCardProps = {
   // 有值代表編輯這筆紀錄，沒有則是建立
   activity?: ActivityDetail;
+  // 建立時的預填值（計時頁帶過來的）
+  initial?: { type: ActivityType; startedAt: number; endedAt: number };
   // 建立時是「取消」，編輯時是「復原」
   onCancel: () => void;
   // 在確認提示窗按下確認
@@ -65,6 +66,7 @@ type RecordFormCardProps = {
 // 按「建立」或「儲存」會先跳出確認提示窗（Penpot「49_Save_Confirm」）
 export function RecordFormCard({
   activity,
+  initial,
   onCancel,
   onSubmit,
   isSaving,
@@ -82,9 +84,11 @@ export function RecordFormCard({
   const id = useId();
   const [now] = useState(() => floorToMinute(Date.now()));
   const [title, setTitle] = useState(activity?.title ?? '');
-  const [type, setType] = useState<ActivityType>(activity?.type ?? 'walk');
-  const [startedAt, setStartedAt] = useState(activity?.startedAt ?? now - DAY_MS);
-  const [endedAt, setEndedAt] = useState(activity?.endedAt ?? now);
+  const [type, setType] = useState<ActivityType>(activity?.type ?? initial?.type ?? 'walk');
+  const [startedAt, setStartedAt] = useState(
+    activity?.startedAt ?? initial?.startedAt ?? now - DAY_MS,
+  );
+  const [endedAt, setEndedAt] = useState(activity?.endedAt ?? initial?.endedAt ?? now);
   const [distanceKm, setDistanceKm] = useState(initialKm);
   const initialAscent =
     activity === undefined || activity.ascentM === null ? '' : String(Math.round(activity.ascentM));
@@ -111,7 +115,12 @@ export function RecordFormCard({
     : `${formatDate(startedAt)}-${zhTW.activityType[type]}`;
   const isUntitled = title.trim() === '';
   const isTitleMissing = isEdit && isUntitled;
-  const isTooShort = isEdit && !isLocked && durationSec > 0 && durationSec < MIN_EDIT_SEC;
+  // 手動紀錄至少 10 分鐘，建立與編輯都擋（FR-REC-04、FR-EDIT-04）
+  // 計時帶入的紀錄不到 1 分鐘時，開始與結束同一分鐘，也算未滿 10 分鐘
+  const isTooShort =
+    !isLocked &&
+    (durationSec > 0 || (initial !== undefined && durationSec === 0)) &&
+    durationSec < MIN_DURATION_SEC;
   const keepsNoDistance = isEdit && activity.distanceM === null && distanceKm === '';
   const canSubmit =
     !isTitleMissing &&
@@ -180,10 +189,12 @@ export function RecordFormCard({
                 max={now}
                 onChange={setEndedAt}
                 error={
-                  endedAt <= startedAt
-                    ? zhTW.record.endBeforeStart
-                    : isTooShort
+                  isTooShort
+                    ? isEdit
                       ? zhTW.record.tooShort
+                      : zhTW.record.tooShortCreate
+                    : endedAt <= startedAt
+                      ? zhTW.record.endBeforeStart
                       : undefined
                 }
               />

@@ -17,6 +17,10 @@ type PageTitleRowProps = {
 
 // 自己畫頁首的頁面共用的大標題列，位置與圖示以運動紀錄列表為準：
 // 高 64、返回箭頭在左。外層需提供左右 24 px 與最大寬度 960 px
+// 電腦版不顯示返回箭頭的頁面，標題移到頁首左上的頭像右側：24 ＋ 返回 44 ＋ 12 ＋ 頭像 44 ＋ 12 = 136 px。
+// 外層置中的欄位要是 relative，這裡扣掉它離畫面左邊的距離
+const BESIDE_AVATAR =
+  'lg:absolute lg:top-0 lg:left-[calc(8.5rem-max(0px,50vw-30rem))] lg:leading-[4.5rem] lg:whitespace-nowrap';
 export function PageTitleRow({
   title,
   onBack,
@@ -35,7 +39,11 @@ export function PageTitleRow({
       >
         <BackIcon className="size-7" />
       </button>
-      <h1 className={`min-w-0 flex-1 truncate text-title ${titleClassName}`}>{title}</h1>
+      <h1
+        className={`min-w-0 flex-1 truncate text-title ${hideBackOnDesktop ? BESIDE_AVATAR : ''} ${titleClassName}`}
+      >
+        {title}
+      </h1>
       {action}
     </div>
   );

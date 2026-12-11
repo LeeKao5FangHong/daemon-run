@@ -1,0 +1,237 @@
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router';
+
+import { HeaderScenery } from '@/components/HeaderScenery';
+import { HomeMascot } from '@/components/HomeMascot';
+import { CaloriesIcon } from '@/components/icons/CaloriesIcon';
+import { DistanceIcon } from '@/components/icons/DistanceIcon';
+import { GiftIcon } from '@/components/icons/GiftIcon';
+import { Icon } from '@/components/icons/Icon';
+import { PuzzleIcon } from '@/components/icons/PuzzleIcon';
+import { TimeIcon } from '@/components/icons/TimeIcon';
+import { LandscapeScenery } from '@/components/LandscapeScenery';
+import { BadgeEarnedOverlay, ConfettiRain, grantBadges, useBadges } from '@/features/badge';
+import { formatDistanceKm, formatKcal } from '@/lib/formatActivity';
+import { zhTW } from '@/locales/zh-TW';
+import type { ActivityType } from '@/types/activity';
+
+import { EarnedBadges } from './EarnedBadges';
+
+const copy = zhTW.workout;
+const CARD = 'w-full rounded-card border-2 border-primary bg-surface p-4 shadow-card';
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+function formatDuration(totalSec: number): string {
+  const hours = Math.floor(totalSec / 3600);
+  const rest = `${pad(Math.floor(totalSec / 60) % 60)}:${pad(totalSec % 60)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
+}
+
+const clock = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+function formatPeriod(startedAt: number, endedAt: number): string {
+  const start = new Date(startedAt);
+  const day = `${start.getFullYear()}.${pad(start.getMonth() + 1)}.${pad(start.getDate())}`;
+  return `${day}  ${clock(start)} - ${clock(new Date(endedAt))}`;
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  unit,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  unit?: string;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
+      <p className="flex items-center gap-1.5 text-small text-muted">
+        <span className="text-primary">{icon}</span>
+        {label}
+      </p>
+      <p className="mt-1 text-title tabular-nums">
+        {value}
+        {/* 沒有數值時「—」和單位之間多留一格 */}
+        {unit && (
+          <span className={`text-caption ${value === zhTW.stat.empty ? 'ml-2.5' : 'ml-1'}`}>
+            {unit}
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function Reward({
+  className,
+  valueClass,
+  icon,
+  value,
+  label,
+}: {
+  className: string;
+  valueClass: string;
+  icon: ReactNode;
+  value: string;
+  label: string;
+}) {
+  return (
+    <li className="flex flex-col items-center">
+      <span
+        className={`flex size-15 items-center justify-center rounded-full border-2 border-primary ${className}`}
+      >
+        {icon}
+      </span>
+      <span className={`mt-2 text-title ${valueClass}`}>{value}</span>
+      <span className="text-caption text-muted">{label}</span>
+    </li>
+  );
+}
+
+type WorkoutResultProps = {
+  activityType: ActivityType;
+  startedAt: number;
+  endedAt: number;
+  durationSec: number;
+  // 沒有紀錄資料時顯示「—」
+  distanceM?: number | null;
+  kcal?: number | null;
+};
+
+// 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是示意內容
+export function WorkoutResult({
+  activityType,
+  startedAt,
+  endedAt,
+  durationSec,
+  distanceM = null,
+  kcal = null,
+}: WorkoutResultProps) {
+  // 示意：這次拿到「第一次紀錄」、該運動的「第一次」和聖誕節徽章。後端判斷完成後改用回應裡實際取得的徽章
+  const { data } = useBadges({});
+  const badges = useMemo(
+    () =>
+      ['first-record', `first-${activityType}`, 'christmas-2026'].flatMap((id) => {
+        const item = data?.items.find((badge) => badge.id === id);
+        return item ? [{ ...item, earnedAt: endedAt }] : [];
+      }),
+    [data, activityType, endedAt],
+  );
+  // 有新徽章時，進頁面先播獲得徽章動畫（和首頁「測試」按鈕同一個）；關掉後才飄彩帶
+  const [isAnnounced, setAnnounced] = useState(false);
+  const closeOverlay = useCallback(() => {
+    grantBadges(badges.map((badge) => badge.id));
+    setAnnounced(true);
+  }, [badges]);
+  const isAnnouncing = !isAnnounced && badges.length > 0;
+
+  return (
+    <div data-gate className="fixed inset-0 z-30 overflow-y-auto bg-sky-morning text-primary">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <LandscapeScenery isBushStill />
+        <div className="[&_[data-testid=mountain]]:hidden">
+          <HeaderScenery />
+        </div>
+        <div className="absolute inset-0 backdrop-blur-[3px]" />
+      </div>
+      {/* 進頁面時飄一次彩帶；減少動態效果時不顯示 */}
+      {!isAnnouncing && (
+        <div className="pointer-events-none fixed inset-0 z-10 motion-reduce:hidden">
+          <ConfettiRain isOnce />
+        </div>
+      )}
+      {isAnnouncing &&
+        createPortal(<BadgeEarnedOverlay badges={badges} onClose={closeOverlay} />, document.body)}
+      <div className="relative mx-auto flex w-full max-w-100 animate-fade-in flex-col items-center gap-4 px-6 pt-10 pb-12">
+        <div className="flex w-full items-end justify-between gap-3">
+          <div>
+            <h1 className="text-h1">{copy.resultTitle}</h1>
+            <p className="mt-1 text-small whitespace-pre-wrap">
+              {`${zhTW.activityType[activityType]} · ${formatPeriod(startedAt, endedAt)}`}
+            </p>
+          </div>
+          {/* 腳踩在下面那張卡的上緣，圖層在卡片之上 */}
+          <HomeMascot isHappy className="relative z-10 -mb-4.5 h-28 shrink-0" />
+        </div>
+
+        <section className={`${CARD} flex divide-x divide-line px-2`}>
+          <Stat
+            icon={<DistanceIcon className="size-4.5" />}
+            label={copy.distance}
+            value={formatDistanceKm(distanceM) ?? zhTW.stat.empty}
+            unit="km"
+          />
+          <Stat
+            icon={<TimeIcon className="size-4.5" />}
+            label={copy.time}
+            value={formatDuration(durationSec)}
+          />
+          <Stat
+            icon={<CaloriesIcon className="size-4.5" />}
+            label={copy.calories}
+            value={kcal === null ? zhTW.stat.empty : formatKcal(kcal)}
+            unit="kcal"
+          />
+        </section>
+
+        <section className={CARD}>
+          <h2 className="flex items-center gap-2 text-button">
+            {/* 黃底紅線 */}
+            <GiftIcon className="size-6 text-error [&_rect]:fill-yellow" />
+            {copy.rewards}
+          </h2>
+          <ul className="mt-3 flex justify-around">
+            <Reward
+              className="bg-lime"
+              valueClass="text-[#5f8a14]"
+              value={zhTW.stat.empty}
+              label={copy.vitality}
+              icon={
+                <Icon className="size-7">
+                  <path d="M13 3L5 14h6l-1 7 8-11h-6z" stroke="currentColor" strokeWidth={2} />
+                </Icon>
+              }
+            />
+            <Reward
+              className="bg-pink"
+              valueClass="text-[#c2457a]"
+              value={zhTW.stat.empty}
+              label={copy.stamina}
+              icon={
+                <Icon className="size-7 translate-y-px">
+                  <path
+                    d="M12 20s-8-4.800-8-10.5A4.2 4.2 0 0112 7a4.2 4.2 0 018 2.500C20 15.200 12 20 12 20z"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  />
+                </Icon>
+              }
+            />
+            <Reward
+              className="bg-sky"
+              valueClass="text-[#1c7bb8]"
+              value={zhTW.stat.empty}
+              label={copy.shard}
+              icon={<PuzzleIcon className="size-7 translate-x-px -translate-y-px" />}
+            />
+          </ul>
+        </section>
+
+        <EarnedBadges badges={badges} className={CARD} />
+
+        <Link
+          to="/"
+          replace
+          className="focus-ring press-bounce mt-2 flex h-15 w-65 items-center justify-center rounded-full border-2 border-primary bg-lime text-button-xl"
+        >
+          {copy.backHome}
+        </Link>
+      </div>
+    </div>
+  );
+}
