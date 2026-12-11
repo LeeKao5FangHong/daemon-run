@@ -5,18 +5,18 @@
 
 ## 2. 修改密碼
 
-- [ ] 2.1 依「修改密碼直接在表單輸入目前密碼」實作 `ChangePasswordForm`：目前密碼、新密碼、確認新密碼，新密碼用 `passwordSchema` 與 `PasswordRuleList`，新密碼不能和目前密碼相同（Open question 1，暫定）；送出中按鈕停用。驗證：`ChangePasswordForm.test.tsx` 的規則與停用測試。（NFR-ACC-01、NFR-COM-06）
-- [ ] 2.2 滿足 Change password with the current password (FR-ACC-01, NFR-ACC-01)：目前密碼錯誤時「目前密碼」欄顯示錯誤並以 `aria-describedby` 關聯，其他欄位保留；成功時清空表單並提示「密碼已更新」（暫定）。驗證：`AccountSettingsPage.test.tsx` 的 `AC-ACC-01 目前密碼錯誤時顯示錯誤，密碼不變`。（AC-ACC-01）
+- [x] 2.1 依「修改密碼直接在表單輸入目前密碼」實作 `ChangePasswordForm`：目前密碼、新密碼、確認新密碼，新密碼用 `passwordSchema` 與 `PasswordRuleList`，新密碼不能和目前密碼相同（Open question 1，暫定）；送出中按鈕停用。驗證：`ChangePasswordForm.test.tsx` 的規則與停用測試。（NFR-ACC-01、NFR-COM-06）
+- [x] 2.2 滿足 Change password with the current password (FR-ACC-01, NFR-ACC-01)：目前密碼錯誤時「目前密碼」欄顯示錯誤並以 `aria-describedby` 關聯，其他欄位保留；成功時清空表單並提示「密碼已更新」（暫定）。驗證：`AccountSettingsPage.test.tsx` 的 `AC-ACC-01 目前密碼錯誤時顯示錯誤，密碼不變`。（AC-ACC-01）
 
 ## 3. 刪除與取消刪除
 
-- [ ] 3.1 實作共用的 `ConfirmPasswordDialog`（輸入密碼、確認、取消，錯誤顯示在對話框內）與 `DeleteAccountDialog`（說明 30 天待刪除期，按「繼續」開密碼確認）。驗證：`ConfirmPasswordDialog.test.tsx`、`DeleteAccountDialog.test.tsx`。（NFR-ACC-01）
-- [ ] 3.2 依「刪除帳號：先說明，再輸入密碼」串接，滿足 Request account deletion with a 30-day grace period (FR-ACC-02, NFR-ACC-01)：成功後清除登入狀態，導到 `/login` 並以 `LoginNotice` 顯示「帳號將於 M 月 D 日刪除」（依使用者時區）；密碼錯誤時對話框不關並顯示錯誤。驗證：`AccountSettingsPage.test.tsx` 的 `AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某月某日刪除`。（AC-ACC-03）
+- [x] 3.1 實作共用的 `ConfirmPasswordDialog`（輸入密碼、確認、取消，錯誤顯示在對話框內）與 `DeleteAccountDialog`（說明 30 天待刪除期，按「繼續」開密碼確認）。驗證：`ConfirmPasswordDialog.test.tsx`；`DeleteAccountDialog` 由 `AccountSettingsPage.test.tsx` 的開啟、繼續、取消測試涵蓋。（NFR-ACC-01）
+- [x] 3.2 依「刪除帳號：先說明，再輸入密碼」串接，滿足 Request account deletion with a 30-day grace period (FR-ACC-02, NFR-ACC-01)：成功後清除登入狀態，導到 `/login` 並以 `LoginNotice` 顯示「帳號將於 M 月 D 日刪除」（依使用者時區）；密碼錯誤時對話框不關並顯示錯誤。驗證：`AccountSettingsPage.test.tsx` 的 `AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某月某日刪除`。（AC-ACC-03）
 - [ ] 3.3 依「待刪除提示放在 App 版面」實作 `PendingDeletionNotice` 並放進 `AppLayout`，滿足 Cancel deletion during the grace period (FR-ACC-03)：`deletionRequestedAt` 不為 null 時顯示提示與「取消刪除」，取消後提示消失。驗證：`PendingDeletionNotice.test.tsx` 的 `AC-ACC-04 待刪除期間登入並按取消刪除後帳號恢復`。（AC-ACC-04）
 
 ## 4. 帳號設定頁與全域未登入處理
 
-- [ ] 4.1 實作 `AccountSettingsPage`（用 `UserPageFrame`）：修改密碼區塊與「刪除帳號」按鈕；沒有設計稿時用暫定版面。驗證：`AccountSettingsPage.test.tsx`。
+- [x] 4.1 實作 `AccountSettingsPage`（用 `UserPageFrame`）：修改密碼區塊與「刪除帳號」按鈕；沒有設計稿時用暫定版面。驗證：`AccountSettingsPage.test.tsx`。
 - [ ] 4.2 依「未登入時全域清除登入狀態」，滿足 Other devices return to sign-in after a password change (FR-ACC-01, NFR-ACC-02)，在 `providers.tsx` 的 `QueryCache`、`MutationCache` 加 `onError`：`ApiError` code 為 `unauthorized` 時把 `authKeys.session()` 設為 null。驗證：`providers.test.tsx` 的 `AC-ACC-02 其他裝置改密碼後，下次操作 API 回未登入時導回登入頁`。（AC-ACC-02、NFR-ACC-02）
 - [ ] 4.3 #96 合併後在 `src/app/router.tsx` 新增 `/account`（受保護路由），並在選單加入口。驗證：`router.test.tsx` 登入後開 `/account` 看得到帳號設定頁。
 

@@ -1,0 +1,143 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { ApiError } from '@/lib/apiError';
+import type { Profile } from '@/types/api/account';
+
+import { accountApi } from '../../accountApi';
+import { userApi } from '../../api';
+
+import { AccountSettingsPage } from './AccountSettingsPage';
+
+const PROFILE: Profile = {
+  id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
+  email: 'ming@example.com',
+  nickname: '阿明',
+  gender: 'male',
+  heightCm: 172,
+  weightKg: 65,
+  timezone: 'Asia/Taipei',
+  unitSystem: 'metric',
+  defaultActivityType: 'run',
+  weeklyGoalCount: 3,
+  deletionRequestedAt: null,
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function LoginStub() {
+  const { state } = useLocation() as { state: { notice?: { message: string } } | null };
+  return <p>登入頁：{state?.notice?.message}</p>;
+}
+
+function renderPage() {
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(
+    [
+      { path: '/account', element: <AccountSettingsPage /> },
+      { path: '/login', element: <LoginStub /> },
+    ],
+    { initialEntries: ['/account'] },
+  );
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+async function fillPasswords(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('目前密碼'), 'wrong123');
+  await user.type(screen.getByLabelText('新密碼'), 'new12345');
+  await user.type(screen.getByLabelText('確認新密碼'), 'new12345');
+  await user.click(screen.getByRole('button', { name: '更新密碼' }));
+}
+
+it('AC-ACC-01 目前密碼錯誤時顯示錯誤，密碼不變', async () => {
+  const user = userEvent.setup();
+  const change = vi
+    .spyOn(accountApi, 'changePassword')
+    .mockRejectedValue(new ApiError(400, 'invalid_password'));
+  renderPage();
+
+  await fillPasswords(user);
+
+  expect(change).toHaveBeenCalledTimes(1);
+  await waitFor(() =>
+    expect(screen.getByLabelText('目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/),
+  );
+  // 其他欄位保留，可以直接改目前密碼再送出
+  expect(screen.getByLabelText('新密碼')).toHaveValue('new12345');
+});
+
+it('FR-ACC-01 修改成功後清空表單', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(accountApi, 'changePassword').mockResolvedValue();
+  renderPage();
+
+  await fillPasswords(user);
+
+  await waitFor(() => expect(screen.getByLabelText('目前密碼')).toHaveValue(''));
+  expect(screen.getByLabelText('新密碼')).toHaveValue('');
+});
+
+it('AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某月某日刪除', async () => {
+  const user = userEvent.setup();
+  const request = vi.spyOn(accountApi, 'requestDeletion').mockResolvedValue({
+    deletionRequestedAt: Date.parse('2026-12-11T16:30:00Z'),
+    deletionScheduledAt: Date.parse('2027-01-10T16:30:00Z'),
+  });
+  const router = renderPage();
+  // 等個人資料載入，刪除日期才用使用者時區
+  await waitFor(() => expect(userApi.getProfile).toHaveBeenCalled());
+
+  await user.click(screen.getByRole('button', { name: '刪除帳號' }));
+  expect(screen.getByRole('dialog', { name: '確定要刪除帳號？' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '繼續' }));
+
+  const dialog = await screen.findByRole('dialog', { name: '請輸入密碼' });
+  expect(screen.getByLabelText('密碼')).toHaveFocus();
+  await user.type(screen.getByLabelText('密碼'), 'pass1234');
+  await user.click(screen.getByRole('button', { name: '確認刪除' }));
+
+  expect(request).toHaveBeenCalledWith('pass1234');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  expect(screen.getByText('登入頁：帳號將於 1 月 11 日刪除')).toBeInTheDocument();
+  expect(dialog).not.toBeInTheDocument();
+});
+
+it('NFR-ACC-01 刪除時密碼錯誤，對話框不關並顯示錯誤', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(accountApi, 'requestDeletion').mockRejectedValue(new ApiError(400, 'invalid_password'));
+  const router = renderPage();
+
+  await user.click(await screen.findByRole('button', { name: '刪除帳號' }));
+  await user.click(screen.getByRole('button', { name: '繼續' }));
+  await user.type(await screen.findByLabelText('密碼'), 'wrong123');
+  await user.keyboard('{Enter}');
+
+  await waitFor(() =>
+    expect(screen.getByLabelText('密碼')).toHaveAccessibleDescription(/密碼錯誤/),
+  );
+  expect(screen.getByRole('dialog', { name: '請輸入密碼' })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/account');
+});
+
+it('按取消關閉刪除說明，不會刪除', async () => {
+  const user = userEvent.setup();
+  const request = vi.spyOn(accountApi, 'requestDeletion');
+  renderPage();
+
+  await user.click(await screen.findByRole('button', { name: '刪除帳號' }));
+  await user.click(screen.getByRole('button', { name: '取消' }));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(request).not.toHaveBeenCalled();
+});

@@ -459,6 +459,38 @@ export const zhTW = {
     preferences: {
       title: '偏好設定',
     },
+    // 帳號設定頁沒有設計稿，文字暫定（39-account-management）
+    account: {
+      title: '帳號設定',
+      changePassword: '修改密碼',
+      currentPassword: '目前密碼',
+      newPassword: '新密碼',
+      confirmNewPassword: '確認新密碼',
+      submitPassword: '更新密碼',
+      passwordChanged: '密碼已更新',
+      currentPasswordRequired: '請輸入目前密碼',
+      wrongCurrentPassword: '目前密碼錯誤',
+      samePassword: '新密碼不能和目前密碼相同',
+      actionFailed: '操作失敗，請稍後再試',
+      deleteSection: '刪除帳號',
+      deleteHint: '刪除後 30 天內登入可以取消',
+      deleteAccount: '刪除帳號',
+      deleteTitle: '確定要刪除帳號？',
+      deleteDescription:
+        '申請後會自動登出。30 天內登入並按「取消刪除」，帳號就會恢復；30 天後帳號與所有紀錄會永久刪除。',
+      continue: '繼續',
+      cancel: '取消',
+      confirmPasswordTitle: '請輸入密碼',
+      confirmPasswordDescription: '為了確認是你本人，請再輸入一次密碼',
+      password: '密碼',
+      confirmDelete: '確認刪除',
+      wrongPassword: '密碼錯誤',
+      deletionScheduled: (month: number, day: number) => `帳號將於 ${month} 月 ${day} 日刪除`,
+      pendingDeletion: (month: number, day: number) =>
+        `帳號將於 ${month} 月 ${day} 日刪除，取消後可以繼續使用`,
+      cancelDeletion: '取消刪除',
+      deletionCancelled: '已取消刪除',
+    },
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
   auth: {
