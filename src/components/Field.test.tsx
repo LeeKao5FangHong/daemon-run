@@ -86,3 +86,41 @@ it('停用的下拉選單不能展開', async () => {
 
   expect(screen.queryByRole('list')).not.toBeInTheDocument();
 });
+
+it('NFR-COM-06 浮動標籤仍是欄位的標籤，錯誤訊息仍與欄位關聯', () => {
+  render(<TextField floatingLabel label="信箱" error="信箱格式不正確" />);
+
+  const input = screen.getByLabelText('信箱');
+  // :placeholder-shown 判斷有沒有值用的空白 placeholder
+  expect(input).toHaveAttribute('placeholder', ' ');
+  expect(input).toHaveAccessibleDescription('信箱格式不正確');
+});
+
+it('浮動標籤的下拉選單以標籤命名，選了以後顯示選取的值', async () => {
+  const user = userEvent.setup();
+  const handleChange = vi.fn();
+  render(
+    <SelectField
+      floatingLabel
+      label="性別"
+      options={[
+        { value: 'male', label: '男' },
+        { value: 'female', label: '女' },
+      ]}
+      onChange={handleChange}
+    />,
+  );
+
+  await user.click(screen.getByRole('button', { name: '性別' }));
+  await user.click(screen.getByRole('button', { name: '女' }));
+
+  expect(handleChange).toHaveBeenCalledWith('female');
+  expect(screen.getByRole('button', { name: '性別 女' })).toBeInTheDocument();
+});
+
+it('輸入框左側可以放裝飾圖示，標籤仍是欄位名稱', () => {
+  render(<TextField floatingLabel label="信箱" startIcon={<svg data-testid="mail" />} />);
+
+  expect(screen.getByLabelText('信箱')).toHaveClass('pl-11');
+  expect(screen.getByTestId('mail')).toBeInTheDocument();
+});

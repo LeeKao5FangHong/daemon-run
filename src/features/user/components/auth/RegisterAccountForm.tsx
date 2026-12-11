@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { PasswordLockIcon } from '@/components/icons/PasswordLockIcon';
+import { MailIcon } from '@/components/icons/MailIcon';
 import { Button } from '@/components/Button';
 import { PasswordInput } from '@/components/PasswordInput';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -57,13 +59,16 @@ export function RegisterAccountForm({
       className="flex w-full flex-col items-center gap-4"
     >
       <TextField
+        floatingLabel
         label={zhTW.user.fields.nickname}
         autoComplete="nickname"
         error={errors.nickname?.message}
         {...register('nickname')}
       />
       <TextField
+        floatingLabel
         label={text.fields.email}
+        startIcon={<MailIcon className="size-5.5" />}
         type="email"
         autoComplete="email"
         error={errors.email?.message}
@@ -71,7 +76,8 @@ export function RegisterAccountForm({
       />
       {isEmailTaken && (
         <div role="alert" className="flex w-full max-w-80 flex-col items-center gap-3">
-          <p className="text-body text-error">{text.register.emailTaken}</p>
+          <p className="text-body font-bold text-error">{text.register.emailTaken}</p>
+          <p className="text-center text-body">{text.register.emailTakenDescription}</p>
           <div className="flex gap-3">
             <Button size="pill" onClick={onGoToLogin}>
               {text.register.goToLogin}
@@ -83,19 +89,23 @@ export function RegisterAccountForm({
         </div>
       )}
       <PasswordInput
+        floatingLabel
         label={text.fields.password}
+        startIcon={<PasswordLockIcon className="size-5.5" />}
         autoComplete="new-password"
         error={errors.password?.message}
         {...register('password')}
       />
       <PasswordInput
+        floatingLabel
         label={text.fields.confirmPassword}
+        startIcon={<PasswordLockIcon className="size-5.5" />}
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
       <PasswordRuleList password={password} confirmPassword={confirmPassword} />
-      <SubmitButton disabled={!isValid || isEmailTaken} isSubmitting={isSubmitting}>
+      <SubmitButton size="xl" disabled={!isValid || isEmailTaken} isSubmitting={isSubmitting}>
         {text.register.next}
       </SubmitButton>
     </form>

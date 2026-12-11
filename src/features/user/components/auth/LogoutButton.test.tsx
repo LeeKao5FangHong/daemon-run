@@ -41,6 +41,7 @@ function renderApp(queryClient: QueryClient) {
         ],
       },
       { path: '/login', element: <p>登入頁</p> },
+      { path: '/welcome', element: <p>歡迎頁</p> },
     ],
     { initialEntries: ['/', '/profile'], initialIndex: 1 },
   );
@@ -67,9 +68,8 @@ it('AC-AUTH-10 登出後回到登入頁，按上一頁也看不到紀錄', async
 
   await router.navigate(-1);
 
-  // 上一頁是首頁，但未登入會被 AuthGuard 導回登入頁
-  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-  expect(screen.getByText('登入頁')).toBeInTheDocument();
+  // 上一頁是首頁，但未登入會被 AuthGuard 導到歡迎畫面（FR-AUTH-14）
+  await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
   expect(screen.queryByText('首頁內容')).not.toBeInTheDocument();
 });
 

@@ -15,7 +15,8 @@ it('AC-AUTH-06 剛驗證完成時上方 toast 顯示「已驗證完成」', () =
   const toast = screen.getByRole('status');
   expect(toast).toHaveTextContent('已驗證完成');
   expect(toast).toHaveClass('top-6');
-  expect(screen.getByRole('heading', { name: '註冊成功' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '註冊成功！' })).toBeInTheDocument();
+  expect(screen.getByText(/接下來，一起建立\s*屬於你的冒險角色吧/)).toBeInTheDocument();
 
   // 5 秒後開始淡出，再 0.7 秒才移除
   act(() => vi.advanceTimersByTime(5000));

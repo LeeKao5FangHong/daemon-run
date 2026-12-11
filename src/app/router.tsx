@@ -1,53 +1,94 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { HistoryPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import { CreateRecordPage } from '@/features/record';
-import { AuthGuard, LoginPage } from '@/features/user';
+import {
+  AuthGuard,
+  EntryPage,
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  RegisterProfilePage,
+  ResetPasswordPage,
+  VerifyCodePage,
+  VerifyEmailPage,
+  WelcomePage,
+} from '@/features/user';
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
+import { AuthBackground } from './AuthBackground';
 import { HistoryShell } from './HistoryShell';
 import { HomePage } from './home/HomePage';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 
-// 所有路由集中在這裡；第一個功能頁面完成後移除 PlaceholderPage
-export const router = createBrowserRouter([
+// 所有路由集中在這裡；第一個功能頁面完成後移除 PlaceholderPage。
+// 登入相關的網址與守門見 28-email-auth design.md「第 5 組依 #70 的 API 串接」
+export const routes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <HomePage /> },
       {
-        element: <HistoryShell />,
+        // 要登入且建立角色才能看；未登入導向登入頁，還沒建立角色導向建立角色（AC-AUTH-10、FR-AUTH-13）
+        element: <AuthGuard require="signedIn" />,
         children: [
-          // 列表由 HistoryShell 自己畫，詳情與建立紀錄蓋在上面時才不會重新載入
-          { path: '/history', element: null },
-          // 網址暫定
-          { path: '/history/:activityId', element: <ActivityDetailRoute /> },
-          { path: '/record/new', element: <CreateRecordPage /> },
+          { path: '/', element: <HomePage /> },
+          {
+            element: <HistoryShell />,
+            children: [
+              // 列表由 HistoryShell 自己畫，詳情與建立紀錄蓋在上面時才不會重新載入
+              { path: '/history', element: null },
+              // 網址暫定
+              { path: '/history/:activityId', element: <ActivityDetailRoute /> },
+              { path: '/record/new', element: <CreateRecordPage /> },
+            ],
+          },
+          // 以下頁面尚未開發，先顯示暫時頁面
+          // 選擇運動畫面，網址暫定
+          { path: '/workout/select', element: <PlaceholderPage /> },
+          { path: '/overview', element: <PlaceholderPage /> },
+          { path: '/badges', element: <PlaceholderPage /> },
+          { path: '/mood-calendar', element: <PlaceholderPage /> },
+          // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
+          { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
+          { path: '/notifications', element: <NotificationCenterPage /> },
+          { path: '/notifications/settings', element: <NotificationSettingsPage /> },
+          // 個人資料頁尚未開發，先顯示暫時頁面
+          { path: '/profile', element: <PlaceholderPage /> },
         ],
       },
-      // 以下頁面尚未開發，先顯示暫時頁面
-      // 選擇運動畫面，網址暫定
-      { path: '/workout/select', element: <PlaceholderPage /> },
-      { path: '/overview', element: <PlaceholderPage /> },
-      { path: '/badges', element: <PlaceholderPage /> },
-      { path: '/mood-calendar', element: <PlaceholderPage /> },
-      // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
-      { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
+      // 元件展示是開發用，不需要帳號
       { path: '/components', element: <ComponentShowcaseRoute /> },
-      { path: '/notifications', element: <NotificationCenterPage /> },
-      { path: '/notifications/settings', element: <NotificationSettingsPage /> },
-      // 個人資料頁尚未開發，先顯示暫時頁面
-      { path: '/profile', element: <PlaceholderPage /> },
-      // 通知設定的暫時頁面。放在最後，讓正式頁面（#69）的同名路由優先；#69 合併後可刪
-      { path: '/notifications/settings', element: <PlaceholderPage /> },
     ],
   },
-  // 登入後不該再看到登入頁。既有頁面等註冊流程可用（#64）後再包進 AuthGuard require="signedIn"（28-email-auth tasks 5.1）
+  // 登入、註冊、忘記密碼頁共用滿版背景
   {
-    element: <AuthGuard require="signedOut" />,
-    children: [{ path: '/login', element: <LoginPage /> }],
+    element: <AuthBackground />,
+    children: [
+      // 登入後不該再看到歡迎、入口、登入、註冊與忘記密碼頁
+      {
+        element: <AuthGuard require="signedOut" />,
+        children: [
+          { path: '/welcome', element: <WelcomePage /> },
+          { path: '/welcome/entry', element: <EntryPage /> },
+          { path: '/login', element: <LoginPage /> },
+          { path: '/register', element: <RegisterPage /> },
+          { path: '/forgot-password', element: <ForgotPasswordPage /> },
+          { path: '/forgot-password/verify', element: <VerifyCodePage /> },
+          { path: '/forgot-password/reset', element: <ResetPasswordPage /> },
+        ],
+      },
+      // 驗證信連結本身會登入，不守門
+      { path: '/register/verified', element: <VerifyEmailPage /> },
+      // 註冊第二步：已登入但還沒建立角色
+      {
+        element: <AuthGuard require="needsProfile" />,
+        children: [{ path: '/register/profile', element: <RegisterProfilePage /> }],
+      },
+    ],
   },
-]);
+];
+
+export const router = createBrowserRouter(routes);

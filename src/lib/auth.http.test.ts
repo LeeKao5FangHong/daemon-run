@@ -53,3 +53,72 @@ it('其他錯誤照常丟出', async () => {
 
   await expect(httpAuthService.getCurrentUser()).rejects.toBe(error);
 });
+
+it('FR-AUTH-01 註冊呼叫 POST /auth/signup', async () => {
+  const post = vi.spyOn(apiClient, 'post').mockResolvedValue(undefined);
+  const input = { nickname: '小明', email: USER.email, password: 'abcd1234' };
+
+  await httpAuthService.signup(input);
+
+  expect(post).toHaveBeenCalledWith('/auth/signup', { body: input });
+});
+
+it('FR-AUTH-03 重寄驗證信呼叫 POST /auth/signup/resend', async () => {
+  const post = vi.spyOn(apiClient, 'post').mockResolvedValue(undefined);
+
+  await httpAuthService.resendSignup(USER.email);
+
+  expect(post).toHaveBeenCalledWith('/auth/signup/resend', { body: { email: USER.email } });
+});
+
+it('AC-AUTH-06 驗證連結送出 tokenHash 並回傳登入的使用者', async () => {
+  const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ ...USER, hasProfile: false });
+
+  const user = await httpAuthService.verifyEmail('hash-123');
+
+  expect(post).toHaveBeenCalledWith(
+    '/auth/email/verify',
+    expect.objectContaining({ body: { tokenHash: 'hash-123' } }),
+  );
+  expect(user.hasProfile).toBe(false);
+});
+
+it('FR-AUTH-02 建立角色呼叫 POST /me/profile', async () => {
+  const post = vi.spyOn(apiClient, 'post').mockResolvedValue({});
+  const input = {
+    gender: 'female' as const,
+    heightCm: 160,
+    weightKg: 50,
+    timezone: 'Asia/Taipei',
+  };
+
+  await httpAuthService.createProfile(input);
+
+  expect(post).toHaveBeenCalledWith('/me/profile', expect.objectContaining({ body: input }));
+});
+
+it('FR-AUTH-09 忘記密碼、驗證碼與重設密碼呼叫對應的路徑', async () => {
+  const post = vi.spyOn(apiClient, 'post').mockResolvedValue(undefined);
+
+  await httpAuthService.forgotPassword(USER.email);
+  await httpAuthService.verifyResetCode({ email: USER.email, code: '123456' });
+  await httpAuthService.resetPassword({ password: 'newpass99' });
+
+  expect(post).toHaveBeenNthCalledWith(1, '/auth/password/forgot', {
+    body: { email: USER.email },
+  });
+  expect(post).toHaveBeenNthCalledWith(2, '/auth/password/verify', {
+    body: { email: USER.email, code: '123456' },
+  });
+  expect(post).toHaveBeenNthCalledWith(3, '/auth/password/reset', {
+    body: { password: 'newpass99' },
+  });
+});
+
+it('AC-AUTH-15 驗證碼錯誤時把剩餘次數傳給頁面', async () => {
+  vi.spyOn(apiClient, 'post').mockRejectedValue(new ApiError(400, 'code_invalid', 2));
+
+  await expect(
+    httpAuthService.verifyResetCode({ email: USER.email, code: '000000' }),
+  ).rejects.toMatchObject({ code: 'code_invalid', remainingAttempts: 2 });
+});

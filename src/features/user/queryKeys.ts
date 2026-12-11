@@ -2,4 +2,6 @@
 export const authKeys = {
   all: ['auth'] as const,
   session: () => ['auth', 'session'] as const,
+  // 驗證信連結只能用一次；用 Query 讓重複掛載（StrictMode）共用同一個請求
+  verifyEmail: (tokenHash: string) => ['auth', 'verifyEmail', tokenHash] as const,
 };

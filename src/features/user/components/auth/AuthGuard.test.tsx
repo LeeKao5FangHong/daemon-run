@@ -33,6 +33,10 @@ function renderAt(path: string) {
         element: <AuthGuard require="signedOut" />,
         children: [{ path: '/login', element: <p>登入頁</p> }],
       },
+      {
+        element: <AuthGuard require="needsProfile" />,
+        children: [{ path: '/register/profile', element: <p>建立角色頁</p> }],
+      },
     ],
     { initialEntries: [path] },
   );
@@ -68,6 +72,36 @@ it('已登入時開啟登入頁會回到首頁', async () => {
 
   expect(await screen.findByText('首頁內容')).toBeInTheDocument();
   expect(screen.queryByText('登入頁')).not.toBeInTheDocument();
+});
+
+it('FR-AUTH-13 已登入但未建立角色時導向建立角色', async () => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({ ...USER, hasProfile: false });
+  renderAt('/history');
+
+  expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
+  expect(screen.queryByText('歷史紀錄')).not.toBeInTheDocument();
+});
+
+it('未建立角色時開啟登入頁也導向建立角色', async () => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({ ...USER, hasProfile: false });
+  renderAt('/login');
+
+  expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
+});
+
+it('已建立角色時開啟建立角色頁回到首頁', async () => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
+  renderAt('/register/profile');
+
+  expect(await screen.findByText('首頁內容')).toBeInTheDocument();
+  expect(screen.queryByText('建立角色頁')).not.toBeInTheDocument();
+});
+
+it('未登入時開啟建立角色頁導向登入頁', async () => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(null);
+  renderAt('/register/profile');
+
+  expect(await screen.findByText('登入頁')).toBeInTheDocument();
 });
 
 it('確認登入狀態期間不顯示頁面內容', () => {
