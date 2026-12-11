@@ -21,8 +21,9 @@ describe('HeaderScenery（手機頁首的山與雲）', () => {
     render(<HeaderScenery />);
     expect(screen.queryByTestId('cloud')).not.toBeInTheDocument();
 
+    // 只前進到第一朵：等滿 1500 ms 時，第二朵（最早 1100 ms）可能已經出現
     act(() => {
-      vi.advanceTimersByTime(FIRST_CLOUD_MS);
+      vi.advanceTimersToNextTimer();
     });
     expect(screen.getAllByTestId('cloud')).toHaveLength(1);
   });
@@ -40,7 +41,7 @@ describe('HeaderScenery（手機頁首的山與雲）', () => {
   it('雲是白色線條，減少動態效果時不顯示', () => {
     render(<HeaderScenery />);
     act(() => {
-      vi.advanceTimersByTime(FIRST_CLOUD_MS);
+      vi.advanceTimersToNextTimer();
     });
     const cloud = screen.getByTestId('cloud');
 

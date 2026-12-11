@@ -8,7 +8,8 @@ export function useUpdateActivity(id: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: NewActivity) => activityApi.updateActivity(id, input),
+    mutationFn: ({ input, version }: { input: NewActivity; version: number }) =>
+      activityApi.updateActivity(id, input, version),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: activityKeys.all }),

@@ -24,7 +24,7 @@
 ## 4. 編號更新與部署
 
 - [x] 4.1 [after: 3.5, 3.6] 更新「Account deletion endpoints verify the password and allow cancelling」的編號：測試名稱、程式註解與 `src/types/api/` 的說明中，舊的 FR-ACC、AC-ACC、FR-PROF、AC-PROF 編號改成新編號（刪除帳號為 FR-ACC-02、AC-ACC-03，取消刪除為 FR-ACC-03、AC-ACC-04）。完成條件：`npm run test:db` 中 `AC-ACC-03`、`AC-ACC-04` 通過；`grep -rn "FR-ACC-05\|AC-ACC-05\|FR-PROF-07\|AC-PROF-06\|NFR-PROF-02" supabase src` 沒有結果。
-- [ ] 4.2 [after: 1.3] 依「頭像 bucket 先用 Storage API 清空再移除」，以 Storage API 清空並刪除 dev 與驗證用專案的 `avatars` bucket，步驟寫進 PR 說明。完成條件：兩個專案的 `storage.buckets` 查不到 `avatars`。
+- [x] 4.2 [after: 1.3] 依「頭像 bucket 先用 Storage API 清空再移除」，以 Storage API 清空並刪除 dev 與驗證用專案的 `avatars` bucket，步驟寫進 PR 說明。完成條件：兩個專案的 `storage.buckets` 查不到 `avatars`。
 
 ## 5. 紀錄的標題、心情、標籤
 

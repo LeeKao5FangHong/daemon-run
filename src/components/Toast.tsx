@@ -12,7 +12,7 @@ type ToastProps = {
   position?: 'top' | 'bottom';
 };
 
-const DURATION_MS = 2000;
+const DURATION_MS = 5000;
 // 消失時淡出的時間
 const FADE_MS = 700;
 

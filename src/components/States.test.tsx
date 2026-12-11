@@ -50,14 +50,14 @@ it('空資料畫面提供主要動作', async () => {
   expect(handleAction).toHaveBeenCalledOnce();
 });
 
-it('提示條 2 秒後通知消失，且不搶焦點', () => {
+it('提示條 5 秒後通知消失，且不搶焦點', () => {
   vi.useFakeTimers();
   const handleDismiss = vi.fn();
   render(<Toast message="已成功儲存" onDismiss={handleDismiss} />);
 
   expect(screen.getByRole('status')).toHaveTextContent('已成功儲存');
   expect(document.body).toHaveFocus();
-  act(() => vi.advanceTimersByTime(2000));
+  act(() => vi.advanceTimersByTime(5000));
 
   expect(handleDismiss).toHaveBeenCalledOnce();
 });
