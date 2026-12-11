@@ -6,7 +6,7 @@ Show users whether they are progressing: period totals, weekly kcal, personal re
 
 ### Requirement: Period totals with comparison
 
-The trends page SHALL show total kcal, moving time, distance per activity type, activity count and active days for a week or a month, with the change against the previous period of the same length, using the user's timezone and unit system (FR-TRD-01, FR-TRD-02).
+The trends page SHALL show total kcal, moving time, distance per activity type, activity count and active days for a week, a month or a year, with the change against the previous period of the same length, using the user's timezone and unit system (FR-TRD-01, FR-TRD-02, FR-TRD-07).
 
 #### Scenario: AC-TRD-01 weekly totals with change
 
@@ -17,6 +17,11 @@ The trends page SHALL show total kcal, moving time, distance per activity type, 
 
 - **WHEN** the user switches the trends page to month
 - **THEN** all metrics are for this month and compared with last month
+
+#### Scenario: FR-TRD-07 switch to year
+
+- **WHEN** the user switches the trends page to year
+- **THEN** all metrics are for 1 January to 31 December of this year and compared with last year
 
 ### Requirement: Weekly kcal chart
 
