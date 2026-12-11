@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 
-import { HistoryPage } from '@/features/history';
+import { HistoryPage, TrendsPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import { CreateRecordPage } from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
@@ -31,6 +31,7 @@ export const router = createBrowserRouter([
       // 以下頁面尚未開發，先顯示暫時頁面
       // 選擇運動畫面，網址暫定
       { path: '/workout/select', element: <PlaceholderPage /> },
+      { path: '/trends', element: <TrendsPage /> },
       { path: '/overview', element: <PlaceholderPage /> },
       { path: '/badges', element: <PlaceholderPage /> },
       { path: '/mood-calendar', element: <PlaceholderPage /> },

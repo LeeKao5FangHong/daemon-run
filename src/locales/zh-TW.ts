@@ -1,4 +1,6 @@
 // 介面文字集中在這裡，不寫死在元件（NFR-COM-11）
+const PERIOD_UNIT = { week: '週', month: '月', year: '年' } as const;
+
 export const zhTW = {
   app: {
     // 產品名稱未定（P-3），先用 repo 名稱
@@ -407,6 +409,39 @@ export const zhTW = {
       time: '時間',
       calories: '熱量',
       kcal: '大卡',
+    },
+  },
+  trends: {
+    periodLabel: '時間範圍',
+    all: '全部運動',
+    countLine: (count: number) => `運動 ${count} 次`,
+    periods: { week: '週', month: '月', year: '年' },
+    previous: (period: 'week' | 'month' | 'year') => `上一${PERIOD_UNIT[period]}`,
+    next: (period: 'week' | 'month' | 'year') => `下一${PERIOD_UNIT[period]}`,
+    change: (period: 'week' | 'month' | 'year', amount: string) =>
+      `比上${PERIOD_UNIT[period]} ${amount}`,
+    same: (period: 'week' | 'month' | 'year') => `和上${PERIOD_UNIT[period]}持平`,
+    metrics: { kcal: '消耗熱量', time: '運動時間', count: '運動次數', days: '運動天數' },
+    distanceOf: (type: string) => `${type}距離`,
+    hours: '小時',
+    times: '次',
+    days: '天',
+    weeklyKcal: '每週熱量',
+    week: (date: string) => `${date} 起的一週`,
+    weekTotal: (kcal: number) => `合計 ${kcal} kcal`,
+    streak: '目前連續運動',
+    weeks: (count: number) => `${count} 週`,
+    records: '個人紀錄',
+    recordNames: {
+      distance: '最長距離',
+      duration: '最長時間',
+      ascent: '最大爬升',
+      fastest5k: '最快 5 公里（跑步）',
+      streak: '最長連續週數',
+    },
+    duration: (sec: number) => {
+      const minutes = Math.round(sec / 60);
+      return minutes < 60 ? `${minutes} 分` : `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
     },
   },
   // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合

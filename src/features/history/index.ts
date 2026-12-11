@@ -9,6 +9,7 @@ export { useCreateActivity } from './hooks/useCreateActivity';
 export { useTags } from './hooks/useTags';
 export { useUpdateActivity } from './hooks/useUpdateActivity';
 export { activityKeys } from './queryKeys';
+export { TrendsPage } from './trends/TrendsPage';
 export type {
   ActivityDetail,
   ActivityPage,

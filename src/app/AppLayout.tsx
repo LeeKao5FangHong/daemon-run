@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import { AppShell } from '@/components/AppShell';
+import { ChartIcon } from '@/components/icons/ChartIcon';
 import { HomeIcon } from '@/components/icons/HomeIcon';
 import { NotebookIcon } from '@/components/icons/NotebookIcon';
 import { TimeIcon } from '@/components/icons/TimeIcon';
@@ -12,6 +13,7 @@ import { zhTW } from '@/locales/zh-TW';
 const NAV_ITEMS = [
   { to: '/', label: zhTW.nav.home, icon: <HomeIcon /> },
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
+  { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
   // 元件展示沒有圖示，在選單中排在其他項目之後
   { to: '/components', label: zhTW.nav.components, menuLast: true },
 ];
@@ -24,6 +26,7 @@ const EXTRA_MENU_ITEMS = [
 const TITLES: Record<string, string> = {
   '/': zhTW.nav.home,
   '/history': zhTW.nav.history,
+  '/trends': zhTW.nav.trends,
   '/components': zhTW.nav.components,
   '/workout/select': zhTW.home.selectWorkout,
   '/overview': zhTW.home.links.overview,
@@ -43,6 +46,7 @@ export function AppLayout() {
     pathname === '/history' ||
     /^\/history\/[^/]+$/.test(pathname) ||
     pathname === '/record/new' ||
+    pathname === '/trends' ||
     pathname.startsWith('/notifications');
 
   // 運動紀錄列表與最近刪除頁：選單最下方是「最近刪除」；紀錄詳情頁：最下方是「編修紀錄」，開啟面板
