@@ -18,7 +18,7 @@ Issue：#30
 - 新增偏好設定頁 `PreferencesPage`：單位（公制／英制）、預設活動類型、每週目標次數 1–7（FR-PROF-04..06）。
 - 表單驗證：體重 20–200 kg、身高 100–250 cm，超出範圍時顯示「請輸入 20–200 kg」或「請輸入 100–250 cm」，不能儲存（AC-PROF-03）。
 - 儲存後 1 秒內反映在介面（NFR-PROF-01）。頁首不顯示暱稱（使用者決定），AC-PROF-01 已改為在個人資料頁顯示新暱稱（#60、PR #61）。
-- 新增會員資料 API 介面 `userApi`（`getProfile`、`updateProfile`）與 Supabase 實作，Hook `useProfile` 只呼叫介面。
+- 新增會員資料 API 介面 `userApi`（`getProfile`、`updateProfile`）與 `/api/v1/me/profile` 實作（#70），Hook `useProfile` 只呼叫介面。
 - 新增共用的單位換算與格式化函式（距離、配速、速度、體重），以及 Hook `useUnits`，依使用者的單位偏好換算並格式化。資料庫數值不變（FR-PROF-04、AC-PROF-04）。
 - 新增共用的時區函式：取得瀏覽器時區、依使用者時區把 UTC epoch 毫秒格式化成當地日期時間（FR-PROF-03、NFR-COM-10）。
 - 輸入元件：`WeightInput`、`TimezoneSelect`、`UnitSystemPicker`（`features/user`），`ActivityTypePicker`、`RadioGroup`（共用）。
@@ -52,17 +52,17 @@ Issue：#30
 
 ## Open questions
 
-1. **#21 的 profiles 資料表還是舊規格**：PR #55 的 `public.profiles` 有 `avatar_url`、`birth_year`，體重限制 20–300，沒有 `gender`、`height_cm`。PR #48 合併後，規格已改為性別、身高必填，體重 20–200 kg。這個差異不在 #54 的清單裡。要由 #21 在合併前修正，還是由本 change 另加 migration？
-2. **AC-PROF-05「上週仍算達成」需要目標變更紀錄**：目前只存目前的 `weeklyGoalCount`，#21 用目前的目標判斷過去每一週。這一項已列在 #54 的 A 類，等團隊決定。本 change 先只負責儲存每週目標，不自行加目標變更紀錄。
+1. ~~**#21 的 profiles 資料表還是舊規格**：PR #55 的 `public.profiles` 有 `avatar_url`、`birth_year`，體重限制 20–300，沒有 `gender`、`height_cm`。PR #48 合併後，規格已改為性別、身高必填，體重 20–200 kg。這個差異不在 #54 的清單裡。要由 #21 在合併前修正，還是由本 change 另加 migration？~~ 已由 #70（#64）解決：profiles 有 `gender`、`height_cm`，體重 20–200，移除頭像與出生年。
+2. ~~**AC-PROF-05「上週仍算達成」需要目標變更紀錄**：目前只存目前的 `weeklyGoalCount`，#21 用目前的目標判斷過去每一週。這一項已列在 #54 的 A 類，等團隊決定。本 change 先只負責儲存每週目標，不自行加目標變更紀錄。~~ 已由 #70 解決：後端新增 `weekly_goal_changes`，`PATCH /me/profile` 改每週目標時記錄這一週起的新目標。
 3. **英制下的體重範圍與錯誤文字**：`WeightInput` 要依單位顯示 kg 或 lb，但 AC-PROF-03 只寫了「請輸入 20–200 kg」。英制時要顯示 lb 的範圍（約 44–441 lb），還是一律顯示 kg 的範圍？
 4. **英制下的身高**：規格只說體重依單位顯示，沒有提到身高。本 change 先一律用 cm，要確認英制時是否改用呎、吋。
 5. **暱稱長度上限**：規格沒有寫，本 change 只檢查不可空白。
 
 ## Impact
 
-- 新增：`src/features/user/`（components、hooks、api.ts、api.supabase.ts、schemas.ts、types.ts、index.ts）
+- 新增：`src/features/user/`（components、hooks、api.ts、api.http.ts、schemas.ts、index.ts）
 - 新增：`src/lib/units.ts`、`src/lib/timezone.ts` 與測試
 - 新增：`src/components/` 的 `RadioGroup`、`ActivityTypePicker`
 - 修改：`src/app/router.tsx`（新增 `/profile`、`/preferences`）、`src/locales/zh-TW.ts`、`src/types/enums.ts`（新增性別）
-- 套件：使用技術選型已列的 React Hook Form、Zod、`@supabase/supabase-js`；另加 `@hookform/resolvers`（React Hook Form 接 Zod 的官方配套，使用者已同意），加進 react-patterns.md 的「套件」表
-- 相依：#21（profiles 資料表、`lib/supabase.ts`、`ApiError`）、#28（登入、App 版面、頁首）
+- 套件：使用技術選型已列的 React Hook Form、Zod；另加 `@hookform/resolvers`（React Hook Form 接 Zod 的官方配套，使用者已同意），加進 react-patterns.md 的「套件」表
+- 相依：#21（`ApiError`）、#70（`/api/v1/me/profile`、`src/types/api/account.ts`）、#28（登入、App 版面、頁首）

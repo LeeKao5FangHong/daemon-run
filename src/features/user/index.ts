@@ -4,3 +4,5 @@ export { AuthProvider } from './components/auth/AuthProvider';
 export { LoginPage } from './components/auth/LoginPage';
 export { LogoutButton } from './components/auth/LogoutButton';
 export { useAuth } from './hooks/useAuth';
+export { useProfile } from './hooks/useProfile';
+export { useUnits } from './hooks/useUnits';
