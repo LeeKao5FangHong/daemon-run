@@ -18,7 +18,7 @@ status: draft
 
 ## 實體關聯
 
-- User 1→N Activity、UserSession、WeeklyGoalChange、Notification、UserBadge、Tag；User 1→1 NotificationPref。
+- User 1→N Activity、UserSession、Notification、UserBadge、Tag；User 1→1 NotificationPref。
 - Activity 1→N TrackPoint、Segment、EffortSnapshot、ActivityEdit；EffortSnapshot N→1 ParamSet。
 - Activity N↔N Tag，經由 ActivityTag 對應。
 - DailySummary 以（userId, localDate）彙總。
