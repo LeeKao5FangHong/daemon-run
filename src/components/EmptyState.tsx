@@ -6,9 +6,10 @@ type EmptyStateProps = {
   icon?: ReactNode;
   title: string;
   description: string;
-  actionLabel: string;
+  // 沒給就不顯示按鈕
+  actionLabel?: string;
   actionVariant?: ComponentProps<typeof Button>['variant'];
-  onAction: () => void;
+  onAction?: () => void;
 };
 
 export function EmptyState({
@@ -24,9 +25,11 @@ export function EmptyState({
       {icon}
       <h2 className="text-title">{title}</h2>
       <p className="text-body text-muted">{description}</p>
-      <Button variant={actionVariant} size="l" onClick={onAction} className="mt-3">
-        {actionLabel}
-      </Button>
+      {actionLabel && (
+        <Button variant={actionVariant} size="l" onClick={onAction} className="mt-3">
+          {actionLabel}
+        </Button>
+      )}
     </div>
   );
 }

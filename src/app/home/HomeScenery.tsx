@@ -21,7 +21,8 @@ type Layout = {
 
 // 手機版：位置以寬 924、高 700 的底部區塊換算成百分比
 const MOBILE: Layout = {
-  boxClass: 'mx-auto aspect-[924/700] max-w-120 lg:hidden',
+  // 寬度 480 px 以內貼齊畫面；再寬就隨視窗等比放大，到電腦版斷點（1024 px）時約 960 px，跟電腦版的地板差不多大
+  boxClass: 'mx-auto aspect-[924/700] w-[min(100%,calc(30rem+(100vw-30rem)*0.882))] lg:hidden',
   // 放大後左右超出畫面
   hills: [{ src: mountain, style: { left: '-77.5%', top: '36%', width: '255%' } }],
   ringClass: 'top-[64%] left-[-4.76%] w-[110.39%]',

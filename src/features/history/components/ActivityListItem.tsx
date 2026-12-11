@@ -48,6 +48,11 @@ export function ActivityListItem({ activity, selection }: ActivityListItemProps)
         <p className="text-small text-muted opacity-70">
           {formatDateTimeRange(startedAt, endedAt)}
         </p>
+        {activity.remainingDays !== undefined && (
+          <p data-testid="remaining" className="text-small font-bold text-[#8f1d1d]">
+            {zhTW.history.remainingDays(activity.remainingDays)}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-2 self-end justify-self-end">
         {mood && <MoodMark mood={mood} />}
@@ -61,7 +66,12 @@ export function ActivityListItem({ activity, selection }: ActivityListItemProps)
               <SelectMark isSelected={selection.selectedIds.has(activity.id)} />
             </span>
           ) : (
-            <span className="text-caption font-bold whitespace-nowrap">{zhTW.history.detail}</span>
+            // 最近刪除的紀錄沒有詳情，「幾天後自動刪除」另外顯示在日期下面
+            activity.remainingDays === undefined && (
+              <span className="text-caption font-bold whitespace-nowrap">
+                {zhTW.history.detail}
+              </span>
+            )
           )}
         </span>
       </div>

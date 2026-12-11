@@ -628,14 +628,18 @@ describe('歷史列表', () => {
     mockFiltered([activity()]);
     renderPage();
     await findRecords();
-    expect(screen.queryByRole('button', { name: zhTW.history.delete })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('select-mask')).not.toBeInTheDocument();
 
     await userEvent.click(selectButton());
 
     expect(selectButton()).toHaveTextContent(zhTW.history.cancel);
     expect(selectButton()).toHaveClass('enabled:bg-sky');
-    expect(screen.getByRole('button', { name: zhTW.history.delete })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    ).toBeDisabled();
     expect(screen.queryByTestId('select-mask')).not.toBeInTheDocument();
     await userEvent.click(selectButton());
     expect(selectButton()).toHaveTextContent(zhTW.history.select);
@@ -660,7 +664,9 @@ describe('歷史列表', () => {
     expect(content).not.toHaveClass('opacity-70');
     expect(content).toHaveClass('inset-ring-2', 'inset-ring-primary');
     expect(screen.queryByText('詳情頁')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: zhTW.history.delete })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    ).toBeEnabled();
     await userEvent.click(record);
 
     expect(record).toHaveAttribute('aria-pressed', 'false');
@@ -697,11 +703,15 @@ describe('歷史列表', () => {
     await userEvent.click(recordToggle('乙'));
     await userEvent.click(recordToggle('乙'));
 
-    await userEvent.click(screen.getByRole('button', { name: zhTW.history.delete }));
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    );
     const dialog = screen.getByRole('dialog', { name: zhTW.history.deleteTitle(1) });
     expect(dialog).toHaveTextContent(zhTW.history.deleteDescription);
     expect(remove).not.toHaveBeenCalled();
-    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.history.delete }));
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    );
 
     expect(remove).toHaveBeenCalledWith(['a']);
     await vi.waitFor(async () => expect(await findRecords()).toHaveLength(1));
@@ -717,10 +727,14 @@ describe('歷史列表', () => {
     await findRecords();
     await userEvent.click(selectButton());
     await userEvent.click(recordToggle('甲'));
-    await userEvent.click(screen.getByRole('button', { name: zhTW.history.delete }));
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    );
 
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.history.delete }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: new RegExp(`^${zhTW.history.delete}`),
+      }),
     );
 
     await vi.waitFor(() => expect(screen.getByTestId('history-scroll')).toHaveFocus());
@@ -734,7 +748,9 @@ describe('歷史列表', () => {
     await findRecords();
     await userEvent.click(selectButton());
     await userEvent.click(recordToggle('甲'));
-    await userEvent.click(screen.getByRole('button', { name: zhTW.history.delete }));
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    );
 
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.history.cancel }),
@@ -752,10 +768,14 @@ describe('歷史列表', () => {
     await findRecords();
     await userEvent.click(selectButton());
     await userEvent.click(recordToggle('甲'));
-    await userEvent.click(screen.getByRole('button', { name: zhTW.history.delete }));
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    );
     const dialog = screen.getByRole('dialog');
 
-    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.history.delete }));
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: new RegExp(`^${zhTW.history.delete}`) }),
+    );
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(zhTW.history.deleteError);
     expect(screen.queryByText('boom')).not.toBeInTheDocument();
@@ -813,7 +833,7 @@ describe('歷史列表', () => {
     );
   });
 
-  it('依開始時間排序時依日期分組，標題為今天、昨天或日期', async () => {
+  it('AC-HIST-12 依開始時間排序時依日期分組，標題為今天、昨天或日期', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-10T04:00:00Z') });
     mockFiltered([
       activity({
