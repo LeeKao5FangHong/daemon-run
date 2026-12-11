@@ -3,7 +3,12 @@ import { createBrowserRouter } from 'react-router';
 import { BadgeListPage } from '@/features/badge';
 import { HistoryPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
-import { CreateRecordPage } from '@/features/record';
+import {
+  ActivitySelectPage,
+  CreateRecordPage,
+  GpsGatePage,
+  LiveRecordPage,
+} from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
@@ -29,9 +34,11 @@ export const router = createBrowserRouter([
           { path: '/record/new', element: <CreateRecordPage /> },
         ],
       },
+      // 定位、選擇運動與計時中（#78），網址暫定
+      { path: '/workout/gps', element: <GpsGatePage /> },
+      { path: '/workout/select', element: <ActivitySelectPage /> },
+      { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
       // 以下頁面尚未開發，先顯示暫時頁面
-      // 選擇運動畫面，網址暫定
-      { path: '/workout/select', element: <PlaceholderPage /> },
       { path: '/overview', element: <PlaceholderPage /> },
       { path: '/badges', element: <BadgeListPage /> },
       { path: '/mood-calendar', element: <PlaceholderPage /> },

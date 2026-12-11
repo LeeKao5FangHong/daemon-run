@@ -50,8 +50,8 @@ const SPARKLES = [
   { top: '-10%', left: '70%', size: 16, delay: 1.3 },
 ];
 
-// 全畫面落下的彩帶與菱形（裝飾，不給輔助科技讀）
-export function ConfettiRain() {
+// 全畫面落下的彩帶與菱形（裝飾，不給輔助科技讀）。isOnce 只落一輪
+export function ConfettiRain({ isOnce = false }: { isOnce?: boolean }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       {PIECES.map((piece, index) => {
@@ -65,6 +65,7 @@ export function ConfettiRain() {
                 left: `${piece.left}%`,
                 animationDelay: `${piece.delay}s`,
                 animationDuration: `${piece.duration}s`,
+                animationIterationCount: isOnce ? 1 : undefined,
                 '--drift': `${piece.drift}px`,
                 '--spin': `${piece.spin}deg`,
               } as CSSProperties

@@ -23,6 +23,8 @@
   --color-lime: #ebff76;
   --color-pink: #ffb2d7;
   --color-sky: #a7dffa;
+  /* bg-sky-morning 最上緣的顏色，頂端彈跳時墊在後面 */
+  --color-sky-top: #75c4e9;
   --color-green: #a6d94a;
   --color-green-hover: #95c93a;
   /* 焦點框用的深綠（色值暫定） */
@@ -118,6 +120,29 @@
   /* 底部面板：從畫面下緣滑上來。用 translate，不和拖曳用的 transform 打架 */
   --animate-sheet-up: sheet-up 300ms cubic-bezier(0.32, 0.72, 0, 1);
 
+  /* 計時頁開始前的倒數：數字直接切換；START 彈出放大、停一下再淡出（0.5s），資訊接著淡入（0.8s） */
+  --animate-countdown-go: countdown-pop 300ms ease-out both, fade-out 500ms 500ms ease-in forwards;
+  --animate-fade-in: fade-in 800ms ease-out both;
+
+  @keyframes countdown-pop {
+    from {
+      scale: 0.4;
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
   @keyframes sheet-up {
     from {
       translate: 0 100%;
@@ -198,6 +223,13 @@
   );
 }
 
+/* 背景／計時 黃昏（Penpot 75）：上方色調蓋在早晨漸層上，往下淡出 */
+@utility bg-sky-dusk {
+  background-image:
+    linear-gradient(to bottom, #f07f24 0%, #f7b12ef2 45%, #fde04700 75%),
+    linear-gradient(to bottom, #75c4e9 0%, #99cfb2 43%, #d9e354 82%, #fcee21 100%);
+}
+
 /* 對話框在窄螢幕左右至少留 16 px */
 @utility dialog-fit {
   max-width: calc(100% - 2rem);
@@ -231,6 +263,14 @@
   &:focus-visible {
     outline: 3px solid var(--color-green-deep);
     outline-offset: 2px;
+  }
+}
+
+/* 有天空背景的畫面，整頁彈跳時頁面外露出的是天空而不是米白。
+   版面本身仍由 AppShell 的米白底蓋住；列印維持白底 */
+@media screen {
+  body:has(.bg-sky-morning) {
+    background-color: var(--color-sky-top);
   }
 }
 
@@ -403,6 +443,18 @@
 }
 
 /* 減少動態：不移動不旋轉，直接淡入（NFR-COM-07） */
+/* 開場字樣由小彈出 */
+@utility badge-intro-pop {
+  animation: badge-intro-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes badge-intro-pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+
 @utility badge-earned-fade {
   animation: badge-earned-fade 400ms ease-out both;
 }
@@ -531,5 +583,83 @@
   }
   50% {
     transform: scale(1.22);
+  }
+}
+
+/* 計時頁白天、傍晚時，右上角的漢堡選單鈕畫成太陽（頁首在頁面外面，所以用 :has 判斷時段）。
+   只改顏色和外圈光芒，按鈕的位置與大小不變 */
+body:has([data-period='day']) header [aria-haspopup='dialog'],
+body:has([data-period='dusk']) header [aria-haspopup='dialog'] {
+  position: relative;
+  border-color: #ffc928;
+  /* 比亮黃深一點，白色線條才看得清楚 */
+  background-color: #ffbb1f;
+  color: #fff;
+}
+
+/* 光芒只有白天有 */
+body:has([data-period='day']) header [aria-haspopup='dialog']::before {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  pointer-events: none;
+  /* 12 道光芒：扇形切成一圈，再用遮罩挖掉中間 */
+  background: repeating-conic-gradient(from -6deg, #ffc928 0 12deg, transparent 12deg 30deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+}
+
+/* 首頁吉祥物：和運動中的角色同一類動法。腳站著不動，身體與臉上下起伏，偶爾眨眼 */
+/* 身體和臉往下移，露出的腿長和跑步中的角色一樣；素材檔不改 */
+.home-mascot :is(#身體, #嘴巴, #左眼, #右眼, #開心表情) {
+  translate: 0 6px;
+}
+
+.mascot-happy :is(#嘴巴, #左眼, #右眼) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-mascot :is(#身體, #嘴巴, #開心表情) {
+    animation: mascot-heave 1.6s ease-in-out infinite;
+  }
+
+  .home-mascot :is(#左眼, #右眼) {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation:
+      mascot-heave 1.6s ease-in-out infinite,
+      mascot-blink 4.8s linear infinite;
+  }
+}
+
+/* 定位、倒數、結算畫面（設計稿沒有選單鈕）暫時藏起漢堡選單 */
+body:has([data-gate]) header [aria-haspopup='dialog'] {
+  visibility: hidden;
+}
+
+/* 側邊選單裡的吉祥物眼睛往下看 */
+.mascot-look-down :is(#左瞳孔, #右瞳孔) {
+  translate: 2.2px 4px;
+}
+
+@keyframes mascot-heave {
+  0%,
+  100% {
+    translate: 0 6px;
+  }
+  50% {
+    translate: 0 3px;
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  92%,
+  100% {
+    scale: 1;
+  }
+  95% {
+    scale: 1 0.1;
   }
 }

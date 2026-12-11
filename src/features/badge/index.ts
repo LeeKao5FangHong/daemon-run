@@ -7,3 +7,6 @@ export { useBadges } from './hooks/useBadges';
 export { useNewBadges } from './newBadgeStore';
 export { badgeKeys } from './queryKeys';
 export type { Badge, BadgeCategory, BadgeUnit, GetBadgesParams } from './types';
+export { ConfettiRain } from './components/BadgeConfetti';
+export { BadgeIcon } from './components/BadgeIcon';
+export { grantBadges } from './newBadgeStore';

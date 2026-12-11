@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
@@ -40,11 +41,38 @@ afterEach(() => {
   cleanup();
 });
 
+// 先播完開場的「獲得新徽章！」，回到徽章動畫
+function renderStage(ui: ReactElement) {
+  vi.useFakeTimers();
+  const result = render(ui);
+  act(() => vi.advanceTimersByTime(2000));
+  return result;
+}
+
 describe('獲得徽章動畫', () => {
-  it('FR-BADGE-05 顯示「新獲得」與名稱；徽章到中間後，右上角的關閉鈕才有作用', () => {
+  it('先顯示發光的「獲得新徽章！」與閃光 2 秒，才開始播徽章', () => {
     vi.useFakeTimers();
     const onClose = vi.fn();
-    render(<BadgeEarnedOverlay badges={[badge('run', '第一次跑步')]} onClose={onClose} />);
+    const { container } = render(
+      <BadgeEarnedOverlay badges={[badge('run', '第一次跑步')]} onClose={onClose} />,
+    );
+
+    expect(screen.getByRole('dialog', { name: copy.intro })).toBeInTheDocument();
+    expect(container.querySelectorAll('.badge-sparkle').length).toBeGreaterThan(0);
+    expect(screen.queryByText('第一次跑步')).not.toBeInTheDocument();
+    // 開場中點畫面或按 Escape 都不會關掉
+    fireEvent.click(screen.getByRole('dialog'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    act(() => vi.advanceTimersByTime(1999));
+    expect(screen.queryByText('第一次跑步')).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('第一次跑步')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('FR-BADGE-05 顯示「新獲得」與名稱；徽章到中間後，右上角的關閉鈕才有作用', () => {
+    const onClose = vi.fn();
+    renderStage(<BadgeEarnedOverlay badges={[badge('run', '第一次跑步')]} onClose={onClose} />);
 
     expect(screen.getByRole('dialog', { name: `${copy.label} 第一次跑步` })).toBeInTheDocument();
     expect(screen.getByText(copy.label)).toBeInTheDocument();
@@ -61,7 +89,7 @@ describe('獲得徽章動畫', () => {
 
   it('FR-BADGE-05 播放時徽章帶有旋轉、放大、S 形移動的動畫', () => {
     mockReducedMotion(false);
-    const { container } = render(
+    const { container } = renderStage(
       <BadgeEarnedOverlay badges={[badge('run', '第一次跑步')]} onClose={() => undefined} />,
     );
 
@@ -75,8 +103,7 @@ describe('獲得徽章動畫', () => {
   });
 
   it('AC-BADGE-02 兩個徽章依序顯示：先第一個，停一會兒再換第二個', () => {
-    vi.useFakeTimers();
-    render(
+    renderStage(
       <BadgeEarnedOverlay
         badges={[badge('run', '第一次跑步'), badge('walk', '第一次健走')]}
         onClose={() => undefined}
@@ -91,7 +118,6 @@ describe('獲得徽章動畫', () => {
   });
 
   it('AC-BADGE-02 電腦版一次並排顯示，最多五枚，其餘下一批', () => {
-    vi.useFakeTimers();
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({
@@ -102,7 +128,9 @@ describe('獲得徽章動畫', () => {
       })),
     );
     const six = [1, 2, 3, 4, 5, 6].map((n) => badge(`b${n}`, `徽章${n}`));
-    const { container } = render(<BadgeEarnedOverlay badges={six} onClose={() => undefined} />);
+    const { container } = renderStage(
+      <BadgeEarnedOverlay badges={six} onClose={() => undefined} />,
+    );
 
     // 只有中間主角走 S 形，其餘四枚是丟出去的分身
     expect(container.querySelectorAll('.badge-earned-motion')).toHaveLength(1);
@@ -126,14 +154,14 @@ describe('獲得徽章動畫', () => {
       })),
     );
     const five = [1, 2, 3, 4, 5].map((n) => badge(`b${n}`, `徽章${n}`));
-    render(<BadgeEarnedOverlay badges={five} onClose={() => undefined} />);
+    renderStage(<BadgeEarnedOverlay badges={five} onClose={() => undefined} />);
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('AC-BADGE-07 系統開啟減少動態時改為淡入，不播放移動與旋轉', () => {
     mockReducedMotion(true);
-    const { container } = render(
+    const { container } = renderStage(
       <BadgeEarnedOverlay badges={[badge('run', '第一次跑步')]} onClose={() => undefined} />,
     );
 
@@ -145,10 +173,9 @@ describe('獲得徽章動畫', () => {
   });
 
   it('後面還有徽章時，點畫面、X、Escape 都只跳到下一個；最後一個才關閉', () => {
-    vi.useFakeTimers();
     const onClose = vi.fn();
     const three = [badge('a', '第一次跑步'), badge('b', '第一次健走'), badge('c', '第一次騎車')];
-    render(<BadgeEarnedOverlay badges={three} onClose={onClose} />);
+    renderStage(<BadgeEarnedOverlay badges={three} onClose={onClose} />);
 
     // 還沒到中間：沒有反應
     fireEvent.click(screen.getByRole('dialog'));
@@ -174,10 +201,9 @@ describe('獲得徽章動畫', () => {
   });
 
   it('>> 在徽章到中間後可直接跳到最後一個，最後一個不顯示 >>', () => {
-    vi.useFakeTimers();
     const onClose = vi.fn();
     const three = [badge('a', '第一次跑步'), badge('b', '第一次健走'), badge('c', '第一次騎車')];
-    render(<BadgeEarnedOverlay badges={three} onClose={onClose} />);
+    renderStage(<BadgeEarnedOverlay badges={three} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: copy.skipToLast }));
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();

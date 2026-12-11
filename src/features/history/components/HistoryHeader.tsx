@@ -76,9 +76,8 @@ export function HistoryHeader({
       </div>
       <div className="relative mx-auto flex w-full max-w-240 flex-col px-6">
         <PageTitleRow
-          // 較窄的桌機畫面，標題讓開左上角的返回鈕與頭像
           // 手機版右側讓出通知與選單按鈕，高度與它們所在的頁首相同
-          className="pointer-events-auto max-lg:h-18 max-lg:pr-26 lg:max-[74rem]:pl-28"
+          className="pointer-events-auto max-lg:h-18 max-lg:pr-26"
           hideBackOnDesktop
           onBack={() => void navigate(isDeletedView ? '/history' : '/')}
           title={

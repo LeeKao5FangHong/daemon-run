@@ -8,11 +8,15 @@ import { CheckIcon } from '@/components/icons/CheckIcon';
 import { ChevronDownIcon } from '@/components/icons/ChevronDownIcon';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { DiamondIcon } from '@/components/icons/DiamondIcon';
+import { PuzzleIcon } from '@/components/icons/PuzzleIcon';
 import { DistanceIcon } from '@/components/icons/DistanceIcon';
 import { EyeIcon } from '@/components/icons/EyeIcon';
 import { EyeOffIcon } from '@/components/icons/EyeOffIcon';
 import { FilterIcon } from '@/components/icons/FilterIcon';
 import { GiftIcon } from '@/components/icons/GiftIcon';
+import { GpsIcon } from '@/components/icons/GpsIcon';
+import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
+import { ShieldIcon } from '@/components/icons/ShieldIcon';
 import { GridIcon } from '@/components/icons/GridIcon';
 import { InfoIcon } from '@/components/icons/InfoIcon';
 import { MenuIcon } from '@/components/icons/MenuIcon';
@@ -46,11 +50,15 @@ const ICONS = {
   ChevronDownIcon,
   CloseIcon,
   DiamondIcon,
+  PuzzleIcon,
   DistanceIcon,
   EyeIcon,
   EyeOffIcon,
   FilterIcon,
   GiftIcon,
+  GpsIcon,
+  LocationPinIcon,
+  ShieldIcon,
   GridIcon,
   InfoIcon,
   MenuIcon,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
-import mountain from '@/assets/scenery/mountain.svg';
+import mountain from '@/assets/scenery/mountain-morning.svg';
 
 // 山頭露出的高度固定為手機寬（390 px）時的 58.5 px；視窗變寬時山放大，但最高的位置不變
 // 雲：白色 30%，線寬 60 px（以山圖寬 2804 為基準，縮到 390 寬約 8 px，實際加粗為兩倍）

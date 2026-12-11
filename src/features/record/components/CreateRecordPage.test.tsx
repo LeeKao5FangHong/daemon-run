@@ -15,13 +15,17 @@ function ListMarker() {
   return <p>{`列表頁${search}`}</p>;
 }
 
-function renderPage(entries: string[] = ['/record/new'], index?: number) {
+function renderPage(
+  entries: (string | { pathname: string; state: unknown })[] = ['/record/new'],
+  index?: number,
+) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={entries} initialIndex={index}>
         <Routes>
           <Route path="/record/new" element={<CreateRecordPage />} />
           <Route path="/history" element={<ListMarker />} />
+          <Route path="/workout/select" element={<p>選擇頁</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -38,6 +42,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  // 還原對 activityApi 的假實作，免得影響後面要讀回紀錄的測試
+  vi.restoreAllMocks();
 });
 
 describe('建立紀錄頁', () => {
@@ -545,5 +551,94 @@ describe('返回與取消', () => {
 
     await userEvent.click(screen.getByRole('button', { name: zhTW.record.cancel }));
     expect(await screen.findByText('列表頁')).toBeInTheDocument();
+  });
+});
+
+// 計時頁帶過來的預填值（#78）。台灣時間 07:00:20 開始、計了 25 分 40 秒
+const timed = {
+  pathname: '/record/new',
+  state: {
+    activityType: 'run',
+    startedAt: Date.parse('2026-12-09T23:00:20Z'),
+    durationSec: 1540,
+  },
+};
+const fieldButton = (label: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${label}：`) });
+const typeDistance = () => userEvent.type(screen.getByLabelText(new RegExp('距離')), '3');
+const createButton = () => screen.getByRole('button', { name: zhTW.record.create });
+
+describe('建立紀錄頁：最短時長與計時帶入', () => {
+  it('計時帶來的紀錄建立後接完成冒險頁，內容照建立的紀錄', async () => {
+    renderPage([timed]);
+
+    await typeDistance();
+    await userEvent.click(createButton());
+    // 送出前還有一次確認
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.getByText('3.00')).toBeInTheDocument();
+    expect(screen.getByText('25:00')).toBeInTheDocument();
+  });
+
+  it.each([
+    [8, false],
+    [10, true],
+  ])('AC-REC-02 時長 %i 分鐘', async (minutes, canSave) => {
+    renderPage([
+      {
+        ...timed,
+        state: { ...timed.state, durationSec: minutes * 60 },
+      },
+    ]);
+    await typeDistance();
+
+    expect(screen.queryByText(zhTW.record.tooShortCreate) === null).toBe(canSave);
+    expect(createButton().hasAttribute('disabled')).toBe(!canSave);
+  });
+
+  it('AC-REC-02 計時不到 1 分鐘也顯示未滿 10 分鐘，不是時間順序錯誤', () => {
+    renderPage([{ ...timed, state: { ...timed.state, durationSec: 11 } }]);
+
+    expect(screen.getByText(zhTW.record.tooShortCreate)).toBeInTheDocument();
+    expect(screen.queryByText(zhTW.record.endBeforeStart)).not.toBeInTheDocument();
+  });
+
+  it('帶入類型、開始時間，結束時間是開始加上計時的分鐘數', async () => {
+    const create = vi.spyOn(activityApi, 'createActivity');
+    renderPage([timed]);
+
+    expect(fieldButton(fields.start)).toHaveTextContent('07:00');
+    expect(fieldButton(fields.end)).toHaveTextContent('07:25');
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'run',
+        startedAt: Date.parse('2026-12-09T23:00:00Z'),
+        endedAt: Date.parse('2026-12-09T23:25:00Z'),
+      }),
+    );
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+  });
+
+  it('計時帶入後按取消，回到選擇運動頁', async () => {
+    renderPage([timed]);
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.cancel }));
+    expect(screen.getByText('選擇頁')).toBeInTheDocument();
+  });
+
+  it('路由 state 格式不對時用原本的預設值', () => {
+    renderPage([{ pathname: '/record/new', state: { activityType: 'swim' } }]);
+
+    expect(fieldButton(fields.end)).toHaveTextContent('07:46');
   });
 });

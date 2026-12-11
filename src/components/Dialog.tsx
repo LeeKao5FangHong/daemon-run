@@ -7,6 +7,8 @@ type DialogProps = {
   title: string;
   description?: ReactNode;
   tone?: 'warning' | 'delete' | 'success' | 'error';
+  // 自訂的提示圖示，取代 tone
+  icon?: ReactNode;
   // 三顆按鈕時改直排
   isStacked?: boolean;
   // 按鈕；第一顆在開啟時取得焦點，破壞性操作不要放第一顆
@@ -22,6 +24,7 @@ function ModalDialog({
   title,
   description,
   tone,
+  icon,
   isStacked = false,
   children,
   onClose,
@@ -53,7 +56,7 @@ function ModalDialog({
       className="m-auto w-82.5 dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45"
     >
       <div className="flex flex-col items-center gap-3">
-        {tone && <StatusIcon tone={tone} />}
+        {icon ?? (tone && <StatusIcon tone={tone} />)}
         <h2 id={titleId} className="text-title whitespace-pre-line">
           {title}
         </h2>
@@ -64,7 +67,7 @@ function ModalDialog({
         )}
         <div
           ref={actionsRef}
-          className={`mt-3 flex w-full items-center justify-center gap-3 ${isStacked ? 'flex-col *:h-12 *:w-67.5' : ''}`}
+          className={`mt-3 flex w-full flex-wrap items-center justify-center gap-3 ${isStacked ? 'flex-col *:h-12 *:w-67.5' : ''}`}
         >
           {children}
         </div>

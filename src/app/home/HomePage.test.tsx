@@ -52,6 +52,8 @@ describe('首頁（#68）', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    // 開場的「獲得新徽章！」播完 2 秒才開始播徽章
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 2000)));
     await wait();
     fireEvent.click(screen.getByRole('button', { name: zhTW.badge.earnedOverlay.skipToLast }));
     await wait();
@@ -113,7 +115,9 @@ describe('首頁（#68）', () => {
     renderPage(() => Promise.resolve(data()));
     await screen.findByRole('heading', { name: /嗨，小跑/ });
     expect(href(new RegExp(copy.weekTitle))).toBe('/mood-calendar');
-    expect(href(copy.start)).toBe('/workout/select');
+    expect(href(copy.start)).toBe('/workout/gps');
+    // 開始運動只給手機與平板：電腦版（lg 以上）不顯示
+    expect(screen.getByRole('link', { name: new RegExp(copy.start) })).toHaveClass('lg:hidden');
     expect(href(copy.links.records)).toBe('/history');
     expect(href(copy.links.overview)).toBe('/overview');
     expect(href(copy.links.badges)).toBe('/badges');
