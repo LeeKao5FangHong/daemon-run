@@ -1,0 +1,50 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { Toast } from '@/components/Toast';
+import { generalAuthErrorMessage } from '@/features/user/authErrors';
+import type { JustRegisteredState } from '@/features/user/authRoutes';
+import { authKeys } from '@/features/user/queryKeys';
+import { authService, type CurrentUser } from '@/lib/auth';
+import { zhTW } from '@/locales/zh-TW';
+
+import { AuthLayout } from './AuthLayout';
+import { RegisterProfileForm } from './RegisterProfileForm';
+import { RegisterStepper } from './RegisterStepper';
+
+// 註冊第二步「建立角色」（FR-AUTH-02、13）。完成後進首頁，由 AppLayout 的 AddToHomePrompt 詢問加到主畫面
+export function RegisterProfilePage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>();
+  const dismissToast = useCallback(() => setErrorMessage(undefined), []);
+
+  async function handleSubmit(values: Parameters<typeof authService.createProfile>[0]) {
+    setIsSubmitting(true);
+    try {
+      await authService.createProfile(values);
+      // 先更新登入狀態，AuthGuard 才不會把首頁再導回建立角色
+      queryClient.setQueryData<CurrentUser | null>(authKeys.session(), (user) =>
+        user ? { ...user, hasProfile: true } : user,
+      );
+      const state: JustRegisteredState = { justRegistered: true };
+      void navigate('/', { replace: true, state });
+    } catch (error) {
+      setErrorMessage(generalAuthErrorMessage(error));
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <AuthLayout title={zhTW.auth.profile.title}>
+      <RegisterStepper currentStep={2} />
+      <RegisterProfileForm
+        onSubmit={(values) => void handleSubmit(values)}
+        isSubmitting={isSubmitting}
+      />
+      <Toast message={errorMessage} tone="error" position="top" onDismiss={dismissToast} />
+    </AuthLayout>
+  );
+}

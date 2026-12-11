@@ -55,3 +55,15 @@ export function maskEmail(email: string): string {
   const visible = local.length > 2 ? local.slice(0, 2) : local.slice(0, 1);
   return `${visible}***${email.slice(at)}`;
 }
+
+/** 建立角色完成後進首頁時帶的 router state，AddToHomePrompt 看到就詢問加到主畫面（FR-AUTH-13） */
+export type JustRegisteredState = { justRegistered: true };
+
+export function readJustRegistered(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'justRegistered' in state &&
+    (state as { justRegistered?: unknown }).justRegistered === true
+  );
+}

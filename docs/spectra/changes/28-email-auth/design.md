@@ -138,7 +138,7 @@ PR #70（#64）已合併，Open Questions 1–5 由 API 回答：註冊分兩步
 | `AuthLayout`          | `title`、`children`                                                         | 置中卡片，寬 360 px 不破版；不含 `AppShell` 頁首                                         |
 | `RegisterStepper`     | `currentStep: 1 \| 2`                                                       | 顯示兩個步驟與目前所在步驟，目前步驟有 `aria-current="step"`                             |
 | `RegisterSuccessPage` | `isJustVerified?: boolean`、`onCreateCharacter: () => void`                 | 顯示註冊成功與「建立角色」按鈕；`isJustVerified` 時上方 toast 顯示「已驗證完成」          |
-| `AddToHomeDialog`     | `isOpen`、`onAccept: () => void`、`onDismiss: () => void`                   | 標題「加到主畫面」，按鈕「立即加入」「稍後再說」                                         |
+| `AddToHomeDialog`     | `isOpen`、`showManualHint?`、`onAccept: () => void`、`onDismiss: () => void` | 標題「加到主畫面」，按鈕「立即加入」「稍後再說」                                         |
 | `RegisterAccountForm` | `onSubmit(values)`、`isSubmitting?`、`isEmailTaken?`、`onGoToLogin`、`onChangeEmail` | 暱稱、信箱、密碼、確認密碼；`isEmailTaken` 時顯示「此信箱已註冊」與兩個按鈕     |
 | `LoginForm`           | `onSubmit(values)`、`isSubmitting?`、`isCredentialsInvalid?`、`errorMessage?` | 信箱、密碼；`isCredentialsInvalid` 時兩欄標紅、密碼欄下方顯示帳密錯誤；`errorMessage` 顯示在表單上方，以 `role="alert"` 讀出 |
 | `PasswordRuleList`    | `password`、`confirmPassword`                                              | 密碼規則清單：至少 8 個字元、包含英文與數字、兩次輸入一致                                  |
