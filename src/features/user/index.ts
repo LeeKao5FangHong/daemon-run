@@ -15,3 +15,6 @@ export { WelcomePage } from './components/auth/WelcomePage';
 export { useAuth } from './hooks/useAuth';
 export { useProfile } from './hooks/useProfile';
 export { useUnits } from './hooks/useUnits';
+export { PendingDeletionNotice } from './components/account/PendingDeletionNotice';
+export { AccountSettingsPage } from './components/account/AccountSettingsPage';
+export { clearSessionIfUnauthorized } from './session';

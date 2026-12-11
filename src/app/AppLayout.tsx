@@ -7,7 +7,7 @@ import { TimeIcon } from '@/components/icons/TimeIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { ToastHost } from '@/components/ToastHost';
 import { useUnreadCount } from '@/features/notify';
-import { AddToHomePrompt } from '@/features/user';
+import { AddToHomePrompt, PendingDeletionNotice } from '@/features/user';
 import { zhTW } from '@/locales/zh-TW';
 
 const NAV_ITEMS = [
@@ -76,6 +76,7 @@ export function AppLayout() {
       {/* 放在版面上，換頁後提示仍看得到 */}
       <ToastHost />
       <AddToHomePrompt />
+      <PendingDeletionNotice />
     </AppShell>
   );
 }
