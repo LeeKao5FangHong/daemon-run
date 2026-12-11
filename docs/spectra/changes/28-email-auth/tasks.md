@@ -50,6 +50,6 @@
 
 ## 6. 收尾檢查
 
-- [ ] 6.1 NFR-COM 檢查：寬 360 px 不破版、沒有水平捲軸（NFR-COM-05）；鍵盤可以操作所有欄位與按鈕，焦點看得見，錯誤以 `aria-describedby` 與欄位關聯（NFR-COM-06）；送出中與錯誤有提示（NFR-COM-08）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）。驗證：手動在瀏覽器 DevTools 360 px 下檢查並記錄在 PR。
+- [x] 6.1 NFR-COM 檢查：寬 360 px 不破版、沒有水平捲軸（NFR-COM-05）；鍵盤可以操作所有欄位與按鈕，焦點看得見，錯誤以 `aria-describedby` 與欄位關聯（NFR-COM-06）；送出中與錯誤有提示（NFR-COM-08）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）。驗證：手動在瀏覽器 DevTools 360 px 下檢查並記錄在 PR。
 - [x] 6.2 每條 AC（AC-AUTH-01..16）至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-AUTH-" src` 能找到 01 到 16。
 - [x] 6.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
