@@ -117,6 +117,11 @@ PR #70（#64）已合併，Open Questions 1–5 由 API 回答：註冊分兩步
   - 遮罩信箱：保留 `@` 前兩個字，其餘以 `***` 取代，例如 `es***@mail.com`（AC-AUTH-11）。
   - `rate_limited`、網路等其他錯誤以一般用語說明（NFR-COM-08）。
 - **返回圖示**：依設計稿 24–28，忘記密碼流程的頁面左上角有返回圖示（`AuthLayout` 的選填 `onBack`）：沒有圓框的 `BackIcon` 28 px，可點範圍 48 px，位置 (12, 46)。忘記密碼頁回登入頁，驗證碼頁回忘記密碼頁。設定新密碼頁**不照設計稿回驗證碼頁，改回忘記密碼頁並自動填好信箱**（2026-12-09 與使用者確認）：驗證碼已用掉，回驗證碼頁只能等 60 秒倒數再重寄，畫面上的「驗證碼已寄至」也會誤導；站立會議告知設計師。
+- **版面依設計稿（2026-12-11 與使用者確認）**：先前只對照文字，版面照規格元件表做成「置中卡片」；改為依設計稿 03–05、24–31：
+  - 沒有卡片，標題在上方；背景和首頁相同（天空、雲、地景），由路由的 `AuthBackground` 提供，`AuthLayout` 不放背景色。規格 auth.md 元件表寫 `AuthLayout` 是「置中卡片版型」，PR 說明此差異，並另開規格 PR 修正。
+  - 欄位名稱用浮動標籤（`TextField`、`SelectField` 的 `floatingLabel`）：沒有值時在框內，聚焦或有值時移到框的上緣，標籤一直存在，符合 NFR-COM-06。
+  - 性別改用下拉選單 `SelectField`；主要按鈕用 `Button` 的 `xl`；建立角色頁與註冊成功頁加上吉祥物；驗證碼欄位的「驗證碼」標籤只給螢幕閱讀器。
+  - 沒有照做：登入頁的「其他登入方式」與 Google 按鈕（FR-AUTH-12 後續）、忘記密碼欄位內的信封圖示、驗證碼格子的方形外框（沿用共用元件）、註冊頁副標題與標題同字級。
 - **導回登入頁時的提示**：全站的 `ToastHost` 只在 `AppLayout`，登入頁看不到，所以驗證碼失效、密碼已重設時用 router state 帶 `notice`（訊息與成功或錯誤），由 `LoginPage` 以上方 toast 顯示。
 - **登入時信箱未驗證（`email_not_verified`）**：規格沒有寫（規格缺漏，站立會議回報）。2026-12-09 與使用者確認先這樣做：在表單上方顯示「請先到信箱完成驗證」，並提供重寄驗證信。
 
@@ -135,7 +140,7 @@ PR #70（#64）已合併，Open Questions 1–5 由 API 回答：註冊分兩步
 
 | 元件                  | Props                                                                       | 行為                                                                                     |
 | --------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `AuthLayout`          | `title`、`children`                                                         | 置中卡片，寬 360 px 不破版；不含 `AppShell` 頁首                                         |
+| `AuthLayout`          | `title`、`subtitle?`、`onBack?`、`illustration?`、`children`                 | 依設計稿：沒有卡片、標題在上方，背景由 `AuthBackground` 提供；寬 360 px 不破版；不含 `AppShell` 頁首 |
 | `RegisterStepper`     | `currentStep: 1 \| 2`                                                       | 顯示兩個步驟與目前所在步驟，目前步驟有 `aria-current="step"`                             |
 | `RegisterSuccessPage` | `isJustVerified?: boolean`、`onCreateCharacter: () => void`                 | 顯示註冊成功與「建立角色」按鈕；`isJustVerified` 時上方 toast 顯示「已驗證完成」          |
 | `AddToHomeDialog`     | `isOpen`、`showManualHint?`、`onAccept: () => void`、`onDismiss: () => void` | 標題「加到主畫面」，按鈕「立即加入」「稍後再說」                                         |

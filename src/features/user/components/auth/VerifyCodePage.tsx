@@ -97,6 +97,7 @@ function VerifyCodeForm({ email }: { email: string }) {
         className="flex w-full flex-col items-center gap-6"
       >
         <VerifyCodeInput
+          hideLabel
           value={code}
           onChange={setCode}
           remainingAttempts={remainingAttempts}
@@ -104,7 +105,11 @@ function VerifyCodeForm({ email }: { email: string }) {
           onResend={() => void handleResend()}
           disabled={isSubmitting}
         />
-        <SubmitButton disabled={code.length !== VERIFY_CODE_LENGTH} isSubmitting={isSubmitting}>
+        <SubmitButton
+          size="xl"
+          disabled={code.length !== VERIFY_CODE_LENGTH}
+          isSubmitting={isSubmitting}
+        >
           {text.submit}
         </SubmitButton>
       </form>

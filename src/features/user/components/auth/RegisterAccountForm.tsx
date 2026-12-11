@@ -57,12 +57,14 @@ export function RegisterAccountForm({
       className="flex w-full flex-col items-center gap-4"
     >
       <TextField
+        floatingLabel
         label={zhTW.user.fields.nickname}
         autoComplete="nickname"
         error={errors.nickname?.message}
         {...register('nickname')}
       />
       <TextField
+        floatingLabel
         label={text.fields.email}
         type="email"
         autoComplete="email"
@@ -84,19 +86,21 @@ export function RegisterAccountForm({
         </div>
       )}
       <PasswordInput
+        floatingLabel
         label={text.fields.password}
         autoComplete="new-password"
         error={errors.password?.message}
         {...register('password')}
       />
       <PasswordInput
+        floatingLabel
         label={text.fields.confirmPassword}
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
       <PasswordRuleList password={password} confirmPassword={confirmPassword} />
-      <SubmitButton disabled={!isValid || isEmailTaken} isSubmitting={isSubmitting}>
+      <SubmitButton size="xl" disabled={!isValid || isEmailTaken} isSubmitting={isSubmitting}>
         {text.register.next}
       </SubmitButton>
     </form>

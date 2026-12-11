@@ -28,7 +28,7 @@ it('依設計稿顯示標題與說明，只要求信箱', () => {
   renderForgot();
 
   expect(screen.getByRole('heading', { name: '忘記密碼' })).toBeInTheDocument();
-  expect(screen.getByText('輸入註冊時的信箱，我們會寄送 6 位數驗證碼給你')).toBeInTheDocument();
+  expect(screen.getByText(/輸入註冊時的信箱\s*我們會寄送 6 位數驗證碼給你/)).toBeInTheDocument();
   expect(screen.getByLabelText('信箱')).toBeInTheDocument();
 });
 

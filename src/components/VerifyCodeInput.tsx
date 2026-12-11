@@ -19,6 +19,8 @@ type VerifyCodeInputProps = {
   onResend: () => void;
   resendIntervalSec?: number;
   disabled?: boolean;
+  // 只給螢幕閱讀器讀的標籤（設計稿 25_Verify_Code 畫面上沒有「驗證碼」字樣）
+  hideLabel?: boolean;
 };
 
 const text = zhTW.auth.verifyCode;
@@ -58,6 +60,7 @@ export function VerifyCodeInput({
   onResend,
   resendIntervalSec = DEFAULT_RESEND_INTERVAL_SEC,
   disabled = false,
+  hideLabel = false,
 }: VerifyCodeInputProps) {
   const errorId = useId();
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
@@ -109,7 +112,7 @@ export function VerifyCodeInput({
         aria-describedby={errorMessage ? errorId : undefined}
         className="flex w-full flex-col"
       >
-        <legend className="mb-1 text-body">{text.label}</legend>
+        <legend className={hideLabel ? 'sr-only' : 'mb-1 text-body'}>{text.label}</legend>
         <div className="flex justify-between gap-2">
           {digits.map((digit, index) => (
             <input

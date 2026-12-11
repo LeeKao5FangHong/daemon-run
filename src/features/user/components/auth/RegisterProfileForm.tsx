@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 
-import { RadioGroup } from '@/components/RadioGroup';
+import { SelectField } from '@/components/SelectField';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TextField } from '@/components/TextField';
 import { WeightInput } from '@/features/user/components/WeightInput';
@@ -40,19 +40,19 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
         control={control}
         name="gender"
         render={({ field }) => (
-          // 和下方欄位同寬、靠左對齊（設計稿 05_CharacterSetup）
-          <div className="w-full max-w-80">
-            <RadioGroup
-              label={zhTW.user.fields.gender}
-              options={GENDER_OPTIONS}
-              value={field.value}
-              onChange={field.onChange}
-              error={errors.gender?.message}
-            />
-          </div>
+          // 設計稿 05_CharacterSetup：性別用下拉選單
+          <SelectField
+            floatingLabel
+            label={zhTW.user.fields.gender}
+            options={GENDER_OPTIONS}
+            value={field.value ?? ''}
+            onChange={field.onChange}
+            error={errors.gender?.message}
+          />
         )}
       />
       <TextField
+        floatingLabel
         label={zhTW.user.fields.heightCm}
         type="number"
         inputMode="decimal"
@@ -64,6 +64,7 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
         name="weightKg"
         render={({ field }) => (
           <WeightInput
+            floatingLabel
             unitSystem="metric"
             valueKg={field.value}
             onChangeKg={field.onChange}
@@ -72,7 +73,7 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
           />
         )}
       />
-      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+      <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {zhTW.auth.profile.submit}
       </SubmitButton>
     </form>

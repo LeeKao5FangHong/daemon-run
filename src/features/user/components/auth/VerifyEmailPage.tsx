@@ -45,10 +45,10 @@ export function VerifyEmailPage() {
     return (
       <AuthLayout title={text.invalidTitle} subtitle={text.invalidDescription}>
         <div className="flex w-full flex-col gap-3">
-          <Button size="block" onClick={() => void navigate(REGISTER_PATH)}>
+          <Button size="xl" onClick={() => void navigate(REGISTER_PATH)}>
             {text.register}
           </Button>
-          <Button size="block" variant="white" onClick={() => void navigate(LOGIN_PATH)}>
+          <Button size="xl" variant="white" onClick={() => void navigate(LOGIN_PATH)}>
             {text.goToLogin}
           </Button>
         </div>

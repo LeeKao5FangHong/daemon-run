@@ -47,13 +47,14 @@ export function ForgotPasswordForm({
         {errorMessage && <FieldError id={errorId} message={errorMessage} />}
       </div>
       <TextField
+        floatingLabel
         label={text.fields.email}
         type="email"
         autoComplete="email"
         error={errors.email?.message}
         {...register('email')}
       />
-      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+      <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.forgotPassword.submit}
       </SubmitButton>
     </form>

@@ -519,7 +519,8 @@ export const zhTW = {
     // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
     forgotPassword: {
       title: '忘記密碼',
-      description: '輸入註冊時的信箱，我們會寄送 6 位數驗證碼給你',
+      // 設計稿分兩行
+      description: '輸入註冊時的信箱\n我們會寄送 6 位數驗證碼給你',
       submit: '發送驗證碼',
     },
     // 依設計稿 27_New_Password
@@ -575,7 +576,8 @@ export const zhTW = {
     success: {
       // 依設計稿 31_Register_Success
       title: '註冊成功！',
-      subtitle: '接下來，一起建立屬於你的冒險角色吧',
+      // 設計稿分兩行
+      subtitle: '接下來，一起建立\n屬於你的冒險角色吧',
       // AC-AUTH-06
       verified: '已驗證完成',
       createCharacter: '建立角色',

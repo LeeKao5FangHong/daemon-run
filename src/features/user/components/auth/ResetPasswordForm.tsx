@@ -49,19 +49,21 @@ export function ResetPasswordForm({
         {errorMessage && <FieldError id={errorId} message={errorMessage} />}
       </div>
       <PasswordInput
+        floatingLabel
         label={text.password}
         autoComplete="new-password"
         error={errors.password?.message}
         {...register('password')}
       />
       <PasswordInput
+        floatingLabel
         label={text.confirmPassword}
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
       <PasswordRuleList password={password} confirmPassword={confirmPassword} />
-      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+      <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.submit}
       </SubmitButton>
     </form>

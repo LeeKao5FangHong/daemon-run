@@ -53,6 +53,7 @@ export function LoginForm({
         {errorMessage && <FieldError id={errorId} message={errorMessage} />}
       </div>
       <TextField
+        floatingLabel
         label={text.fields.email}
         type="email"
         autoComplete="email"
@@ -63,6 +64,7 @@ export function LoginForm({
         {...register('email')}
       />
       <PasswordInput
+        floatingLabel
         label={text.fields.password}
         autoComplete="current-password"
         id={passwordId}
@@ -70,7 +72,7 @@ export function LoginForm({
         {...register('password')}
       />
       {passwordAction && <div className="flex w-full max-w-80 justify-end">{passwordAction}</div>}
-      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+      <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.login.submit}
       </SubmitButton>
     </form>

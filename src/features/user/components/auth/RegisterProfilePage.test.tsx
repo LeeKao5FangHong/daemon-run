@@ -66,7 +66,8 @@ function renderPage() {
 
 async function fillAndSubmit() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole('radio', { name: '女' }));
+  await user.click(screen.getByRole('button', { name: /^性別/ }));
+  await user.click(screen.getByRole('button', { name: '女' }));
   await user.type(screen.getByLabelText('身高（cm）'), '165');
   await user.type(screen.getByLabelText('體重（kg）'), '52');
   await user.click(screen.getByRole('button', { name: '完成設定' }));

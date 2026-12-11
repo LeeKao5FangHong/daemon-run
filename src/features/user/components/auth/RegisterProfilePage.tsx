@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import mascot from '@/assets/mascot/mascot-char.svg';
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import type { JustRegisteredState } from '@/features/user/authRoutes';
@@ -38,7 +39,11 @@ export function RegisterProfilePage() {
   }
 
   return (
-    <AuthLayout title={zhTW.auth.profile.title}>
+    <AuthLayout
+      title={zhTW.auth.profile.title}
+      // 設計稿 05_CharacterSetup：標題下方的吉祥物
+      illustration={<img src={mascot} alt="" className="-mt-4 mb-6 h-30" />}
+    >
       <RegisterStepper currentStep={2} />
       <RegisterProfileForm
         onSubmit={(values) => void handleSubmit(values)}

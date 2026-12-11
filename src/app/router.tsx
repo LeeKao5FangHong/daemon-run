@@ -16,6 +16,7 @@ import {
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
+import { AuthBackground } from './AuthBackground';
 import { HistoryShell } from './HistoryShell';
 import { HomePage } from './home/HomePage';
 import { PlaceholderPage } from './PlaceholderPage';
@@ -60,23 +61,29 @@ export const routes: RouteObject[] = [
       { path: '/components', element: <ComponentShowcaseRoute /> },
     ],
   },
-  // 登入後不該再看到登入、註冊與忘記密碼頁
+  // 登入、註冊、忘記密碼頁共用滿版背景
   {
-    element: <AuthGuard require="signedOut" />,
+    element: <AuthBackground />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
-      { path: '/forgot-password', element: <ForgotPasswordPage /> },
-      { path: '/forgot-password/verify', element: <VerifyCodePage /> },
-      { path: '/forgot-password/reset', element: <ResetPasswordPage /> },
+      // 登入後不該再看到登入、註冊與忘記密碼頁
+      {
+        element: <AuthGuard require="signedOut" />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/register', element: <RegisterPage /> },
+          { path: '/forgot-password', element: <ForgotPasswordPage /> },
+          { path: '/forgot-password/verify', element: <VerifyCodePage /> },
+          { path: '/forgot-password/reset', element: <ResetPasswordPage /> },
+        ],
+      },
+      // 驗證信連結本身會登入，不守門
+      { path: '/register/verified', element: <VerifyEmailPage /> },
+      // 註冊第二步：已登入但還沒建立角色
+      {
+        element: <AuthGuard require="needsProfile" />,
+        children: [{ path: '/register/profile', element: <RegisterProfilePage /> }],
+      },
     ],
-  },
-  // 驗證信連結本身會登入，不守門
-  { path: '/register/verified', element: <VerifyEmailPage /> },
-  // 註冊第二步：已登入但還沒建立角色
-  {
-    element: <AuthGuard require="needsProfile" />,
-    children: [{ path: '/register/profile', element: <RegisterProfilePage /> }],
   },
 ];
 
