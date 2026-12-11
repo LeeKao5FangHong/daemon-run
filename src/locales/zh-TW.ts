@@ -453,6 +453,17 @@ export const zhTW = {
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
   auth: {
+    // 設計稿 01_Welcome、02_Entry（FR-AUTH-14）
+    welcome: {
+      title: '準備好冒險了嗎？',
+      subtitle: '讓每一步\n都成為新的冒險',
+      start: '開始',
+    },
+    entry: {
+      slogan: '挑戰自己・每天升級',
+      newPlayer: '新玩家',
+      login: '登入',
+    },
     password: {
       show: '顯示密碼',
     },

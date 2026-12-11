@@ -5,6 +5,7 @@ import {
   LOGIN_PATH,
   REGISTER_PROFILE_PATH,
   redirectPathAfterLogin,
+  WELCOME_PATH,
 } from '@/features/user/authRoutes';
 import { useAuth } from '@/features/user/hooks/useAuth';
 
@@ -29,6 +30,8 @@ export function AuthGuard({ require }: AuthGuardProps) {
   }
 
   if (status === 'signedOut') {
+    // 開啟 App（首頁）先看歡迎畫面；直接開其他網址才去登入頁（FR-AUTH-14）
+    if (location.pathname === '/') return <Navigate to={WELCOME_PATH} replace />;
     // 記住原本要去的頁面，登入後回到那裡
     return <Navigate to={LOGIN_PATH} replace state={{ from: location }} />;
   }

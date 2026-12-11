@@ -47,6 +47,7 @@
 - [x] 5.10 `LoginPage` 處理 `email_not_verified`：表單上方顯示「請先到信箱完成驗證」並提供重寄驗證信（design.md「第 5 組依 #70 的 API 串接」）。驗證：`LoginPage.test.tsx` 的 `FR-AUTH-03 信箱未驗證時提示到信箱驗證`。
 - [x] 5.11 依「第 5 組依 #70 的 API 串接」更新路由：新增註冊與忘記密碼的路由與守門；`AppLayout` 底下除 `/components` 外包進 `AuthGuard require="signedIn"`。**改路由前先在群組通知**。驗證：既有的頁面測試全部通過（需要時補上登入狀態）；手動在瀏覽器走完註冊與忘記密碼流程。
 - [x] 5.12 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [x] 5.13 依設計稿 01_Welcome、02_Entry 新增 `WelcomePage`（`/welcome`）與 `EntryPage`（`/welcome/entry`），未登入開啟首頁時 `AuthGuard` 導到歡迎畫面，每次都顯示（FR-AUTH-14，規格修改在 `docs/auth-spec-gaps` 分支）。驗證：`router.test.tsx` 的 `AC-AUTH-18`。
 
 ## 6. 收尾檢查
 

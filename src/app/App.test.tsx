@@ -20,5 +20,8 @@ it('已登入時開啟 / 顯示首頁', async () => {
   });
   render(<App />);
 
-  expect(await screen.findByRole('link', { name: zhTW.home.links.overview })).toBeInTheDocument();
+  // 第一次渲染要載入整個首頁，跑全部測試時常超過預設的 1 秒
+  expect(
+    await screen.findByRole('link', { name: zhTW.home.links.overview }, { timeout: 5000 }),
+  ).toBeInTheDocument();
 });

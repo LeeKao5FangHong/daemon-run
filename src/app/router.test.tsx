@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -33,16 +34,25 @@ function renderAt(path: string, user: CurrentUser | null) {
   return router;
 }
 
-it('AC-AUTH-10 未登入開啟首頁時導向登入頁', async () => {
+it('AC-AUTH-18 未登入開啟 App 先看到歡迎畫面，按「開始」後可選新玩家或登入', async () => {
+  const user = userEvent.setup();
   const router = renderAt('/', null);
 
   expect(
     await screen.findByRole(
       'heading',
-      { name: zhTW.auth.login.title },
+      { name: zhTW.auth.welcome.title },
       { timeout: SLOW_RENDER_MS },
     ),
   ).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/welcome');
+
+  await user.click(screen.getByRole('button', { name: '開始' }));
+  await user.click(await screen.findByRole('button', { name: '新玩家' }));
+  expect(router.state.location.pathname).toBe('/register');
+
+  await router.navigate(-1);
+  await user.click(await screen.findByRole('button', { name: '登入' }));
   expect(router.state.location.pathname).toBe('/login');
 });
 

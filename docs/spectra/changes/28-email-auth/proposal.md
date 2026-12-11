@@ -1,6 +1,6 @@
 ## 涵蓋的規格
 
-- `docs/specs/01-member/auth.md`：FR-AUTH-01..10、FR-AUTH-13、NFR-AUTH-02..04（前端顯示部分）、AC-AUTH-01..16
+- `docs/specs/01-member/auth.md`：FR-AUTH-01..10、FR-AUTH-13、FR-AUTH-14、NFR-AUTH-02..04（前端顯示部分）、AC-AUTH-01..16、AC-AUTH-18（FR-AUTH-14、AC-AUTH-18 見 `docs/auth-spec-gaps` 分支）
 - `docs/specs/01-member/README.md`：User 的 email、emailVerifiedAt、nickname、gender、heightCm、weightKg、timezone；參數「登入有效期」「忘記密碼驗證碼」三項
 - `docs/specs/shared/nfr-common.md`：NFR-COM-05、06、08、11
 

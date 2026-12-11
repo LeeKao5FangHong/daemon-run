@@ -5,6 +5,7 @@ import { NotificationCenterPage, NotificationSettingsPage } from '@/features/not
 import { CreateRecordPage } from '@/features/record';
 import {
   AuthGuard,
+  EntryPage,
   ForgotPasswordPage,
   LoginPage,
   RegisterPage,
@@ -12,6 +13,7 @@ import {
   ResetPasswordPage,
   VerifyCodePage,
   VerifyEmailPage,
+  WelcomePage,
 } from '@/features/user';
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
@@ -65,10 +67,12 @@ export const routes: RouteObject[] = [
   {
     element: <AuthBackground />,
     children: [
-      // 登入後不該再看到登入、註冊與忘記密碼頁
+      // 登入後不該再看到歡迎、入口、登入、註冊與忘記密碼頁
       {
         element: <AuthGuard require="signedOut" />,
         children: [
+          { path: '/welcome', element: <WelcomePage /> },
+          { path: '/welcome/entry', element: <EntryPage /> },
           { path: '/login', element: <LoginPage /> },
           { path: '/register', element: <RegisterPage /> },
           { path: '/forgot-password', element: <ForgotPasswordPage /> },

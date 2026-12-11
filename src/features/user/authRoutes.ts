@@ -3,6 +3,10 @@
 import type { CurrentUser } from '@/lib/auth';
 
 export const LOGIN_PATH = '/login';
+/** 未登入開啟 App 先看到的歡迎畫面（FR-AUTH-14） */
+export const WELCOME_PATH = '/welcome';
+/** 歡迎畫面按「開始」後的入口畫面：新玩家或登入 */
+export const ENTRY_PATH = '/welcome/entry';
 export const REGISTER_PATH = '/register';
 /** 註冊第二步「建立角色」 */
 export const REGISTER_PROFILE_PATH = '/register/profile';
