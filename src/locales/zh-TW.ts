@@ -450,6 +450,12 @@ export const zhTW = {
       timezoneRequired: '請選擇時區',
       weeklyGoalRange: '請輸入 1–7 次',
     },
+    // 個人資料頁沒有設計稿，文字暫定
+    profile: {
+      title: '個人資料',
+      save: '儲存',
+      saveFailed: '儲存失敗，請稍後再試',
+    },
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
   auth: {
