@@ -117,3 +117,10 @@ it('浮動標籤的下拉選單以標籤命名，選了以後顯示選取的值'
   expect(handleChange).toHaveBeenCalledWith('female');
   expect(screen.getByRole('button', { name: '性別 女' })).toBeInTheDocument();
 });
+
+it('輸入框左側可以放裝飾圖示，標籤仍是欄位名稱', () => {
+  render(<TextField floatingLabel label="信箱" startIcon={<svg data-testid="mail" />} />);
+
+  expect(screen.getByLabelText('信箱')).toHaveClass('pl-11');
+  expect(screen.getByTestId('mail')).toBeInTheDocument();
+});

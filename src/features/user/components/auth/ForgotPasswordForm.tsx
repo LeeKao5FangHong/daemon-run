@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useId } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { MailIcon } from '@/components/icons/MailIcon';
 import { FieldError } from '@/components/FieldError';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TextField } from '@/components/TextField';
@@ -49,6 +50,7 @@ export function ForgotPasswordForm({
       <TextField
         floatingLabel
         label={text.fields.email}
+        startIcon={<MailIcon className="size-5.5" />}
         type="email"
         autoComplete="email"
         error={errors.email?.message}

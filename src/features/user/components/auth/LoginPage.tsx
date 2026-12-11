@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import googleLogo from '@/assets/brand/google-g.svg';
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
@@ -114,6 +115,20 @@ export function LoginPage() {
           </Link>
         }
       />
+      {/* 設計稿 03_Login：其他登入方式。Google 登入是後續（FR-AUTH-12），按下只提示即將開放 */}
+      <div className="flex w-full flex-col items-center gap-3">
+        <p className="flex w-full items-center gap-3 text-small font-bold before:h-0.5 before:flex-1 before:bg-primary after:h-0.5 after:flex-1 after:bg-primary">
+          {text.otherMethods}
+        </p>
+        <button
+          type="button"
+          aria-label={text.google}
+          onClick={() => setToast({ message: text.googleComingSoon, tone: 'error' })}
+          className="focus-ring press-bounce flex h-12 w-full max-w-68 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip enabled:hover:shadow-hover"
+        >
+          <img src={googleLogo} alt="" className="size-5" />
+        </button>
+      </div>
       <p className="text-body">
         {text.noAccount}
         <Link to={REGISTER_PATH} className={TEXT_LINK_CLASS}>

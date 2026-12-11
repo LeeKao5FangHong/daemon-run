@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useId } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { LockIcon } from '@/components/icons/LockIcon';
 import { FieldError } from '@/components/FieldError';
 import { PasswordInput } from '@/components/PasswordInput';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -51,6 +52,7 @@ export function ResetPasswordForm({
       <PasswordInput
         floatingLabel
         label={text.password}
+        startIcon={<LockIcon className="size-5.5" />}
         autoComplete="new-password"
         error={errors.password?.message}
         {...register('password')}
@@ -58,6 +60,7 @@ export function ResetPasswordForm({
       <PasswordInput
         floatingLabel
         label={text.confirmPassword}
+        startIcon={<LockIcon className="size-5.5" />}
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}

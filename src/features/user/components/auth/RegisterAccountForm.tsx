@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { LockIcon } from '@/components/icons/LockIcon';
+import { MailIcon } from '@/components/icons/MailIcon';
 import { Button } from '@/components/Button';
 import { PasswordInput } from '@/components/PasswordInput';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -66,6 +68,7 @@ export function RegisterAccountForm({
       <TextField
         floatingLabel
         label={text.fields.email}
+        startIcon={<MailIcon className="size-5.5" />}
         type="email"
         autoComplete="email"
         error={errors.email?.message}
@@ -88,6 +91,7 @@ export function RegisterAccountForm({
       <PasswordInput
         floatingLabel
         label={text.fields.password}
+        startIcon={<LockIcon className="size-5.5" />}
         autoComplete="new-password"
         error={errors.password?.message}
         {...register('password')}
@@ -95,6 +99,7 @@ export function RegisterAccountForm({
       <PasswordInput
         floatingLabel
         label={text.fields.confirmPassword}
+        startIcon={<LockIcon className="size-5.5" />}
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}

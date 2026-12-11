@@ -154,3 +154,13 @@ it('NFR-COM-08 網路錯誤時以一般用語說明，不顯示錯誤碼', async
   expect(await screen.findByText('請檢查網路連線後再試一次')).toBeInTheDocument();
   expect(screen.queryByText(/network/)).not.toBeInTheDocument();
 });
+
+it('FR-AUTH-12 Google 登入是後續功能，按下只提示即將開放', async () => {
+  const user = userEvent.setup();
+  renderLogin();
+
+  await user.click(await screen.findByRole('button', { name: '使用 Google 登入' }));
+
+  expect(await screen.findByText('Google 登入即將開放')).toBeInTheDocument();
+  expect(screen.getByText('其他登入方式')).toBeInTheDocument();
+});

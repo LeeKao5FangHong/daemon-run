@@ -515,6 +515,11 @@ export const zhTW = {
       forgotPassword: '忘記密碼？',
       noAccount: '還沒有帳號？',
       register: '立即註冊',
+      // 設計稿 03_Login 的其他登入方式；Google 登入是後續（FR-AUTH-12），先只放按鈕
+      otherMethods: '其他登入方式',
+      google: '使用 Google 登入',
+      // 暫定
+      googleComingSoon: 'Google 登入即將開放',
     },
     // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
     forgotPassword: {
