@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ActivityTag } from '@/components/ActivityTag';
 import { ErrorState } from '@/components/ErrorState';
@@ -17,8 +17,10 @@ import { zhTW } from '@/locales/zh-TW';
 import type { ActivityDetail } from '../types';
 import { useActivity } from '../hooks/useActivity';
 import { useDeleteActivities } from '../hooks/useDeleteActivities';
+import { useSetHidden } from '../hooks/useSetHidden';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { DetailStats } from './DetailStats';
+import { EditHistorySheet } from './EditHistoryPanel';
 import { KcalBreakdownTable } from './KcalBreakdownTable';
 import { MoodMark } from './MoodMark';
 import { SegmentNotes } from './SegmentNotes';
@@ -39,13 +41,23 @@ type ActivityDetailPageProps = {
 
 export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
   const [isEditing, setIsEditing] = useState(false);
+  // 側邊選單的「編修紀錄」連到 ?edits=1，開啟編修紀錄面板
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isShowingEdits = searchParams.get('edits') === '1';
   const { activityId = '' } = useParams();
   const { data: activity, error, isPending, refetch } = useActivity(activityId);
   const goBack = useGoBack('/history');
   const navigate = useNavigate();
   const remove = useDeleteActivities();
+  const hide = useSetHidden(activityId);
   const [isConfirming, setIsConfirming] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' }>();
+
+  function closeEdits() {
+    const next = new URLSearchParams(searchParams);
+    next.delete('edits');
+    setSearchParams(next, { replace: true });
+  }
 
   function closeConfirm() {
     setIsConfirming(false);
@@ -60,6 +72,27 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
         void navigate('/history', { replace: true });
       },
     });
+  }
+
+  function toggleHidden({ isHidden, version }: ActivityDetail) {
+    hide.mutate(
+      { isHidden: !isHidden, version },
+      {
+        onSuccess: () =>
+          setToast({
+            message: isHidden ? zhTW.detail.unhidden : zhTW.detail.hidden,
+            tone: 'success',
+          }),
+        onError: (failure) =>
+          setToast({
+            message:
+              failure instanceof ApiError && failure.code === 'conflict'
+                ? zhTW.record.conflict
+                : zhTW.detail.hideError,
+            tone: 'error',
+          }),
+      },
+    );
   }
 
   function renderBody() {
@@ -99,6 +132,9 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             <h2 className="text-title">{activity.title}</h2>
             <div className="flex flex-wrap items-center gap-2 text-small text-muted">
               <ActivityTag type={activity.type} />
+              {activity.edits.length > 0 && (
+                <span className="rounded-full bg-line px-2 text-caption">{zhTW.detail.edited}</span>
+              )}
               <span>
                 {formatDate(activity.startedAt)}{' '}
                 {formatTimeRange(activity.startedAt, activity.endedAt)}
@@ -145,9 +181,17 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           <button
             type="button"
             onClick={() => setIsConfirming(true)}
-            className={`${ACTION_CLASS} w-28 shrink-0 border-error bg-surface text-error`}
+            className={`${ACTION_CLASS} w-22 shrink-0 border-error bg-surface text-error`}
           >
             {zhTW.detail.delete}
+          </button>
+          <button
+            type="button"
+            disabled={hide.isPending}
+            onClick={() => toggleHidden(activity)}
+            className={`${ACTION_CLASS} w-22 shrink-0 border-primary bg-surface`}
+          >
+            {activity.isHidden ? zhTW.detail.unhide : zhTW.detail.hide}
           </button>
           <button
             type="button"
@@ -183,7 +227,8 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
               </div>
             )
           }
-          className="wide:border-b-2 wide:border-primary/30"
+          // 手機版右側讓出通知與選單按鈕，高度與它們所在的頁首相同
+          className="max-lg:h-18 max-lg:pr-26 wide:border-b-2 wide:border-primary/30"
           titleClassName="print:text-body"
         />
       </header>
@@ -199,6 +244,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           )}
         </div>
       </div>
+      {isShowingEdits && <EditHistorySheet edits={activity?.edits ?? []} onClose={closeEdits} />}
       <Toast message={toast?.message} tone={toast?.tone} onDismiss={() => setToast(undefined)} />
       <DeleteConfirmDialog
         isOpen={isConfirming}

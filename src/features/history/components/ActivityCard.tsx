@@ -55,13 +55,20 @@ export function ActivityCard({ activity, selection }: ActivityCardProps) {
             {selection ? (
               <SelectMark isSelected={selection.selectedIds.has(activity.id)} />
             ) : (
-              <span className="pt-2 text-caption font-bold whitespace-nowrap">
-                {zhTW.history.detail}
-              </span>
+              activity.remainingDays === undefined && (
+                <span className="pt-2 text-caption font-bold whitespace-nowrap">
+                  {zhTW.history.detail}
+                </span>
+              )
             )}
           </span>
         </div>
       </div>
+      {activity.remainingDays !== undefined && (
+        <p data-testid="remaining" className="text-caption font-bold text-[#8f1d1d]">
+          {zhTW.history.remainingDays(activity.remainingDays)}
+        </p>
+      )}
     </ActivityFrame>
   );
 }

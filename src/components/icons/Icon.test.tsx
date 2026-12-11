@@ -14,6 +14,7 @@ import { EyeIcon } from './EyeIcon';
 import { FilterIcon } from './FilterIcon';
 import { GiftIcon } from './GiftIcon';
 import { GridIcon } from './GridIcon';
+import { HomeIcon } from './HomeIcon';
 import { InfoIcon } from './InfoIcon';
 import { MenuIcon } from './MenuIcon';
 import { MoodHappyIcon } from './MoodHappyIcon';
@@ -24,7 +25,9 @@ import { RunIcon } from './RunIcon';
 import { RideIcon } from './RideIcon';
 import { EyeOffIcon } from './EyeOffIcon';
 import { PaceIcon } from './PaceIcon';
+import { LockIcon } from './LockIcon';
 import { SearchIcon } from './SearchIcon';
+import { SettingsIcon } from './SettingsIcon';
 import { ShareIcon } from './ShareIcon';
 import { SortIcon } from './SortIcon';
 import { ArrowDownIcon } from './ArrowDownIcon';
@@ -63,6 +66,9 @@ const ICONS = [
   EyeOffIcon,
   BellIcon,
   ShareIcon,
+  LockIcon,
+  SettingsIcon,
+  HomeIcon,
 ];
 
 describe('圖示元件', () => {

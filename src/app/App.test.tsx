@@ -5,8 +5,8 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { App } from './App';
 
-it('首頁顯示專案名稱', () => {
+it('開啟 / 顯示首頁', async () => {
   render(<App />);
 
-  expect(screen.getByRole('heading', { name: zhTW.app.name })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: zhTW.home.links.overview })).toBeInTheDocument();
 });

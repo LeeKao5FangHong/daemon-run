@@ -19,6 +19,8 @@ export type ActivitySummary = {
   isHidden: boolean;
   title: string;
   mood: Mood | null;
+  // 只有「最近刪除」的紀錄有：還能還原的天數（FR-EDIT-08）
+  remainingDays?: number;
 };
 
 export type SortKey =
@@ -45,7 +47,12 @@ export type ActivityFilters = {
   toDay: number | null;
 };
 
-export type GetActivitiesParams = ActivityFilters & { sort: SortKey; cursor: string | null };
+export type GetActivitiesParams = ActivityFilters & {
+  sort: SortKey;
+  cursor: string | null;
+  // 查「最近刪除」（刪除未滿 30 天）而不是一般紀錄
+  deleted?: boolean;
+};
 
 export type ActivityPage = {
   // 依要求的排序，最多 20 筆；沒有排序用數值的紀錄排最後
@@ -91,9 +98,20 @@ export type NewActivity = {
   note: string | null;
   tagNames: string[];
   mood: Mood | null;
+  // 只有編輯時帶；手動紀錄沒填為 null
+  ascentM?: number | null;
 };
 
+export type FieldChange = { field: string; before: unknown; after: unknown };
+
+// 一次編修（docs/specs/04-record-edit 的 ActivityEdit）
+export type ActivityEdit = { id: string; editedAt: number; changes: FieldChange[] };
+
 export type ActivityDetail = ActivitySummary & {
+  // 儲存時帶回，版本過期會回傳 conflict（NFR-EDIT-02）
+  version: number;
+  // 新到舊
+  edits: ActivityEdit[];
   tagNames: string[];
   // 手動輸入的紀錄沒有軌跡，為 null
   route: RoutePoint[] | null;

@@ -1,0 +1,37 @@
+import { use, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+
+import { HeaderScenery } from '@/components/HeaderScenery';
+import { HeaderActionsContext } from '@/components/headerActions';
+import { PageTitleRow } from '@/components/PageTitleRow';
+
+type NotifyPageFrameProps = {
+  title: string;
+  backTo: string;
+  // 跨在天空與內容交界上的一排按鈕
+  toolbar?: ReactNode;
+  children: ReactNode;
+};
+
+// 頁首沿用運動紀錄列表的天空與山景（PR #67），頁首跟著內容一起捲走，不佔畫面
+export function NotifyPageFrame({ title, backTo, toolbar, children }: NotifyPageFrameProps) {
+  const navigate = useNavigate();
+  const actions = use(HeaderActionsContext);
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <header className="relative overflow-hidden bg-sky-morning pb-14 lg:[--peak-height:92px]">
+        <HeaderScenery />
+        <div className="relative mx-auto w-full max-w-240 px-6">
+          <PageTitleRow title={title} onBack={() => void navigate(backTo)} action={actions} />
+        </div>
+      </header>
+      {toolbar && (
+        <div className="relative mx-auto -mt-5.5 flex w-full max-w-240 items-center justify-end gap-3 px-6">
+          {toolbar}
+        </div>
+      )}
+      <div className="mx-auto w-full max-w-240 p-6">{children}</div>
+    </div>
+  );
+}

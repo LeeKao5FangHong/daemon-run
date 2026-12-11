@@ -20,6 +20,11 @@ const BOUNCE = 'transition-[scale] duration-250 ease-bounce motion-reduce:transi
 
 // 紀錄卡外框：平常是開啟詳情的連結，選取模式改為選中與取消
 export function ActivityFrame({ activity, selection, className, children }: ActivityFrameProps) {
+  // 最近刪除的紀錄沒有詳情頁（已刪除回 404），不是連結
+  if (!selection && activity.remainingDays !== undefined) {
+    return <div className={className}>{children}</div>;
+  }
+
   if (!selection) {
     return (
       <Link

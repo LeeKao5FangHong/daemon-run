@@ -7,6 +7,8 @@ import { DAY_MS } from '@/lib/taipeiTime';
 import type { ActivityApi } from './api';
 import type {
   ActivityDetail,
+  ActivityEdit,
+  FieldChange,
   ActivityFilters,
   NewActivity,
   ActivitySource,
@@ -157,15 +159,18 @@ function routeOf(index: number): RoutePoint[] {
 }
 
 // 在這次執行中建立或編輯過的紀錄詳情，重新整理後恢復
-type DetailExtra = Omit<ActivityDetail, keyof ActivitySummary | 'tagNames'>;
+type DetailExtra = Omit<ActivityDetail, keyof ActivitySummary | 'tagNames' | 'version' | 'edits'>;
 const overrides = new Map<string, DetailExtra>();
 let createdCount = 0;
+
+let tagCount = 0;
 
 function tagIdsOf(names: string[]) {
   return names.map((name) => {
     const found = TAGS.find((tag) => tag.name === name);
     if (found) return found.id;
-    const tag = { id: `tag-new-${TAGS.length + 1}`, name };
+    tagCount += 1;
+    const tag = { id: `tag-new-${tagCount}`, name };
     TAGS.push(tag);
     return tag.id;
   });
@@ -216,7 +221,7 @@ function addActivity(input: NewActivity): string {
     note: input.note,
     source: input.source,
     route: null,
-    ascentM: null,
+    ascentM: input.ascentM ?? null,
   });
   return id;
 }
@@ -234,38 +239,96 @@ function detailOf(index: number): ActivityDetail {
     kcalBreakdown: BREAKDOWN[summary.type],
     segments: segmentsOf(index, summary.startedAt, summary.type),
   };
-  return { ...summary, ...extra, tagNames };
+  const version = versions.get(summary.id) ?? 1;
+  return { ...summary, ...extra, tagNames, version, edits: edits.get(summary.id) ?? [] };
+}
+
+const versions = new Map<string, number>();
+const edits = new Map<string, ActivityEdit[]>();
+// 隱藏中改了類型或時間、還沒重算的紀錄
+const pendingRecalc = new Set<string>();
+// 只在記憶體標記，重新整理後恢復
+const deletedAt = new Map<string, number>();
+const RETENTION_MS = 30 * DAY_MS;
+let editCount = 0;
+
+// 每次編修、隱藏、刪除、還原都記一筆，版本加 1（FR-EDIT-05）
+function logEdit(id: string, changes: FieldChange[]) {
+  editCount += 1;
+  const edit = { id: `edit-${editCount}`, editedAt: Date.now(), changes };
+  edits.set(id, [edit, ...(edits.get(id) ?? [])]);
+  versions.set(id, (versions.get(id) ?? 1) + 1);
+}
+
+function findIndex(id: string) {
+  const found = ACTIVITIES.findIndex((item) => item.id === id);
+  // 已刪除與找不到一樣回 404
+  if (found === -1 || deletedAt.has(id)) throw new ApiError(404, 'not_found');
+  return found;
+}
+
+function checkVersion(id: string, version: number) {
+  if ((versions.get(id) ?? 1) !== version) throw new ApiError(409, 'conflict');
+}
+
+const RECALC_FIELDS = ['type', 'startedAt', 'endedAt'];
+const TRACK_FIELDS = ['startedAt', 'endedAt', 'distanceM', 'ascentM'];
+const EDIT_FIELDS = ['title', 'type', ...TRACK_FIELDS, 'note', 'mood', 'tagNames'] as const;
+
+function changesBetween(before: ActivityDetail, input: NewActivity): FieldChange[] {
+  return (EDIT_FIELDS as readonly (keyof NewActivity & keyof ActivityDetail)[]).flatMap((field) => {
+    const next = input[field];
+    const same =
+      field === 'tagNames'
+        ? JSON.stringify(before.tagNames.toSorted()) === JSON.stringify(input.tagNames.toSorted())
+        : next === undefined || next === before[field];
+    return same ? [] : [{ field, before: before[field], after: next }];
+  });
 }
 
 function editActivity(index: number, input: NewActivity) {
   const before = detailOf(index);
-  const isRecalculated =
-    input.type !== before.type ||
-    input.startedAt !== before.startedAt ||
-    input.endedAt !== before.endedAt;
+  const changes = changesBetween(before, input);
+  if (changes.length === 0) return;
+  const changed = changes.map((change) => change.field);
+  // GPS 與匯入紀錄由軌跡計算的欄位不能改（FR-EDIT-02）
+  if (before.source !== 'manual' && changed.some((field) => TRACK_FIELDS.includes(field))) {
+    throw new ApiError(422, 'field_read_only');
+  }
+  const needsRecalc = changed.some((field) => RECALC_FIELDS.includes(field));
+  // 隱藏中的紀錄先不重算，取消隱藏時再算
+  const isRecalculated = needsRecalc && !before.isHidden;
+  if (needsRecalc && before.isHidden) pendingRecalc.add(before.id);
+
   ACTIVITIES[index] = {
     ...ACTIVITIES[index],
     ...summaryFields(input),
-    ...(isRecalculated || input.distanceM !== before.distanceM ? calculated(input) : {}),
+    ...(needsRecalc || changed.includes('distanceM') ? calculated(input) : {}),
     ...(isRecalculated ? {} : { kcal: before.kcal }),
     tagIds: tagIdsOf(input.tagNames),
   };
   const { route, ascentM, source, movingSec, weightKg, kcalBreakdown, segments } = before;
   overrides.set(before.id, {
     route,
-    ascentM,
     source,
     movingSec,
     weightKg,
     kcalBreakdown,
     segments,
     ...(isRecalculated ? calculatedDetail(input) : {}),
+    ascentM: input.ascentM === undefined ? ascentM : input.ascentM,
     note: input.note,
   });
+  logEdit(before.id, changes);
 }
 
-// 只在記憶體標記，重新整理後恢復
-const deletedIds = new Set<string>();
+function recalculate(index: number) {
+  const current = detailOf(index);
+  const input = { ...current, tagNames: current.tagNames };
+  ACTIVITIES[index] = { ...ACTIVITIES[index], ...calculated(input) };
+  const { route, source, ascentM, note } = current;
+  overrides.set(current.id, { route, source, ascentM, note, ...calculatedDetail(input) });
+}
 
 // 依排序方式排列（不改動傳入的陣列）；獨立出來方便用指定數值測試
 export function sortActivities<T extends ActivitySummary>(items: T[], sort: SortKey) {
@@ -313,12 +376,15 @@ function matches(activity: SampleActivity, filters: ActivityFilters) {
 }
 
 export const sampleActivityApi: ActivityApi = {
-  async getActivities({ sort, cursor, ...filters }) {
+  async getActivities({ sort, cursor, deleted = false, ...filters }) {
     if (await applyMock(cursor)) return { items: [], nextCursor: null };
     // 先排序再分批，順序才會跨批次成立
-    const matched = ACTIVITIES.filter(
-      (activity) => !deletedIds.has(activity.id) && matches(activity, filters),
-    );
+    const now = Date.now();
+    const matched = ACTIVITIES.filter((activity) => {
+      const at = deletedAt.get(activity.id);
+      const isKept = at !== undefined && now - at < RETENTION_MS;
+      return (deleted ? isKept : at === undefined) && matches(activity, filters);
+    });
     const sorted = sortActivities(matched, sort);
     // 游標是上一批最後一筆的 id
     const start = cursor === null ? 0 : sorted.findIndex((item) => item.id === cursor) + 1;
@@ -326,28 +392,66 @@ export const sampleActivityApi: ActivityApi = {
     const hasMore = start + PAGE_SIZE < sorted.length;
 
     return {
-      items: page.map(({ tagIds: _tagIds, ...summary }) => summary),
+      items: page.map(({ tagIds: _tagIds, ...summary }) => {
+        const at = deletedAt.get(summary.id);
+        return deleted && at !== undefined
+          ? { ...summary, remainingDays: Math.ceil((at + RETENTION_MS - now) / DAY_MS) }
+          : summary;
+      }),
       nextCursor: hasMore ? page[page.length - 1].id : null,
     };
   },
   async getActivity(id) {
-    const found = ACTIVITIES.findIndex((item) => item.id === id);
-    // 已刪除與找不到一樣回 404
-    if (found === -1 || deletedIds.has(id)) throw new ApiError(404, 'not_found');
-    return detailOf(found);
+    return detailOf(findIndex(id));
   },
-  async updateActivity(id, input) {
-    const found = ACTIVITIES.findIndex((item) => item.id === id);
-    if (found === -1 || deletedIds.has(id)) throw new ApiError(404, 'not_found');
-    editActivity(found, input);
+  async updateActivity(id, input, version) {
+    const index = findIndex(id);
+    checkVersion(id, version);
+    editActivity(index, input);
+  },
+  async setHidden(id, isHidden, version) {
+    const index = findIndex(id);
+    checkVersion(id, version);
+    const before = ACTIVITIES[index].isHidden;
+    if (before === isHidden) return;
+    ACTIVITIES[index] = { ...ACTIVITIES[index], isHidden };
+    if (!isHidden && pendingRecalc.delete(id)) recalculate(index);
+    logEdit(id, [{ field: 'hidden', before, after: isHidden }]);
   },
   async deleteActivities(ids) {
-    ids.forEach((id) => deletedIds.add(id));
+    const now = Date.now();
+    ids.forEach((id) => {
+      if (deletedAt.has(id)) return;
+      deletedAt.set(id, now);
+      logEdit(id, [{ field: 'deletedAt', before: null, after: now }]);
+    });
+  },
+  async restoreActivities(ids) {
+    const now = Date.now();
+    // 先全部檢查，有一筆不能還原就都不還原
+    ids.forEach((id) => {
+      const at = deletedAt.get(id);
+      if (at === undefined || now - at >= RETENTION_MS) throw new ApiError(404, 'not_found');
+    });
+    ids.forEach((id) => {
+      const at = deletedAt.get(id);
+      deletedAt.delete(id);
+      logEdit(id, [{ field: 'deletedAt', before: at, after: null }]);
+    });
+  },
+  async deleteTag(tagId) {
+    const found = TAGS.findIndex((tag) => tag.id === tagId);
+    if (found === -1) return;
+    TAGS.splice(found, 1);
+    ACTIVITIES.forEach((activity, index) => {
+      const tagIds = activity.tagIds.filter((item) => item !== tagId);
+      ACTIVITIES[index] = { ...activity, tagIds };
+    });
   },
   async getMaxDistanceM() {
     return Math.max(
       0,
-      ...ACTIVITIES.filter((item) => !deletedIds.has(item.id)).map((item) => item.distanceM ?? 0),
+      ...ACTIVITIES.filter((item) => !deletedAt.has(item.id)).map((item) => item.distanceM ?? 0),
     );
   },
   async createActivity(input) {
