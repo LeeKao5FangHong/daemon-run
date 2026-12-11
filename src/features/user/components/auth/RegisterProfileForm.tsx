@@ -40,13 +40,16 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
         control={control}
         name="gender"
         render={({ field }) => (
-          <RadioGroup
-            label={zhTW.user.fields.gender}
-            options={GENDER_OPTIONS}
-            value={field.value}
-            onChange={field.onChange}
-            error={errors.gender?.message}
-          />
+          // 和下方欄位同寬、靠左對齊（設計稿 05_CharacterSetup）
+          <div className="w-full max-w-80">
+            <RadioGroup
+              label={zhTW.user.fields.gender}
+              options={GENDER_OPTIONS}
+              value={field.value}
+              onChange={field.onChange}
+              error={errors.gender?.message}
+            />
+          </div>
         )}
       />
       <TextField
