@@ -1,5 +1,12 @@
 import { sampleActivityApi } from './api.sample';
-import type { ActivityDetail, ActivityPage, GetActivitiesParams, Tag, NewActivity } from './types';
+import type {
+  ActivityDetail,
+  ActivityPage,
+  CreatedActivity,
+  GetActivitiesParams,
+  Tag,
+  NewActivity,
+} from './types';
 
 // 實作不回傳已刪除的紀錄，也不回傳努力值（FR-EFF-05）
 export type ActivityApi = {
@@ -8,8 +15,8 @@ export type ActivityApi = {
   // 不存在或不屬於自己的紀錄都丟出 status 404 的 ApiError（NFR-COM-02）
   getActivity(id: string): Promise<ActivityDetail>;
   getTags(): Promise<Tag[]>;
-  // 回傳新紀錄的 id；沒出現過的標籤名稱一併建立
-  createActivity(input: NewActivity): Promise<string>;
+  // 回傳新紀錄的 id 與後端算出的熱量、破紀錄、徽章；沒出現過的標籤名稱一併建立
+  createActivity(input: NewActivity): Promise<CreatedActivity>;
   // GPS 與匯入紀錄的時間、距離不可改（FR-EDIT-02）；改類型或時間時重算熱量（FR-EDIT-01）
   // version 過期丟出 409 conflict，資料不變（NFR-EDIT-02）
   updateActivity(id: string, input: NewActivity, version: number): Promise<void>;

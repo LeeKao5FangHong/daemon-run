@@ -45,8 +45,8 @@ async function list(overrides: { deleted?: boolean; keyword?: string } = {}) {
 }
 
 async function create(overrides: Partial<NewActivity> = {}) {
-  const id = await api.createActivity(input(overrides));
-  return api.getActivity(id);
+  const { activityId } = await api.createActivity(input(overrides));
+  return api.getActivity(activityId);
 }
 
 afterEach(() => {
