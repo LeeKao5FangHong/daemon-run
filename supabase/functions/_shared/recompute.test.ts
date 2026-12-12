@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ComputeContext, DayActivity } from './activityStore.ts';
+import { PARAMS_2026_12_03, PARAMS_2026_12_10 } from '../../tests/helpers/params.ts';
 import type { ComputeActivity, ComputeInput, DayContext, ParamSet } from './compute.ts';
 import { recomputeAffectedDays, recomputeDay } from './recompute.ts';
 
 const paramSet = { version: '2026-12-03.1', params: {} } as ParamSet;
+const paramSets = { [paramSet.version]: paramSet.params };
 
 function activity(id: string, start: string, overrides: Partial<DayActivity> = {}): DayActivity {
   const startedAt = Date.parse(start);
@@ -22,6 +24,7 @@ function activity(id: string, start: string, overrides: Partial<DayActivity> = {
     ascentM: 0,
     hasTrack: true,
     weightKgUsed: 60,
+    paramsVersion: '2026-12-03.1',
     effortFinal: 7,
     ...overrides,
   };
@@ -37,6 +40,7 @@ function fakeCompute() {
       weightKgUsed: input.weightKg,
       kcal: 100,
       kcalByMet: {},
+      kcalBreakdown: [],
       intensityMinutes: {},
       segments: [],
       effortFromSegments: 10,
@@ -69,6 +73,7 @@ describe('recomputeDay', () => {
 
     const results = await recomputeDay({
       paramSet,
+      paramSets,
       weightKg: 70,
       // 故意打亂順序
       activities: [later2, edited, later1, early],
@@ -99,6 +104,7 @@ describe('recomputeDay', () => {
 
     await recomputeDay({
       paramSet,
+      paramSets,
       weightKg: 70,
       activities: [created],
       fromStartedAt: created.startedAt,
@@ -121,6 +127,7 @@ describe('recomputeDay', () => {
 
     await recomputeDay({
       paramSet,
+      paramSets,
       weightKg: 60,
       activities: [manual, gps],
       fromStartedAt: manual.startedAt,
@@ -135,7 +142,7 @@ describe('recomputeDay', () => {
 });
 
 function contextFor(activities: DayActivity[]): ComputeContext {
-  return { paramSet, weightKg: 60, timezone: 'Asia/Taipei', activities };
+  return { paramSet, paramSets, weightKg: 60, timezone: 'Asia/Taipei', activities };
 }
 
 describe('recomputeAffectedDays', () => {
@@ -195,5 +202,178 @@ describe('recomputeAffectedDays', () => {
     expect(refreshDates).toEqual(['2026-12-01']);
     expect(results.map((r) => [r.activityId, r.reason])).toEqual([['later', 'recompute']]);
     expect(calls[0].dayContext.dailyEffortBefore).toBe(0);
+  });
+});
+
+/** 手動跑步：minutes 分鐘、8 km/h（係數 2.0、MET 8.0） */
+function manualRun(
+  id: string,
+  start: string,
+  minutes: number,
+  overrides: Partial<DayActivity> = {},
+) {
+  return activity(id, start, {
+    source: 'manual',
+    hasTrack: false,
+    elapsedSec: minutes * 60,
+    movingSec: minutes * 60,
+    endedAt: Date.parse(start) + minutes * 60_000,
+    distanceM: (8000 / 60) * minutes,
+    ...overrides,
+  });
+}
+
+const latestContext = (activities: DayActivity[]): ComputeContext => ({
+  paramSet: PARAMS_2026_12_10,
+  paramSets: {
+    [PARAMS_2026_12_03.version]: PARAMS_2026_12_03.params,
+    [PARAMS_2026_12_10.version]: PARAMS_2026_12_10.params,
+  },
+  weightKg: 65,
+  timezone: 'Asia/Taipei',
+  activities,
+});
+
+describe('recompute keeps the snapshot parameter version and weight', () => {
+  it('AC-KCAL-06 recomputation keeps the 60 kg snapshot weight after the profile changed to 65 kg', async () => {
+    const old = manualRun('old', '2026-12-01T02:00:00Z', 30, { weightKgUsed: 60 });
+    const { results } = await recomputeAffectedDays({
+      change: {
+        activityId: 'old',
+        before: { localDate: old.localDate, startedAt: old.startedAt },
+        after: { ...old, type: 'walk', distanceM: 2750 },
+        reason: 'edit',
+      },
+      loadContext: async () => latestContext([old]),
+      loadTrack,
+    });
+
+    expect(results[0].computation.weightKgUsed).toBe(60);
+    // 健走 5.5 km/h 30 分鐘：4.3 × 60 × 0.5
+    expect(results[0].computation.kcal).toBe(129);
+  });
+
+  it('AC-KCAL-08 recomputation keeps parameter version 1 while new records use version 2', async () => {
+    const old = manualRun('old', '2026-12-01T02:00:00Z', 30, {
+      paramsVersion: PARAMS_2026_12_03.version,
+    });
+    const edited = await recomputeAffectedDays({
+      change: {
+        activityId: 'old',
+        before: { localDate: old.localDate, startedAt: old.startedAt },
+        after: { ...old, type: 'walk', distanceM: 2750 },
+        reason: 'edit',
+      },
+      loadContext: async () => latestContext([old]),
+      loadTrack,
+    });
+    expect(edited.results[0].computation.paramsVersion).toBe(PARAMS_2026_12_03.version);
+
+    const created = manualRun('new', '2026-12-01T05:00:00Z', 30, {
+      paramsVersion: null,
+      weightKgUsed: null,
+    });
+    const added = await recomputeAffectedDays({
+      change: { activityId: 'new', before: null, after: created, reason: 'initial' },
+      loadContext: async () => latestContext([old]),
+      loadTrack,
+    });
+    expect(added.results.map((r) => [r.activityId, r.computation.paramsVersion])).toEqual([
+      ['new', PARAMS_2026_12_10.version],
+    ]);
+    expect(added.results[0].computation.weightKgUsed).toBe(65);
+  });
+
+  it('throws when a snapshot refers to a parameter version that is not loaded', async () => {
+    const old = manualRun('old', '2026-12-01T02:00:00Z', 30, { paramsVersion: '2025-01-01.1' });
+
+    await expect(
+      recomputeDay({
+        ...latestContext([old]),
+        fromStartedAt: old.startedAt,
+        loadTrack,
+      }),
+    ).rejects.toThrow('2025-01-01.1');
+  });
+});
+
+/** 1 小時、每秒一點、9 km/h 的軌跡 */
+function hourTrack(startedAt: number) {
+  const t: number[] = [];
+  const lat: number[] = [];
+  for (let s = 0; s <= 3600; s += 1) {
+    t.push(startedAt + s * 1000);
+    lat.push((s * 2.5) / 111_195);
+  }
+  const nulls = t.map(() => null);
+  return {
+    t,
+    lat,
+    lon: t.map(() => 0),
+    altM: t.map(() => 0),
+    hAccM: nulls,
+    vAccM: nulls,
+    speedMps: nulls,
+  };
+}
+
+describe('recompute with the real computation', () => {
+  // 各 45 分鐘 8 km/h 跑步：原始努力值 90；排在第二筆時 60 + 30 ÷ 2 = 75
+  const early = manualRun('early', '2026-12-01T01:00:00Z', 45, { effortFinal: 90 });
+  const later = manualRun('later', '2026-12-01T04:00:00Z', 45, { effortFinal: 75 });
+
+  it('AC-EFF-04 deleting the earlier record recomputes the later one', async () => {
+    const { results } = await recomputeAffectedDays({
+      change: {
+        activityId: 'early',
+        before: { localDate: early.localDate, startedAt: early.startedAt },
+        after: null,
+        reason: 'edit',
+      },
+      loadContext: async () => latestContext([early, later]),
+      loadTrack,
+    });
+
+    expect(results.map((r) => [r.activityId, r.reason])).toEqual([['later', 'recompute']]);
+    expect(results[0].computation.dailyEffortBefore).toBe(0);
+    expect(results[0].computation.effortFinal).toBe(90);
+  });
+
+  it('AC-EFF-06 unhiding the earlier record recomputes the later one', async () => {
+    const { results } = await recomputeAffectedDays({
+      change: { activityId: 'early', before: null, after: early, reason: 'recompute' },
+      // 隱藏中的紀錄不在當日計入的清單
+      loadContext: async () => latestContext([{ ...later, effortFinal: 90 }]),
+      loadTrack,
+    });
+
+    expect(results.map((r) => [r.activityId, r.reason])).toEqual([
+      ['early', 'recompute'],
+      ['later', 'recompute'],
+    ]);
+    expect(results[1].computation.dailyEffortBefore).toBe(90);
+    expect(results[1].computation.effortFinal).toBe(75);
+  });
+
+  it('NFR-EFF-02 recomputing a day of six one-hour tracks takes no more than 1 second', async () => {
+    const activities = Array.from({ length: 6 }, (_, i) =>
+      activity(`gps-${i}`, `2026-12-01T0${i}:00:00Z`, {
+        endedAt: Date.parse(`2026-12-01T0${i}:00:00Z`) + 3_600_000,
+        elapsedSec: 3600,
+        movingSec: 3600,
+      }),
+    );
+    const tracks = new Map(activities.map((a) => [a.id, hourTrack(a.startedAt)]));
+
+    const started = performance.now();
+    const results = await recomputeDay({
+      ...latestContext(activities),
+      fromStartedAt: 0,
+      loadTrack: async (id) => tracks.get(id)!,
+    });
+    const elapsedMs = performance.now() - started;
+
+    expect(results).toHaveLength(6);
+    expect(elapsedMs).toBeLessThan(1000);
   });
 });

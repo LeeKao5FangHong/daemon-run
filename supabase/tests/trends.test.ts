@@ -67,7 +67,8 @@ describe('trend summary', () => {
     expect(summary.current).toEqual({
       from: '2026-11-16',
       to: '2026-11-22',
-      kcal: 450,
+      // 跑步 5 km、30 分鐘（10 km/h，MET 9.8）：每筆 294 大卡
+      kcal: 882,
       movingSec: 5400,
       activityCount: 3,
       activeDays: 3,
@@ -76,7 +77,7 @@ describe('trend summary', () => {
     expect(summary.previous).toMatchObject({
       from: '2026-11-09',
       to: '2026-11-15',
-      kcal: 300,
+      kcal: 588,
       activityCount: 2,
       activeDays: 2,
     });
@@ -103,7 +104,8 @@ describe('trend summary', () => {
     expect(summary.current).toEqual({
       from: '2026-11-01',
       to: '2026-11-30',
-      kcal: 450,
+      // 跑步 8 km/h 240 + 健走 4 km/h 90 + 跑步 12 km/h 345
+      kcal: 675,
       movingSec: 5400,
       activityCount: 3,
       activeDays: 2,
@@ -112,7 +114,7 @@ describe('trend summary', () => {
     expect(summary.previous).toMatchObject({
       from: '2026-10-01',
       to: '2026-10-31',
-      kcal: 150,
+      kcal: 294,
       activityCount: 1,
     });
   });
@@ -129,8 +131,9 @@ describe('trend summary', () => {
     });
 
     expect(weeks).toEqual([
-      { weekStart: '2026-11-09', kcalByType: { ride: 150 }, totalKcal: 150 },
-      { weekStart: '2026-11-16', kcalByType: { run: 150, walk: 100 }, totalKcal: 250 },
+      // 沒有距離時以最低速度區間計算：跑步 MET 8.0、健走 3.0、自行車 4.0（FR-KCAL-04）
+      { weekStart: '2026-11-09', kcalByType: { ride: 120 }, totalKcal: 120 },
+      { weekStart: '2026-11-16', kcalByType: { run: 240, walk: 60 }, totalKcal: 300 },
     ]);
   });
 });

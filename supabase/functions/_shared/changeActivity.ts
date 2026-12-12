@@ -67,6 +67,8 @@ export async function saveActivityChange(
               hasTrack: next.hasTrack,
               // 沿用紀錄當下的體重（FR-KCAL-05）
               weightKgUsed: current.weightKgUsed,
+              // 沿用快照的參數版本（FR-KCAL-06）
+              paramsVersion: current.paramsVersion,
               effortFinal: 0,
             }
           : null,

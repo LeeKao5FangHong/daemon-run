@@ -6,8 +6,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { ActivitySource, ActivityType } from '../../../src/types/enums.ts';
 import { saveActivityResults, type ActivityWrite } from '../../functions/_shared/activityStore.ts';
-import { computeActivity, type Params } from '../../functions/_shared/compute.ts';
+import { computeActivity } from '../../functions/_shared/compute.ts';
 import { buildGpx } from '../../functions/_shared/gpx.ts';
+import { PARAMS_2026_12_03 } from './params.ts';
 import { createAdminClient } from './testUser.ts';
 
 /** 與 supabase/seed.sql 相同的 ParamSet 版本 */
@@ -142,7 +143,7 @@ export interface RecordOptions {
   ascentM?: number | null;
 }
 
-/** 以台北時區的手動紀錄建立一筆已計算的紀錄（暫時的計算模組：每分鐘 5 大卡） */
+/** 以台北時區的手動紀錄建立一筆已計算的紀錄（以 ParamSet 初版計算；沒有距離時用最低速度區間） */
 export function recordWrite(options: RecordOptions): ActivityWrite {
   const startedAt =
     Date.parse(`${options.localDate}T02:00:00Z`) + (options.startOffsetMin ?? 0) * 60_000;
@@ -179,8 +180,8 @@ export function recordWrite(options: RecordOptions): ActivityWrite {
 export async function insertRecord(userId: string, options: RecordOptions): Promise<string> {
   const activity = recordWrite(options);
   const computation = computeActivity(
-    { ...activity, activityId: activity.id, weightKg: 60, track: null },
-    { version: SEED_PARAMS_VERSION, params: {} as Params },
+    { ...activity, activityId: activity.id, weightKg: 60, track: null, pauses: [] },
+    PARAMS_2026_12_03,
     { dailyEffortBefore: 0 },
   );
   await saveActivityResults(createAdminClient(), {

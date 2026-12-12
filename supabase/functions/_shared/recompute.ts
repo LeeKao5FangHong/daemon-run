@@ -7,13 +7,17 @@ import {
   computeActivity,
   type ComputeActivity,
   type ParamSet,
+  type Params,
   type TrackPoints,
 } from './compute.ts';
 
 export type LoadTrack = (activityId: string) => Promise<TrackPoints | null>;
 
 export interface RecomputeDayInput {
+  /** 最新的參數版本，只給還沒有快照的紀錄用 */
   paramSet: ParamSet;
+  /** 版本 → 參數；已有快照的紀錄沿用快照的版本（FR-KCAL-06） */
+  paramSets: Record<string, Params>;
   /** 個人資料目前的體重，只給還沒有快照的紀錄用 */
   weightKg: number;
   /** 當日變更後計入的紀錄（未隱藏、未刪除），順序不拘 */
@@ -27,6 +31,16 @@ export interface RecomputeDayInput {
   compute?: ComputeActivity;
   /** 已經有的軌跡（例如剛匯入的檔案），不再讀資料庫 */
   tracks?: Map<string, TrackPoints | null>;
+}
+
+/** 已有快照的紀錄沿用快照的參數版本；沒有快照的新紀錄才用最新版本（FR-KCAL-06、AC-KCAL-08） */
+function paramSetFor(activity: DayActivity, input: RecomputeDayInput): ParamSet {
+  const version = activity.paramsVersion;
+  if (version === null) return input.paramSet;
+  const params =
+    version === input.paramSet.version ? input.paramSet.params : input.paramSets[version];
+  if (!params) throw new Error(`找不到參數版本 ${version}（紀錄 ${activity.id}）`);
+  return { version, params };
 }
 
 const byStart = (a: DayActivity, b: DayActivity) =>
@@ -62,10 +76,13 @@ export async function recomputeDay(input: RecomputeDayInput): Promise<ResultWrit
         movingSec: activity.movingSec,
         distanceM: activity.distanceM,
         ascentM: activity.ascentM,
+        // 沿用快照的體重（FR-KCAL-05、AC-KCAL-06）
         weightKg: activity.weightKgUsed ?? input.weightKg,
         track,
+        // 暫停時段的儲存在 #81 加入，之前一律沒有暫停
+        pauses: [],
       },
-      input.paramSet,
+      paramSetFor(activity, input),
       { dailyEffortBefore },
     );
     dailyEffortBefore += computation.effortFinal;
@@ -133,6 +150,7 @@ export async function recomputeAffectedDays(input: RecomputeAffectedDaysInput): 
     results.push(
       ...(await recomputeDay({
         paramSet: context.paramSet,
+        paramSets: context.paramSets,
         weightKg: context.weightKg,
         activities,
         fromStartedAt: Math.min(...starts),

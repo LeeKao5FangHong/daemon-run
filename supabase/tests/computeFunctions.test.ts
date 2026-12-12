@@ -11,6 +11,7 @@ import {
 } from '../functions/_shared/activityStore.ts';
 import { computeActivity } from '../functions/_shared/compute.ts';
 import { SEED_PARAMS_VERSION } from './helpers/fixtures.ts';
+import { LATEST_PARAMS, PARAMS_2026_12_03 } from './helpers/params.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
 const admin = createAdminClient();
@@ -62,11 +63,8 @@ function manualActivity(overrides: Partial<ActivityWrite> = {}): ActivityWrite {
 
 function createPayload(activity: ActivityWrite): SavePayload {
   const computation = computeActivity(
-    { ...activity, activityId: activity.id, weightKg: 60, track: null },
-    {
-      version: SEED_PARAMS_VERSION,
-      params: {} as never,
-    },
+    { ...activity, activityId: activity.id, weightKg: 60, track: null, pauses: [] },
+    PARAMS_2026_12_03,
     { dailyEffortBefore: 0 },
   );
   return {
@@ -88,19 +86,39 @@ describe('get_compute_context', () => {
     expect(error?.code).toBe('42501');
   });
 
-  it('service role gets the seed ParamSet and the counted activities of the day', async () => {
+  it('service role gets the latest ParamSet and the counted activities of the day', async () => {
     const activity = manualActivity();
     await saveActivityResults(admin, createPayload(activity));
 
     const context = await getComputeContext(admin, user.id, '2026-12-01');
 
-    expect(context.paramSet.version).toBe(SEED_PARAMS_VERSION);
+    expect(context.paramSet.version).toBe(LATEST_PARAMS.version);
+    expect(context.paramSet.params.signalLost).toEqual({ gapSec: 30, hAccM: 50 });
     expect(context.paramSet.params.dailySoftCap).toEqual({ threshold: 150, overflowFactor: 0.5 });
     expect(context.weightKg).toBe(60);
     expect(context.activities.map((a) => a.id)).toContain(activity.id);
     const found = context.activities.find((a) => a.id === activity.id)!;
     expect(found.startedAt).toBe(activity.startedAt);
     expect(found.weightKgUsed).toBe(60);
+  });
+
+  it('AC-KCAL-08 returns each record snapshot version and the parameters of those versions', async () => {
+    const activity = manualActivity({
+      localDate: '2026-12-05',
+      startedAt: Date.parse('2026-12-05T02:00:00Z'),
+      endedAt: Date.parse('2026-12-05T02:30:00Z'),
+    });
+    await saveActivityResults(admin, createPayload(activity));
+
+    const context = await getComputeContext(admin, user.id, '2026-12-05');
+
+    const found = context.activities.find((a) => a.id === activity.id)!;
+    expect(found.paramsVersion).toBe(SEED_PARAMS_VERSION);
+    // 全部版本都回傳：取消隱藏、還原的紀錄不在當日清單裡，也要找得到自己快照的版本
+    expect(Object.keys(context.paramSets)).toEqual(
+      expect.arrayContaining([SEED_PARAMS_VERSION, LATEST_PARAMS.version]),
+    );
+    expect(context.paramSets[SEED_PARAMS_VERSION]).toEqual(PARAMS_2026_12_03.params);
   });
 });
 
@@ -129,7 +147,7 @@ describe('save_activity_results', () => {
       .eq('id', activity.id)
       .single();
     expect(row).toEqual({
-      kcal: 150,
+      kcal: 129,
       current_snapshot_id: saved.snapshots[activity.id],
       version: saved.versions[activity.id],
     });
@@ -137,7 +155,16 @@ describe('save_activity_results', () => {
       .from('segments')
       .select('*', { count: 'exact', head: true })
       .eq('snapshot_id', saved.snapshots[activity.id]);
-    expect(segmentCount).toBe(1);
+    // 健走 3 km、30 分鐘（6 km/h，MET 4.3）：每 60 秒一段
+    expect(segmentCount).toBe(30);
+    const { data: snapshot } = await admin
+      .from('effort_snapshots')
+      .select('kcal_breakdown')
+      .eq('id', saved.snapshots[activity.id])
+      .single();
+    expect(snapshot?.kcal_breakdown).toEqual([
+      { minKmh: 5, maxKmh: null, met: 4.3, durationSec: 1800, kcal: 129 },
+    ]);
     const { data: summary } = await admin
       .from('daily_summaries')
       .select('kcal, activity_count, moving_sec, distance_m_by_type')
@@ -145,11 +172,31 @@ describe('save_activity_results', () => {
       .eq('local_date', '2026-12-02')
       .single();
     expect(summary).toEqual({
-      kcal: 150,
+      kcal: 129,
       activity_count: 1,
       moving_sec: 1800,
       distance_m_by_type: { walk: 3000 },
     });
+  });
+
+  it('accepts signal_lost segments (FR-REC-18)', async () => {
+    const activity = manualActivity({
+      localDate: '2026-12-06',
+      startedAt: Date.parse('2026-12-06T02:00:00Z'),
+      endedAt: Date.parse('2026-12-06T02:30:00Z'),
+    });
+    const payload = createPayload(activity);
+    payload.results![0].computation.segments[0].status = 'signal_lost';
+
+    const saved = await saveActivityResults(admin, payload);
+
+    const { data } = await admin
+      .from('segments')
+      .select('status')
+      .eq('snapshot_id', saved.snapshots[activity.id])
+      .eq('idx', 0)
+      .single();
+    expect(data?.status).toBe('signal_lost');
   });
 
   it('leaves no rows behind when a write fails midway', async () => {

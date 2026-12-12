@@ -36,7 +36,7 @@ export const snapshotReasonSchema = z.enum(['initial', 'edit', 'recompute']);
 export type SnapshotReason = z.infer<typeof snapshotReasonSchema>;
 
 /** 02-activity/README.md Segment.status */
-export const segmentStatusSchema = z.enum(['counted', 'idle', 'over_speed']);
+export const segmentStatusSchema = z.enum(['counted', 'idle', 'over_speed', 'signal_lost']);
 export type SegmentStatus = z.infer<typeof segmentStatusSchema>;
 
 /** 05-notification/notification.md Notification.type */
