@@ -36,7 +36,12 @@ export const badgeSchema = z.object({
   iconUrl: z.string(),
   category: badgeCategorySchema,
   earnedAt: epochMsSchema.nullable().describe('null 表示尚未取得'),
-  progress: z.number().nullable().describe('目前進度；徽章規則（#38）完成前為 null'),
+  progress: z.number().nullable().describe('目前進度；還沒有判斷過時為 null'),
+  target: z.number().nullable().describe('取得門檻，取自徽章規則'),
+  unit: z
+    .enum(['km', 'kcal', 'min', 'times', 'weeks'])
+    .nullable()
+    .describe('progress 與 target 的單位'),
 });
 export type Badge = z.infer<typeof badgeSchema>;
 

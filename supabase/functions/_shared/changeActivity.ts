@@ -11,7 +11,7 @@ import {
   type FieldChange,
   type StoredActivity,
 } from './activityStore.ts';
-import { evaluateBadges, type BadgeGrant } from './compute.ts';
+import { evaluateBadges, type BadgeGrant } from './badges.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
 /** 未隱藏、未刪除的紀錄才計入當日累計與彙總 */
@@ -91,6 +91,6 @@ export async function saveActivityChange(
     activityId: current.id,
     version: saved.versions[current.id],
     kcal: own?.computation.kcal ?? null,
-    badges: await evaluateBadges(userId, current.id),
+    badges: await evaluateBadges(admin, userId, current.id),
   };
 }

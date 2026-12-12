@@ -44,7 +44,22 @@ MVP 徽章清單（名稱、門檻）規格沒有，所以階段一的範例資�
 
 ### 判斷放在既有的 `evaluateBadges`
 
-不新增端點。新增、匯入、編修、隱藏、取消隱藏、刪除、還原的流程已呼叫 `evaluateBadges`，階段二把它換成真正的規則：讀取該使用者上架中的徽章，依 `rule.metric` 計算（只算未隱藏、未刪除的紀錄），更新 `user_badges.progress`，首次達標時寫入 `granted_at` 並新增 `badge_grant_logs`。同一徽章以 `user_badges` 的複合主鍵保證不重複發放。判斷與寫入在同一個資料庫交易內，失敗一併還原。
+不新增端點。新增、匯入、編修、隱藏、取消隱藏、刪除、還原的流程（`createActivity.ts`、`changeActivity.ts`）已呼叫 `evaluateBadges`，階段二把它換成真正的規則：讀取該使用者上架中的徽章，依 `rule.metric` 計算（只算未隱藏、未刪除的紀錄），更新 `user_badges.progress`，首次達標時寫入 `granted_at` 並新增 `badge_grant_logs`。同一徽章以 `user_badges` 的複合主鍵保證不重複發放。判斷與寫入在同一個資料庫交易內，失敗一併還原。
+
+### 判斷分成純計算與讀寫兩層，放在 `_shared/badges.ts`
+
+現有簽名 `evaluateBadges(userId, activityId)` 沒有資料庫連線，無法讀寫。改放到新檔 `supabase/functions/_shared/badges.ts`，多收一個 service role client，兩個呼叫端一起改，`compute.ts` 的暫時實作與其測試移除。這樣也避開 PR #91 對 `compute.ts` 的大幅修改（預期只在移除暫時實作處需要解衝突）。
+
+- 純計算 `judgeBadges`：輸入上架中的規則、使用者計入中的紀錄、已持有的徽章，輸出每個徽章的進度與是否首次達標。沒有資料庫相依，`npm run test` 直接測
+- 讀寫 `evaluateBadges(admin, userId, activityId)`：讀資料、呼叫 `judgeBadges`、寫回、回傳本次新發放
+
+### 寫入用一支資料庫函式，保證同一交易
+
+PostgREST 一次請求只能寫一張表，進度與發放紀錄要同時成功或失敗，需要新增 migration 建立資料庫函式（只給 service role 執行），在單一交易寫 `user_badges` 與 `badge_grant_logs`，以複合主鍵擋重複發放，回傳實際新發放的徽章。通知只依這個回傳值發送。
+
+### 獲得通知
+
+寫入成功後，每個新徽章呼叫 `createNotification`（類型 `badge_earned`）。該函式在使用者關閉此類型、或 24 小時內已有同類型通知時回傳 null，所以一次取得多枚時可能只建立一則；是否合併成一則文字見 Open questions。
 
 ### 獲得動畫
 
@@ -66,8 +81,12 @@ MVP 徽章清單（名稱、門檻）規格沒有，所以階段一的範例資�
 **失敗情形**
 
 - 徽章列表請求失敗：前端顯示一般用語與重試按鈕，不顯示錯誤碼；後端沿用既有錯誤格式
-- 判斷失敗：整個交易還原，紀錄儲存是否一併失敗由階段二實作時依 NFR-EDIT-03 確認（見 Open questions）
+- 判斷失敗：徽章的寫入整個還原，紀錄照常儲存成功、回傳空陣列並記錄錯誤。紀錄在判斷前已經存好，若回傳錯誤，使用者重送會多一筆；進度在下一次紀錄變動時補上
 - 找不到圖示：顯示 `badge-unknown.svg`
+
+**本機限制**
+
+- 這台開發機沒有 Docker、Supabase CLI、`.env.test.local`，`npm run test:db` 不能跑：migration 與資料庫讀寫層只能以假的 client 測試，需由有環境的人實跑驗證
 
 **驗收**
 
@@ -95,3 +114,5 @@ MVP 徽章清單（名稱、門檻）規格沒有，所以階段一的範例資�
 6. **判斷失敗是否讓紀錄儲存一併失敗**：NFR-EDIT-03 要求重算與彙總在同一交易內，徽章判斷是否算在內需確認
 7. **漢堡選單統一規格（Penpot 65）** 是否併入本 change：使用者說要與 #38 一起處理，目前不併入，等使用者決定
 8. **seed 位置**：徽章資料要放 `supabase/seed.sql` 還是另一個遷移檔
+9. **`active_weeks` 怎麼算**：規格寫「連續 4 週達成每週目標」。每週目標的定義與歷史值（`weekly_goal_changes`）如何套用、本週未結束算不算，需團隊確認後才實作連續達成（任務 2.5）
+10. **同時取得多枚時的通知**：`createNotification` 同類型 24 小時內只建一則，「每枚一則」（3.2 原寫法）做不到。要接受只通知一則並在內文列出所有名稱，還是改 #37 的去重規則

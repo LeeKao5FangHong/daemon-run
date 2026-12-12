@@ -7,7 +7,8 @@ import {
   trackLoader,
   type ActivityWrite,
 } from './activityStore.ts';
-import { evaluateBadges, type BadgeGrant, type TrackPoints } from './compute.ts';
+import { evaluateBadges, type BadgeGrant } from './badges.ts';
+import type { TrackPoints } from './compute.ts';
 import { findBrokenRecords, getPersonalRecordsFor, type BrokenRecord } from './personalRecords.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
@@ -70,6 +71,6 @@ export async function saveNewActivity(
     version: saved.versions[activity.id],
     kcal: own.computation.kcal,
     brokenRecords: findBrokenRecords(recordsBefore, activity),
-    badges: await evaluateBadges(userId, activity.id),
+    badges: await evaluateBadges(admin, userId, activity.id),
   };
 }

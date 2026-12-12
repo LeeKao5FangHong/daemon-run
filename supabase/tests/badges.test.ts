@@ -1,0 +1,151 @@
+// #38 徽章判斷：save_badge_results 與紀錄端點串起來的行為（FR-BADGE-04、06、NFR-BADGE-02）。
+// badges 不屬於任何使用者，這裡建立的徽章在結束時刪除；斷言只看這幾枚。
+import { randomUUID } from 'node:crypto';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { callEndpoint, createManualActivity, setActivityState } from './helpers/endpoint.ts';
+import { insertProfile } from './helpers/fixtures.ts';
+import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
+
+const admin = createAdminClient();
+let user: TestUser;
+/** 累計運動 2 次 */
+let twice: string;
+/** 累計運動 60 分鐘 */
+let hour: string;
+
+async function insertBadge(metric: string, threshold: number): Promise<string> {
+  const { data, error } = await admin
+    .from('badges')
+    .insert({
+      name: `測試 ${metric} ${randomUUID().slice(0, 8)}`,
+      description: '資料庫測試用',
+      icon_url: 'https://example.com/badge.png',
+      category: 'count',
+      rule: { metric, threshold },
+      status: 'active',
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+beforeAll(async () => {
+  user = await createTestUser();
+  await insertProfile(user.id);
+  twice = await insertBadge('activity_count', 2);
+  hour = await insertBadge('duration', 60);
+});
+
+afterAll(async () => {
+  if (twice || hour) {
+    const { error } = await admin.from('badges').delete().in('id', [twice, hour].filter(Boolean));
+    if (error) throw error;
+  }
+  await user?.cleanup();
+});
+
+/** 建立一筆 30 分鐘的步行，回傳紀錄 id 與這次發放的測試徽章 */
+async function walk(day: number) {
+  const response = await callEndpoint<{ activityId: string; badges: { badgeId: string }[] }>(
+    createManualActivity,
+    user,
+    { type: 'walk', startedAt: Date.UTC(2026, 10, day, 2), elapsedSec: 1800 },
+  );
+  expect(response.status).toBe(200);
+  return {
+    activityId: response.body.activityId,
+    granted: response.body.badges
+      .map((badge) => badge.badgeId)
+      .filter((id) => id === twice || id === hour)
+      .toSorted(),
+  };
+}
+
+async function owned(badgeId: string) {
+  const { data, error } = await admin
+    .from('user_badges')
+    .select('progress, granted_at')
+    .eq('user_id', user.id)
+    .eq('badge_id', badgeId)
+    .single();
+  if (error) throw error;
+  return { progress: Number(data.progress), grantedAt: data.granted_at as string | null };
+}
+
+async function grantLogs() {
+  const { data, error } = await admin
+    .from('badge_grant_logs')
+    .select('badge_id, action, activity_id')
+    .eq('user_id', user.id)
+    .in('badge_id', [twice, hour]);
+  if (error) throw error;
+  return data;
+}
+
+describe('badge evaluation', () => {
+  let second: string;
+  let grantedAt: string | null;
+
+  it('未達標時只記進度', async () => {
+    expect((await walk(2)).granted).toEqual([]);
+
+    expect(await owned(twice)).toEqual({ progress: 1, grantedAt: null });
+    expect(await owned(hour)).toEqual({ progress: 30, grantedAt: null });
+    expect(await grantLogs()).toEqual([]);
+  });
+
+  it('AC-BADGE-02 一筆同時達成兩枚：都發放、留紀錄、只發一則通知', async () => {
+    const result = await walk(3);
+    second = result.activityId;
+
+    expect(result.granted).toEqual([twice, hour].toSorted());
+    grantedAt = (await owned(twice)).grantedAt;
+    expect(grantedAt).not.toBeNull();
+    expect(await grantLogs()).toEqual(
+      expect.arrayContaining([
+        { badge_id: twice, action: 'grant', activity_id: second },
+        { badge_id: hour, action: 'grant', activity_id: second },
+      ]),
+    );
+    const { data } = await admin
+      .from('notifications')
+      .select('link')
+      .eq('user_id', user.id)
+      .eq('type', 'badge_earned');
+    expect(data).toEqual([{ link: '/badges' }]);
+  });
+
+  it('AC-BADGE-03 再新增一筆不重複發放', async () => {
+    expect((await walk(4)).granted).toEqual([]);
+
+    expect(await owned(twice)).toEqual({ progress: 3, grantedAt });
+    expect(await grantLogs()).toHaveLength(2);
+  });
+
+  it('AC-BADGE-05 隱藏紀錄後進度下降，已取得的不收回', async () => {
+    const { data } = await admin.from('activities').select('version').eq('id', second).single();
+    const response = await callEndpoint(setActivityState, user, {
+      activityId: second,
+      action: 'hide',
+      version: data!.version,
+    });
+    expect(response.status).toBe(200);
+
+    expect(await owned(twice)).toEqual({ progress: 2, grantedAt });
+    expect(await owned(hour)).toMatchObject({ progress: 60 });
+  });
+
+  it('前端的登入身分不能直接呼叫寫入函式', async () => {
+    const { error } = await user.client.rpc('save_badge_results', {
+      p_user_id: user.id,
+      p_activity_id: second,
+      p_rows: [{ badgeId: twice, progress: 999, reached: true }],
+    });
+
+    expect(error).not.toBeNull();
+    expect((await owned(twice)).progress).toBe(2);
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeActivity, evaluateBadges, type ComputeInput, type ParamSet } from './compute.ts';
+import { computeActivity, type ComputeInput, type ParamSet } from './compute.ts';
 
 const paramSet: ParamSet = {
   version: '2026-12-03.1',
@@ -61,11 +61,5 @@ describe('computeActivity', () => {
       dailyEffortBefore: 12,
       effortFinal: 0,
     });
-  });
-});
-
-describe('evaluateBadges', () => {
-  it('evaluateBadges stub grants nothing', async () => {
-    await expect(evaluateBadges('user-id', 'activity-id')).resolves.toEqual([]);
   });
 });

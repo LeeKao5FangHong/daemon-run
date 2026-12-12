@@ -61,4 +61,10 @@
 - 後端：`supabase/functions/_shared/compute.ts` 的徽章判斷、`supabase/functions/api/services/badges.ts`、`src/types/api/notifications.ts` 的徽章回應
 - 資料：`supabase/seed.sql` 目前沒有徽章資料，MVP 徽章清單決定後要新增
 
-相依與阻礙：階段二 Blocked by #29、#31；設計 #26 尚未完成；通知依賴 #37（PR #69 未合併）。MVP 徽章清單（名稱、門檻）規格沒有列出，待討論。
+相依與阻礙（2026-12-12 對照分支 `bf763e1` 更新）：
+
+- 通知依賴 #37 已解除：PR #69 已合併，`supabase/functions/_shared/notify.ts` 的 `createNotification` 可直接使用
+- 判斷規則只依紀錄欄位與 `badges.rule`，不需要等 #29 的計算邏輯才能寫；熱量類徽章的數值仍以 #29（PR #91，未合併）算出的熱量為準
+- 獲得動畫接到結果畫面（3.1）仍等 #31
+- MVP 徽章清單（名稱、門檻）仍未決定；只影響 seed 資料，不影響判斷函式
+- 階段二後端另開分支 `feat/38-badge-evaluate`，接在 `feat/78-workout-timer`（PR #99，已含 PR #85 的內容，兩者都未合併）上；#99、#85 合併前，本分支對 `dev` 的差異會包含它們

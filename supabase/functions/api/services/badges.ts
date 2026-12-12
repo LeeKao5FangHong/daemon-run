@@ -1,9 +1,10 @@
 // 徽章列表（FR-BADGE-01..03）：上架中的徽章與本人的取得時間、進度。
-// 進度的算法屬於 #38；在那之前 user_badges 沒有列，progress 為 null。
+// 進度由 _shared/badges.ts 在紀錄變動時寫入；還沒寫過時 progress 為 null。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BadgeListResponse } from '../../../../src/types/api/notifications.ts';
 import type { BadgeCategory } from '../../../../src/types/enums.ts';
+import { parseBadgeRule, type BadgeMetric } from '../../_shared/badges.ts';
 import { toEpochMsOrNull } from './convert.ts';
 
 interface BadgeRow {
@@ -12,7 +13,16 @@ interface BadgeRow {
   description: string;
   icon_url: string;
   category: BadgeCategory;
+  rule: unknown;
 }
+
+const UNITS: Record<BadgeMetric, 'km' | 'kcal' | 'min' | 'times' | 'weeks'> = {
+  distance: 'km',
+  kcal: 'kcal',
+  duration: 'min',
+  activity_count: 'times',
+  active_weeks: 'weeks',
+};
 
 interface UserBadgeRow {
   badge_id: string;
@@ -28,7 +38,7 @@ export async function listBadges(
 ): Promise<BadgeListResponse> {
   let badges = db
     .from('badges')
-    .select('id, name, description, icon_url, category')
+    .select('id, name, description, icon_url, category, rule')
     .eq('status', 'active')
     .order('category')
     .order('name');
@@ -51,6 +61,7 @@ export async function listBadges(
       const own = byBadge.get(badge.id);
       // 撤銷的徽章視為未取得（FR-BADGE-06）
       const earnedAt = own && own.revoked_at === null ? toEpochMsOrNull(own.granted_at) : null;
+      const rule = parseBadgeRule(badge.rule);
       return {
         id: badge.id,
         name: badge.name,
@@ -58,7 +69,10 @@ export async function listBadges(
         iconUrl: badge.icon_url,
         category: badge.category,
         earnedAt,
-        progress: own ? own.progress : null,
+        // numeric 欄位可能以字串回傳
+        progress: own ? Number(own.progress) : null,
+        target: rule?.threshold ?? null,
+        unit: rule ? UNITS[rule.metric] : null,
       };
     }),
   };

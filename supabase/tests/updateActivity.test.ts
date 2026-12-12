@@ -1,17 +1,13 @@
 // 6.5：編修紀錄端點
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type * as ComputeModule from '../functions/_shared/compute.ts';
-import { evaluateBadges } from '../functions/_shared/compute.ts';
+import { evaluateBadges } from '../functions/_shared/badges.ts';
 import { callEndpoint, updateActivity } from './helpers/endpoint.ts';
 import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
-// 徽章判斷是預留的呼叫點（#38）；替換成可觀察的假函式
-vi.mock('../functions/_shared/compute.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof ComputeModule>()),
-  evaluateBadges: vi.fn(async () => []),
-}));
+// 這裡只看端點有沒有呼叫徽章判斷，判斷本身在 _shared/badges.test.ts
+vi.mock('../functions/_shared/badges.ts', () => ({ evaluateBadges: vi.fn(async () => []) }));
 
 const admin = createAdminClient();
 let user: TestUser;
@@ -136,7 +132,7 @@ describe('activities-update', () => {
       .single();
     expect(summary?.kcal).toBe(earlierRow.kcal + laterRow.kcal);
     expect(earlierRow.kcal).toBe(200);
-    expect(evaluateBadges).toHaveBeenCalledWith(user.id, earlier);
+    expect(evaluateBadges).toHaveBeenCalledWith(expect.anything(), user.id, earlier);
   });
 
   it('AC-EDIT-08 a save based on an outdated version is rejected', async () => {

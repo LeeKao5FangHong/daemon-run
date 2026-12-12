@@ -37,7 +37,7 @@ The system SHALL grant a given badge to a given user at most once, enforced by a
 
 ### Requirement: Earned badges are announced on the result screen and by notification
 
-When a record produces new badges, the result screen SHALL show them one after another and offer a link to the badge list, and the system SHALL send one in-app notification per earned badge through the notification module (FR-BADGE-05). When the system asks for reduced motion, the badges SHALL fade in without animation (NFR-COM-07).
+When a record produces new badges, the result screen SHALL show them one after another and offer a link to the badge list, and the system SHALL send an in-app notification naming every newly earned badge through the notification module (FR-BADGE-05). A notification failure SHALL NOT make saving the record fail. When the system asks for reduced motion, the badges SHALL fade in without animation (NFR-COM-07).
 
 #### Scenario: AC-BADGE-02 two badges at once
 
