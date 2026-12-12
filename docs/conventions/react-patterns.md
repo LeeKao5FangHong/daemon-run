@@ -183,7 +183,7 @@
 
 - **必須**：測試放在 `e2e/`，檔名加 `.test`；共用輔助放在 `e2e/helpers/`。Vitest 不會跑這個資料夾。
 - **必須**：測試名稱和元件測試一樣以 AC 編號開頭。同一列 AC 已有元件測試時，E2E 只補 jsdom 測不到的部分。
-- **必須**：後端連共用 dev 專案，需要 `.env.test.local`（同 `npm run test:db`，見 `.env.test.example`）。測試帳號用 `e2e/helpers/auth.ts` 的 `testUser`，每個測試建立自己的帳號、結束時刪除，斷言只看自己帳號的資料。
+- **必須**：後端連共用 dev 專案，需要 `.env.test.local`（同 `npm run test:db`，見 `.env.test.example`）。測試帳號用 `e2e/helpers/auth.ts` 的 `testUser`（已建立角色資料），每個測試建立自己的帳號、結束時刪除，斷言只看自己帳號的資料。
 - **必須**：只在本機執行，不進 CI。改到 GPS 即時紀錄（定位來源、紀錄中畫面、暫停與結束判斷）的 PR，開 PR 前必須在本機跑過 `npm run test:e2e`，並在 PR 描述寫上結果。
 - **建議**：定位權限與瀏覽器定位 API 用 `walkRoute`（`e2e/helpers/geolocation.ts`，以 `setGeolocation` 逐點送出）；閒置、暫停、爬升、長時間等需要高度、速度或時間戳記的案例，用 App 內建的 GPX 重播加 `page.clock` 快轉（#82 完成後加入）。
 - **建議**：查詢元素和元件測試一樣用 `getByRole`、`getByLabel`，不依賴 class 或 DOM 結構。
