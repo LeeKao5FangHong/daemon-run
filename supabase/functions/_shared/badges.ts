@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { ActivityType } from '../../../src/types/enums.ts';
 import { createNotification } from './notify.ts';
+import { localDateOf } from './time.ts';
 
 export interface BadgeGrant {
   badgeId: string;
@@ -37,6 +38,28 @@ export interface CountedActivity {
   movingSec: number;
   kcal: number;
   startedAt?: string;
+  /** 紀錄時區的當地日期（YYYY-MM-DD） */
+  localDate?: string;
+}
+
+/** 週一起算的週序號；1970-01-01 是週四 */
+export function weekOf(localDate: string) {
+  return Math.floor((Date.parse(localDate) / 86_400_000 + 3) / 7);
+}
+
+// 持續運動週數（沿用趨勢頁 FR-TRD-06）：週一至週日至少 1 天有紀錄算一週，本週還沒有紀錄不算中斷
+function weekStreaks(activities: CountedActivity[], today: string) {
+  const weeks = [...new Set(activities.map((a) => weekOf(a.localDate ?? '')))].toSorted(
+    (a, b) => a - b,
+  );
+  let run = 0;
+  let longest = 0;
+  weeks.forEach((week, i) => {
+    run = week === weeks[i - 1] + 1 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  });
+  const isAlive = weeks.length > 0 && weeks[weeks.length - 1] >= weekOf(today) - 1;
+  return { current: isAlive ? run : 0, longest };
 }
 
 function inPeriod({ starts_at, ends_at }: BadgeDefinition, { startedAt }: CountedActivity) {
@@ -60,8 +83,10 @@ export function parseBadgeRule(rule: unknown): BadgeRule | null {
   return value as BadgeRule;
 }
 
-// active_weeks 的算法還沒決定（change 的 Open questions 第 9 項），先不判斷
-const totals: Partial<Record<BadgeMetric, (activities: CountedActivity[]) => number>> = {
+const totals: Record<
+  Exclude<BadgeMetric, 'active_weeks'>,
+  (activities: CountedActivity[]) => number
+> = {
   activity_count: (activities) => activities.length,
   distance: (activities) => activities.reduce((sum, a) => sum + (a.distanceM ?? 0), 0) / 1000,
   duration: (activities) => activities.reduce((sum, a) => sum + a.movingSec, 0) / 60,
@@ -73,25 +98,37 @@ export function judgeBadges(
   badges: BadgeDefinition[],
   activities: CountedActivity[],
   earnedIds: Set<string>,
+  /** 使用者今天的當地日期，算目前持續週數用 */
+  today = localDateOf(Date.now(), 'UTC'),
 ): BadgeProgress[] {
   return badges.flatMap((badge) => {
     const { id, name, rule, category, starts_at, ends_at } = badge;
     // 期限沒填齊就不判斷，否則任何一天的紀錄都會拿到
     if (category === 'limited' && (!starts_at || !ends_at)) return [];
     const parsed = parseBadgeRule(rule);
-    const total = parsed && totals[parsed.metric];
-    if (!parsed || !total) return [];
+    if (!parsed) return [];
     const counted = activities.filter(
       (a) => (!parsed.activityType || a.type === parsed.activityType) && inPeriod(badge, a),
     );
-    const value = total(counted);
+    const isEarned = earnedIds.has(id);
+    let value: number;
+    // 進度顯示的值；value 是判斷達不達標的值
+    let shown: number;
+    if (parsed.metric === 'active_weeks') {
+      // 曾經連續滿門檻就算達成（含補登舊紀錄）；沒拿到前顯示目前週數，拿到後顯示最長週數
+      const { current, longest } = weekStreaks(counted, today);
+      value = longest;
+      shown = isEarned || longest >= parsed.threshold ? longest : current;
+    } else {
+      value = shown = totals[parsed.metric](counted);
+    }
     return [
       {
         badgeId: id,
         name,
         // 無條件捨去，避免顯示「100 / 100」卻還沒拿到；1e-9 抵銷浮點誤差
-        progress: Math.floor(value * 10 + 1e-9) / 10,
-        reached: !earnedIds.has(id) && value + 1e-9 >= parsed.threshold,
+        progress: Math.floor(shown * 10 + 1e-9) / 10,
+        reached: !isEarned && value + 1e-9 >= parsed.threshold,
       },
     ];
   });
@@ -100,12 +137,14 @@ export function judgeBadges(
 /** PostgREST 一次最多回傳的筆數 */
 const PAGE_SIZE = 1000;
 
-async function loadActivities(admin: SupabaseClient, userId: string): Promise<CountedActivity[]> {
-  const all: CountedActivity[] = [];
+type LoadedActivity = CountedActivity & { timezone: string };
+
+async function loadActivities(admin: SupabaseClient, userId: string): Promise<LoadedActivity[]> {
+  const all: LoadedActivity[] = [];
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await admin
       .from('activities')
-      .select('type, distance_m, moving_sec, kcal, started_at')
+      .select('type, distance_m, moving_sec, kcal, started_at, local_date, timezone')
       .eq('user_id', userId)
       .eq('hidden', false)
       .is('deleted_at', null)
@@ -119,6 +158,8 @@ async function loadActivities(admin: SupabaseClient, userId: string): Promise<Co
         movingSec: row.moving_sec,
         kcal: Number(row.kcal),
         startedAt: row.started_at as string,
+        localDate: row.local_date as string,
+        timezone: row.timezone as string,
       })),
     );
     if (data.length < PAGE_SIZE) return all;
@@ -147,7 +188,13 @@ async function judgeAndSave(
   const earned = new Set(
     owned.data.filter((row) => row.granted_at !== null).map((row) => row.badge_id as string),
   );
-  const results = judgeBadges(badges.data as BadgeDefinition[], activities, earned);
+  // 「今天」用最近一筆紀錄的時區
+  const latest = activities.reduce<LoadedActivity | null>(
+    (last, a) => (!last || Date.parse(a.startedAt!) > Date.parse(last.startedAt!) ? a : last),
+    null,
+  );
+  const today = localDateOf(Date.now(), latest?.timezone ?? 'UTC');
+  const results = judgeBadges(badges.data as BadgeDefinition[], activities, earned, today);
   if (results.length === 0) return [];
 
   const saved = await admin.rpc('save_badge_results', {

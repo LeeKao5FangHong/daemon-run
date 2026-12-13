@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { badgeListResponseSchema } from '../../../../src/types/api/notifications.ts';
 import { listBadges } from './badges.ts';
@@ -14,15 +14,18 @@ const badge = (id: string, rule: unknown) => ({
 });
 
 // 只做出 listBadges 用到的查詢鏈
-function fakeDb(badges: unknown[], mine: unknown[]) {
+function fakeDb(badges: unknown[], mine: unknown[], activities: unknown[] = []) {
+  const tables: Record<string, unknown[]> = { badges, user_badges: mine, activities };
   return {
     from: (table: string) => {
       const builder = {
         select: () => builder,
         eq: () => builder,
+        is: () => builder,
+        limit: () => builder,
         order: () => builder,
         ilike: () => builder,
-        returns: async () => ({ data: table === 'badges' ? badges : mine, error: null }),
+        returns: async () => ({ data: tables[table], error: null }),
       };
       return builder;
     },
@@ -51,5 +54,36 @@ describe('listBadges', () => {
     const result = await listBadges(fakeDb([badge(ID, {})], []), 'user-1');
 
     expect(result.items[0]).toMatchObject({ progress: null, target: null, unit: null });
+  });
+});
+
+const weeklyProgress = async (lastDate: string, granted_at: string | null = null) => {
+  const db = fakeDb(
+    [badge(ID, { metric: 'active_weeks', threshold: 4 })],
+    [{ badge_id: ID, progress: 3, granted_at, revoked_at: null }],
+    [{ local_date: lastDate, timezone: 'Asia/Taipei' }],
+  );
+  return (await listBadges(db, 'user-1')).items[0].progress;
+};
+
+describe('listBadges 連續週數', () => {
+  beforeEach(() => {
+    // 2026-12-09（週三）
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T04:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('上週有紀錄，照存的週數顯示', async () => {
+    await expect(weeklyProgress('2026-11-30')).resolves.toBe(3);
+  });
+
+  it('上週和本週都沒有紀錄，未取得的週數顯示 0', async () => {
+    await expect(weeklyProgress('2026-11-29')).resolves.toBe(0);
+  });
+
+  it('已取得的徽章不歸零', async () => {
+    await expect(weeklyProgress('2026-11-01', '2026-11-02T00:00:00Z')).resolves.toBe(3);
   });
 });

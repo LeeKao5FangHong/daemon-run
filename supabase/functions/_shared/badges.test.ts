@@ -69,9 +69,8 @@ describe('judgeBadges', () => {
     expect(result).toMatchObject({ progress: 99.9, reached: false });
   });
 
-  it('連續週數與格式不對的規則先略過', () => {
+  it('格式不對的規則先略過', () => {
     const badges = [
-      { id: 'w', name: 'w', rule: { metric: 'active_weeks', threshold: 4 } },
       { id: 'x', name: 'x', rule: { metric: 'steps', threshold: 1 } },
       { id: 'y', name: 'y', rule: { metric: 'distance' } },
     ];
@@ -153,6 +152,57 @@ const badgeRows = [run100, { ...run100, id: 'run-1', name: '跑步 1 公里', ru
 function oneKm() {
   return { metric: 'distance', threshold: 1, activityType: 'run' };
 }
+
+const weeks4 = { id: 'w4', name: '持續 4 週', rule: { metric: 'active_weeks', threshold: 4 } };
+const on = (...dates: string[]): CountedActivity[] =>
+  dates.map((localDate) => ({ ...run(1000), localDate }));
+// 2026-12-09 是週三；前面各週的週一為 11/09、11/16、11/23、11/30
+const TODAY = '2026-12-09';
+const judgeWeeks = (activities: CountedActivity[], earned: string[] = []) =>
+  judgeBadges([weeks4], activities, new Set(earned), TODAY)[0];
+
+describe('judgeBadges 連續週數', () => {
+  it('每週（週一至週日）至少 1 天有紀錄就算一週，同一週多筆只算一次', () => {
+    // 11/22 是週日、11/23 是週一，分屬不同週
+    const result = judgeWeeks(on('2026-11-22', '2026-11-23', '2026-11-25', '2026-12-05'));
+    expect(result).toMatchObject({ progress: 3, reached: false });
+  });
+
+  it('連續 4 週達標，本週還沒有紀錄不算中斷', () => {
+    const result = judgeWeeks(on('2026-11-09', '2026-11-18', '2026-11-29', '2026-12-06'));
+    expect(result).toMatchObject({ progress: 4, reached: true });
+  });
+
+  it('上週和本週都沒有紀錄，目前週數歸零', () => {
+    const result = judgeWeeks(on('2026-11-16', '2026-11-23'));
+    expect(result).toMatchObject({ progress: 0, reached: false });
+  });
+
+  it('中斷過就從中斷後重新算', () => {
+    const result = judgeWeeks(on('2026-11-09', '2026-11-30', '2026-12-07'));
+    expect(result).toMatchObject({ progress: 2, reached: false });
+  });
+
+  it('補登的舊紀錄湊滿連續 4 週也算達成', () => {
+    const result = judgeWeeks(on('2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'));
+    expect(result).toMatchObject({ progress: 4, reached: true });
+  });
+
+  it('已取得的徽章顯示最長週數，不會因中斷歸零', () => {
+    const result = judgeWeeks(
+      on('2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-12-07'),
+      ['w4'],
+    );
+    expect(result).toMatchObject({ progress: 4, reached: false });
+  });
+
+  it('只算規則指定的運動類型', () => {
+    const badge = { ...weeks4, rule: { ...weeks4.rule, activityType: 'walk' } };
+    const activities = on('2026-11-30', '2026-12-07');
+    activities[0] = { ...activities[0], type: 'walk' };
+    expect(judgeBadges([badge], activities, new Set(), TODAY)[0].progress).toBe(1);
+  });
+});
 
 describe('evaluateBadges', () => {
   beforeEach(() => {
