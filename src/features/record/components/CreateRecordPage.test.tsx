@@ -259,7 +259,12 @@ describe('建立紀錄頁', () => {
   });
 
   it('標籤可用逗號、頓號、空格或 # 分隔，重複的只算一個', async () => {
-    const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue('new');
+    const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+    });
     renderPage();
     await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
     await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
