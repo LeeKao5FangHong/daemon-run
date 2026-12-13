@@ -22,6 +22,8 @@ function at(sec: number) {
 function run(overrides: Partial<ActivityDetail> = {}): ActivityDetail {
   return {
     tagNames: [],
+    version: 1,
+    edits: [],
     id: 'a1',
     type: 'run',
     startedAt: START,
@@ -550,5 +552,57 @@ describe('NFR-COM-08 載入與失敗', () => {
 
     await userEvent.click(screen.getByRole('button', { name: zhTW.state.retry }));
     await waitFor(() => expect(screen.getByText('0:32:00')).toBeInTheDocument());
+  });
+});
+
+describe('隱藏與編修紀錄（#36）', () => {
+  it('AC-EDIT-05 可隱藏與取消隱藏，帶目前版本', async () => {
+    const get = vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run({ version: 3 }));
+    const set = vi.spyOn(activityApi, 'setHidden').mockResolvedValue();
+    renderPage();
+    const hideButton = await screen.findByRole('button', { name: zhTW.detail.hide });
+    get.mockResolvedValue(run({ version: 4, isHidden: true }));
+    await userEvent.click(hideButton);
+
+    expect(set).toHaveBeenCalledWith('a1', true, 3);
+    await userEvent.click(await screen.findByRole('button', { name: zhTW.detail.unhide }));
+    expect(set).toHaveBeenLastCalledWith('a1', false, 4);
+  });
+
+  it('AC-DTL-03 有編修過顯示「已編輯」；選單連到 ?edits=1 時用面板顯示改前改後，可關閉', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(
+      run({
+        edits: [
+          {
+            id: 'e1',
+            editedAt: START,
+            changes: [{ field: 'type', before: 'walk', after: 'run' }],
+          },
+        ],
+      }),
+    );
+    renderPage('a1', ['/history/a1?edits=1']);
+
+    expect(await screen.findByText(zhTW.detail.edited)).toBeInTheDocument();
+    const sheet = await screen.findByRole('dialog', { name: zhTW.detail.editHistory });
+    expect(within(sheet).getByText(/運動類型：健走 → 跑步/)).toBeVisible();
+
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: zhTW.detail.editHistoryClose }),
+    );
+    expect(screen.queryByRole('dialog', { name: zhTW.detail.editHistory })).not.toBeInTheDocument();
+  });
+
+  it('沒有編修過時，面板顯示還沒有編修紀錄', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
+    renderPage('a1', ['/history/a1?edits=1']);
+    expect(await screen.findByText(zhTW.detail.noEdits)).toBeInTheDocument();
+  });
+
+  it('沒編修過不顯示「已編輯」', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
+    renderPage();
+    await screen.findByRole('heading', { name: '黃昏的跑步' });
+    expect(screen.queryByText(zhTW.detail.edited)).not.toBeInTheDocument();
   });
 });

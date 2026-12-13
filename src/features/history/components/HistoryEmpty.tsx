@@ -10,9 +10,16 @@ type HistoryEmptyProps = {
   // 目前套用的搜尋文字
   keyword: string;
   onClearFilters: () => void;
+  // 最近刪除：沒有紀錄時不提供新增
+  isDeletedView?: boolean;
 };
 
-export function HistoryEmpty({ isFiltered, keyword, onClearFilters }: HistoryEmptyProps) {
+export function HistoryEmpty({
+  isFiltered,
+  keyword,
+  onClearFilters,
+  isDeletedView = false,
+}: HistoryEmptyProps) {
   const navigate = useNavigate();
 
   if (isFiltered) {
@@ -24,6 +31,15 @@ export function HistoryEmpty({ isFiltered, keyword, onClearFilters }: HistoryEmp
         actionLabel={zhTW.history.clearFilters}
         actionVariant="white"
         onAction={onClearFilters}
+      />
+    );
+  }
+
+  if (isDeletedView) {
+    return (
+      <EmptyState
+        title={zhTW.history.deletedEmptyTitle}
+        description={zhTW.history.deletedEmptyDescription}
       />
     );
   }

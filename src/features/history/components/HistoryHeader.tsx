@@ -23,14 +23,18 @@ type HistoryHeaderProps = {
   isSelecting: boolean;
   canSelect: boolean;
   canDelete: boolean;
+  // 選中的紀錄數，顯示在「刪除」「還原」按鈕後面
+  selectedCount?: number;
   onToggleSelect: () => void;
   // 選取模式下取消所有選中的紀錄
   onClear: () => void;
   onDelete: () => void;
+  // 最近刪除：沒有「建立」，選取後的動作是「還原」，返回回到運動紀錄
+  isDeletedView?: boolean;
 };
 
 const PILL_CLASS =
-  'focus-ring press-bounce pointer-events-auto inline-flex h-11 items-center justify-center gap-2 rounded-full bg-surface text-body shadow-chip enabled:cursor-pointer enabled:hover:shadow-hover';
+  'focus-ring press-bounce pointer-events-auto inline-flex h-11 items-center justify-center gap-2 rounded-full bg-surface text-body shadow-chip enabled:cursor-pointer enabled:hover:shadow-hover disabled:bg-disabled disabled:text-disabled-text';
 
 // 搜尋欄裡的按鈕：hover 時底色變淺藍
 const INNER_BUTTON_CLASS =
@@ -47,9 +51,11 @@ export function HistoryHeader({
   isSelecting,
   canSelect,
   canDelete,
+  selectedCount = 0,
   onToggleSelect,
   onClear,
   onDelete,
+  isDeletedView = false,
 }: HistoryHeaderProps) {
   const navigate = useNavigate();
   const [isSearching, setIsSearching] = useState(false);
@@ -71,19 +77,24 @@ export function HistoryHeader({
       <div className="relative mx-auto flex w-full max-w-240 flex-col px-6">
         <PageTitleRow
           // 較窄的桌機畫面，標題讓開左上角的返回鈕與頭像
-          className="pointer-events-auto lg:max-[74rem]:pl-28"
+          // 手機版右側讓出通知與選單按鈕，高度與它們所在的頁首相同
+          className="pointer-events-auto max-lg:h-18 max-lg:pr-26 lg:max-[74rem]:pl-28"
           hideBackOnDesktop
-          onBack={() => void navigate('/')}
+          onBack={() => void navigate(isDeletedView ? '/history' : '/')}
           title={
-            <>
-              <span className="lg:hidden">{zhTW.history.title}</span>
-              <span aria-hidden="true" className="hidden lg:inline">
-                {zhTW.history.desktopTitle}
-              </span>
-            </>
+            isDeletedView ? (
+              zhTW.history.recentlyDeleted
+            ) : (
+              <>
+                <span className="lg:hidden">{zhTW.history.title}</span>
+                <span aria-hidden="true" className="hidden lg:inline">
+                  {zhTW.history.desktopTitle}
+                </span>
+              </>
+            )
           }
         />
-        <div className="flex flex-col">
+        <div className="flex flex-col max-lg:mt-2">
           <div className="pointer-events-auto flex items-center gap-2.5">
             {/* 搜尋畫面開著時由那邊的搜尋列接手，這裡先隱形 */}
             <div
@@ -129,7 +140,7 @@ export function HistoryHeader({
           </div>
           {/* 「建立」「選取」固定寬度與間距，進出選取模式時位置不變 */}
           <div className="pointer-events-auto mt-4 flex items-center gap-4">
-            {isSelecting ? (
+            {isDeletedView ? null : isSelecting ? (
               // 選取模式：「建立」改為「清除」，留在選取畫面
               <button
                 type="button"
@@ -157,20 +168,33 @@ export function HistoryHeader({
             >
               {isSelecting ? zhTW.history.cancel : zhTW.history.select}
             </button>
+            {isSelecting && isDeletedView && (
+              // 最近刪除沒有「建立」，「清除」放在「取消」旁邊，「選取」的位置不動
+              <button
+                type="button"
+                disabled={!canDelete}
+                onClick={onClear}
+                className={`${PILL_CLASS} w-16 shrink-0`}
+              >
+                {zhTW.history.clear}
+              </button>
+            )}
             {isSelecting && (
-              // 只用「選取」與排序之間剩下的空間
-              <div className="-mx-2 flex min-w-0 flex-1">
+              // 按鈕寬度隨文字改變，往右長；最多用到「選取」與排序之間剩下的空間
+              <div className="flex min-w-0 flex-1">
                 <button
                   type="button"
                   disabled={!canDelete}
                   onClick={onDelete}
-                  className={`${PILL_CLASS} w-full max-w-16 enabled:bg-rose enabled:text-error disabled:bg-disabled disabled:text-disabled-text`}
+                  className={`${PILL_CLASS} min-w-16 shrink-0 px-4 ${isDeletedView ? 'enabled:bg-green enabled:text-green-deep' : 'enabled:bg-rose enabled:text-[#8f1d1d]'} disabled:bg-disabled disabled:text-disabled-text`}
                 >
-                  {zhTW.history.delete}
+                  {isDeletedView ? zhTW.history.restore : zhTW.history.delete}
+                  {selectedCount > 0 && ` (${selectedCount > 99 ? '99+' : selectedCount})`}
                 </button>
               </div>
             )}
-            {sortMenu}
+            {/* 手機版選取中把排序讓出來，「刪除／還原」加上數量後才有空間往右長 */}
+            <div className={isSelecting ? 'max-lg:hidden lg:contents' : 'contents'}>{sortMenu}</div>
           </div>
         </div>
       </div>

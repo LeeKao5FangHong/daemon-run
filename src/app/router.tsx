@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
+import { BadgeListPage } from '@/features/badge';
+import { HistoryPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import { CreateRecordPage } from '@/features/record';
 import { AuthGuard, LoginPage } from '@/features/user';
@@ -31,8 +33,10 @@ export const router = createBrowserRouter([
       // 選擇運動畫面，網址暫定
       { path: '/workout/select', element: <PlaceholderPage /> },
       { path: '/overview', element: <PlaceholderPage /> },
-      { path: '/badges', element: <PlaceholderPage /> },
+      { path: '/badges', element: <BadgeListPage /> },
       { path: '/mood-calendar', element: <PlaceholderPage /> },
+      // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
+      { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
       { path: '/components', element: <ComponentShowcaseRoute /> },
       { path: '/notifications', element: <NotificationCenterPage /> },
       { path: '/notifications/settings', element: <NotificationSettingsPage /> },

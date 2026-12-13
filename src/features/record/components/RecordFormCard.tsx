@@ -10,10 +10,12 @@ import { formatDate, formatPace, formatSpeedKmh } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 
+import { defaultTitle as periodTitle } from '@/lib/defaultTitle';
 import { floorToMinute, toParts, DAY_MS } from '@/lib/taipeiTime';
 import { DateTimeField } from './DateTimeField';
 import { DetailField, INPUT_CLASS, PILL_CLASS } from './DetailField';
 import { MoodPicker } from './MoodPicker';
+import { TagManager } from './TagManager';
 import { TypeSwitch } from './TypeSwitch';
 
 const EMPTY = zhTW.stat.empty;
@@ -54,6 +56,8 @@ type RecordFormCardProps = {
   onSubmit: (values: NewActivity) => void;
   isSaving: boolean;
   hasError: boolean;
+  // 有值代表紀錄已在別處被改過（NFR-EDIT-02）
+  onReload?: () => void;
 };
 
 // 建立與編輯紀錄的表單（Penpot「建立」「建立-更多資訊」）：米白圓角卡片、白色膠囊欄位。
@@ -65,6 +69,7 @@ export function RecordFormCard({
   onSubmit,
   isSaving,
   hasError,
+  onReload,
 }: RecordFormCardProps) {
   const isEdit = activity !== undefined;
   // GPS 與匯入紀錄的時間、距離由軌跡計算，不能改（FR-EDIT-02）
@@ -81,6 +86,9 @@ export function RecordFormCard({
   const [startedAt, setStartedAt] = useState(activity?.startedAt ?? now - DAY_MS);
   const [endedAt, setEndedAt] = useState(activity?.endedAt ?? now);
   const [distanceKm, setDistanceKm] = useState(initialKm);
+  const initialAscent =
+    activity === undefined || activity.ascentM === null ? '' : String(Math.round(activity.ascentM));
+  const [ascent, setAscent] = useState(initialAscent);
   const [source, setSource] = useState<(typeof SOURCE_KEYS)[number]>('manual');
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [note, setNote] = useState(activity?.note ?? '');
@@ -97,13 +105,20 @@ export function RecordFormCard({
       : Number(roundKm(distanceKm) || 0) * 1000;
   const hasPace = durationSec > 0 && distanceM > 0;
   const avgSpeedMps = hasPace ? distanceM / durationSec : null;
-  // 標題沒填就用「開始日期-運動類型」；必填：開始與結束（結束晚於開始）、距離
-  const defaultTitle = `${formatDate(startedAt)}-${zhTW.activityType[type]}`;
+  // 建立時標題沒填就用「開始日期-運動類型」；編輯時標題必填（FR-EDIT-11）
+  const defaultTitle = isEdit
+    ? periodTitle(type, startedAt)
+    : `${formatDate(startedAt)}-${zhTW.activityType[type]}`;
   const isUntitled = title.trim() === '';
+  const isTitleMissing = isEdit && isUntitled;
   const isTooShort = isEdit && !isLocked && durationSec > 0 && durationSec < MIN_EDIT_SEC;
   const keepsNoDistance = isEdit && activity.distanceM === null && distanceKm === '';
   const canSubmit =
-    isLocked || ((distanceM > 0 || keepsNoDistance) && durationSec > 0 && !isTooShort);
+    !isTitleMissing &&
+    (isLocked || ((distanceM > 0 || keepsNoDistance) && durationSec > 0 && !isTooShort));
+  // 沒動到爬升就沿用原本的值
+  const ascentM =
+    activity && ascent === initialAscent ? activity.ascentM : ascent === '' ? null : Number(ascent);
   // 影響熱量的欄位沒改時顯示原本的熱量，改了要等儲存後重算
   const isKcalKnown =
     isEdit &&
@@ -128,8 +143,15 @@ export function RecordFormCard({
           placeholder={defaultTitle}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
+          aria-invalid={isTitleMissing}
+          aria-describedby={isTitleMissing ? `${id}-title-error` : undefined}
           className={INPUT_CLASS}
         />
+        {isTitleMissing && (
+          <p id={`${id}-title-error`} role="alert" className="pl-5 text-small text-error">
+            {zhTW.record.titleRequired}
+          </p>
+        )}
       </DetailField>
 
       <TypeSwitch value={type} onChange={setType} />
@@ -192,6 +214,21 @@ export function RecordFormCard({
               className={`${INPUT_CLASS} w-40`}
             />
           </DetailField>
+          {isEdit && (
+            <DetailField label={fields.ascent} htmlFor={`${id}-ascent`}>
+              <input
+                id={`${id}-ascent`}
+                type="text"
+                inputMode="numeric"
+                value={ascent}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (/^\d*$/.test(next)) setAscent(next);
+                }}
+                className={`${INPUT_CLASS} w-40`}
+              />
+            </DetailField>
+          )}
         </>
       )}
 
@@ -239,6 +276,18 @@ export function RecordFormCard({
             onChange={(event) => setTags(event.target.value)}
             className={INPUT_CLASS}
           />
+          {isEdit && (
+            <TagManager
+              onDeleted={(name) =>
+                setTags((text) =>
+                  text
+                    .split(/[\s,，、#]+/)
+                    .filter((item) => item && item !== name)
+                    .join('、'),
+                )
+              }
+            />
+          )}
         </DetailField>
       )}
       {showMood && <MoodPicker value={mood} onChange={setMood} />}
@@ -257,6 +306,9 @@ export function RecordFormCard({
               </DetailField>
               <DetailField label={fields.distance}>
                 <p className={PILL_CLASS}>{initialKm || EMPTY}</p>
+              </DetailField>
+              <DetailField label={fields.ascent}>
+                <p className={PILL_CLASS}>{initialAscent || EMPTY}</p>
               </DetailField>
             </>
           )}
@@ -308,15 +360,17 @@ export function RecordFormCard({
               : zhTW.record.confirmTitle
         }
         description={
-          hasError
-            ? isEdit
-              ? zhTW.record.saveError
-              : zhTW.record.createError
-            : isUntitled
-              ? zhTW.record.confirmUntitledDescription(defaultTitle)
-              : isEdit
-                ? zhTW.record.confirmSaveDescription
-                : zhTW.record.confirmDescription
+          onReload
+            ? zhTW.record.conflict
+            : hasError
+              ? isEdit
+                ? zhTW.record.saveError
+                : zhTW.record.createError
+              : isUntitled
+                ? zhTW.record.confirmUntitledDescription(defaultTitle)
+                : isEdit
+                  ? zhTW.record.confirmSaveDescription
+                  : zhTW.record.confirmDescription
         }
         onClose={() => setIsConfirming(false)}
       >
@@ -327,7 +381,11 @@ export function RecordFormCard({
           size="dialog"
           variant="primary"
           disabled={isSaving}
-          onClick={() =>
+          onClick={() => {
+            if (onReload) {
+              onReload();
+              return;
+            }
             onSubmit({
               title: isUntitled ? defaultTitle : title.trim(),
               type,
@@ -339,10 +397,11 @@ export function RecordFormCard({
               // 可用逗號、頓號、空格或 # 分隔多個標籤
               tagNames: [...new Set(tags.split(/[\s,，、#]+/).filter(Boolean))],
               mood,
-            })
-          }
+              ...(isEdit ? { ascentM } : {}),
+            });
+          }}
         >
-          {isEdit ? zhTW.record.confirm : zhTW.record.create}
+          {onReload ? zhTW.record.reload : isEdit ? zhTW.record.confirm : zhTW.record.create}
         </Button>
       </Dialog>
     </section>
