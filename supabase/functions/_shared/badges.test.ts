@@ -19,6 +19,8 @@ const run100 = {
   rule: { metric: 'distance', threshold: 100, activityType: 'run' },
 };
 
+const at = (startedAt: string): CountedActivity => ({ ...run(1000), startedAt });
+
 describe('judgeBadges', () => {
   it('AC-BADGE-01 98 公里再跑 3 公里就達標', () => {
     const before = judgeBadges([run100], [run(98_000)], new Set());
@@ -76,6 +78,36 @@ describe('judgeBadges', () => {
     expect(judgeBadges(badges, [run(1000)], new Set())).toEqual([]);
   });
 
+  describe('期間限定', () => {
+    const christmas = {
+      id: 'xmas',
+      name: '2026 聖誕節',
+      rule: { metric: 'activity_count', threshold: 1 },
+      category: 'limited',
+      starts_at: '2026-12-25T00:00:00+08:00',
+      ends_at: '2026-12-26T00:00:00+08:00',
+    };
+    it('只計算活動期間開始的紀錄，結束時間不含', () => {
+      const outside = [at('2026-12-24T23:59:00+08:00'), at('2026-12-26T00:00:00+08:00')];
+      expect(judgeBadges([christmas], outside, new Set())[0]).toMatchObject({
+        progress: 0,
+        reached: false,
+      });
+
+      // 資料庫回傳 UTC，台北 12/25 00:00 是 12/24 16:00Z
+      const inside = [at('2026-12-24T16:00:00+00:00')];
+      expect(judgeBadges([christmas], inside, new Set())[0]).toMatchObject({
+        progress: 1,
+        reached: true,
+      });
+    });
+
+    it('沒有設定期間的期間限定徽章不發放', () => {
+      const badge = { ...christmas, ends_at: null };
+      expect(judgeBadges([badge], [at('2026-12-25T10:00:00+08:00')], new Set())).toEqual([]);
+    });
+  });
+
   it('parseBadgeRule 回傳單位用得到的欄位', () => {
     expect(parseBadgeRule(run100.rule)).toEqual(run100.rule);
     expect(parseBadgeRule(null)).toBeNull();
@@ -127,12 +159,11 @@ describe('evaluateBadges', () => {
     vi.mocked(createNotification).mockClear();
   });
 
-  it('只讀上架中的次數與連續徽章、本人未隱藏未刪除的紀錄', async () => {
+  it('只讀上架中的徽章、本人未隱藏未刪除的紀錄', async () => {
     const { admin, filters } = fakeAdmin({ badges: badgeRows, activities: [row] });
     await evaluateBadges(admin, 'user-1', 'activity-1');
 
     expect(filters.badges).toContainEqual(['eq', 'status', 'active']);
-    expect(filters.badges).toContainEqual(['in', 'category', ['count', 'streak']]);
     expect(filters.activities).toContainEqual(['eq', 'user_id', 'user-1']);
     expect(filters.activities).toContainEqual(['eq', 'hidden', false]);
     expect(filters.activities).toContainEqual(['is', 'deleted_at', null]);

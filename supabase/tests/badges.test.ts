@@ -14,17 +14,24 @@ let user: TestUser;
 let twice: string;
 /** 累計運動 60 分鐘 */
 let hour: string;
+/** 只有台北時間 2026-11-10 當天的期間限定 */
+let oneDay: string;
 
-async function insertBadge(metric: string, threshold: number): Promise<string> {
+async function insertBadge(
+  metric: string,
+  threshold: number,
+  period?: { starts_at: string; ends_at: string },
+): Promise<string> {
   const { data, error } = await admin
     .from('badges')
     .insert({
       name: `測試 ${metric} ${randomUUID().slice(0, 8)}`,
       description: '資料庫測試用',
       icon_url: 'https://example.com/badge.png',
-      category: 'count',
+      category: period ? 'limited' : 'count',
       rule: { metric, threshold },
       status: 'active',
+      ...period,
     })
     .select('id')
     .single();
@@ -37,11 +44,16 @@ beforeAll(async () => {
   await insertProfile(user.id);
   twice = await insertBadge('activity_count', 2);
   hour = await insertBadge('duration', 60);
+  oneDay = await insertBadge('activity_count', 1, {
+    starts_at: '2026-11-10T00:00:00+08:00',
+    ends_at: '2026-11-11T00:00:00+08:00',
+  });
 });
 
 afterAll(async () => {
-  if (twice || hour) {
-    const { error } = await admin.from('badges').delete().in('id', [twice, hour].filter(Boolean));
+  const created = [twice, hour, oneDay].filter(Boolean);
+  if (created.length > 0) {
+    const { error } = await admin.from('badges').delete().in('id', created);
     if (error) throw error;
   }
   await user?.cleanup();
@@ -59,7 +71,7 @@ async function walk(day: number) {
     activityId: response.body.activityId,
     granted: response.body.badges
       .map((badge) => badge.badgeId)
-      .filter((id) => id === twice || id === hour)
+      .filter((id) => id === twice || id === hour || id === oneDay)
       .toSorted(),
   };
 }
@@ -138,7 +150,13 @@ describe('badge evaluation', () => {
     expect(await owned(hour)).toMatchObject({ progress: 60 });
   });
 
+  it('期間限定徽章只認活動期間內的紀錄', async () => {
+    expect((await walk(9)).granted).toEqual([]);
+    expect((await walk(10)).granted).toEqual([oneDay]);
+  });
+
   it('前端的登入身分不能直接呼叫寫入函式', async () => {
+    const before = await owned(twice);
     const { error } = await user.client.rpc('save_badge_results', {
       p_user_id: user.id,
       p_activity_id: second,
@@ -146,6 +164,6 @@ describe('badge evaluation', () => {
     });
 
     expect(error).not.toBeNull();
-    expect((await owned(twice)).progress).toBe(2);
+    expect(await owned(twice)).toEqual(before);
   });
 });

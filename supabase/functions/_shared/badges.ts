@@ -24,6 +24,10 @@ export interface BadgeDefinition {
   id: string;
   name: string;
   rule: unknown;
+  category?: string;
+  /** 期間限定用；只計算這段時間內開始的紀錄，結束時間不含 */
+  starts_at?: string | null;
+  ends_at?: string | null;
 }
 
 /** 未隱藏、未刪除的一筆紀錄 */
@@ -32,6 +36,13 @@ export interface CountedActivity {
   distanceM: number | null;
   movingSec: number;
   kcal: number;
+  startedAt?: string;
+}
+
+function inPeriod({ starts_at, ends_at }: BadgeDefinition, { startedAt }: CountedActivity) {
+  if (!starts_at && !ends_at) return true;
+  const time = Date.parse(startedAt ?? '');
+  return (!starts_at || time >= Date.parse(starts_at)) && (!ends_at || time < Date.parse(ends_at));
 }
 
 export interface BadgeProgress {
@@ -63,13 +74,16 @@ export function judgeBadges(
   activities: CountedActivity[],
   earnedIds: Set<string>,
 ): BadgeProgress[] {
-  return badges.flatMap(({ id, name, rule }) => {
+  return badges.flatMap((badge) => {
+    const { id, name, rule, category, starts_at, ends_at } = badge;
+    // 期限沒填齊就不判斷，否則任何一天的紀錄都會拿到
+    if (category === 'limited' && (!starts_at || !ends_at)) return [];
     const parsed = parseBadgeRule(rule);
     const total = parsed && totals[parsed.metric];
     if (!parsed || !total) return [];
-    const counted = parsed.activityType
-      ? activities.filter((a) => a.type === parsed.activityType)
-      : activities;
+    const counted = activities.filter(
+      (a) => (!parsed.activityType || a.type === parsed.activityType) && inPeriod(badge, a),
+    );
     const value = total(counted);
     return [
       {
@@ -91,7 +105,7 @@ async function loadActivities(admin: SupabaseClient, userId: string): Promise<Co
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await admin
       .from('activities')
-      .select('type, distance_m, moving_sec, kcal')
+      .select('type, distance_m, moving_sec, kcal, started_at')
       .eq('user_id', userId)
       .eq('hidden', false)
       .is('deleted_at', null)
@@ -104,6 +118,7 @@ async function loadActivities(admin: SupabaseClient, userId: string): Promise<Co
         distanceM: row.distance_m === null ? null : Number(row.distance_m),
         movingSec: row.moving_sec,
         kcal: Number(row.kcal),
+        startedAt: row.started_at as string,
       })),
     );
     if (data.length < PAGE_SIZE) return all;
@@ -117,10 +132,9 @@ async function judgeAndSave(
 ): Promise<{ id: string; name: string }[]> {
   const badges = await admin
     .from('badges')
-    .select('id, name, rule')
-    .eq('status', 'active')
-    // 期間限定是後續版本（FR-BADGE-07）
-    .in('category', ['count', 'streak']);
+    // 上下架目前手動改 status（自動上下架 FR-BADGE-07 是後續版本）
+    .select('id, name, rule, category, starts_at, ends_at')
+    .eq('status', 'active');
   if (badges.error) throw badges.error;
   if (badges.data.length === 0) return [];
 

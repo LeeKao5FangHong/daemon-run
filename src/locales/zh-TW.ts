@@ -84,6 +84,7 @@ export const zhTW = {
       kcal: '大卡',
       min: '分鐘',
       times: '次',
+      weeks: '週',
       days: '天',
       steps: '步',
       badges: '枚',
