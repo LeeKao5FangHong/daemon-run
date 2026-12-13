@@ -24,8 +24,8 @@
 - [ ] 3.3 [after: 3.2] `getMaxDistanceM` 送 #79 的最長距離端點並回傳公尺數，沒有紀錄時為 0。（依賴 #79）驗證：`api.http.test.ts` 的 `getMaxDistanceM 回傳最長距離、沒有紀錄時為 0`。
   - 目前進度（2026-12-11）：等 #79。`getMaxDistanceM` 丟出「等 #79」錯誤。
 
-- [ ] 3.4 日期分段標題測試改用 #79 的新 AC 編號：`HistoryPage.test.tsx` 的「依開始時間排序時依日期分組」與 `HistoryPage.deleted.test.tsx` 的「最近刪除也依日期分區」目前以 AC-HIST-12 命名，但 dev 的 docs/specs/03-record-view/history.md 沒有 AC-HIST-12；改用 #79 規格 PR 給的 AC 編號，測試內容不變。（依賴 #79 的 docs PR）驗證：`grep -rn "AC-HIST-12" src` 沒有結果、兩個測試檔通過。
-  - 目前進度（2026-12-11）：等 #79 的規格 PR #89 合併。#89 把日期分段標題編為 AC-HIST-17（AC-HIST-12 改為心情篩選），合併後改名。
+- [x] 3.4 日期分段標題測試改用 #79 的新 AC 編號：`HistoryPage.test.tsx` 的「依開始時間排序時依日期分組」與 `HistoryPage.deleted.test.tsx` 的「最近刪除也依日期分區」目前以 AC-HIST-12 命名，但 dev 的 docs/specs/03-record-view/history.md 沒有 AC-HIST-12；改用 #79 規格 PR 給的 AC 編號，測試內容不變。（依賴 #79 的 docs PR）驗證：`grep -rn "AC-HIST-12" src` 沒有結果、兩個測試檔通過。
+  - 完成（2026-12-13）：#89 合併後，兩個測試改名為 AC-HIST-17（AC-HIST-12 改為心情篩選），測試內容不變。
 
 ## 4. 切換到 HTTP 版
 
