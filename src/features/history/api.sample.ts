@@ -454,8 +454,10 @@ export const sampleActivityApi: ActivityApi = {
       ...ACTIVITIES.filter((item) => !deletedAt.has(item.id)).map((item) => item.distanceM ?? 0),
     );
   },
+  // 範例資料不判斷破紀錄與徽章；需要時在測試以 vi.spyOn 指定
   async createActivity(input) {
-    return addActivity(input);
+    const activityId = addActivity(input);
+    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges: [] };
   },
   async getTags() {
     return TAGS;

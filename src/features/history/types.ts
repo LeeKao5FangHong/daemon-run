@@ -1,4 +1,5 @@
 import type { ActivityType } from '@/types/activity';
+import type { CreatedActivityResponse } from '@/types/api/activities';
 
 export type Mood = 'happy' | 'neutral' | 'sad';
 
@@ -85,6 +86,12 @@ export type ActivitySource = 'web_gps' | 'gpx' | 'fit' | 'healthkit' | 'manual';
 
 // GPS 軌跡點（WGS84）；順序即行進順序
 export type RoutePoint = { lat: number; lng: number };
+
+// 建立紀錄後的結果，給結果畫面顯示熱量、破紀錄與徽章（FR-REC-06、FR-TRD-05）
+export type CreatedActivity = Pick<
+  CreatedActivityResponse,
+  'activityId' | 'kcal' | 'brokenRecords' | 'badges'
+>;
 
 // 建立或編輯紀錄時送出的欄位；熱量、速度由後端計算
 export type NewActivity = {

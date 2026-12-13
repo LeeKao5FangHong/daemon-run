@@ -553,6 +553,15 @@ describe('NFR-COM-08 載入與失敗', () => {
     await userEvent.click(screen.getByRole('button', { name: zhTW.state.retry }));
     await waitFor(() => expect(screen.getByText('0:32:00')).toBeInTheDocument());
   });
+
+  it('網路失敗時以一般用語提示並提供重試，不顯示錯誤碼', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockRejectedValue(new ApiError(0, 'network'));
+    renderPage();
+
+    expect(await screen.findByText(zhTW.state.errorTitle)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: zhTW.state.retry })).toBeInTheDocument();
+    expect(screen.queryByText(/network/)).not.toBeInTheDocument();
+  });
 });
 
 describe('隱藏與編修紀錄（#36）', () => {
