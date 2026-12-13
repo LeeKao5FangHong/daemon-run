@@ -68,9 +68,10 @@ function CreateRecordForm() {
             hasError={create.isError}
             onSubmit={(activity) =>
               create.mutate(activity, {
-                onSuccess: (id) => {
+                onSuccess: ({ activityId }) => {
                   showToast(zhTW.toast.created);
-                  if (initial) void navigate('.', { replace: true, state: { createdId: id } });
+                  if (initial)
+                    void navigate('.', { replace: true, state: { createdId: activityId } });
                   else goBack();
                 },
               })
