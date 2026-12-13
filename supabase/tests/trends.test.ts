@@ -119,6 +119,43 @@ describe('trend summary', () => {
     });
   });
 
+  it('FR-TRD-07 yearly totals compare with last year', async () => {
+    const user = await newUser();
+    for (const localDate of [
+      '2026-01-01',
+      '2026-12-31',
+      '2025-12-31',
+      '2025-01-01',
+      '2024-12-31',
+    ]) {
+      await insertRecord(user.id, { localDate, distanceM: 5000 });
+    }
+
+    const summary = await rpc<{ current: PeriodTotals; previous: PeriodTotals }>(
+      user,
+      'get_trend_summary',
+      { p_period: 'year', p_anchor_date: '2026-06-15' },
+    );
+
+    // 年依 local_date 的曆年切分；2024-12-31 不在兩期之內
+    expect(summary.current).toEqual({
+      from: '2026-01-01',
+      to: '2026-12-31',
+      kcal: 588,
+      movingSec: 3600,
+      activityCount: 2,
+      activeDays: 2,
+      distanceMByType: { run: 10000 },
+    });
+    expect(summary.previous).toMatchObject({
+      from: '2025-01-01',
+      to: '2025-12-31',
+      kcal: 588,
+      activityCount: 2,
+      activeDays: 2,
+    });
+  });
+
   it("AC-TRD-03 one week's kcal by type", async () => {
     const user = await newUser();
     await insertRecord(user.id, { localDate: '2026-11-16' });
