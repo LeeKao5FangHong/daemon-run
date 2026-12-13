@@ -20,4 +20,4 @@
 
 ## 5. 收尾
 
-- [ ] 5.1 依 `supabase/README.md` 先推 migration 到驗證用專案，`npm run test:db -- --mode verify` 全部通過；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過。NFR-COM-02（只能存取自己的資料）以 AC-EDIT-18 與 list_activities 測試確認。[after: 3.2, 3.3, 4.2]
+- [x] 5.1 依 `supabase/README.md` 先推 migration 到驗證用專案，`npm run test:db -- --mode verify` 全部通過；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過。NFR-COM-02（只能存取自己的資料）以 AC-EDIT-18 與 list_activities 測試確認。[after: 3.2, 3.3, 4.2]
