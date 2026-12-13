@@ -126,9 +126,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
 
     return (
       <>
-        {/* 標題與日期時間在左，運動心情（只顯示選擇的）靠右 */}
-        <div className="flex items-center justify-between gap-3 wide:col-span-2">
-          <div className="flex min-w-0 flex-col gap-2">
+        {/* 標題與日期時間在左；右欄上面是分享、下面是運動心情（只顯示選擇的）。
+            兩欄等高：心情圖示的底部和運動類型的底部對齊 */}
+        <div className="flex justify-between gap-3 wide:col-span-2">
+          <div className="flex min-w-0 flex-col justify-between gap-2">
             <h2 className="text-title">{activity.title}</h2>
             <div className="flex flex-wrap items-center gap-2 text-small text-muted">
               <ActivityTag type={activity.type} />
@@ -141,7 +142,11 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
               </span>
             </div>
           </div>
-          {activity.mood && <MoodMark mood={activity.mood} className="size-12 shrink-0" />}
+          <div className="flex w-12 shrink-0 flex-col items-center justify-between gap-2">
+            {/* 分享按鈕的位置（按鈕本身放在卡片右上角） */}
+            <div aria-hidden="true" className="size-11 print:hidden" />
+            {activity.mood && <MoodMark mood={activity.mood} className="size-12 shrink-0" />}
+          </div>
         </div>
         {/* 寬到放得下兩欄（或列印）時分左右兩欄：左邊地圖與必填資料，右邊其餘資訊；窄螢幕維持單欄 */}
         <div className="contents wide:flex wide:flex-col wide:gap-2">
@@ -215,18 +220,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
         <HeaderScenery />
       </div>
       <header className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6 print:max-w-none print:px-0">
-        {/* 分享按鈕離右邊 16 px，比標題列的 24 px 多往右 8 px */}
         <PageTitleRow
           title={isEditing ? zhTW.detail.edit : zhTW.detail.title}
           // 編輯中按返回只離開編輯，不儲存
           onBack={isEditing ? () => setIsEditing(false) : goBack}
-          action={
-            isEditing ? undefined : (
-              <div className="-mr-2 print:hidden">
-                <ShareMenu title={activity?.title} />
-              </div>
-            )
-          }
           // 手機版右側讓出通知與選單按鈕，高度與它們所在的頁首相同
           className="max-lg:h-18 max-lg:pr-26 wide:border-b-2 wide:border-primary/30"
           titleClassName="print:text-body"
@@ -238,7 +235,11 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             renderEditor(activity, () => setIsEditing(false))
           ) : (
             // 資料放在與建立紀錄頁相同的米白圓角卡片裡
-            <div className="flex flex-col gap-4 rounded-card border-2 border-sky bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:border-0 wide:bg-transparent wide:p-0">
+            <div className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:bg-transparent wide:p-0">
+              {/* 固定同一顆：載入中就能分享，載入完成時打開的選單不會收起來 */}
+              <div className="absolute top-5 right-3.5 z-10 wide:top-0 wide:right-0.5">
+                <ShareMenu title={activity?.title} />
+              </div>
               {renderBody()}
             </div>
           )}

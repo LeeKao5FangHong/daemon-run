@@ -833,7 +833,7 @@ describe('歷史列表', () => {
     );
   });
 
-  it('AC-HIST-12 依開始時間排序時依日期分組，標題為今天、昨天或日期', async () => {
+  it('AC-HIST-17 依開始時間排序時依日期分組，標題為今天、昨天或日期', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-10T04:00:00Z') });
     mockFiltered([
       activity({
