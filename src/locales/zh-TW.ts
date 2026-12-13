@@ -494,7 +494,7 @@ export const zhTW = {
     weeklyKcal: '每週熱量',
     week: (date: string) => `${date} 起的一週`,
     weekTotal: (kcal: number) => `合計 ${kcal} kcal`,
-    streak: '目前連續運動',
+    streak: '目前持續運動',
     weeks: (count: number) => `${count} 週`,
     records: '個人紀錄',
     recordNames: {
@@ -502,7 +502,7 @@ export const zhTW = {
       duration: '最長時間',
       ascent: '最大爬升',
       fastest5k: '最快 5 公里（跑步）',
-      streak: '最長連續週數',
+      streak: '最長持續週數',
     },
     duration: (sec: number) => {
       const minutes = Math.round(sec / 60);

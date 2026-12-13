@@ -7,7 +7,7 @@ type StreakProps = {
   longestWeeks: number;
 };
 
-// 最長連續週數列在個人紀錄清單（FR-TRD-04）
+// 最長持續週數列在個人紀錄清單（FR-TRD-04）
 // 手機版：頁面內的天藍卡片
 export function StreakCard({ currentWeeks }: StreakProps) {
   const titleId = useId();
@@ -26,7 +26,7 @@ export function StreakCard({ currentWeeks }: StreakProps) {
 }
 
 // 桌機版：放在頁首，樣式參考徽章列表的「收集進度」。
-// 圓環填滿比例是目前連續週數佔最長連續週數的比例
+// 圓環填滿比例是目前持續週數佔最長持續週數的比例
 export function StreakRing({ currentWeeks, longestWeeks }: StreakProps) {
   const titleId = useId();
   const ratio = longestWeeks > 0 ? Math.min(currentWeeks / longestWeeks, 1) : 0;

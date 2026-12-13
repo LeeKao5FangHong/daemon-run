@@ -143,7 +143,7 @@ describe('趨勢頁', () => {
     expect(trendsApi.getWeeklyKcal).toHaveBeenCalledWith({ from: '2026-10-21', to: '2026-12-09' });
   });
 
-  it('AC-TRD-06 AC-TRD-07 顯示目前與最長連續週數；沒有資料的紀錄顯示「—」', async () => {
+  it('AC-TRD-06 AC-TRD-07 顯示目前與最長持續週數；沒有資料的紀錄顯示「—」', async () => {
     renderPage();
 
     const streak = await section(text.streak);
@@ -155,7 +155,7 @@ describe('趨勢頁', () => {
     expect(records.getByText('—')).toBeInTheDocument();
   });
 
-  it('AC-TRD-06 手機版卡片與桌機版圓環都顯示目前連續週數', async () => {
+  it('AC-TRD-06 手機版卡片與桌機版圓環都顯示目前持續週數', async () => {
     const records = await trendsApi.getPersonalRecords();
     vi.mocked(trendsApi.getPersonalRecords).mockResolvedValue({
       ...records,
