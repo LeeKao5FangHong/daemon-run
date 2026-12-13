@@ -2,7 +2,7 @@
 id: activity-calories
 title: 消耗熱量
 module: activity
-covers: [FR-KCAL-01..07, NFR-KCAL-01..03, AC-KCAL-01..08]
+covers: [FR-KCAL-01..08, NFR-KCAL-01..03, AC-KCAL-01..09]
 depends_on: [README.md, ../shared/nfr-common.md]
 status: draft
 ---
@@ -24,8 +24,9 @@ status: draft
 
 - MET 暫定值參考 [Compendium of Physical Activities](https://pubmed.ncbi.nlm.nih.gov/10993420/)，正式上線前需逐項查證。
 - 範例：體重 60 kg，30 分鐘快走 ≈ 129 大卡；30 分鐘慢跑 ≈ 240 大卡。
-- 只有 counted 區段計入；閒置與異常區段不計熱量。
+- counted 區段依平均速度選 MET；閒置與異常區段不計熱量。
 - 手動輸入沒有距離時無法判斷速度，以該活動最低速度區間的 MET 計算。
+- GPS 訊號中斷（signal_lost）區段沒有距離，同樣以該活動最低速度區間的 MET 計算，並計入整筆熱量。
 - 體重以紀錄當下的值計算並存進快照；之後修改體重不影響舊紀錄。
 - 爬坡暫不另加熱量。
 
@@ -40,6 +41,7 @@ status: draft
 | FR-KCAL-05 | 使用紀錄當下的體重，並存進計算快照                                                   | MVP  |
 | FR-KCAL-06 | MET 表存於參數版本，可調整；新紀錄用最新版本，舊紀錄依快照上的版本重現，編修重算時也沿用原本的版本 | MVP  |
 | FR-KCAL-07 | 詳情頁提供熱量明細：各速度區間分鐘數、MET、體重、合計                                | MVP  |
+| FR-KCAL-08 | GPS 訊號中斷（signal_lost）區段以該活動最低速度區間的 MET 計算熱量，計入整筆加總       | MVP  |
 
 ## 非功能需求（NFR）
 
@@ -73,6 +75,7 @@ status: draft
 | AC-KCAL-06 | FR-KCAL-05     | 一筆舊紀錄以 60 kg 計算，目前體重已改為 65 kg | 修改該紀錄的活動類型，觸發重算 | 重算仍以 60 kg 計算                               |
 | AC-KCAL-07 | FR-KCAL-07     | 任一已計算的紀錄                              | 開啟詳情的熱量明細             | 各區間小計加總等於列表上的熱量，差異不超過 1 大卡 |
 | AC-KCAL-08 | FR-KCAL-06 | 一筆跑步紀錄以參數第 1 版計算，之後參數更新為第 2 版 | 把該紀錄改為健走，觸發重算 | 新快照的參數版本仍為第 1 版；之後新增的紀錄用第 2 版 |
+| AC-KCAL-09 | FR-KCAL-08 | 體重 60 kg，跑步 GPS 紀錄中有 10 分鐘 signal_lost 區段 | 計算熱量 | 該 10 分鐘以 MET 8.0 計算，為 80 大卡，計入整筆熱量 |
 
 ## 元件
 
@@ -82,5 +85,3 @@ status: draft
 | KcalBreakdownTable | 區塊     | 熱量明細表                    |
 | MetInfoTooltip     | 共用     | 說明 MET 與計算方式           |
 | kcalCalculator     | 後端模組 | 依 MET 表、體重與區段計算熱量 |
-
-AC-KCAL-06 的「重算沿用快照體重」是本版新定的規則，待確認。

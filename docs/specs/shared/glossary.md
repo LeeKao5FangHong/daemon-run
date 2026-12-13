@@ -22,7 +22,7 @@ status: draft
 | FIT              | FIT                                              | Garmin 等裝置使用的運動檔格式                          |
 | 軌跡點           | TrackPoint                                       | 一個時間點的座標、高度、速度與精度                     |
 | 計算區段         | Segment                                          | 依時間切出的小段，熱量與努力值以區段為單位計算後加總   |
-| 區段狀態         | counted / idle / over_speed                      | 計入、閒置、超速；只有 counted 計入熱量與努力值        |
+| 區段狀態         | counted / idle / over_speed / signal_lost        | 計入、閒置、超速、GPS 訊號中斷；idle、over_speed 不計熱量與努力值；signal_lost 不計距離，熱量與努力值以該活動最低速度區間計算 |
 | 閒置偵測         | idle detection                                   | 速度持續低於門檻時判定為閒置，不計入移動時間           |
 | 最短紀錄         | minimum duration                                 | 未滿 10 分鐘的紀錄不保留                               |
 | 紀錄狀態         | status：recording / ended / computed             | 紀錄中、已結束、已計算                                 |
