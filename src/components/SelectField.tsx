@@ -6,6 +6,8 @@ import { ChevronDownIcon } from './icons/ChevronDownIcon';
 type SelectFieldProps = {
   label: string;
   hideLabel?: boolean;
+  // 浮動標籤：沒選時標籤顯示在框內、靠左，選了以後移到框的上緣；外框和 TextField 一樣（建立角色頁，設計稿 05）
+  floatingLabel?: boolean;
   options: readonly { value: string; label: string }[];
   placeholder?: string;
   error?: string;
@@ -26,6 +28,7 @@ type SelectFieldProps = {
 export function SelectField({
   label,
   hideLabel = false,
+  floatingLabel = false,
   options,
   placeholder,
   error,
@@ -81,13 +84,16 @@ export function SelectField({
     : disabled
       ? 'bg-disabled-soft'
       : 'bg-surface';
+  // 浮動標籤版的外框和 TextField 相同；外框佔 2 px，按鈕少 4 px，總高才會和輸入框一樣
+  const floatingFrameClass = floatingLabel && !error ? 'border-2 border-primary' : '';
+  const isFloated = Boolean(selected) || isOpen;
 
   return (
     <div className={`w-full max-w-80 ${className}`}>
       <span
         id={labelId}
         className={
-          hideLabel
+          hideLabel || floatingLabel
             ? 'sr-only'
             : compact
               ? 'mb-2 block pl-5 text-small font-bold'
@@ -99,8 +105,16 @@ export function SelectField({
       {name && <input type="hidden" name={name} value={current} />}
       {/* 外層固定佔一個欄位的高度，展開時蓋在下方內容上、不推動版面 */}
       <div ref={ref} className={`relative ${compact ? 'h-11' : 'h-13'}`}>
+        {floatingLabel && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-3.5 z-30 rounded-full px-1 text-primary transition-all motion-reduce:transition-none ${isFloated ? `top-0 -translate-y-1/2 text-small font-bold ${error ? 'bg-error-soft' : 'bg-surface'}` : 'top-1/2 -translate-y-1/2 text-input'}`}
+          >
+            {label}
+          </span>
+        )}
         <div
-          className={`absolute inset-x-0 top-0 ${isOpen ? 'z-20' : 'z-10'} overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[26px]'} ${frameClass} ${isOpen ? 'shadow-dialog' : disabled || compact ? '' : 'shadow-chip'}`}
+          className={`absolute inset-x-0 top-0 ${isOpen ? 'z-20' : 'z-10'} overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[26px]'} ${frameClass} ${floatingFrameClass} ${isOpen ? 'shadow-dialog' : disabled || compact || floatingLabel ? '' : 'shadow-chip'}`}
         >
           <button
             ref={buttonRef}
@@ -113,9 +127,9 @@ export function SelectField({
             }
             disabled={disabled}
             onClick={() => setIsOpen((open) => !open)}
-            className={`focus-ring press-bounce relative flex w-full items-center rounded-full enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-disabled-text ${compact ? 'h-11 justify-start px-5 text-body' : 'h-13 justify-center px-10 text-input'} ${selected ? 'text-input-text' : 'text-placeholder'}`}
+            className={`focus-ring press-bounce relative flex w-full items-center rounded-full enabled:cursor-pointer disabled:cursor-not-allowed disabled:text-disabled-text ${compact ? 'h-11 justify-start px-5 text-body' : floatingLabel ? 'h-12 justify-start px-4 text-input' : 'h-13 justify-center px-10 text-input'} ${selected ? 'text-input-text' : 'text-placeholder'}`}
           >
-            {selected?.label ?? placeholder ?? ''}
+            {selected?.label ?? (floatingLabel ? '' : (placeholder ?? ''))}
             <ChevronDownIcon
               aria-hidden="true"
               className={`absolute top-1/2 right-4 size-5 -translate-y-1/2 text-primary ${isOpen ? 'rotate-180' : ''} ${disabled ? 'text-disabled-text' : ''}`}
@@ -130,7 +144,7 @@ export function SelectField({
                     <button
                       type="button"
                       onClick={() => choose(option.value)}
-                      className={`focus-ring flex h-11 w-full cursor-pointer items-center rounded-full text-input-text hover:bg-surface-hover ${compact ? 'justify-start px-5 text-body' : 'justify-center text-input'}`}
+                      className={`focus-ring flex h-11 w-full cursor-pointer items-center rounded-full text-input-text hover:bg-surface-hover ${compact ? 'justify-start px-5 text-body' : floatingLabel ? 'justify-start px-4 text-input' : 'justify-center text-input'}`}
                     >
                       {option.label}
                     </button>

@@ -1,17 +1,31 @@
 import { useCallback, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
+import googleLogo from '@/assets/brand/google-g.svg';
 import { Toast } from '@/components/Toast';
-import { redirectPathAfterLogin } from '@/features/user/authRoutes';
+import { generalAuthErrorMessage } from '@/features/user/authErrors';
+import {
+  FORGOT_PASSWORD_PATH,
+  readLoginNotice,
+  REGISTER_PATH,
+  redirectPathAfterLogin,
+  type LoginNotice,
+} from '@/features/user/authRoutes';
 import { useAuth } from '@/features/user/hooks/useAuth';
 import type { LoginFormValues } from '@/features/user/schemas';
 import { ApiError } from '@/lib/apiError';
+import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
 import { AuthLayout } from './AuthLayout';
+import { EmailVerifyBanner } from './EmailVerifyBanner';
 import { LoginForm } from './LoginForm';
 
 const text = zhTW.auth.login;
+
+// 文字連結：與驗證碼的「重新發送」相同樣式
+const TEXT_LINK_CLASS =
+  'focus-ring rounded-sm px-1 text-body font-bold text-primary underline-offset-4 hover:underline';
 
 // 依錯誤代碼決定提示（28-email-auth design.md「登入錯誤依錯誤代碼顯示」）
 function loginErrorMessage(error: unknown): {
@@ -36,35 +50,93 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCredentialsInvalid, setIsCredentialsInvalid] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
-  const [toastMessage, setToastMessage] = useState<string>();
-  const dismissToast = useCallback(() => setToastMessage(undefined), []);
+  // 從驗證碼、重設密碼頁導回來時帶的提示（AC-AUTH-12、13）
+  const [toast, setToast] = useState<LoginNotice | undefined>(() =>
+    readLoginNotice(location.state),
+  );
+  const dismissToast = useCallback(() => setToast(undefined), []);
+  // 登入時回應信箱未驗證的信箱；有值時顯示提示條與重寄
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
+  const [isResending, setIsResending] = useState(false);
+
+  async function handleResend() {
+    if (!unverifiedEmail) return;
+    setIsResending(true);
+    try {
+      await authService.resendSignup(unverifiedEmail);
+      setToast({ message: zhTW.auth.emailVerify.resent, tone: 'success' });
+    } catch (error) {
+      setToast({ message: generalAuthErrorMessage(error), tone: 'error' });
+    } finally {
+      setIsResending(false);
+    }
+  }
 
   async function handleSubmit(values: LoginFormValues) {
     setIsSubmitting(true);
     setIsCredentialsInvalid(false);
     setErrorMessage(undefined);
+    setUnverifiedEmail(undefined);
     try {
-      await login(values);
-      void navigate(redirectPathAfterLogin(location.state), { replace: true });
+      const user = await login(values);
+      void navigate(redirectPathAfterLogin(location.state, user), { replace: true });
     } catch (error) {
+      // 信箱未驗證：提示到信箱驗證並可重寄（規格缺漏，design.md「第 5 組依 #70 的 API 串接」）
+      if (error instanceof ApiError && error.code === 'email_not_verified') {
+        setUnverifiedEmail(values.email);
+        setIsSubmitting(false);
+        return;
+      }
       const message = loginErrorMessage(error);
       setIsCredentialsInvalid(message.credentials ?? false);
       setErrorMessage(message.inline);
-      setToastMessage(message.toast);
+      setToast(message.toast ? { message: message.toast, tone: 'error' } : undefined);
       setIsSubmitting(false);
     }
   }
 
   return (
     <AuthLayout title={text.title}>
+      {unverifiedEmail && (
+        <EmailVerifyBanner
+          message={zhTW.auth.emailVerify.notVerified}
+          onResend={() => void handleResend()}
+          isResending={isResending}
+        />
+      )}
       <LoginForm
         onSubmit={(values) => void handleSubmit(values)}
         isSubmitting={isSubmitting}
         isCredentialsInvalid={isCredentialsInvalid}
         errorMessage={errorMessage}
+        passwordAction={
+          <Link to={FORGOT_PASSWORD_PATH} className={TEXT_LINK_CLASS}>
+            {text.forgotPassword}
+          </Link>
+        }
       />
+      {/* 設計稿 03_Login：其他登入方式。Google 登入是後續（FR-AUTH-12），按下只提示即將開放 */}
+      <div className="flex w-full flex-col items-center gap-3">
+        <p className="flex w-full items-center gap-3 text-small font-bold before:h-0.5 before:flex-1 before:bg-primary after:h-0.5 after:flex-1 after:bg-primary">
+          {text.otherMethods}
+        </p>
+        <button
+          type="button"
+          aria-label={text.google}
+          onClick={() => setToast({ message: text.googleComingSoon, tone: 'error' })}
+          className="focus-ring press-bounce flex h-12 w-full max-w-68 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip enabled:hover:shadow-hover"
+        >
+          <img src={googleLogo} alt="" className="size-5" />
+        </button>
+      </div>
+      <p className="text-body">
+        {text.noAccount}
+        <Link to={REGISTER_PATH} className={TEXT_LINK_CLASS}>
+          {text.register}
+        </Link>
+      </p>
       {/* 設計稿 23_Login_Error：toast 在上方 */}
-      <Toast message={toastMessage} tone="error" position="top" onDismiss={dismissToast} />
+      <Toast message={toast?.message} tone={toast?.tone} position="top" onDismiss={dismissToast} />
     </AuthLayout>
   );
 }
