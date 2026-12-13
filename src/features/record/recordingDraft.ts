@@ -1,0 +1,81 @@
+import type { ActivityType } from '@/types/activity';
+import type { CreatedActivityResponse } from '@/types/api/activities';
+
+import { recordingApi } from './api';
+import { toUploadTrack } from './liveTrack';
+import { recordingStore } from './store';
+import type {
+  GpsEndReason,
+  GpsUploadRequest,
+  PauseRange,
+  RecordingMeta,
+  StoredRecording,
+} from './types';
+
+// 開始 GPS 紀錄：id 由手機產生（FR-REC-21），並請瀏覽器不要在空間不足時清掉暫存（NFR-REC-04）
+export async function createDraft(type: ActivityType, startedAt: number): Promise<RecordingMeta> {
+  const meta: RecordingMeta = {
+    id: crypto.randomUUID(),
+    type,
+    startedAt,
+    pauses: [],
+    pausedAt: null,
+    status: 'recording',
+    endedAt: null,
+    endReason: null,
+  };
+  try {
+    void navigator.storage?.persist?.().catch(() => undefined);
+  } catch {
+    // 不支援時照常紀錄
+  }
+  await recordingStore.save(meta);
+  return meta;
+}
+
+// 結束時把進行中的暫停收在結束時間，並去掉長度為 0 的暫停（FR-REC-17：暫停須在紀錄範圍內）
+export function endMeta(
+  meta: RecordingMeta,
+  endedAt: number,
+  endReason: GpsEndReason,
+): RecordingMeta {
+  const open: PauseRange[] = meta.pausedAt === null ? [] : [{ from: meta.pausedAt, to: endedAt }];
+  const pauses = [...meta.pauses, ...open]
+    .map((pause) => ({ from: pause.from, to: Math.min(pause.to, endedAt) }))
+    .filter((pause) => pause.to > pause.from);
+  return { ...meta, pauses, pausedAt: null, status: 'ended', endedAt, endReason };
+}
+
+// 扣掉暫停的時間（毫秒）
+export function movingMsOf(meta: RecordingMeta): number {
+  if (meta.endedAt === null) return 0;
+  const paused = meta.pauses.reduce((sum, pause) => sum + pause.to - pause.from, 0);
+  return meta.endedAt - meta.startedAt - paused;
+}
+
+export function toUploadRequest({ meta, points }: StoredRecording): GpsUploadRequest {
+  if (meta.endedAt === null || meta.endReason === null) throw new Error('紀錄尚未結束');
+  return {
+    id: meta.id,
+    type: meta.type,
+    startedAt: meta.startedAt,
+    endedAt: meta.endedAt,
+    endReason: meta.endReason,
+    pauses: meta.pauses,
+    track: toUploadTrack(points),
+  };
+}
+
+// 上傳一筆已結束的紀錄；伺服器回傳成功後才刪除暫存（NFR-REC-04）。重送時沿用同一個 id（FR-REC-21）
+export async function uploadDraft(id: string): Promise<CreatedActivityResponse> {
+  const stored = await recordingStore.load(id);
+  if (!stored) throw new Error('找不到暫存的紀錄');
+  const result = await recordingApi.uploadGpsActivity(toUploadRequest(stored));
+  await recordingStore.remove(id);
+  return result;
+}
+
+// 放棄或捨棄：只刪手機暫存，不呼叫後端（FR-REC-20）
+export function discardDraft(id: string): Promise<void> {
+  return recordingStore.remove(id);
+}

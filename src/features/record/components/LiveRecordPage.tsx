@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useBlocker, useLocation, useParams, useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
@@ -7,17 +7,28 @@ import { BackIcon } from '@/components/icons/BackIcon';
 import { ChevronRightIcon } from '@/components/icons/ChevronRightIcon';
 import { PlayIcon } from '@/components/icons/PlayIcon';
 import { useGoBack } from '@/hooks/useGoBack';
+import { ApiError } from '@/lib/apiError';
+import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 import { activityTypeSchema } from '@/types/enums';
 
 import { dayPeriod, type DayPeriod } from '../dayPeriod';
+import { getLocationSource } from '../geo/getLocationSource';
 import { gpsStateSchema } from '../gpsState';
-import { timedRecordSchema, type TimedRecord } from '../timedRecord';
+import { useGeoTracker } from '../hooks/useGeoTracker';
+import { useRecordingDraft } from '../hooks/useRecordingDraft';
 import { useRecordTimer } from '../hooks/useRecordTimer';
 import { isWakeLockSupported, useWakeLock } from '../hooks/useWakeLock';
+import { checkLimits, POOR_ACCURACY_M } from '../liveTrack';
+import { createDraft, discardDraft, endMeta, movingMsOf, uploadDraft } from '../recordingDraft';
+import { recordingStore } from '../store';
+import { timedRecordSchema, type TimedRecord } from '../timedRecord';
+import type { GpsEndReason, RecordingMeta, StoredRecording } from '../types';
 import { EndDialogs, type EndStep } from './EndDialogs';
 import { GpsNotice } from './GpsNotice';
+import { GpsUploadPanel } from './GpsUploadPanel';
+import { IdlePrompt } from './IdlePrompt';
 import { LiveStatsPanel } from './LiveStatsPanel';
 import { MascotMotion } from './MascotMotion';
 import { PeriodScenery } from './PeriodScenery';
@@ -68,6 +79,8 @@ const TEST_BUTTON =
 
 // 未滿這個時間不結算
 const MIN_SETTLE_SEC = 600;
+// 這麼久沒收到定位點就提示訊號中斷（FR-REC-11；後端另以軌跡判斷 signal_lost）
+const SIGNAL_LOST_MS = 30_000;
 
 // 運動代表色，和選擇運動頁的按鈕一致
 const ACTIVITY_COLOR: Record<ActivityType, string> = {
@@ -76,29 +89,176 @@ const ACTIVITY_COLOR: Record<ActivityType, string> = {
   ride: 'bg-activity-ride',
 };
 
-function LiveSession({ activityType }: { activityType: ActivityType }) {
+type LiveSessionProps = {
+  activityType: ActivityType;
+  // 從手機暫存恢復的 GPS 紀錄（NFR-REC-04）
+  restored?: StoredRecording;
+};
+
+function LiveSession({ activityType, restored }: LiveSessionProps) {
   const goBack = useGoBack('/workout/select');
   const navigate = useNavigate();
-  const { status, elapsedSec, startedAt, start, pause, resume, addTime } = useRecordTimer();
+  const recordTimer = useRecordTimer();
+  const { status, elapsedSec, startedAt, start, pause, resume, addTime } = recordTimer;
   const isStarted = startedAt !== null;
   // 開始前：ready 準備 → countdown 倒數。定位在進到這頁之前就做完了（GpsGatePage）
   const [step, setStep] = useState<'ready' | 'countdown'>('ready');
   // 定位畫面的結果決定提示內容；只計時不顯示距離等數據
   const { state: entryState } = useLocation();
-  const [gps] = useState(() => gpsStateSchema.safeParse(entryState).data?.gps);
+  const [gps] = useState(() =>
+    restored ? 'stable' : gpsStateSchema.safeParse(entryState).data?.gps,
+  );
   const isGpsOff = gps === 'off';
-  const notice = isGpsOff ? 'off' : gps === 'stable' ? 'active' : 'lost';
   // 倒數中的數字：3、2、1，0 是 START
   const [countdown, setCountdown] = useState(3);
   const [endStep, setEndStep] = useState<EndStep | null>(null);
-  const [result, setResult] = useState<{ endedAt: number; durationSec: number } | null>(null);
-  useLeaveWarning(isStarted && !result);
+  const [result, setResult] = useState<{
+    endedAt: number;
+    durationSec: number;
+    distanceM?: number | null;
+    kcal?: number | null;
+  } | null>(null);
+  // GPS 紀錄結束後的上傳狀態
+  const [upload, setUpload] = useState<'uploading' | 'failed' | null>(null);
+  useLeaveWarning(isStarted && !result && !upload);
   // 從倒數到結算前螢幕保持常亮（暫停中也是）
   useWakeLock((isStarted || step === 'countdown') && !result);
   const [currentPeriod, setPeriod] = useState(() => dayPeriod(Date.now()));
   const [testPeriod, setTestPeriod] = useState<DayPeriod | null>(null);
   const period = testPeriod ?? currentPeriod;
   const isPaused = status === 'paused';
+
+  // ---- GPS 即時紀錄（#82）：定位、手機暫存、閒置與上限、上傳 ----
+  const isGps = !isGpsOff;
+  const { search } = useLocation();
+  const [source] = useState(() => getLocationSource(search));
+  const [meta, setMeta] = useState<RecordingMeta | null>(restored?.meta ?? null);
+  const [isEnding, setEnding] = useState(false);
+  const geo = useGeoTracker({
+    source,
+    isActive: isGps && isStarted && !isEnding,
+    isPaused,
+    initialPoints: restored?.points,
+  });
+  const { track } = geo;
+  // 暫存的 meta 跟著計時器的暫停時段
+  const liveMeta = useMemo(
+    () => (meta ? { ...meta, pauses: recordTimer.pauses, pausedAt: recordTimer.pausedAt } : null),
+    [meta, recordTimer.pauses, recordTimer.pausedAt],
+  );
+  const draft = useRecordingDraft({
+    meta: isEnding ? null : liveMeta,
+    points: track.points,
+    savedCount: restored?.points.length,
+  });
+  const [isIdleAsking, setIdleAsking] = useState(false);
+  // 每段閒置只問一次
+  const askedIdleSince = useRef<number | null>(null);
+
+  // 恢復暫存的紀錄：沿用開始時間與暫停，跳過準備與倒數
+  useEffect(() => {
+    if (restored) recordTimer.restore(restored.meta);
+    // 只在進入頁面時恢復一次
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- recordTimer 每次 render 都是新物件
+  }, [restored]);
+
+  // 開始計時就建立暫存（id 在這時產生，FR-REC-21）
+  const isCreating = useRef(false);
+  useEffect(() => {
+    if (!isGps || startedAt === null || meta || isCreating.current) return;
+    isCreating.current = true;
+    void createDraft(activityType, startedAt).then(setMeta);
+  }, [isGps, startedAt, meta, activityType]);
+
+  // 暫停與繼續時立刻存一次
+  useEffect(() => {
+    if (liveMeta) void draft.flush();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 只在暫停狀態改變時存
+  }, [isPaused]);
+
+  const lastPoint = track.points.at(-1);
+  const isSignalLost =
+    geo.error !== null ||
+    // 還沒收到定位點時從開始計時算起
+    recordTimer.now - (geo.lastFixAt ?? startedAt ?? recordTimer.now) >= SIGNAL_LOST_MS ||
+    (lastPoint?.hAccM ?? 0) > POOR_ACCURACY_M;
+  const notice = isGpsOff ? 'off' : isSignalLost ? 'lost' : 'active';
+  // 配速用定位點的時間 t 計算（扣掉暫停），GPX 加速重播時也正確；實機上 t 與現在時間相同
+  const pausedMs = recordTimer.pauses.reduce((sum, item) => sum + item.to - item.from, 0);
+  const trackMovingSec =
+    lastPoint && startedAt !== null ? (lastPoint.t - startedAt - pausedMs) / 1000 : 0;
+  const avgSpeedMps =
+    track.distanceM > 0 && trackMovingSec > 0 ? track.distanceM / trackMovingSec : null;
+
+  // 結束 GPS 紀錄：存好暫存後上傳；伺服器回傳成功才刪除（FR-REC-16、NFR-REC-04）
+  const endGps = async (endReason: GpsEndReason, endedAt: number) => {
+    if (!liveMeta || isEnding) return;
+    setEnding(true);
+    setEndStep(null);
+    setIdleAsking(false);
+    const ended = endMeta(liveMeta, endedAt, endReason);
+    await draft.flush(ended);
+    // 一直沒收到定位：改到建立紀錄頁補距離，和只計時一樣
+    if (track.points.length < 2) {
+      await discardDraft(ended.id);
+      const state: TimedRecord = {
+        activityType,
+        startedAt: ended.startedAt,
+        durationSec: Math.floor(movingMsOf(ended) / 1000),
+      };
+      void navigate('/record/new', { replace: true, state });
+      return;
+    }
+    // 閒置自動結束後未滿 10 分鐘：伺服器也不會收，直接捨棄
+    if (movingMsOf(ended) < MIN_SETTLE_SEC * 1000) {
+      await discardDraft(ended.id);
+      showToast(zhTW.workout.autoDiscarded);
+      void navigate('/', { replace: true, state: DISCARDED });
+      return;
+    }
+    setMeta(ended);
+    await sendUpload(ended);
+  };
+
+  const sendUpload = async (ended: RecordingMeta) => {
+    setUpload('uploading');
+    try {
+      const created = await uploadDraft(ended.id);
+      setUpload(null);
+      setResult({
+        endedAt: ended.endedAt ?? Date.now(),
+        durationSec: Math.floor(movingMsOf(ended) / 1000),
+        distanceM: track.distanceM,
+        kcal: created.kcal,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'duration_too_short') {
+        await discardDraft(ended.id);
+        showToast(zhTW.workout.autoDiscarded);
+        void navigate('/', { replace: true, state: DISCARDED });
+        return;
+      }
+      setUpload('failed');
+    }
+  };
+
+  // 閒置與 12 小時上限以定位點的時間 t 判斷；收不到定位時以現在時間補上（FR-REC-10、19、22）
+  useEffect(() => {
+    if (!isGps || !liveMeta || isEnding || isPaused) return;
+    const nowT = Math.max(lastPoint?.t ?? 0, recordTimer.now);
+    const limit = checkLimits(track, liveMeta.startedAt, nowT);
+    if (limit === null) return;
+    if (limit.kind === 'ask') {
+      if (askedIdleSince.current !== track.idleSince) {
+        askedIdleSince.current = track.idleSince;
+        setIdleAsking(true);
+      }
+      return;
+    }
+    // oxlint-disable-next-line react/set-state-in-effect -- 自動結束由時間與定位點觸發，沒有對應的使用者操作
+    void endGps(limit.kind, limit.endedAt);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- endGps 每次 render 重建
+  }, [isGps, liveMeta, isEnding, isPaused, track, recordTimer.now]);
   // 開始前休息、暫停時喘氣；這兩種狀況花叢都停住
   const mascotState = !isStarted ? 'rest' : isPaused ? 'pant' : 'move';
   const isNight = period === 'night';
@@ -128,19 +288,40 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
     setResult({ endedAt: Date.now(), durationSec: elapsedSec });
   };
 
-  // 放棄的紀錄不保存，直接回首頁（AC-REC-07）
-  const giveUp = () => void navigate('/', { replace: true, state: DISCARDED });
+  // 放棄的紀錄只刪手機暫存，不呼叫後端，直接回首頁（AC-REC-07、FR-REC-20）
+  const giveUp = async () => {
+    setEnding(true);
+    if (meta) await discardDraft(meta.id);
+    void navigate('/', { replace: true, state: DISCARDED });
+  };
 
   // 只計時與訊號穩定：結算時帶著類型與起訖時間到建立紀錄頁（距離目前沒有定位資料，由使用者補），
   // 建立後那裡接完成冒險畫面。訊號不穩的路徑直接看結算頁
   const settle = () => {
-    if (gps === undefined || startedAt === null) return showResult();
+    if (isGps) return void endGps('manual', Date.now());
+    if (startedAt === null) return showResult();
     const state: TimedRecord = { activityType, startedAt, durationSec: elapsedSec };
     void navigate('/record/new', { replace: true, state });
   };
 
   if (result && startedAt !== null) {
-    return <WorkoutResult activityType={activityType} startedAt={startedAt} {...result} />;
+    return (
+      <WorkoutResult
+        activityType={activityType}
+        startedAt={meta?.startedAt ?? startedAt}
+        {...result}
+      />
+    );
+  }
+
+  if (upload && meta) {
+    return (
+      <GpsUploadPanel
+        status={upload}
+        onRetry={() => void sendUpload(meta)}
+        onHome={() => void navigate('/', { replace: true, state: DISCARDED })}
+      />
+    );
   }
 
   // 倒數時不顯示角色、返回與選單
@@ -193,7 +374,7 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
         </button>
       )}
       {/* 只在開發環境出現：不用真的等 10 分鐘就能測結算流程 */}
-      {import.meta.env.DEV && isStarted && (
+      {import.meta.env.DEV && isStarted && !isGps && (
         <button
           type="button"
           onClick={() => addTime(10 * 60_000)}
@@ -225,7 +406,13 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
               {/* 只計時沒有距離可顯示，整塊不出現 */}
               {!isGpsOff && (
                 <div className="mt-6 w-full">
-                  <LiveStatsPanel activityType={activityType} isNight={isNight} />
+                  <LiveStatsPanel
+                    activityType={activityType}
+                    isNight={isNight}
+                    distanceM={track.points.length > 0 ? track.distanceM : null}
+                    avgSpeedMps={avgSpeedMps}
+                    ascentM={track.ascentM}
+                  />
                 </div>
               )}
               <div className="mt-5 flex w-full justify-center">
@@ -240,7 +427,8 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
             </div>
           )}
           {/* 開始運動就顯示，放在按鈕下方，收起或展開都不會推動按鈕 */}
-          {isStarted && <GpsNotice kind={notice} />}
+          {/* 狀態改變時重新展開 */}
+          {isStarted && <GpsNotice key={notice} kind={notice} />}
           {/* 角色站在上移後的地面上；定位與倒數畫面沒有角色 */}
           {!isGate && (
             <MascotMotion
@@ -308,15 +496,42 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
         onClose={() => setEndStep(null)}
         onSettle={settle}
         onAskGiveUp={() => setEndStep('giveUp')}
-        onGiveUp={giveUp}
+        onGiveUp={() => void giveUp()}
+      />
+      <IdlePrompt
+        isOpen={isIdleAsking}
+        onContinue={() => setIdleAsking(false)}
+        onFinish={() => {
+          setIdleAsking(false);
+          setEndStep(elapsedSec < MIN_SETTLE_SEC ? 'short' : 'confirm');
+        }}
       />
     </div>
   );
 }
 
-// 不含 GPS 的計時中頁面（issue #78，Penpot 74–76、38）
+// 讀出要恢復的暫存紀錄；找不到就回首頁
+function ResumedSession({ activityType, id }: { activityType: ActivityType; id: string }) {
+  const [stored, setStored] = useState<StoredRecording | null | undefined>(undefined);
+  useEffect(() => {
+    let isCurrent = true;
+    void recordingStore
+      .load(id)
+      .then((next) => isCurrent && setStored(next?.meta.status === 'recording' ? next : null));
+    return () => {
+      isCurrent = false;
+    };
+  }, [id]);
+  if (stored === null) return <Navigate to="/" replace />;
+  if (stored === undefined) return <div className="flex-1 bg-sky-morning" />;
+  return <LiveSession activityType={activityType} restored={stored} />;
+}
+
+// 計時中頁面（#78，Penpot 74–76、38）；GPS 模式接上定位、暫存與上傳（#82）
 export function LiveRecordPage() {
   const parsed = activityTypeSchema.safeParse(useParams().activityType);
+  const resumeId = gpsStateSchema.safeParse(useLocation().state).data?.resumeId;
   if (!parsed.success) return <Navigate to="/workout/select" replace />;
+  if (resumeId) return <ResumedSession key={resumeId} activityType={parsed.data} id={resumeId} />;
   return <LiveSession key={parsed.data} activityType={parsed.data} />;
 }

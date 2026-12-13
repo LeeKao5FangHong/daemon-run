@@ -11,6 +11,7 @@ import { TimeIcon } from '@/components/icons/TimeIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { ToastHost } from '@/components/ToastHost';
 import { useUnreadCount } from '@/features/notify';
+import { RecordingRecovery } from '@/features/record';
 import { zhTW } from '@/locales/zh-TW';
 
 const NAV_ITEMS = [
@@ -103,6 +104,8 @@ export function AppLayout() {
       <Outlet />
       {/* 放在版面上，換頁後提示仍看得到 */}
       <ToastHost />
+      {/* 未上傳的 GPS 紀錄自動重送、紀錄中的恢復（#82） */}
+      <RecordingRecovery />
     </AppShell>
   );
 }

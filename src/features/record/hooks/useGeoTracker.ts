@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+
+import type { GeoFix, LocationError, LocationSource } from '../geo/locationSource';
+import { addFix, emptyTrack, startNewLeg } from '../liveTrack';
+
+type UseGeoTrackerOptions = {
+  source: LocationSource;
+  isActive: boolean;
+  isPaused: boolean;
+  // 從暫存恢復時已有的定位點
+  initialPoints?: GeoFix[];
+};
+
+// 定位追蹤（FR-REC-07、17）：訂閱定位來源，累計軌跡與即時數據；暫停期間送來的點直接丟掉
+export function useGeoTracker({
+  source,
+  isActive,
+  isPaused,
+  initialPoints = [],
+}: UseGeoTrackerOptions) {
+  const [track, setTrack] = useState(() => startNewLeg(initialPoints.reduce(addFix, emptyTrack())));
+  // 最後一次收到定位點的時間（真實時間），判斷訊號中斷用；還沒收到為 null
+  const [lastFixAt, setLastFixAt] = useState<number | null>(null);
+  const [error, setError] = useState<LocationError | null>(null);
+  const isPausedRef = useRef(isPaused);
+  // 暫停與繼續時：暫停前最後一點與繼續後第一點不相連，閒置重新計算（依 props 調整 state）
+  const [wasPaused, setWasPaused] = useState(isPaused);
+  if (wasPaused !== isPaused) {
+    setWasPaused(isPaused);
+    setTrack(startNewLeg(track));
+  }
+
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
+
+  useEffect(() => {
+    if (!isActive) return undefined;
+    return source.watch(
+      (fix) => {
+        if (isPausedRef.current) return;
+        setLastFixAt(Date.now());
+        setError(null);
+        setTrack((current) => addFix(current, fix));
+      },
+      (next) => setError(next),
+    );
+  }, [source, isActive]);
+
+  return { track, lastFixAt, error };
+}

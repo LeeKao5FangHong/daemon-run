@@ -286,20 +286,18 @@ export const zhTW = {
     descriptions: { run: '用速度突破自己', ride: '騎往下一個目的地', walk: '一步一步探索世界' },
     selectFooter: '每次運動都能解鎖新的徽章',
     ready: '準備好開始\n運動了嗎？',
-    // 定位（Penpot 34、35）：目前沒有 GPS，只做示意畫面
+    // 定位（Penpot 34、35）
     searching: '正在搜尋 GPS 訊號⋯',
     searchingHint: '請移動到空曠處，避開高樓與樹蔭',
     signal: '訊號強度',
     cancel: '取消',
     weakTitle: '定位精度不足',
-    weakText: '目前誤差約 — 公尺\n現在開始，距離與配速可能不準確',
-    weakChip: 'GPS 誤差 — m',
     wait: '繼續等待',
     noGpsTitle: '不使用 GPS 直接開始？',
     noGpsText: '只會記錄時間\n不會記錄距離與配速',
     startWithoutGps: '直接開始',
     startAnyway: '仍要開始',
-    // 定位權限（Penpot 32、33）：目前沒有 GPS，只做示意畫面
+    // 定位權限（Penpot 32、33）
     permissionTitle: '需要你的定位權限',
     permissionText: '用來記錄距離、配速與路線\n只有在運動時才會使用',
     permissionRoute: '記錄運動路線與距離',
@@ -308,9 +306,8 @@ export const zhTW = {
     allow: '允許定位',
     later: '稍後再說',
     deniedTitle: '無法使用 GPS 紀錄',
-    deniedText: '你尚未開啟定位權限\n可以到設定中開啟，或改用手動補登紀錄',
-    openSettings: '前往設定',
-    manualEntry: '手動補登紀錄',
+    deniedText:
+      '你尚未開啟定位權限\n請到瀏覽器設定允許「位置」\n再重新整理頁面\n也可以只計時，或改用手動輸入',
     stableTitle: 'GPS 訊號穩定',
     stableHint: '定位完成，可以開始運動了',
     proceed: '繼續',
@@ -367,6 +364,23 @@ export const zhTW = {
     speed: '速度',
     ascent: '爬升',
     leaveConfirm: '離開後這次的計時不會保存，確定要離開嗎？',
+    // GPS 即時紀錄（#82）
+    idleTitle: '還在運動嗎？',
+    idleText: '已經停留 30 分鐘\n停留滿 60 分鐘會自動結束紀錄',
+    stillMoving: '還在運動',
+    uploading: '正在上傳紀錄⋯',
+    uploadFailedTitle: '上傳失敗，紀錄已保留',
+    uploadFailedText: '請檢查網路後重試\n下次開啟 App 也會自動重新上傳',
+    autoDiscarded: '紀錄未滿 10 分鐘，已捨棄',
+    pendingUploads: (count: number) => `有 ${count} 筆紀錄尚未上傳`,
+    pendingRetrying: '正在重新上傳⋯',
+    pendingUploaded: '紀錄已上傳',
+    weakAccuracy: (meters: number | null) =>
+      `目前誤差約 ${meters === null ? '—' : Math.round(meters)} 公尺\n現在開始，距離與配速可能不準確`,
+    weakChipValue: (meters: number | null) =>
+      `GPS 誤差 ${meters === null ? '—' : Math.round(meters)} m`,
+    timerOnly: '只計時',
+    manualInput: '改用手動輸入',
   },
   // 建立紀錄（#31，外觀先做）
   record: {
