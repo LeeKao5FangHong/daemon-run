@@ -584,6 +584,20 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(screen.getByText('25:00')).toBeInTheDocument();
   });
 
+  it('規格範例：10 分鐘、2.5 公里，結算頁顯示 2.50 km 與 10:00', async () => {
+    renderPage([{ ...timed, state: { ...timed.state, durationSec: 600 } }]);
+
+    await userEvent.type(screen.getByLabelText(new RegExp('距離')), '2.5');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.getByText('2.50')).toBeInTheDocument();
+    expect(screen.getByText('10:00')).toBeInTheDocument();
+  });
+
   it.each([
     [8, false],
     [10, true],

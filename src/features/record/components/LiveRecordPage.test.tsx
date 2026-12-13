@@ -213,6 +213,42 @@ describe('計時中頁面', () => {
     expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
   });
 
+  it('精度不足仍選擇開始：提示 GPS 訊號中斷，不提示使用中', () => {
+    renderEntry('run');
+    click(zhTW.home.start);
+    countDown();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(copy.lostTitle);
+    expect(screen.queryByText(copy.activeTitle)).not.toBeInTheDocument();
+  });
+
+  it('瀏覽器沒有螢幕常亮功能時，倒數請使用者保持螢幕開啟', () => {
+    expect('wakeLock' in navigator).toBe(false);
+    renderEntry();
+    click(zhTW.home.start);
+
+    expect(screen.getByText(copy.keepScreenOn)).toBeInTheDocument();
+    expect(screen.queryByText(copy.countdownHint)).not.toBeInTheDocument();
+  });
+
+  it('瀏覽器有螢幕常亮功能時，倒數顯示螢幕將保持常亮', () => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: vi.fn().mockResolvedValue({ release: vi.fn(), addEventListener: vi.fn() }),
+      },
+    });
+    try {
+      renderEntry();
+      click(zhTW.home.start);
+
+      expect(screen.getByText(copy.countdownHint)).toBeInTheDocument();
+      expect(screen.queryByText(copy.keepScreenOn)).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    }
+  });
+
   it('自行車顯示速度', () => {
     renderPage('ride');
 
