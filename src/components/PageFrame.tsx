@@ -25,7 +25,14 @@ export function PageFrame({ title, backTo, toolbar, headerContent, children }: P
       <header className="relative overflow-hidden bg-sky-morning pb-14 lg:[--peak-height:92px]">
         <HeaderScenery />
         <div className="relative mx-auto w-full max-w-240 px-6">
-          <PageTitleRow title={title} onBack={() => void navigate(backTo)} action={actions} />
+          <PageTitleRow
+            // 電腦版上方導覽列已有返回，標題在較窄的電腦版面要讓出左上角的按鈕
+            className="lg:max-[74rem]:pl-28"
+            hideBackOnDesktop
+            title={title}
+            onBack={() => void navigate(backTo)}
+            action={actions}
+          />
           {headerContent}
         </div>
       </header>
