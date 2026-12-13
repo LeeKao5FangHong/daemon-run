@@ -22,6 +22,6 @@
 
 ## 5. 收尾檢查
 
-- [ ] 5.1 NFR-COM 檢查：寬 360 px 不破版（NFR-COM-05）；鍵盤可操作所有欄位、按鈕與對話框，焦點看得見（NFR-COM-06）；送出中與錯誤有提示（NFR-COM-08）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）。驗證：截圖與自動檢查，記錄在 PR。
-- [ ] 5.2 AC-ACC-01..04 每條至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-ACC-0" src`。
-- [ ] 5.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [x] 5.1 NFR-COM 檢查：寬 360 px 不破版（NFR-COM-05）；鍵盤可操作所有欄位、按鈕與對話框，焦點看得見（NFR-COM-06）；送出中與錯誤有提示（NFR-COM-08）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）。驗證：截圖與自動檢查，記錄在 PR。
+- [x] 5.2 AC-ACC-01..04 每條至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-ACC-0" src`。
+- [x] 5.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。

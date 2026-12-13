@@ -1,10 +1,9 @@
 import { useCallback, useId, useState } from 'react';
-import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Toast } from '@/components/Toast';
-import { LOGIN_PATH, type LoginNotice } from '@/features/user/authRoutes';
+import { setPendingLoginNotice } from '@/features/user/authRoutes';
 import { UserPageFrame } from '@/features/user/components/UserPageFrame';
 import { useAccount } from '@/features/user/hooks/useAccount';
 import { useUnits } from '@/features/user/hooks/useUnits';
@@ -27,7 +26,6 @@ type DeleteStep = 'closed' | 'explain' | 'password';
 
 // 帳號設定：修改密碼、刪除帳號（FR-ACC-01、02）；沒有設計稿，版面與文字暫定
 export function AccountSettingsPage() {
-  const navigate = useNavigate();
   const passwordHeadingId = useId();
   const deleteHeadingId = useId();
   const { timezone } = useUnits();
@@ -63,14 +61,13 @@ export function AccountSettingsPage() {
   const confirmDelete = (password: string) => {
     setDeleteError(undefined);
     requestDeletion.mutate(password, {
-      // 已自動登出；登入頁上方顯示刪除日期（AC-ACC-03）
-      onSuccess: ({ deletionScheduledAt }) => {
-        const notice: LoginNotice = {
+      // 已自動登出，AuthGuard 會導向登入頁；登入頁上方顯示刪除日期（AC-ACC-03）。
+      // 不自己換頁：登出狀態還沒傳到 AuthGuard 前進登入頁，會被當成已登入導回首頁
+      onSuccess: ({ deletionScheduledAt }) =>
+        setPendingLoginNotice({
           message: text.deletionScheduled(...toMonthDay(deletionScheduledAt, timezone)),
           tone: 'success',
-        };
-        void navigate(LOGIN_PATH, { replace: true, state: { notice } });
-      },
+        }),
       onError: (error) =>
         setDeleteError(isWrongPassword(error) ? text.wrongPassword : text.actionFailed),
     });

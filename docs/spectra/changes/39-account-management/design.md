@@ -35,7 +35,9 @@
 
 ### 刪除帳號：先說明，再輸入密碼
 
-按「刪除帳號」先開 `DeleteAccountDialog`，說明 30 天內登入可取消；按「繼續」開 `ConfirmPasswordDialog` 輸入密碼。成功後後端已清 Cookie，前端照登出的方式清除快取（`authKeys.session()` 設為 null、移除其他查詢），導到 `/login`，以 `LoginNotice` 顯示「帳號將於 M 月 D 日刪除」，日期依使用者時區格式化 `deletionScheduledAt`。
+按「刪除帳號」先開 `DeleteAccountDialog`，說明 30 天內登入可取消；按「繼續」開 `ConfirmPasswordDialog` 輸入密碼。成功後後端已清 Cookie，前端照登出的方式清除快取（`authKeys.session()` 設為 null、移除其他查詢），由 `AuthGuard` 導到 `/login`，登入頁顯示「帳號將於 M 月 D 日刪除」，日期依使用者時區格式化 `deletionScheduledAt`。
+
+提示不放在 `location.state`：頁面自己換頁時，登出狀態還沒傳到 `AuthGuard`（React Query 下一輪才通知），登入頁會被當成已登入導回首頁。改成 `setPendingLoginNotice` 暫存，登入頁讀 `location.state` 或暫存的提示，讀過就清掉。
 
 ### 待刪除提示放在 App 版面
 

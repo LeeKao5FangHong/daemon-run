@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { Providers } from '@/app/providers';
+import { AuthGuard } from '@/features/user';
+import { LoginPage } from '@/features/user/components/auth/LoginPage';
+import { authService, type CurrentUser } from '@/lib/auth';
 import { ApiError } from '@/lib/apiError';
 import type { Profile } from '@/types/api/account';
 
@@ -11,6 +15,13 @@ import { accountApi } from '../../accountApi';
 import { userApi } from '../../api';
 
 import { AccountSettingsPage } from './AccountSettingsPage';
+
+const USER: CurrentUser = {
+  id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
+  email: 'ming@example.com',
+  emailVerified: true,
+  hasProfile: true,
+};
 
 const PROFILE: Profile = {
   id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
@@ -90,27 +101,50 @@ it('FR-ACC-01 修改成功後清空表單', async () => {
 
 it('AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某月某日刪除', async () => {
   const user = userEvent.setup();
-  const request = vi.spyOn(accountApi, 'requestDeletion').mockResolvedValue({
-    deletionRequestedAt: Date.parse('2026-12-11T16:30:00Z'),
-    deletionScheduledAt: Date.parse('2027-01-10T16:30:00Z'),
+  // 後端申請刪除時清掉登入 Cookie，之後讀目前使用者是未登入
+  let isSignedIn = true;
+  vi.spyOn(authService, 'getCurrentUser').mockImplementation(() =>
+    Promise.resolve(isSignedIn ? USER : null),
+  );
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  const request = vi.spyOn(accountApi, 'requestDeletion').mockImplementation(() => {
+    isSignedIn = false;
+    return Promise.resolve({
+      deletionRequestedAt: Date.parse('2026-12-11T16:30:00Z'),
+      deletionScheduledAt: Date.parse('2027-01-10T16:30:00Z'),
+    });
   });
-  const router = renderPage();
-  // 等個人資料載入，刪除日期才用使用者時區
-  await waitFor(() => expect(userApi.getProfile).toHaveBeenCalled());
+  // 用真的 AuthGuard 與登入頁：登出狀態傳到 AuthGuard 前就進登入頁，會被導回首頁，提示消失
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <p>首頁</p> },
+      {
+        element: <AuthGuard require="signedIn" />,
+        children: [{ path: '/account', element: <AccountSettingsPage /> }],
+      },
+      {
+        element: <AuthGuard require="signedOut" />,
+        children: [{ path: '/login', element: <LoginPage /> }],
+      },
+    ],
+    { initialEntries: ['/account'] },
+  );
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>,
+  );
 
-  await user.click(screen.getByRole('button', { name: '刪除帳號' }));
+  await user.click(await screen.findByRole('button', { name: '刪除帳號' }, { timeout: 3000 }));
   expect(screen.getByRole('dialog', { name: '確定要刪除帳號？' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '繼續' }));
-
-  const dialog = await screen.findByRole('dialog', { name: '請輸入密碼' });
-  expect(screen.getByLabelText('密碼')).toHaveFocus();
+  expect(await screen.findByLabelText('密碼')).toHaveFocus();
   await user.type(screen.getByLabelText('密碼'), 'pass1234');
   await user.click(screen.getByRole('button', { name: '確認刪除' }));
 
   expect(request).toHaveBeenCalledWith('pass1234');
-  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-  expect(screen.getByText('登入頁：帳號將於 1 月 11 日刪除')).toBeInTheDocument();
-  expect(dialog).not.toBeInTheDocument();
+  expect(await screen.findByText('帳號將於 1 月 11 日刪除')).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/login');
 });
 
 it('NFR-ACC-01 刪除時密碼錯誤，對話框不關並顯示錯誤', async () => {
