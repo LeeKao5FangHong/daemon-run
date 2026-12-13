@@ -58,7 +58,7 @@
 - supabase/seed.sql（新 ParamSet 版本）
 - 新 migration：`get_compute_context` 回傳快照參數版本、`segments.status` 檢查條件、`effort_snapshots.kcal_breakdown` 欄位與 `save_activity_results` 寫入該欄位
 - src/types/api/activities.ts、supabase/functions/api/services/activityReads.ts（詳情回傳 `kcalBreakdown`）
-- 一次性全量重算腳本 supabase/scripts/recompute-all.ts（只在共用開發環境執行一次）
+- 一次性全量重算腳本 supabase/scripts/recomputeAll.ts 與 supabase/scripts/runRecomputeAll.ts（只在共用開發環境執行一次）
 
 **已確認的決定**（2026-12-11，使用者同意；細節見 design.md）
 

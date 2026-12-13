@@ -53,7 +53,7 @@
 3. 平均速度低於 `idleSpeedKmh` → `idle`：熱量與努力值為 0（FR-KCAL-03）。
 4. 其餘 → `counted`：依 `speedBands[type]` 找 `minKmh <= 速度 < maxKmh`（`maxKmh` 為 null 時沒有上限）的區間（FR-KCAL-02）。
 
-比較一律用 km/h（`avgSpeedMps × 3.6`），不先四捨五入，所以剛好 5.0 km/h 會落在「5 以上」。異常與閒置採嚴格比較（2026-12-11 確認）：「超過上限」用 `>`、「低於門檻」用 `<`，剛好等於上限（例如跑步 25 km/h）或門檻（1.5 km/h）的區段都算 counted。
+比較一律用 km/h（`avgSpeedMps × 3.6`），查區間前只四捨五入到小數 6 位以消除浮點誤差（例如剛好 5.0 km/h 算成 4.999999999），所以剛好 5.0 km/h 會落在「5 以上」。異常與閒置採嚴格比較（2026-12-11 確認）：「超過上限」用 `>`、「低於門檻」用 `<`，剛好等於上限（例如跑步 25 km/h）或門檻（1.5 km/h）的區段都算 counted。
 
 ### 手動紀錄以整筆平均速度切區段
 
@@ -74,7 +74,7 @@
 
 ### 計算結果先四捨五入到資料庫欄位精度
 
-`computeActivity` 回傳前把數值四捨五入到資料庫欄位的精度：`kcal` 1 位小數（`numeric(8,1)`），努力值欄位 2 位（`numeric(8,2)`），區段距離與爬升 1 位、平均速度 3 位，`kcalByMet`、`intensityMinutes` 的分鐘數 2 位。加總用未四捨五入的區段值，最後才四捨五入。
+`computeActivity` 回傳前把數值四捨五入到資料庫欄位的精度：`kcal` 1 位小數（`numeric(8,1)`），努力值欄位 2 位（`numeric(8,2)`），區段距離與爬升 1 位、平均速度 3 位，`kcalByMet`、`intensityMinutes` 的分鐘數 2 位。加總用未四捨五入的區段值，最後才四捨五入。計算用精確毫秒；區段與明細的 `durationSec` 回傳時四捨五入為整數（`segments.duration_sec` 是 integer 欄位，暫停時間可能產生小數秒）。
 
 原因：`recomputeDay` 對較早的紀錄讀資料庫裡的 `effortFinal`，對重算的紀錄用記憶體裡的值；兩者精度一致，同一天不論從哪一筆開始重算，`dailyEffortBefore` 都相同（NFR-EFF-01）。
 
@@ -118,16 +118,21 @@
 
 ### 上線後對開發環境全量重算一次
 
-新增一次性腳本 `supabase/scripts/recompute-all.ts`（以 `node` 執行，讀 `.env` 的 service role 設定）：列出所有有紀錄的（userId, localDate），逐日呼叫 `getComputeContext` → `recomputeDay`（`fromStartedAt` 為當日最早，全部重算、reason 為 `recompute`）→ `saveActivityResults`（帶 `refreshDates`）。每筆沿用原快照的參數版本與體重，所以只會把暫時實作的數值換成新公式的結果，並補上 `kcalBreakdown`。
+新增一次性腳本，拆成 `supabase/scripts/recomputeAll.ts`（逐日重算的邏輯，讀寫由傳入的 store 負責，有單元測試）與 `supabase/scripts/runRecomputeAll.ts`（入口，以 `node supabase/scripts/runRecomputeAll.ts --env <檔案> --confirm <project-ref>` 執行；`--confirm` 與 env 的 `SUPABASE_URL` 專案不符時不連資料庫就結束）。檔名依命名規範用 camelCase。腳本列出所有有紀錄的（userId, localDate），逐日呼叫 `getComputeContext` → `recomputeDay`（`fromStartedAt` 為當日最早，全部重算、reason 為 `recompute`）→ `saveActivityResults`（帶 `refreshDates`）。每筆沿用原快照的參數版本與體重，所以只會把暫時實作的數值換成新公式的結果，並補上 `kcalBreakdown`。
 
+- 只處理未隱藏、未刪除的紀錄，與 `get_compute_context` 的範圍相同；隱藏的紀錄取消隱藏時本來就會重算。
 - 只在共用開發環境執行一次，執行前向使用者確認目標專案；遇到版本衝突（有人同時編修）時跳過該日並在結尾列出，可重跑。
 - 腳本可重複執行：每次只是多一份 reason 為 `recompute` 的快照，結果相同。
 
 替代方案：寫成 migration。捨棄原因：重算需要 TypeScript 計算模組，SQL 無法執行；放進 migration 也會在每個新環境重跑。
 
-### 待補 AC 編號
+### 暫停與訊號中斷的 AC 編號
 
-暫停與 `signal_lost` 的需求依 #80 決定留言撰寫，對應 AC 編號要等 #80 的規格 PR（`docs/80-live-recording-spec`）合併。合併後執行 `/spectra-ingest 29-kcal-effort-compute`，把 spec 中 `PENDING-80` 開頭的 Scenario 改為正式 AC 編號，門檻值若與規格不同以規格為準。
+暫停與 `signal_lost` 的需求原本依 #80 決定留言撰寫，Scenario 暫以 `PENDING-80` 開頭。#80 的規格 PR（#88）合併後改為正式編號：暫停為 FR-REC-17／AC-REC-19，訊號中斷為 FR-REC-18／AC-REC-21、AC-REC-22，熱量與努力值為 FR-KCAL-08／AC-KCAL-09、FR-EFF-07／AC-EFF-07。門檻值與規格相同（30 秒、50 公尺）。AC-REC-20（暫停時段重疊或超出範圍時拒絕）屬於上傳驗證，由 #81 處理。
+
+### 最新 ParamSet 依版本號選取
+
+`get_compute_context` 的 `paramSet` 取 `version` 最大的一列，不看 `created_at`。版本格式是「日期.序號」（例如 `2026-12-10.1`），字串排序就是時間順序；`db reset` 時 migration 先寫入新版本、`seed.sql` 之後才寫入舊版本，依 `created_at` 會把舊版當成最新版。`paramSets` 回傳全部版本：取消隱藏或還原的那筆在查詢當下仍是隱藏或已刪除，不在當日計入清單裡，只取當日引用的版本會找不到它自己快照的版本。
 
 ## Implementation Contract
 
@@ -135,7 +140,7 @@
 
 - 新增或編修紀錄後，快照的 `kcal`、`kcalByMet`、`kcalBreakdown`、`intensityMinutes`、區段與努力值欄位依上述公式計算，取代每分鐘 5 大卡的暫時值。
 - `GET /api/v1/activities/{id}` 的 `snapshot` 多一個 `kcalBreakdown` 陣列；各列 `kcal` 加總與 `snapshot.kcal` 差異不超過 1 大卡。
-- 全量重算後，共用開發環境每筆未刪除紀錄的目前快照都是新公式的結果，`kcalBreakdown` 不為空。
+- 全量重算後，共用開發環境每筆未隱藏、未刪除紀錄的目前快照都是新公式的結果，`kcalBreakdown` 不為空。
 - 編修、隱藏、取消隱藏、刪除、還原觸發重算時，每筆紀錄的新快照 `paramsVersion` 與 `weightKgUsed` 與它重算前的快照相同；第一次計算的紀錄用最新版本與個人資料體重。
 - 前台 API 回應仍不含任何努力值欄位（FR-EFF-05，既有測試 `supabase/tests/rls.test.ts` 的 AC-EFF-05 與 API 測試需繼續通過）。
 
@@ -145,7 +150,7 @@
 - 後端模組名稱對應規格元件表：`kcalCalculator`、`effortCalculator`、`dailyCapCalculator` 以 `compute.ts` 內的具名函式實作並匯出（方便單元測試），`computeActivity` 組合它們；`recomputeDay` 名稱不變。另有內部函式 `buildSegments`（切區段與判斷狀態），規格元件表沒有，因為它是三個計算器共用的前置步驟。
 - `get_compute_context` 回傳 `{ paramSet, paramSets, weightKg, timezone, activities: [{ ...既有欄位, paramsVersion }] }`。
 - `ComputationResult.kcalBreakdown: { minKmh: number; maxKmh: number | null; met: number; durationSec: number; kcal: number }[]`；`save_activity_results` 的 result 物件多一個 `kcalBreakdown` 鍵。
-- `node supabase/scripts/recompute-all.ts`：結尾印出重算的天數、紀錄數與跳過的日期。
+- `node supabase/scripts/runRecomputeAll.ts --env <檔案> --confirm <project-ref>`：結尾印出重算的天數、紀錄數與跳過的日期。
 
 **錯誤**
 
@@ -176,9 +181,9 @@
 ## Migration Plan
 
 1. 新 migration：`segments.status` check constraint 改為四個值；`effort_snapshots` 新增 `kcal_breakdown`，`save_activity_results` 寫入它；`create or replace function public.get_compute_context` 加上 `paramsVersion` 與 `paramSets`，權限照舊只給 `service_role`。
-2. `supabase/seed.sql` 新增 `2026-12-10.1`（`on conflict do nothing`）。
+2. ParamSet `2026-12-10.1` 同時寫進這個 migration 與 `supabase/seed.sql`（都用 `on conflict do nothing`）：`db push` 不會跑 seed，放進 migration，驗證用與開發專案推送時就有新版本。之後的 migration `20261211020000` 讓 `paramSets` 回傳全部版本，`20261212010000` 讓最新版本只依 `version` 排序。
 3. 部署 Edge Function。舊快照不動；之後的新紀錄用新公式與新版本。
-4. 向使用者確認目標為共用開發專案後，執行 `node supabase/scripts/recompute-all.ts` 一次，記錄輸出。
+4. 向使用者確認目標為共用開發專案後，執行 `node supabase/scripts/runRecomputeAll.ts --env .env.test.local --confirm <dev 專案 ref>` 一次，記錄輸出。
 5. 回滾：還原 Edge Function；migration 的 check constraint 放寬、新增的 `kcal_breakdown` 欄位與 `get_compute_context` 多出的欄位，舊程式都會忽略。
 
 ## Open Questions

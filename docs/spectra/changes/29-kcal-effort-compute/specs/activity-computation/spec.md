@@ -156,21 +156,36 @@ When a record is recomputed, the new snapshot SHALL use the ParamSet version and
 
 ### Requirement: Paused periods produce no segments
 
-The computation SHALL accept the paused periods of a record and SHALL exclude them from the computed time range, so a paused period produces no segment, no calories and no effort. The distance between the last point before a pause and the first point after it SHALL NOT be counted (GitHub #80 decision item 5; the AC ID is added after the #80 spec PR merges).
+The computation SHALL accept the paused periods of a record and SHALL exclude them from the computed time range, so a paused period produces no segment, no calories and no effort. The distance between the last point before a pause and the first point after it SHALL NOT be counted (FR-REC-17).
 
-#### Scenario: PENDING-80 a paused period is excluded from segments and distance
+#### Scenario: AC-REC-19 two paused periods are excluded from segments and distance
 
-- **WHEN** a 40-minute walk at 5.5 km/h contains one 10-minute pause
-- **THEN** no segment overlaps the paused period, the counted time is 30 minutes, and no distance is counted between the points on either side of the pause
+- **WHEN** a 40-minute web GPS walk is paused twice for 5 minutes each, and the user walks 200 meters during the pauses
+- **THEN** no segment overlaps either paused period, the segments cover 30 minutes, and the distance does not include the 200 meters walked while paused
 
 ### Requirement: GPS signal gaps are computed at the lowest speed band
 
-For web GPS tracks, the system SHALL mark as `signal_lost` the time where no location point exists for 30 seconds or more, or where the points' horizontal accuracy is worse than 50 meters; both thresholds SHALL be stored in the ParamSet. Signal-lost segments SHALL count no distance, and their calories and effort SHALL be computed with the activity type's lowest speed band (FR-REC-11 per GitHub #80 decision item 6; the AC ID is added after the #80 spec PR merges).
+For web GPS tracks, the system SHALL mark as `signal_lost` the time where no location point exists for 30 seconds or more, or where the points' horizontal accuracy is worse than 50 meters; both thresholds SHALL be stored in the ParamSet. Signal-lost segments SHALL count no distance, and their calories and effort SHALL be computed with the activity type's lowest speed band (FR-REC-18, FR-KCAL-08, FR-EFF-07).
 
-#### Scenario: PENDING-80 a 5-minute gap in a web GPS walk is computed at the lowest band
+#### Scenario: AC-REC-21 a 2-minute gap is signal_lost and a 25-second gap is not
 
-- **WHEN** a 60 kg user's web GPS walk at 5.5 km/h has no location point for 5 minutes
-- **THEN** those 5 minutes are `signal_lost` segments with no distance, computed with MET 3.0 and coefficient 1.0
+- **WHEN** a 60 kg user's web GPS run has one stretch of 2 minutes and another of 25 seconds without a location point
+- **THEN** the 2-minute stretch is `signal_lost` with no distance and its calories use MET 8.0, and the 25-second stretch is not marked
+
+#### Scenario: AC-REC-22 three minutes of points with 80 m accuracy are signal_lost
+
+- **WHEN** a web GPS track has 3 consecutive minutes of points with a horizontal accuracy of 80 meters
+- **THEN** that stretch is `signal_lost` with no distance
+
+#### Scenario: AC-KCAL-09 a 10-minute signal_lost stretch of a 60 kg run is 80 kcal
+
+- **WHEN** a 60 kg user's web GPS run contains a 10-minute `signal_lost` stretch
+- **THEN** those 10 minutes are computed at MET 8.0, giving 80 kcal that are included in the record's calories
+
+#### Scenario: AC-EFF-07 a 10-minute signal_lost stretch of a run adds effort 20
+
+- **WHEN** a web GPS run contains a 10-minute `signal_lost` stretch
+- **THEN** those 10 minutes are computed at coefficient 2.0, adding effort 20 to effortFromSegments
 
 ##### Example: signal-lost thresholds with gapSec 30 and hAccM 50
 
