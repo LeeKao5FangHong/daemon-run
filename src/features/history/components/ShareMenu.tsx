@@ -69,7 +69,8 @@ export function ShareMenu({ title }: ShareMenuProps) {
     // 外層固定佔一顆按鈕的大小，展開時蓋在內容上、不推動版面
     <div ref={ref} className="relative size-11 shrink-0 print:hidden">
       <div
-        className={`press-bounce absolute top-0 right-0 min-w-full overflow-hidden rounded-[22px] bg-surface ${isOpen ? 'shadow-dialog' : ''}`}
+        // 外框與通知鈴鐺相同（NotificationLink）：2 px 深藍邊、白底、移上去有陰影
+        className={`press-bounce absolute top-0 right-0 min-w-full overflow-hidden rounded-[22px] border-2 border-primary bg-surface text-primary ${isOpen ? 'shadow-dialog' : 'hover:shadow-hover'}`}
       >
         <button
           ref={buttonRef}
@@ -80,9 +81,10 @@ export function ShareMenu({ title }: ShareMenuProps) {
             setCopied(false);
             setIsOpen((open) => !open);
           }}
-          className="focus-ring ml-auto flex size-11 cursor-pointer items-center justify-center rounded-full"
+          className="focus-ring ml-auto flex size-10 cursor-pointer items-center justify-center rounded-full"
         >
-          <ShareIcon className="size-6" />
+          {/* 三個圓點的圖形看起來偏右，往左 1 px */}
+          <ShareIcon className="size-6 -translate-x-px" />
         </button>
         {isOpen && (
           <ul aria-label={zhTW.detail.shareMenu} className="flex w-max flex-col pb-2">

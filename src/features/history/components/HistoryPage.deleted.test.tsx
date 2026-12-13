@@ -101,7 +101,7 @@ describe('最近刪除（運動紀錄列表的版面）', () => {
     expect(screen.getByRole('button', { name: zhTW.history.select })).toBeInTheDocument();
   });
 
-  it('AC-HIST-12 最近刪除也依日期分區：今天、昨天、日期', async () => {
+  it('AC-HIST-17 最近刪除也依日期分區：今天、昨天、日期', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-10T04:00:00Z') });
     vi.spyOn(activityApi, 'getActivities').mockResolvedValue({
       items: [

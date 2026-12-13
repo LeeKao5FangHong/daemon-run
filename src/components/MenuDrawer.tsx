@@ -3,17 +3,20 @@ import { NavLink } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
 
-import { IconButton } from './IconButton';
-import { navLinkClass } from './navLinkClass';
+import { HomeMascot } from './HomeMascot';
 import { CloseIcon } from './icons/CloseIcon';
+import { LogoutIcon } from './icons/LogoutIcon';
 
 type MenuItem = { to: string; label: string; icon?: ReactNode };
+
+export type MenuProfile = { name: string };
 
 type MenuDrawerProps = {
   isOpen: boolean;
   items: readonly MenuItem[];
   // 放在選單最下方、上面有分隔線的項目
   footerItems?: readonly MenuItem[];
+  profile?: MenuProfile;
   onClose: () => void;
 };
 
@@ -27,11 +30,18 @@ function MenuItemContent({ item }: { item: MenuItem }) {
   );
 }
 
-function menuLinkClass(state: { isActive: boolean }) {
-  return `flex items-center gap-3 ${navLinkClass(state)}`;
+// 圖示線條一律 2px（以「設定」圖示為準）：有些圖示的 viewBox 是 36，縮小後會比較細
+const ICON_STROKE = '[&_svg_*]:stroke-2 [&_svg_*]:[vector-effect:non-scaling-stroke]';
+
+// Penpot 65：每列高 50px，目前頁面是黃綠底深藍框的膠囊（框線與加粗，不只靠顏色）
+const ROW_CLASS =
+  'focus-ring flex min-h-12.5 shrink-0 items-center gap-3.5 rounded-full border-[1.5px] px-5 text-[1.0625rem]';
+
+function menuLinkClass({ isActive }: { isActive: boolean }) {
+  return `${ROW_CLASS} ${isActive ? 'border-primary bg-lime font-bold' : 'border-transparent font-medium hover:bg-surface-hover'}`;
 }
 
-export function MenuDrawer({ isOpen, items, footerItems = [], onClose }: MenuDrawerProps) {
+export function MenuDrawer({ isOpen, items, footerItems = [], profile, onClose }: MenuDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const onCloseRef = useRef(onClose);
@@ -65,15 +75,28 @@ export function MenuDrawer({ isOpen, items, footerItems = [], onClose }: MenuDra
         event.preventDefault();
         onClose();
       }}
-      className="mr-0 ml-auto h-dvh max-h-none w-70 open:flex open:flex-col max-w-full translate-x-full rounded-l-[28px] border-2 border-r-0 border-primary bg-surface p-5 text-primary shadow-dialog transition-[translate,overlay,display] transition-discrete duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] backdrop:bg-overlay/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-300 open:translate-x-0 open:backdrop:bg-overlay/45 motion-reduce:transition-none motion-reduce:backdrop:transition-none starting:open:translate-x-full starting:open:backdrop:bg-overlay/0"
+      className="mr-0 ml-auto h-dvh max-h-none w-75 overflow-y-auto open:flex open:flex-col max-w-full translate-x-full rounded-l-[28px] border-2 border-r-0 border-primary bg-surface px-4 py-6 text-primary shadow-dialog transition-[translate,overlay,display] transition-discrete duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] backdrop:bg-overlay/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-300 open:translate-x-0 open:backdrop:bg-overlay/45 motion-reduce:transition-none motion-reduce:backdrop:transition-none starting:open:translate-x-full starting:open:backdrop:bg-overlay/0"
     >
-      <div className="flex items-center justify-between">
-        <p className="text-title">{zhTW.nav.menu}</p>
-        <IconButton aria-label={zhTW.nav.closeMenu} onClick={onClose}>
+      <div className="-mt-3 flex shrink-0 justify-end lg:mr-2">
+        <button
+          type="button"
+          aria-label={zhTW.nav.closeMenu}
+          onClick={onClose}
+          className="focus-ring flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-surface-hover"
+        >
           <CloseIcon />
-        </IconButton>
+        </button>
       </div>
-      <nav aria-label={zhTW.nav.main} className="mt-4 flex flex-col gap-2">
+      {profile && (
+        <div className="shrink-0 px-2 pb-6">
+          <div className="flex items-center gap-6 px-2.5">
+            <HomeMascot className="mascot-look-down h-15 shrink-0" />
+            <p className="text-[1.375rem] font-bold">{profile.name}</p>
+          </div>
+          <div aria-hidden="true" className="mt-5 border-t border-line" />
+        </div>
+      )}
+      <nav aria-label={zhTW.nav.main} className={`flex flex-col gap-2.5 ${ICON_STROKE}`}>
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -86,10 +109,21 @@ export function MenuDrawer({ isOpen, items, footerItems = [], onClose }: MenuDra
           </NavLink>
         ))}
       </nav>
+      <div className={`mx-2 mt-5 shrink-0 pt-4 ${ICON_STROKE}`}>
+        {/* 登出尚未串接，按了只收起選單 */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="focus-ring flex min-h-12.5 w-full cursor-pointer items-center gap-3.5 rounded-full px-3.5 text-[1.0625rem] font-bold text-error hover:bg-surface-hover"
+        >
+          <LogoutIcon />
+          {zhTW.menu.logout}
+        </button>
+      </div>
       {footerItems.length > 0 && (
         <nav
           aria-label={zhTW.nav.more}
-          className="mt-auto flex flex-col gap-2 border-t-2 border-line pt-3"
+          className={`mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-line pt-3 ${ICON_STROKE}`}
         >
           {footerItems.map((item) => (
             <NavLink
@@ -106,6 +140,12 @@ export function MenuDrawer({ isOpen, items, footerItems = [], onClose }: MenuDra
           ))}
         </nav>
       )}
+      {/* 固定在最下面、距底 3px。高度和負邊界相抵，不會推動上面的項目 */}
+      <p
+        className={`-mb-[21px] flex h-[21px] shrink-0 items-end justify-end px-2 text-caption leading-none text-muted ${footerItems.length > 0 ? '' : 'mt-auto'}`}
+      >
+        {zhTW.menu.version}
+      </p>
     </dialog>
   );
 }
