@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { evaluateBadges } from '../functions/_shared/badges.ts';
 import { callEndpoint, createManualActivity, setActivityState } from './helpers/endpoint.ts';
 import { insertProfile } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
@@ -16,11 +17,14 @@ let twice: string;
 let hour: string;
 /** 只有台北時間 2026-11-10 當天的期間限定 */
 let oneDay: string;
+/** 草稿狀態，判斷流程不會碰到，只給回復測試直接寫入 */
+let draft: string;
 
 async function insertBadge(
   metric: string,
   threshold: number,
   period?: { starts_at: string; ends_at: string },
+  status = 'active',
 ): Promise<string> {
   const { data, error } = await admin
     .from('badges')
@@ -30,7 +34,7 @@ async function insertBadge(
       icon_url: 'https://example.com/badge.png',
       category: period ? 'limited' : 'count',
       rule: { metric, threshold },
-      status: 'active',
+      status,
       ...period,
     })
     .select('id')
@@ -48,10 +52,11 @@ beforeAll(async () => {
     starts_at: '2026-11-10T00:00:00+08:00',
     ends_at: '2026-11-11T00:00:00+08:00',
   });
+  draft = await insertBadge('activity_count', 1, undefined, 'draft');
 });
 
 afterAll(async () => {
-  const created = [twice, hour, oneDay].filter(Boolean);
+  const created = [twice, hour, oneDay, draft].filter(Boolean);
   if (created.length > 0) {
     const { error } = await admin.from('badges').delete().in('id', created);
     if (error) throw error;
@@ -155,6 +160,24 @@ describe('badge evaluation', () => {
     expect((await walk(10)).granted).toEqual([oneDay]);
   });
 
+  it('寫到一半失敗時整批回復：進度、取得時間、發放紀錄都不留下（FR-BADGE-06）', async () => {
+    const { error } = await admin.rpc('save_badge_results', {
+      p_user_id: user.id,
+      p_activity_id: second,
+      p_rows: [
+        { badgeId: draft, progress: 1, reached: true },
+        // 不存在的徽章：外鍵擋下第二列
+        { badgeId: randomUUID(), progress: 1, reached: true },
+      ],
+    });
+
+    expect(error?.code).toBe('23503');
+    const badges = await admin.from('user_badges').select('badge_id').eq('badge_id', draft);
+    expect(badges.data).toEqual([]);
+    const logs = await admin.from('badge_grant_logs').select('badge_id').eq('badge_id', draft);
+    expect(logs.data).toEqual([]);
+  });
+
   it('前端的登入身分不能直接呼叫寫入函式', async () => {
     const before = await owned(twice);
     const { error } = await user.client.rpc('save_badge_results', {
@@ -165,5 +188,56 @@ describe('badge evaluation', () => {
 
     expect(error).not.toBeNull();
     expect(await owned(twice)).toEqual(before);
+  });
+});
+
+describe('badge evaluation speed', () => {
+  // 超過 PostgREST 單次 1000 筆，判斷時要分兩頁讀
+  const RECORDS = 1200;
+  let heavy: TestUser;
+  let latest: string;
+
+  beforeAll(async () => {
+    heavy = await createTestUser();
+    await insertProfile(heavy.id);
+    const rows = Array.from({ length: RECORDS }, (_, index) => {
+      const startedAt = new Date(Date.UTC(2023, 0, 1, 2) + index * 86_400_000);
+      const endedAt = new Date(startedAt.getTime() + 1_800_000);
+      return {
+        user_id: heavy.id,
+        type: 'walk',
+        source: 'manual',
+        title: '速度測試',
+        started_at: startedAt.toISOString(),
+        ended_at: endedAt.toISOString(),
+        raw_started_at: startedAt.toISOString(),
+        raw_ended_at: endedAt.toISOString(),
+        timezone: 'Asia/Taipei',
+        local_date: startedAt.toISOString().slice(0, 10),
+        elapsed_sec: 1800,
+        moving_sec: 1800,
+        distance_m: 2000,
+        kcal: 100,
+        has_track: false,
+      };
+    });
+    const { data, error } = await admin.from('activities').insert(rows).select('id');
+    if (error) throw error;
+    latest = data[0]!.id as string;
+  });
+
+  afterAll(async () => {
+    await heavy?.cleanup();
+  });
+
+  it(`NFR-BADGE-01 累積 ${RECORDS} 筆紀錄時，2 秒內完成判斷與寫入`, async () => {
+    const started = performance.now();
+    const granted = await evaluateBadges(admin, heavy.id, latest);
+    const elapsed = performance.now() - started;
+
+    // evaluateBadges 出錯只回空陣列，先確認真的有判斷到
+    expect(granted.map((grant) => grant.badgeId)).toEqual(expect.arrayContaining([twice, hour]));
+    // 含本機到資料庫的連線時間，實際在伺服器上會更快
+    expect(elapsed).toBeLessThan(2000);
   });
 });

@@ -12,7 +12,7 @@
 
 - [x] 2.1 次數累積判斷（需求：Badges are evaluated after every record change；設計：判斷分成純計算與讀寫兩層）：`supabase/functions/_shared/badges.ts` 的 `judgeBadges` 依 `rule.metric`（`activity_count`／`distance`／`duration`／`kcal`）、`threshold`、`activityType` 累計未隱藏、未刪除的紀錄，輸出進度與首次達標（FR-BADGE-04）。驗證：單元測試名稱以 `AC-BADGE-01`、`AC-BADGE-05` 開頭，98 km 再加 3 km 判定達標、隱藏 5 km 後進度為 93 / 100 km
 - [x] 2.2 不重複發放、不收回（需求：A badge is never granted twice）：已持有的徽章只更新進度，不再回報新發放；條件不再符合時保留 `granted_at`（FR-BADGE-04、NFR-BADGE-02）。驗證：單元測試名稱以 `AC-BADGE-03` 開頭，已取得後再新增一筆沒有新發放 [after: 2.1]
-- [ ] 2.3 寫入與呼叫端（程式與假 client 測試已完成，migration 尚未在資料庫實跑；設計：判斷放在既有的 `evaluateBadges`）（設計：寫入用一支資料庫函式）：新增 migration 的資料庫函式在單一交易寫 `user_badges` 與 `badge_grant_logs`（FR-BADGE-06）；`evaluateBadges(admin, userId, activityId)` 取代 `compute.ts` 的暫時實作，`createActivity.ts`、`changeActivity.ts` 改呼叫它。驗證：以假的 client 測試讀取條件與寫入內容、`npm run typecheck` 通過；migration 的交易回復與 2 秒上限（NFR-BADGE-01）需在有資料庫的環境跑 `npm run test:db`，本機不能驗證 [after: 2.2]
+- [x] 2.3 寫入與呼叫端（migration 已在驗證用專案實跑，交易回復與 2 秒上限有資料庫測試；設計：判斷放在既有的 `evaluateBadges`）（設計：寫入用一支資料庫函式）：新增 migration 的資料庫函式在單一交易寫 `user_badges` 與 `badge_grant_logs`（FR-BADGE-06）；`evaluateBadges(admin, userId, activityId)` 取代 `compute.ts` 的暫時實作，`createActivity.ts`、`changeActivity.ts` 改呼叫它。驗證：以假的 client 測試讀取條件與寫入內容、`npm run typecheck` 通過；migration 的交易回復與 2 秒上限（NFR-BADGE-01）需在有資料庫的環境跑 `npm run test:db`，本機不能驗證 [after: 2.2]
 - [x] 2.4 徽章列表回應新增 `target` 與 `unit`（需求：The badge list endpoint returns active badges with the user's earned time，`api-endpoints` MODIFIED）：`badgeSchema`、`listBadges`、OpenAPI 一起改，沒有 `user_badges` 列時 `progress` 仍為 null。驗證：以假的 client 測試 98 km 的距離徽章回傳 progress 98、target 100、unit `km`
 - [ ] 2.5 連續達成判斷 `active_weeks`（等 Open questions 第 9 項決定後實作；決定前判斷函式略過此類規則、不發放）。驗證：依決定的定義補單元測試 [after: 2.1]
 
