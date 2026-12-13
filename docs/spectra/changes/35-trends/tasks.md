@@ -19,4 +19,4 @@
 - [x] 4.3 紀錄新增、編修、刪除後讓趨勢查詢失效，並補減少與持平、英制單位、載入中的測試（NFR-COM-08、10）[after: 4.2]。完成條件：test、lint、typecheck、build 通過。對應設計：快取失效。
 - [x] 4.4 版面改動後重新做 360 px、桌機、鍵盤的瀏覽器確認（NFR-COM-05、06）[after: 4.3]。完成條件：使用者在瀏覽器確認。
 
-後續（不是本 change 的任務）：後端 `get_trend_summary` 支援 year 後，打開 `PeriodSwitcher` 的年選項並恢復年的測試。
+合併條件（不是本 change 的任務）：後端 `get_trend_summary` 支援 year。
