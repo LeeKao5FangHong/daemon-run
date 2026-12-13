@@ -497,6 +497,17 @@ describe('AC-DTL-02 未計入的區段', () => {
     expect(screen.getByText('0:01:00–0:02:00')).toBeInTheDocument();
   });
 
+  it('AC-REC-21 GPS 訊號中斷的區段灰色顯示並說明原因', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(
+      run({ segments: [{ idx: 1, startAt: at(300), endAt: at(420), status: 'signal_lost' }] }),
+    );
+    renderPage();
+
+    const item = await screen.findByText('GPS 訊號中斷');
+    expect(item.closest('li')).toHaveClass('bg-disabled-soft');
+    expect(item.closest('li')).toHaveTextContent('0:05:00–0:07:00');
+  });
+
   it('全部計入時整個段落不顯示', async () => {
     vi.spyOn(activityApi, 'getActivity').mockResolvedValue(ride());
     renderPage('a2');
@@ -552,6 +563,15 @@ describe('NFR-COM-08 載入與失敗', () => {
 
     await userEvent.click(screen.getByRole('button', { name: zhTW.state.retry }));
     await waitFor(() => expect(screen.getByText('0:32:00')).toBeInTheDocument());
+  });
+
+  it('網路失敗時以一般用語提示並提供重試，不顯示錯誤碼', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockRejectedValue(new ApiError(0, 'network'));
+    renderPage();
+
+    expect(await screen.findByText(zhTW.state.errorTitle)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: zhTW.state.retry })).toBeInTheDocument();
+    expect(screen.queryByText(/network/)).not.toBeInTheDocument();
   });
 });
 
