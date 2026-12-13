@@ -31,16 +31,16 @@ status: draft
 | 檔案                                                 | 涵蓋內容                                                                                     | 編號範圍                                        | 相依                                           | 何時讀                 |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------- | ---------------------- |
 | [02-activity/README.md](02-activity/README.md)       | Activity、TrackPoint、Segment、EffortSnapshot、Tag、ActivityTag、參數、預設標題、MVP、待討論 | —                                               | shared/data-conventions、shared/import-mapping | 做任何紀錄、計算功能前 |
-| [02-activity/recording.md](02-activity/recording.md) | 手動輸入、GPX 匯入、標題、心情、標籤、GPS 即時紀錄（後續）、閒置偵測、結果畫面               | FR-REC-01..15、NFR-REC-01..05、AC-REC-01..14    | 02-activity/README、calories、effort           | 做紀錄流程或匯入       |
-| [02-activity/calories.md](02-activity/calories.md)   | 熱量計算、MET 表                                                                             | FR-KCAL-01..07、NFR-KCAL-01..03、AC-KCAL-01..08 | 02-activity/README                             | 做熱量計算或顯示       |
-| [02-activity/effort.md](02-activity/effort.md)       | 努力值（只在後台）、係數、每日軟上限                                                         | FR-EFF-01..06、NFR-EFF-01..03、AC-EFF-01..06    | 02-activity/README                             | 做後台計算             |
+| [02-activity/recording.md](02-activity/recording.md) | 手動輸入、GPX 匯入、標題、心情、標籤、GPS 即時紀錄、暫停、訊號中斷、閒置偵測、上傳與手機暫存、結果畫面 | FR-REC-01..23、NFR-REC-01..06、AC-REC-01..27    | 02-activity/README、calories、effort           | 做紀錄流程或匯入       |
+| [02-activity/calories.md](02-activity/calories.md)   | 熱量計算、MET 表、訊號中斷區段                                                               | FR-KCAL-01..08、NFR-KCAL-01..03、AC-KCAL-01..09 | 02-activity/README                             | 做熱量計算或顯示       |
+| [02-activity/effort.md](02-activity/effort.md)       | 努力值（只在後台）、係數、每日軟上限                                                         | FR-EFF-01..07、NFR-EFF-01..03、AC-EFF-01..07    | 02-activity/README                             | 做後台計算             |
 
 ## 03 紀錄查閱
 
 | 檔案                                                   | 涵蓋內容                                 | 編號範圍                                                                      | 相依                                                        | 何時讀           |
 | ------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------- |
 | [03-record-view/README.md](03-record-view/README.md)   | 模組概述、DailySummary、參數、MVP        | —                                                                             | 02-activity/README                                          | 做任何查閱功能前 |
-| [03-record-view/history.md](03-record-view/history.md) | 歷史列表、月曆、篩選（含標籤）、紀錄詳情 | FR-HIST-01..11、FR-DTL-01..06、NFR-HIST-01..02、AC-HIST-01..08、AC-DTL-01..04 | 03-record-view/README、02-activity/calories、04-record-edit | 做列表或詳情頁   |
+| [03-record-view/history.md](03-record-view/history.md) | 歷史列表、月曆、篩選（含標籤）、紀錄詳情 | FR-HIST-01..11、FR-DTL-01..06、NFR-HIST-01..02、AC-HIST-01..08、AC-DTL-01..05 | 03-record-view/README、02-activity/calories、04-record-edit | 做列表或詳情頁   |
 | [03-record-view/trends.md](03-record-view/trends.md)   | 週、月、年趨勢、個人紀錄                 | FR-TRD-01..08、NFR-TRD-01..03、AC-TRD-01..10                                  | 03-record-view/README                                       | 做趨勢圖表       |
 
 ## 04 紀錄編修
