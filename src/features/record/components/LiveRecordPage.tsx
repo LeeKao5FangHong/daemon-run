@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useBlocker, useLocation, useParams, useNavigate } from 'react-router';
+import { z } from 'zod';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { IconButton } from '@/components/IconButton';
@@ -91,7 +92,14 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
   // 倒數中的數字：3、2、1，0 是 START
   const [countdown, setCountdown] = useState(3);
   const [endStep, setEndStep] = useState<EndStep | null>(null);
-  const [result, setResult] = useState<{ endedAt: number; durationSec: number } | null>(null);
+  // 結算結果另外記在這一頁的瀏覽紀錄：去看徽章再返回時，回到同一張結算頁
+  const [result, setResult] = useState<WorkoutOutcome | null>(
+    () => outcomeSchema.safeParse(entryState).data?.result ?? null,
+  );
+  useEffect(() => {
+    if (!result || outcomeSchema.safeParse(entryState).success) return;
+    void navigate('.', { replace: true, state: { ...(entryState as object | null), result } });
+  }, [result, entryState, navigate]);
   useLeaveWarning(isStarted && !result);
   // 從倒數到結算前螢幕保持常亮（暫停中也是）
   useWakeLock((isStarted || step === 'countdown') && !result);
@@ -125,7 +133,7 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
 
   const showResult = () => {
     setEndStep(null);
-    setResult({ endedAt: Date.now(), durationSec: elapsedSec });
+    if (startedAt !== null) setResult({ startedAt, endedAt: Date.now(), durationSec: elapsedSec });
   };
 
   // 放棄的紀錄不保存，直接回首頁（AC-REC-07）
@@ -139,8 +147,8 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
     void navigate('/record/new', { replace: true, state });
   };
 
-  if (result && startedAt !== null) {
-    return <WorkoutResult activityType={activityType} startedAt={startedAt} {...result} />;
+  if (result) {
+    return <WorkoutResult activityType={activityType} {...result} />;
   }
 
   // 倒數時不顯示角色、返回與選單
@@ -313,6 +321,12 @@ function LiveSession({ activityType }: { activityType: ActivityType }) {
     </div>
   );
 }
+
+// 結算結果，記在路由 state 裡
+const outcomeSchema = z.object({
+  result: z.object({ startedAt: z.number(), endedAt: z.number(), durationSec: z.number() }),
+});
+type WorkoutOutcome = z.infer<typeof outcomeSchema>['result'];
 
 // 不含 GPS 的計時中頁面（issue #78，Penpot 74–76、38）
 export function LiveRecordPage() {

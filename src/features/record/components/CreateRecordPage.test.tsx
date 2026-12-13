@@ -573,6 +573,12 @@ const fieldButton = (label: string) =>
 const typeDistance = () => userEvent.type(screen.getByLabelText(new RegExp('距離')), '3');
 const createButton = () => screen.getByRole('button', { name: zhTW.record.create });
 
+const chooseFile = () => screen.queryByRole('button', { name: zhTW.record.chooseFile });
+const pickSource = async (from: string, to: string) => {
+  await userEvent.click(screen.getByRole('button', { name: `${fields.source} ${from}` }));
+  await userEvent.click(screen.getByRole('button', { name: to }));
+};
+
 describe('建立紀錄頁：最短時長與計時帶入', () => {
   it('計時帶來的紀錄建立後接完成冒險頁，內容照建立的紀錄', async () => {
     renderPage([timed]);
@@ -587,6 +593,20 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
     expect(screen.getByText('3.00')).toBeInTheDocument();
     expect(screen.getByText('25:00')).toBeInTheDocument();
+  });
+
+  it('規格範例：10 分鐘、2.5 公里，結算頁顯示 2.50 km 與 10:00', async () => {
+    renderPage([{ ...timed, state: { ...timed.state, durationSec: 600 } }]);
+
+    await userEvent.type(screen.getByLabelText(new RegExp('距離')), '2.5');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.getByText('2.50')).toBeInTheDocument();
+    expect(screen.getByText('10:00')).toBeInTheDocument();
   });
 
   it.each([
@@ -616,8 +636,8 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     const create = vi.spyOn(activityApi, 'createActivity');
     renderPage([timed]);
 
-    expect(fieldButton(fields.start)).toHaveTextContent('07:00');
-    expect(fieldButton(fields.end)).toHaveTextContent('07:25');
+    expect(screen.getByText('2026.12.10 07:00')).toBeInTheDocument();
+    expect(screen.getByText('2026.12.10 07:25')).toBeInTheDocument();
     await typeDistance();
     await userEvent.click(createButton());
     await userEvent.click(
@@ -632,6 +652,106 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       }),
     );
     expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+  });
+
+  it('計時帶入的開始、結束時間與資料來源不能修改', () => {
+    renderPage([timed]);
+
+    for (const label of [fields.start, fields.end, fields.source]) {
+      expect(
+        screen.queryByRole('button', { name: new RegExp(`^${label}`) }),
+      ).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(zhTW.detail.source.manual)).toBeInTheDocument();
+    // 距離仍要自己填
+    expect(screen.getByLabelText(new RegExp('距離'))).toBeEnabled();
+  });
+
+  it('資料來源選手動輸入以外時出現選擇檔案按鈕，選好後顯示檔名', async () => {
+    renderPage();
+    expect(chooseFile()).not.toBeInTheDocument();
+
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    expect(chooseFile()).toBeInTheDocument();
+    const input = screen.getByTestId('source-file');
+    expect(input).toHaveAttribute('accept', '.gpx');
+    await userEvent.upload(input, new File(['<gpx/>'], 'morning.gpx'));
+    expect(screen.getByText('morning.gpx')).toBeInTheDocument();
+
+    // 換來源後清掉原本選的檔案
+    await pickSource(zhTW.detail.source.gpx, zhTW.detail.source.fit);
+    expect(screen.queryByText('morning.gpx')).not.toBeInTheDocument();
+
+    await pickSource(zhTW.detail.source.fit, zhTW.detail.source.manual);
+    expect(chooseFile()).not.toBeInTheDocument();
+  });
+
+  // 台灣時間 12/05 07:00–07:25，緯度差 0.009 度約 1.00 公里
+  const trackFile = new File(
+    [
+      '<gpx><trk><trkseg>' +
+        '<trkpt lat="25" lon="121.5"><time>2026-12-04T23:00:00Z</time></trkpt>' +
+        '<trkpt lat="25.009" lon="121.5"><time>2026-12-04T23:25:00Z</time></trkpt>' +
+        '</trkseg></trk></gpx>',
+    ],
+    'morning.gpx',
+  );
+
+  it('匯入檔案後帶入時間與距離並鎖住，建立時送出檔案的數值', async () => {
+    const create = vi.spyOn(activityApi, 'createActivity');
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    // 還沒選檔不能建立
+    expect(createButton()).toBeDisabled();
+
+    await userEvent.upload(screen.getByTestId('source-file'), trackFile);
+
+    expect(await screen.findByText('2026.12.05 07:00')).toBeInTheDocument();
+    expect(screen.getByText('2026.12.05 07:25')).toBeInTheDocument();
+    expect(screen.getByText('1.00')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /距離/ })).not.toBeInTheDocument();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'gpx',
+        startedAt: Date.parse('2026-12-04T23:00:00Z'),
+        endedAt: Date.parse('2026-12-04T23:25:00Z'),
+        distanceM: 1000,
+      }),
+    );
+  });
+
+  it('換回手動輸入時解除鎖定', async () => {
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    await userEvent.upload(screen.getByTestId('source-file'), trackFile);
+    await screen.findByText('2026.12.05 07:00');
+
+    await pickSource(zhTW.detail.source.gpx, zhTW.detail.source.manual);
+
+    expect(screen.queryByText('2026.12.05 07:00')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /距離/ })).toHaveValue('');
+  });
+
+  it('檔案讀不出來時顯示原因，不能建立', async () => {
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+
+    await userEvent.upload(screen.getByTestId('source-file'), new File(['<gpx>'], 'bad.gpx'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(zhTW.record.importError.broken);
+    expect(createButton()).toBeDisabled();
+  });
+
+  it('計時帶入的運動類型鎖住，不能切換', () => {
+    renderPage([timed]);
+
+    expect(screen.getByText(fields.type)).toBeInTheDocument();
+    expect(screen.getByText(zhTW.activityType.run)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('計時帶入後按取消，回到選擇運動頁', async () => {

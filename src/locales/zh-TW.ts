@@ -372,6 +372,13 @@ export const zhTW = {
   // 建立紀錄（#31，外觀先做）
   record: {
     createTitle: '建立紀錄',
+    chooseFile: '選擇檔案',
+    importError: {
+      type: '檔案類型不符',
+      size: '檔案超過 20 MB',
+      broken: '檔案毀損，無法讀取',
+      empty: '檔案裡沒有可匯入的運動紀錄',
+    },
     create: '建立',
     cancel: '取消',
     confirm: '確定',

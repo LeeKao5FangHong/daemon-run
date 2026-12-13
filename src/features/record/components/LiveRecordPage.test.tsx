@@ -19,6 +19,7 @@ function renderEntry(type = 'run', gps?: 'off' | 'stable') {
       { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
       { path: '/', element: <p>首頁內容</p> },
       { path: '/record/new', element: <p>建立紀錄頁</p> },
+      { path: '/badges', element: <p>徽章頁</p> },
     ],
     {
       initialEntries: [
@@ -213,6 +214,42 @@ describe('計時中頁面', () => {
     expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
   });
 
+  it('精度不足仍選擇開始：提示 GPS 訊號中斷，不提示使用中', () => {
+    renderEntry('run');
+    click(zhTW.home.start);
+    countDown();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(copy.lostTitle);
+    expect(screen.queryByText(copy.activeTitle)).not.toBeInTheDocument();
+  });
+
+  it('瀏覽器沒有螢幕常亮功能時，倒數請使用者保持螢幕開啟', () => {
+    expect('wakeLock' in navigator).toBe(false);
+    renderEntry();
+    click(zhTW.home.start);
+
+    expect(screen.getByText(copy.keepScreenOn)).toBeInTheDocument();
+    expect(screen.queryByText(copy.countdownHint)).not.toBeInTheDocument();
+  });
+
+  it('瀏覽器有螢幕常亮功能時，倒數顯示螢幕將保持常亮', () => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: vi.fn().mockResolvedValue({ release: vi.fn(), addEventListener: vi.fn() }),
+      },
+    });
+    try {
+      renderEntry();
+      click(zhTW.home.start);
+
+      expect(screen.getByText(copy.countdownHint)).toBeInTheDocument();
+      expect(screen.queryByText(copy.keepScreenOn)).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    }
+  });
+
   it('自行車顯示速度', () => {
     renderPage('ride');
 
@@ -291,6 +328,42 @@ describe('計時中頁面', () => {
     await act(async () => fireEvent.click(screen.getByRole('link', { name: copy.backHome })));
     expect(confirm).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('從結算頁看徽章再返回：回到同一張結算頁，不重播獲得動畫', async () => {
+    const router = renderPage();
+    advance(25 * MINUTE);
+    click(copy.finish);
+    pressDialog(copy.settle);
+    // 等範例徽章載入、獲得動畫可以關閉
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(
+      screen.getByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
+    ).toBeInTheDocument();
+    // 多枚徽章時一次只換下一批，按到動畫關掉為止
+    for (
+      let i = 0;
+      i < 5 &&
+      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) });
+      i += 1
+    ) {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+    }
+    expect(
+      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
+    ).not.toBeInTheDocument();
+
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: copy.viewBadge })));
+    expect(screen.getByText('徽章頁')).toBeInTheDocument();
+    await goBack(router);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+    expect(screen.getByText('25:00')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
+    ).not.toBeInTheDocument();
   });
 
   it('超過 10 分鐘放棄也直接回首頁，不進結算頁', async () => {
