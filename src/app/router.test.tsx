@@ -11,6 +11,8 @@ import { routes } from './router';
 
 // 第一次渲染要載入整個路由的頁面與背景，跑全部測試時常超過預設的 1 秒
 const SLOW_RENDER_MS = 5000;
+// 單一測試的上限要大於等待畫面的時間，不然等一次就超過預設的 5 秒
+vi.setConfig({ testTimeout: 15_000 });
 
 const USER: CurrentUser = {
   id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
