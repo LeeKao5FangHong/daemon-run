@@ -625,6 +625,7 @@ export const zhTW = {
     profile: {
       title: '個人資料',
       save: '儲存',
+      moreSettings: '其他設定',
     },
     preferences: {
       title: '偏好設定',

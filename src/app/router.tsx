@@ -29,6 +29,7 @@ import { HistoryShell } from './HistoryShell';
 import { HomePage } from './home/HomePage';
 import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
+import { PreferencesRoute, ProfileRoute } from './UserSettingsRoutes';
 
 // 所有路由集中在這裡；第一個功能頁面完成後移除 PlaceholderPage。
 // 登入相關的網址與守門見 28-email-auth design.md「第 5 組依 #70 的 API 串接」
@@ -63,8 +64,8 @@ export const routes: RouteObject[] = [
           { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
           { path: '/notifications', element: <NotificationCenterPage /> },
           { path: '/notifications/settings', element: <NotificationSettingsPage /> },
-          // 個人資料頁尚未開發，先顯示暫時頁面
-          { path: '/profile', element: <PlaceholderPage /> },
+          { path: '/profile', element: <ProfileRoute /> },
+          { path: '/preferences', element: <PreferencesRoute /> },
         ],
       },
       // 元件展示是開發用，不需要帳號

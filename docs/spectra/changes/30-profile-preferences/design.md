@@ -71,6 +71,8 @@
 
 頁首、App 版面、登入保護都由 #28 建立。本 change 只在 `src/app/router.tsx` 新增 `/profile`（ProfilePage）與 `/preferences`（PreferencesPage），掛在 #28 的受保護路由底下。如果本 change 先於 #28 完成，路由先不掛登入保護，在 PR 說明，等 #28 合併後補上。
 
+入口：側邊選單的「個人資料與設定」連到 `/profile`；規格與設計稿沒有寫偏好設定的入口，暫定在個人資料頁下方放「其他設定」清單（`SettingsLinks`），目前只有「偏好設定」，#39 的帳號設定之後加在同一處。兩頁自己畫頁首（`UserPageFrame`），`AppLayout` 不再畫標題列；偏好設定頁沒有上一頁時返回 `/profile`。
+
 使用者決定頁首不顯示暱稱（2026-12-06），不修改 #51 的 `AppShell`。AC-PROF-01 已由 #60（PR #61）改為「個人資料頁立即顯示『小明』；重新整理後仍為『小明』」，本 change 依新的 AC 實作與測試。
 
 ### 先做純函式，後端與登入完成後再接畫面

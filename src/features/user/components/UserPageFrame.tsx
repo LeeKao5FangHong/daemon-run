@@ -6,12 +6,14 @@ import { useGoBack } from '@/hooks/useGoBack';
 
 type UserPageFrameProps = {
   title: string;
+  // 沒有上一頁可回時（例如直接開網址）返回的目的地
+  backTo?: string;
   children: ReactNode;
 };
 
 // 個人資料、偏好設定頁共用的版面：頁首沿用新增紀錄頁的天空與標題列。沒有設計稿，暫定
-export function UserPageFrame({ title, children }: UserPageFrameProps) {
-  const goBack = useGoBack('/');
+export function UserPageFrame({ title, backTo = '/', children }: UserPageFrameProps) {
+  const goBack = useGoBack(backTo);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">

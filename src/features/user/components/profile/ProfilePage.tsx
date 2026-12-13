@@ -11,12 +11,16 @@ import { zhTW } from '@/locales/zh-TW';
 import type { UpdateProfileRequest } from '@/types/api/account';
 
 import { ProfileForm } from './ProfileForm';
+import { SettingsLinks } from './SettingsLinks';
 
 // 個人資料頁（FR-PROF-01..03）；沒有設計稿，版面與文字暫定
 export function ProfilePage() {
   return (
     <UserPageFrame title={zhTW.user.profile.title}>
-      <ProfileContent />
+      <div className="flex flex-col gap-4">
+        <ProfileContent />
+        <SettingsLinks />
+      </div>
     </UserPageFrame>
   );
 }

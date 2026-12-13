@@ -5,6 +5,7 @@ import { Card } from '@/components/Card';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { Toast } from '@/components/Toast';
+import { PROFILE_PATH } from '@/features/user/authRoutes';
 import { UnitSystemPicker } from '@/features/user/components/UnitSystemPicker';
 import { UserPageFrame } from '@/features/user/components/UserPageFrame';
 import { useProfile } from '@/features/user/hooks/useProfile';
@@ -15,7 +16,7 @@ import type { UpdateProfileRequest } from '@/types/api/account';
 // 沒有設計稿，版面與文字暫定
 export function PreferencesPage() {
   return (
-    <UserPageFrame title={zhTW.user.preferences.title}>
+    <UserPageFrame title={zhTW.user.preferences.title} backTo={PROFILE_PATH}>
       <PreferencesContent />
     </UserPageFrame>
   );

@@ -64,7 +64,7 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const unreadCount = useUnreadCount(pathname);
-  // 列表、詳情、建立紀錄、通知的兩頁與選擇運動、計時中自己畫頁首（返回在頁面內）
+  // 列表、詳情、建立紀錄、通知的兩頁、選擇運動、計時中、個人資料與偏好設定自己畫頁首（返回在頁面內）
   const isLivePage = pathname.startsWith('/workout/live/');
   const hasPageHeader =
     pathname === '/history' ||
@@ -74,7 +74,9 @@ export function AppLayout() {
     pathname === '/workout/select' ||
     pathname === '/workout/gps' ||
     isLivePage ||
-    pathname.startsWith('/notifications');
+    pathname.startsWith('/notifications') ||
+    pathname === '/profile' ||
+    pathname === '/preferences';
 
   // 運動紀錄列表與最近刪除頁：選單最下方是「最近刪除」；紀錄詳情頁：最下方是「編修紀錄」，開啟面板
   const isRecordPage = pathname === '/history' || pathname === '/history/deleted';
