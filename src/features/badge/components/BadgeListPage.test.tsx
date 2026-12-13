@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
@@ -298,5 +298,62 @@ describe('徽章說明卡', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: copy.detail.close }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+function scrollTo(scrollTop: number) {
+  const scroller = screen.getByTestId('badge-scroller');
+  Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: scrollTop });
+  fireEvent.scroll(scroller);
+  return scroller.style.getPropertyValue('--collapse');
+}
+
+const title = () => screen.getByRole('heading', { level: 1 });
+
+describe('捲動時收合收集進度', () => {
+  it('收集進度跟著捲動量往上收，圓圈看不見後標題右邊才顯示百分比', () => {
+    renderPage();
+
+    expect(scrollTo(40)).toBe('40px');
+    expect(title()).not.toHaveTextContent('%');
+
+    // 圓圈還看得到一點點時不顯示
+    expect(scrollTo(116)).toBe('116px');
+    expect(title()).not.toHaveTextContent('%');
+
+    expect(scrollTo(500)).toBe('136px');
+    expect(title()).toHaveTextContent('%');
+
+    expect(scrollTo(0)).toBe('0px');
+    expect(title()).not.toHaveTextContent('%');
+  });
+
+  it('在標題列與搜尋列上滾動不捲頁面，在收集進度與徽章區可以', () => {
+    renderPage();
+
+    // fireEvent 回傳 false 代表預設行為（捲動）被擋掉
+    expect(fireEvent.wheel(title(), { deltaY: 100 })).toBe(false);
+    expect(fireEvent.wheel(screen.getByRole('searchbox'), { deltaY: 100 })).toBe(false);
+    expect(fireEvent.wheel(screen.getByTestId('collect-card'), { deltaY: 100 })).toBe(true);
+    expect(fireEvent.wheel(screen.getByTestId('badge-scroller'), { deltaY: 100 })).toBe(true);
+  });
+});
+
+describe('徽章頁的返回鍵', () => {
+  it('回到上一頁（例如完成運動畫面），不是固定回首頁', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/', '/result', '/badges']} initialIndex={2}>
+          <Routes>
+            <Route path="/" element={<p>首頁</p>} />
+            <Route path="/result" element={<p>完成運動畫面</p>} />
+            <Route path="/badges" element={<BadgeListPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: zhTW.nav.back }));
+    expect(await screen.findByText('完成運動畫面')).toBeInTheDocument();
   });
 });
