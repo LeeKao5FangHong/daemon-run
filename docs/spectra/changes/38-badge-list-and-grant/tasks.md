@@ -18,7 +18,7 @@
 
 ## 3. 階段二：獲得動畫、通知與串接（3.1、3.3 Blocked by #31、#26）
 
-- [ ] 3.1 `BadgeEarnedOverlay`（需求：Earned badges are announced on the result screen and by notification）：結果畫面收到新徽章陣列後依序顯示，提供前往 `/badges` 的連結；系統開啟減少動態時改為淡入（FR-BADGE-05、NFR-COM-07）。驗證：測試名稱以 `AC-BADGE-02`、`AC-BADGE-07` 開頭，兩個徽章依序顯示、減少動態時不播放動畫 [after: 2.2]
+- [x] 3.1 `BadgeEarnedOverlay`（需求：Earned badges are announced on the result screen and by notification）：結果畫面收到新徽章陣列後依序顯示，提供前往 `/badges` 的連結；系統開啟減少動態時改為淡入（FR-BADGE-05、NFR-COM-07）。驗證：測試名稱以 `AC-BADGE-02`、`AC-BADGE-07` 開頭，兩個徽章依序顯示、減少動態時不播放動畫 [after: 2.2]（已接上：結果畫面顯示建立回應裡取得的徽章；沒有保存紀錄的路徑不顯示。手動建立後目前直接回列表、沒有結果畫面，所以不播動畫，只有通知）
 - [x] 3.2 獲得通知（後端，#37 已合併）：寫入回傳的新徽章呼叫 `createNotification`（`badge_earned`，連到 `/badges`）；沒有新發放不呼叫；通知失敗不讓紀錄儲存失敗。多枚的通知方式依 Open questions 第 10 項，決定前為一則並在內文列出所有名稱。驗證：測試確認新發放時呼叫 1 次、沒有新發放不呼叫、呼叫丟錯時仍回傳徽章 [after: 2.3]
 - [ ] 3.3 前端改接後端（HTTP 版 `api.http.ts` 與測試已完成，`badgeApi` 仍指向範例版，待決定何時切換；分區暫由前端依類型與單位推導，需和組員確認）：新增 `BadgeApi` 的 HTTP 版（用 `lib/apiClient.ts`），保留範例版給測試。驗證：以 mock 的 `apiClient` 測試請求與欄位對應，並用後端的回應 schema 驗證 [after: 2.4]
 - [ ] 3.4 階段二驗收：`npm run lint`、`format:check`、`typecheck`、`build`、`test` 與資料庫測試全數通過，AC-BADGE-01 到 07 各有一條測試對應。驗證：貼出各指令結果 [after: 3.1, 3.2, 3.3]
