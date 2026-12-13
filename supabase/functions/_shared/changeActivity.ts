@@ -8,6 +8,7 @@ import {
   saveActivityResults,
   trackLoader,
   type ActivityWrite,
+  type DayActivity,
   type FieldChange,
   type StoredActivity,
 } from './activityStore.ts';
@@ -15,7 +16,28 @@ import { evaluateBadges, type BadgeGrant } from './compute.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
 /** 未隱藏、未刪除的紀錄才計入當日累計與彙總 */
-const isCounted = (activity: ActivityWrite) => !activity.hidden && activity.deletedAt === null;
+export const isCounted = (activity: ActivityWrite) =>
+  !activity.hidden && activity.deletedAt === null;
+
+/** 變更後計入當日的狀態；沿用紀錄當下的體重（FR-KCAL-05） */
+export function toDayActivity(current: StoredActivity, next: ActivityWrite): DayActivity {
+  return {
+    id: next.id,
+    version: current.expectedVersion,
+    type: next.type,
+    source: next.source,
+    localDate: next.localDate,
+    startedAt: next.startedAt,
+    endedAt: next.endedAt,
+    elapsedSec: next.elapsedSec,
+    movingSec: next.movingSec,
+    distanceM: next.distanceM,
+    ascentM: next.ascentM,
+    hasTrack: next.hasTrack,
+    weightKgUsed: current.weightKgUsed,
+    effortFinal: 0,
+  };
+}
 
 export interface ChangedActivity {
   activityId: string;
