@@ -83,6 +83,7 @@ function detail(overrides: Partial<ActivityDetailResponse> = {}): ActivityDetail
       weightKgUsed: 60,
       kcal: 294,
       kcalByMet: { '9.8': 30 },
+      kcalBreakdown: [],
       intensityMinutes: {},
     },
     segments: [

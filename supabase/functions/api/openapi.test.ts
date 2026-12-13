@@ -30,6 +30,7 @@ const designRoutes = [
   'get /activities/deleted',
   'get /activities/{id}',
   'post /activities/manual',
+  'post /activities/gps',
   'post /activities/import-gpx',
   'patch /activities/{id}',
   'post /activities/{id}/{action}',

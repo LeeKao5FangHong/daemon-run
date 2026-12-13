@@ -72,7 +72,7 @@ export type KcalBreakdownRow = {
   kcal: number;
 };
 
-export type SegmentStatus = 'counted' | 'idle' | 'over_speed';
+export type SegmentStatus = 'counted' | 'idle' | 'over_speed' | 'signal_lost';
 
 export type ActivitySegment = {
   idx: number;

@@ -11,6 +11,7 @@ import {
   activityStateRequestSchema,
   changedActivityResponseSchema,
   createdActivityResponseSchema,
+  createGpsActivityRequestSchema,
   createManualActivityRequestSchema,
   deletedActivityListResponseSchema,
   importGpxRequestSchema,
@@ -38,6 +39,7 @@ import {
   importGpxActivity,
   setActivityState,
   updateActivity,
+  uploadGpsActivity,
 } from '../services/activityWrites.ts';
 import { requireSession } from '../session.ts';
 
@@ -138,6 +140,37 @@ export function registerActivityRoutes(deps: ApiDeps) {
     async (c) => {
       const { userId } = c.get('session');
       return c.json(await createManualActivity(deps.admin, userId, c.req.valid('json')), 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/activities/gps',
+      tags,
+      summary: '上傳 GPS 即時紀錄',
+      description:
+        '結束 GPS 即時紀錄時一次上傳整段軌跡、暫停時段與結束原因（FR-REC-16..19、22）。id 由前端在開始紀錄時產生；' +
+        '同一個 id 重送時回傳已建立的那一筆（brokenRecords、badges 為空陣列），不建第二筆、不回 possible_duplicate（FR-REC-21）。' +
+        '扣掉暫停後未滿 10 分鐘回傳 duration_too_short；超過 12 小時、暫停重疊或超出範圍、idle_auto 的 endedAt 晚於最後一點回傳 invalid_request。' +
+        'id 屬於其他使用者時回傳 not_found。1 小時約 3,600 點、190 KB。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(createGpsActivityRequestSchema) },
+      responses: {
+        200: jsonResponse(createdActivityResponseSchema, '已建立並計算，或重送時已建立的那一筆'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'duration_too_short',
+          'not_found',
+          'profile_required',
+        ),
+      },
+    }),
+    async (c) => {
+      const { userId } = c.get('session');
+      return c.json(await uploadGpsActivity(deps.admin, userId, c.req.valid('json')), 200);
     },
   );
 

@@ -33,7 +33,9 @@ export function SegmentNotes({ activity }: SegmentNotesProps) {
             </span>
             {segment.status === 'over_speed'
               ? text.overSpeed(zhTW.activityType[activity.type])
-              : text.idle}
+              : segment.status === 'signal_lost'
+                ? text.signalLost
+                : text.idle}
           </li>
         ))}
       </ul>

@@ -45,6 +45,7 @@ export async function saveNewActivity(
         distanceM: activity.distanceM,
         ascentM: activity.ascentM,
         hasTrack: activity.hasTrack,
+        pauses: activity.pauses,
         // 還沒有快照：用個人資料目前的體重（FR-KCAL-05）
         weightKgUsed: null,
         paramsVersion: null,

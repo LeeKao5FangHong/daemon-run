@@ -65,6 +65,8 @@ export async function saveActivityChange(
               distanceM: next.distanceM,
               ascentM: next.ascentM,
               hasTrack: next.hasTrack,
+              // 暫停時段不能編修，沿用儲存的值（FR-REC-17）
+              pauses: next.pauses,
               // 沿用紀錄當下的體重（FR-KCAL-05）
               weightKgUsed: current.weightKgUsed,
               // 沿用快照的參數版本（FR-KCAL-06）

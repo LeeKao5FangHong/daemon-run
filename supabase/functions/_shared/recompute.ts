@@ -79,8 +79,8 @@ export async function recomputeDay(input: RecomputeDayInput): Promise<ResultWrit
         // 沿用快照的體重（FR-KCAL-05、AC-KCAL-06）
         weightKg: activity.weightKgUsed ?? input.weightKg,
         track,
-        // 暫停時段的儲存在 #81 加入，之前一律沒有暫停
-        pauses: [],
+        // 儲存的暫停時段（FR-REC-17）；重算也扣掉暫停（NFR-COM-12）
+        pauses: activity.pauses,
       },
       paramSetFor(activity, input),
       { dailyEffortBefore },

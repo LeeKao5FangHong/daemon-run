@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   activitySourceSchema,
   activityTypeSchema,
+  endReasonSchema,
   moodSchema,
   segmentStatusSchema,
   snapshotReasonSchema,
@@ -14,6 +15,12 @@ import { epochMsSchema, localDateSchema, pageQuerySchema, uuidSchema } from './c
 
 /** FR-REC-04：未滿 10 分鐘的紀錄不能儲存（ParamSet 的 minDurationSec） */
 export const MIN_DURATION_SEC = 600;
+
+/** FR-REC-22：GPS 即時紀錄單筆最長 12 小時（開始到結束，含暫停） */
+export const MAX_RECORDING_SEC = 12 * 60 * 60;
+
+/** GPS 上傳的軌跡點數上限：12 小時每秒一點為 43,200 點，留兩倍以上空間 */
+export const MAX_TRACK_POINTS = 100_000;
 
 /** FR-REC-13：標題上限 120 字（以 Unicode 字元計算，與資料庫的 char_length 相同） */
 export const MAX_TITLE_LENGTH = 120;
@@ -100,6 +107,60 @@ export const importGpxRequestSchema = z.object({
   mood: moodSchema.optional(),
   tagIds: z.string().optional().describe('以逗號分隔的本人標籤 id'),
 });
+
+/** 暫停時段（FR-REC-17），epoch 毫秒 */
+export const pauseSchema = z.object({ from: epochMsSchema, to: epochMsSchema });
+export type Pause = z.infer<typeof pauseSchema>;
+
+const nullableColumn = (schema: z.ZodNumber) => z.array(schema.nullable()).max(MAX_TRACK_POINTS);
+
+/** 欄式軌跡：7 個陣列等長，t 不遞減（02-activity/README.md TrackPoint、shared/import-mapping.md） */
+export const gpsTrackSchema = z
+  .object({
+    t: z.array(epochMsSchema).min(2).max(MAX_TRACK_POINTS),
+    lat: z.array(z.number().min(-90).max(90)),
+    lon: z.array(z.number().min(-180).max(180)),
+    altM: nullableColumn(z.number()),
+    hAccM: nullableColumn(z.number().nonnegative().lt(1000)),
+    vAccM: nullableColumn(z.number().nonnegative().lt(1000)),
+    speedMps: nullableColumn(z.number().nonnegative().lt(1000)),
+  })
+  .refine(
+    (track) =>
+      [track.lat, track.lon, track.altM, track.hAccM, track.vAccM, track.speedMps].every(
+        (column) => column.length === track.t.length,
+      ),
+    { message: '每一欄的長度要與 t 相同' },
+  )
+  .refine((track) => track.t.every((t, i) => i === 0 || t >= track.t[i - 1]), {
+    message: 't 不可遞減',
+  })
+  .describe(
+    '欄式軌跡，每個陣列一欄、索引相同為同一點。經緯度 7 位小數，高度、精度 1 位，速度 2 位（NFR-REC-06）；沒有值時為 null',
+  );
+
+/** POST /activities/gps：結束 GPS 即時紀錄時一次上傳（FR-REC-16） */
+export const createGpsActivityRequestSchema = z.object({
+  id: uuidSchema.describe(
+    '開始紀錄時以 crypto.randomUUID() 產生；重送同一個 id 回傳已建立的紀錄（FR-REC-21）',
+  ),
+  type: activityTypeSchema,
+  startedAt: epochMsSchema,
+  endedAt: epochMsSchema.describe('晚於 startedAt，最多 12 小時（FR-REC-22）'),
+  endReason: endReasonSchema.describe(
+    'idle_auto 時 endedAt 為閒置開始時間，不可晚於最後一個定位點（FR-REC-19）',
+  ),
+  pauses: z
+    .array(pauseSchema)
+    .max(1000)
+    .describe('暫停時段；沒有暫停為空陣列。不可重疊、須在紀錄範圍內（FR-REC-17）'),
+  track: gpsTrackSchema,
+  note: z.string().nullable().optional(),
+  title: titleSchema.optional().describe('沒帶時存預設標題（FR-REC-13）'),
+  mood: moodSchema.nullable().optional(),
+  tagIds: tagIdsSchema.optional(),
+});
+export type CreateGpsActivityRequest = z.infer<typeof createGpsActivityRequestSchema>;
 
 export const updateActivityRequestSchema = z.object({
   version: z.number().int().positive().describe('讀到的紀錄版本；已被改過時回傳 conflict'),
