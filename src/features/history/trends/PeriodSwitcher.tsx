@@ -9,7 +9,8 @@ const text = zhTW.trends;
 const OPTIONS = [
   { value: 'week', label: text.periods.week },
   { value: 'month', label: text.periods.month },
-  { value: 'year', label: text.periods.year },
+  // 後端 get_trend_summary 支援 year 後再打開（FR-TRD-07）
+  // { value: 'year', label: text.periods.year },
 ] as const;
 const ARROW_CLASS =
   'focus-ring press-bounce flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip disabled:cursor-not-allowed disabled:text-disabled-text';

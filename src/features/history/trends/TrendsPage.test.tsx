@@ -110,7 +110,8 @@ describe('趨勢頁', () => {
     );
   });
 
-  it('切換到年，以本年 1 月 1 日為起點查詢；可往前一年', async () => {
+  // 年選項暫時隱藏（見 PeriodSwitcher），後端支援後改回 it
+  it.skip('切換到年，以本年 1 月 1 日為起點查詢；可往前一年', async () => {
     renderPage();
     await section(text.metrics.kcal);
 
