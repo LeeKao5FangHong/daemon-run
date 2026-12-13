@@ -17,7 +17,8 @@ it('AC-AUTH-04 未選性別、未填身高或體重時「完成設定」不可�
   await user.type(screen.getByLabelText('體重（kg）'), '60');
   expect(submitButton()).toBeDisabled();
 
-  await user.click(screen.getByRole('radio', { name: '女' }));
+  await user.click(screen.getByRole('button', { name: /^性別/ }));
+  await user.click(screen.getByRole('button', { name: '女' }));
   expect(submitButton()).toBeEnabled();
 
   await user.clear(screen.getByLabelText('體重（kg）'));
@@ -28,7 +29,8 @@ it('AC-AUTH-04 身高 300、體重 500 時提示範圍且「完成設定」不�
   const user = userEvent.setup();
   render(<RegisterProfileForm onSubmit={vi.fn()} />);
 
-  await user.click(screen.getByRole('radio', { name: '男' }));
+  await user.click(screen.getByRole('button', { name: /^性別/ }));
+  await user.click(screen.getByRole('button', { name: '男' }));
   await user.type(screen.getByLabelText('身高（cm）'), '300');
   await user.type(screen.getByLabelText('體重（kg）'), '500');
   await user.tab();
@@ -43,7 +45,8 @@ it('FR-AUTH-02 送出值包含瀏覽器時區', async () => {
   const handleSubmit = vi.fn();
   render(<RegisterProfileForm onSubmit={handleSubmit} />);
 
-  await user.click(screen.getByRole('radio', { name: '不透露' }));
+  await user.click(screen.getByRole('button', { name: /^性別/ }));
+  await user.click(screen.getByRole('button', { name: '不透露' }));
   await user.type(screen.getByLabelText('身高（cm）'), '165');
   await user.type(screen.getByLabelText('體重（kg）'), '55.5');
   await user.click(submitButton());

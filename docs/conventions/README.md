@@ -21,22 +21,24 @@
 | 後端         | Supabase（Auth、資料庫、儲存），前端隔一層介面               | [react-patterns.md](react-patterns.md)「API 與資料取得」 |
 | 樣式         | Tailwind CSS                                                 | [react-patterns.md](react-patterns.md)「樣式」           |
 | 測試         | Vitest + Testing Library                                     | [react-patterns.md](react-patterns.md)「測試」           |
+| E2E 測試     | Playwright（Chromium、WebKit 手機尺寸，只在本機執行）        | [react-patterns.md](react-patterns.md)「測試」           |
 | 其他套件     | React Router、TanStack Query、React Hook Form、Zod、Recharts | [react-patterns.md](react-patterns.md)「套件」           |
 
 將來可能從 Supabase 改為自建後端，所以元件與 Hook 不直接依賴 Supabase；換後端時只換各功能的 API 實作。
 
 ## 設定檔
 
-| 檔案                                  | 用途                                                  |
-| ------------------------------------- | ----------------------------------------------------- |
-| `.editorconfig`                       | 縮排、換行、編碼，所有編輯器通用                      |
-| `.prettierrc.json`、`.prettierignore` | 程式碼格式                                            |
-| `.oxlintrc.json`                      | Lint 規則（Vite 官方 React TS 範本預設使用 oxlint）   |
-| `.gitattributes`                      | 統一換行為 LF，避免 Windows 與 macOS 互相改到整份檔案 |
-| `.vscode/extensions.json`             | 建議安裝的 VS Code 擴充套件                           |
-| `commitlint.config.mjs`               | Commit 訊息檢查規則（專案初始化後安裝，見 commit.md） |
-| `.github/ISSUE_TEMPLATE/`             | Issue 表單：新功能、錯誤修正、設計、其他工作、Epic    |
-| `.github/pull_request_template.md`    | PR 描述範本與檢查清單                                 |
+| 檔案                                        | 用途                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `.editorconfig`                             | 縮排、換行、編碼，所有編輯器通用                                 |
+| `.prettierrc.json`、`.prettierignore`       | 程式碼格式                                                       |
+| `.oxlintrc.json`                            | Lint 規則（Vite 官方 React TS 範本預設使用 oxlint）              |
+| `.gitattributes`                            | 統一換行為 LF，避免 Windows 與 macOS 互相改到整份檔案            |
+| `.vscode/extensions.json`                   | 建議安裝的 VS Code 擴充套件                                      |
+| `commitlint.config.mjs`                     | Commit 訊息檢查規則（專案初始化後安裝，見 commit.md）            |
+| `playwright.config.ts`、`tsconfig.e2e.json` | E2E 測試（`npm run test:e2e`）的瀏覽器、開發伺服器與型別檢查設定 |
+| `.github/ISSUE_TEMPLATE/`                   | Issue 表單：新功能、錯誤修正、設計、其他工作、Epic               |
+| `.github/pull_request_template.md`          | PR 描述範本與檢查清單                                            |
 
 ## 規則等級
 
@@ -49,7 +51,6 @@
 | 項目                                 | 影響                          |
 | ------------------------------------ | ----------------------------- |
 | 部署平台與環境（預覽環境、正式環境） | CI／CD、環境變數、hotfix 流程 |
-| E2E 測試工具                         | 跨頁流程的驗收方式            |
 
 ## 修改慣例
 

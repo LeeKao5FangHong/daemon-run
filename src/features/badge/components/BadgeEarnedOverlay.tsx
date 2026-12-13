@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+
+import { CloseIcon } from '@/components/icons/CloseIcon';
+import { SkipToLastIcon } from '@/components/icons/SkipToLastIcon';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { zhTW } from '@/locales/zh-TW';
+
+import type { Badge } from '../types';
+import { BadgeSparkles, ConfettiRain } from './BadgeConfetti';
+import { BadgeEarnedIntro } from './BadgeEarnedIntro';
+import { BadgeIcon } from './BadgeIcon';
+import { BadgeNewMark } from './BadgeNewMark';
+import { BadgeNextDots } from './BadgeNextDots';
+import { BadgeName } from './BadgeName';
+
+type BadgeEarnedOverlayProps = {
+  // 這次新取得的徽章，依序播放（AC-BADGE-02）
+  badges: Badge[];
+  onClose: () => void;
+};
+
+const copy = zhTW.badge.earnedOverlay;
+
+// 動畫約 1.2 秒，名稱淡入後再停這麼久，才換下一個徽章
+const HOLD_MS = 3000;
+// 開場的「獲得新徽章！」停留時間
+const INTRO_MS = 2000;
+// 一次最多並排幾枚：平板（768 px 起）與電腦版（1024 px 起）
+const TABLET_PAGE_SIZE = 3;
+const DESKTOP_PAGE_SIZE = 5;
+// S 形動畫 1.2 秒 ＋ 丟出排列 0.55 秒（index.css 的 badge-throw）
+const SETTLE_MS = 1750;
+// 徽章到畫面正中間的時間（只有一枚時是 S 形動畫；減少動態時是淡入）
+const CENTER_MS = 1200;
+const FADE_MS = 400;
+const CAPTION_CLASS =
+  'badge-earned-caption text-center text-surface drop-shadow-[0_1px_3px_rgb(0_0_0/0.35)]';
+
+// 獲得徽章：滿版漸層，徽章轉 360 度、由小放大、沿 S 形路徑移到畫面中央，
+// 下方顯示「新獲得」與名稱；右上角白色 X 關閉（FR-BADGE-05）。
+// 徽章到中間之後，點畫面、X 或 Escape 才有作用；後面還有徽章時是跳到下一批，最後一批才關閉。
+// 後面還有徽章時，X 左邊的 >> 可以直接跳到最後一批。
+// 一次取得多個時：手機一個一個換，平板並排最多三枚、電腦版最多五枚；
+// 並排時只有中間那枚走 S 形動畫，其餘像分身一樣從它身上丟出去排好。
+// 系統開啟「減少動態」時改為淡入（NFR-COM-07，AC-BADGE-07）
+// 播徽章之前先停 2 秒顯示「獲得新徽章！」
+export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
+  const [isIntroDone, setIntroDone] = useState(false);
+  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (props.badges.length === 0) return null;
+  if (!isIntroDone) return <BadgeEarnedIntro isReducedMotion={isReducedMotion} />;
+  return <BadgeEarnedStage {...props} />;
+}
+
+function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
+  const [index, setIndex] = useState(0);
+  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
+  const isTablet = useMediaQuery('(min-width: 48rem)');
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const canDismissRef = useRef(false);
+  const pageSize = isDesktop ? DESKTOP_PAGE_SIZE : isTablet ? TABLET_PAGE_SIZE : 1;
+  const shown = badges.slice(index, index + pageSize);
+  const hasNext = index + pageSize < badges.length;
+  const isRow = shown.length > 1;
+
+  // 每一批各自計時，徽章停到中間才能操作
+  const readyMs = isReducedMotion ? FADE_MS : isRow ? SETTLE_MS : CENTER_MS;
+  useEffect(() => {
+    canDismissRef.current = false;
+    const timer = setTimeout(() => {
+      canDismissRef.current = true;
+    }, readyMs);
+    return () => clearTimeout(timer);
+  }, [index, readyMs]);
+
+  // 還有下一批時不能整個跳過，只能往下一批
+  const dismiss = useCallback(() => {
+    if (!canDismissRef.current) return;
+    if (!hasNext) {
+      onClose();
+      return;
+    }
+    canDismissRef.current = false;
+    setIndex((current) => current + pageSize);
+  }, [hasNext, pageSize, onClose]);
+
+  function skipToLast() {
+    if (!canDismissRef.current) return;
+    canDismissRef.current = false;
+    setIndex(Math.floor((badges.length - 1) / pageSize) * pageSize);
+    // >> 在最後一批會消失，焦點移到關閉鈕
+    closeRef.current?.focus();
+  }
+
+  // 點畫面任何地方（X 由按鈕自己處理）
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (target.closest('dialog[aria-modal]') && !target.closest('button')) dismiss();
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, [dismiss]);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    // Escape 與 X 相同
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [dismiss]);
+
+  // 還有下一批徽章時，停一會兒就換
+  useEffect(() => {
+    if (!hasNext) return;
+    const timer = setTimeout(() => setIndex((current) => current + pageSize), HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [hasNext, index, pageSize]);
+
+  const first = shown[0];
+  if (!first) return null;
+
+  // 第一枚放在中間當主角，其餘排在兩側
+  const leadSlot = Math.floor((shown.length - 1) / 2);
+  const slots = shown.slice(1);
+  slots.splice(leadSlot, 0, first);
+  const isThrowing = isRow && !isReducedMotion;
+  // 丟出去排好之後，名稱與 NEW 才出現
+  const settleStyle = isThrowing ? { animationDelay: `${SETTLE_MS}ms` } : undefined;
+
+  return (
+    <dialog
+      open
+      aria-modal="true"
+      aria-label={`${copy.label} ${shown.map((badge) => badge.name).join('、')}`}
+      className="m-0 h-dvh max-h-none w-full max-w-none border-0 bg-sky-morning p-0 fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 overflow-hidden"
+    >
+      {hasNext && (
+        <button
+          type="button"
+          aria-label={copy.skipToLast}
+          onClick={skipToLast}
+          className="focus-ring absolute top-4 right-17 flex size-11 cursor-pointer items-center justify-center rounded-full text-surface"
+        >
+          <SkipToLastIcon className="size-8" />
+        </button>
+      )}
+      <button
+        ref={closeRef}
+        type="button"
+        aria-label={hasNext ? copy.next : copy.close}
+        onClick={dismiss}
+        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-surface"
+      >
+        <CloseIcon className="size-8" />
+      </button>
+      {!isReducedMotion && <ConfettiRain />}
+      {/* key 換成下一批徽章時，動畫從頭播放 */}
+      <div key={first.id} className="flex flex-col items-center gap-6">
+        {isRow && (
+          <p className={`${CAPTION_CLASS} text-button-l`} style={settleStyle}>
+            {copy.label}
+          </p>
+        )}
+        <ul className="flex items-start justify-center gap-(--gap) px-4 [--gap:1.5rem] xl:[--gap:2rem]">
+          {slots.map((badge, slot) => {
+            const isLead = badge === first;
+            // 只有主角走 S 形；分身直接跟著丟出的動畫出現
+            const motion = isReducedMotion
+              ? 'badge-earned-fade'
+              : isLead || !isRow
+                ? 'badge-earned-motion'
+                : '';
+            const throwClass = !isThrowing
+              ? ''
+              : isLead
+                ? 'badge-throw-lead relative z-10'
+                : 'badge-throw-clone';
+            return (
+              <li
+                key={badge.id}
+                className={`flex flex-col items-center gap-6 ${throwClass}`}
+                // 離中間幾格：丟出前全部疊在中間
+                style={{ '--offset': (shown.length - 1) / 2 - slot } as CSSProperties}
+              >
+                {/* 外層給透視，徽章旋轉到側面才會變成一條線 */}
+                <div className="relative" style={{ perspective: 800 }}>
+                  {!isReducedMotion && <BadgeSparkles />}
+                  <BadgeNewMark
+                    isReducedMotion={isReducedMotion}
+                    className={isRow ? 'size-12' : 'size-16'}
+                    style={settleStyle}
+                  />
+                  <div className={motion}>
+                    <BadgeIcon
+                      src={badge.iconUrl}
+                      isEarned
+                      className={isRow ? 'w-36 xl:w-44' : 'w-64'}
+                    />
+                  </div>
+                </div>
+                <div
+                  className={`${CAPTION_CLASS} flex flex-col items-center gap-1`}
+                  style={settleStyle}
+                >
+                  {!isRow && <p className="text-button-l">{copy.label}</p>}
+                  <p className={isRow ? 'w-36 text-title font-bold xl:w-44' : 'text-h1 font-bold'}>
+                    <BadgeName name={badge.name} />
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {/* 後面還有徽章：三個點由左到右依序放大縮小 */}
+      {hasNext && <BadgeNextDots />}
+    </dialog>
+  );
+}

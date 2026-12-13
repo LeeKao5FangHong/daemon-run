@@ -1,13 +1,13 @@
 import { formatDuration } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 
-import type { ActivityDetail } from '../types';
+import type { ActivityDetail, SegmentStatus } from '../types';
 
 type SegmentNotesProps = {
   activity: ActivityDetail;
 };
 
-// 未計入的區段（FR-DTL-03）：灰色底並寫出原因，不只靠顏色分辨（NFR-COM-06）；全部計入時不顯示
+// 未計入與 GPS 訊號中斷的區段（FR-DTL-03、FR-REC-18）：灰色底並寫出原因，不只靠顏色分辨（NFR-COM-06）；全部計入時不顯示
 export function SegmentNotes({ activity }: SegmentNotesProps) {
   const skipped = activity.segments
     .filter((segment) => segment.status !== 'counted')
@@ -16,6 +16,11 @@ export function SegmentNotes({ activity }: SegmentNotesProps) {
 
   const text = zhTW.detail.segments;
   const offset = (at: number) => formatDuration((at - activity.startedAt) / 1000);
+  const reasonOf = (status: SegmentStatus) => {
+    if (status === 'over_speed') return text.overSpeed(zhTW.activityType[activity.type]);
+    if (status === 'signal_lost') return text.signalLost;
+    return text.idle;
+  };
 
   return (
     <section aria-labelledby="segment-notes-title" className="w-full">
@@ -31,9 +36,7 @@ export function SegmentNotes({ activity }: SegmentNotesProps) {
             <span className="block text-small">
               {offset(segment.startAt)}–{offset(segment.endAt)}
             </span>
-            {segment.status === 'over_speed'
-              ? text.overSpeed(zhTW.activityType[activity.type])
-              : text.idle}
+            {reasonOf(segment.status)}
           </li>
         ))}
       </ul>

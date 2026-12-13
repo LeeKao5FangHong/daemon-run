@@ -22,7 +22,7 @@ status: draft
 | FIT              | FIT                                              | Garmin 等裝置使用的運動檔格式                          |
 | 軌跡點           | TrackPoint                                       | 一個時間點的座標、高度、速度與精度                     |
 | 計算區段         | Segment                                          | 依時間切出的小段，熱量與努力值以區段為單位計算後加總   |
-| 區段狀態         | counted / idle / over_speed                      | 計入、閒置、超速；只有 counted 計入熱量與努力值        |
+| 區段狀態         | counted / idle / over_speed / signal_lost        | 計入、閒置、超速、GPS 訊號中斷；idle、over_speed 不計熱量與努力值；signal_lost 不計距離，熱量與努力值以該活動最低速度區間計算 |
 | 閒置偵測         | idle detection                                   | 速度持續低於門檻時判定為閒置，不計入移動時間           |
 | 最短紀錄         | minimum duration                                 | 未滿 10 分鐘的紀錄不保留                               |
 | 紀錄狀態         | status：recording / ended / computed             | 紀錄中、已結束、已計算                                 |
@@ -63,8 +63,7 @@ status: draft
 | 趨勢分析     | TrendsPage         | 依週、月、年統計的圖表                   |
 | 總量指標     | totals             | 次數、距離、時間、熱量                   |
 | 個人紀錄     | personal record    | 各活動類型的最遠、最久、最快等最佳成績   |
-| 每週目標 | weeklyGoalCount | 每週運動 N 次的目標；每一週以當時的目標判斷是否達成 |
-| 目標變更紀錄 | WeeklyGoalChange | 每次修改每週目標的紀錄，用來查過去某一週的目標 |
+| 每日目標 | dailyGoalMinutes | 選填，每天想運動的分鐘數；當天紀錄的運動時間合計達到即為達成，達成可獲得額外獎勵 |
 | 連續週數     | streak             | 連續達成每週目標的週數                   |
 | 循序漸進提醒 | ramp_up            | 當週運動量比過去四週平均多太多時的提醒   |
 | 編修紀錄     | ActivityEdit       | 每次編修的欄位、前後值與時間             |
