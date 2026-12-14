@@ -8,14 +8,17 @@ import { WeightInput } from '@/features/user/components/WeightInput';
 import { registerProfileSchema, type RegisterProfileFormValues } from '@/features/user/schemas';
 import { getBrowserTimeZone } from '@/lib/timezone';
 import { zhTW } from '@/locales/zh-TW';
-import { GENDERS } from '@/types/user';
+import { genderSchema } from '@/types/enums';
 
 type RegisterProfileFormProps = {
   onSubmit: (values: RegisterProfileFormValues & { timezone: string }) => void;
   isSubmitting?: boolean;
 };
 
-const GENDER_OPTIONS = GENDERS.map((gender) => ({ value: gender, label: zhTW.gender[gender] }));
+const GENDER_OPTIONS = genderSchema.options.map((gender) => ({
+  value: gender,
+  label: zhTW.gender[gender],
+}));
 
 // 註冊第二步「建立角色」：性別、身高、體重皆必填，時區由瀏覽器自動帶入（FR-AUTH-02、05）。
 // 新帳號還沒有單位偏好，體重一律以 kg 輸入。

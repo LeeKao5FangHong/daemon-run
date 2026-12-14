@@ -2,7 +2,7 @@
 
 - 規格：`docs/specs/01-member/profile.md`（FR-PROF-01..06、NFR-PROF-01、AC-PROF-01..05），PR #48 合併後的版本：性別、身高必填，體重 20–200 kg，沒有頭像與出生年。
 - 目前 `dev` 只有專案骨架：`src/app/`（App、router、providers）、`src/locales/zh-TW.ts`，`features/user/` 是空的，還沒有安裝 Zod、React Hook Form、`@supabase/supabase-js`。
-- #21（PR #55，未合併）提供 `public.profiles` 資料表與 RLS（前端可直接讀寫自己那一列）、`src/lib/supabase.ts`、`src/lib/apiError.ts`（`ApiError`、`toApiError`）、`src/types/enums.ts`（`unitSystemSchema`、`activityTypeSchema`）。但它的 profiles 欄位還是舊規格（見 Open Questions 1）。
+- #21（PR #55，已合併）提供 `src/lib/apiError.ts`、`src/types/enums.ts`；#70（#64，2026-12-09 合併）把 profiles 對齊新規格，並提供 `/api/v1/me/profile` 與 `src/types/api/account.ts`。
 - #28（進行中）負責登入、App 版面、頁首與路由保護。
 - 設計稿 #22 還沒交付，本 change 只用 Tailwind 與 `src/styles/index.css` 既有的設計變數排出可用的畫面，套用設計稿另開 issue。
 
@@ -41,9 +41,15 @@
 
 `react-patterns.md` 的狀態表提到「單位與時區偏好」可以放 Context，但同一份文件也規定伺服器資料不能複製到 Context。單位、時區都存在 profiles，所以 `useUnits` 直接讀 `useProfile` 的 Query 結果；TanStack Query 已經在全站共用同一份快取，不需要再包一層 Context。
 
-### 會員資料 API 直接讀寫 profiles 表
+### 會員資料 API 透過 /api/v1/me/profile（2026-12-09 依 #70 更新）
 
-`src/features/user/api.ts` 定義 `UserApi`（`getProfile`、`updateProfile`），`api.supabase.ts` 用 `supabase.from('profiles')` 讀寫自己那一列。#21 的 RLS 已開放 authenticated 讀、改自己的 profiles，不需要 Edge Function。查詢列出 `PROFILE_COLUMNS`，不寫 `select('*')`；回應用 Zod 驗證，把 snake_case 轉成前端型別的 camelCase。
+原本規劃直接讀寫 profiles 表；#70（#64）合併後，前端一律透過 `/api/v1`（`lib/apiClient.ts`，登入憑證在 HttpOnly Cookie），所以改為：`src/features/user/api.ts` 定義 `UserApi`（`getProfile`、`updateProfile`），`api.http.ts` 呼叫 `GET /me/profile`、`PATCH /me/profile`（只送要改的欄位），回應用 `src/types/api/account.ts` 的 `profileSchema` 驗證。欄位名稱已是 camelCase，不用轉換。
+
+- 型別沿用 `src/types/api/account.ts`：`Profile`、`UpdateProfileRequest`，不另外定義，避免和後端不一致。
+- `Gender` 改用 `src/types/enums.ts` 的 `genderSchema`，移除暫放的 `src/types/user.ts`（任務 2.2 原本的規劃）。
+- 改版前建立的舊帳號 `gender`、`heightCm` 可能是 `null`；個人資料頁（第 4 組）以空白顯示並要求填寫。
+- 還沒建立角色時 `GET /me/profile` 回傳 `profile_required`；#28 的 `AuthGuard` 會先導向建立角色，個人資料頁不會遇到，照一般錯誤處理。
+- `useProfile` 也會給 #39 用（`deletionRequestedAt` 判斷是否在待刪除期間）。
 
 ### 儲存後以回應更新快取
 
@@ -76,25 +82,35 @@
 **型別**
 
 ```ts
-type Gender = 'male' | 'female' | 'undisclosed';
-
-type UserProfile = {
+// 來自 src/types/api/account.ts（#70），前後端共用
+type Profile = {
   id: string;
+  email: string;
   nickname: string;
-  gender: Gender;
-  heightCm: number;
+  gender: Gender | null; // 舊帳號可能為 null
+  heightCm: number | null; // 舊帳號可能為 null
   weightKg: number;
   timezone: string; // IANA
   unitSystem: UnitSystem; // 'metric' | 'imperial'
   defaultActivityType: ActivityType; // 'walk' | 'run' | 'ride'
   weeklyGoalCount: number; // 1–7
+  deletionRequestedAt: number | null; // #39 使用
 };
 
-type UpdateProfileInput = Partial<Omit<UserProfile, 'id'>>;
+type UpdateProfileRequest = Partial<{
+  nickname: string;
+  gender: Gender;
+  heightCm: number;
+  weightKg: number;
+  timezone: string;
+  unitSystem: UnitSystem;
+  defaultActivityType: ActivityType;
+  weeklyGoalCount: number;
+}>;
 
 type UserApi = {
-  getProfile(): Promise<UserProfile>;
-  updateProfile(input: UpdateProfileInput): Promise<UserProfile>;
+  getProfile(): Promise<Profile>; // GET /me/profile
+  updateProfile(input: UpdateProfileRequest): Promise<Profile>; // PATCH /me/profile
 };
 ```
 
@@ -130,10 +146,10 @@ type UserApi = {
 
 **驗收**
 
-- 每條 AC 至少一個測試，名稱以 AC 編號開頭；Hook 與元件測試用 `vi.spyOn(userApi, …)`，不連 Supabase。
+- 每條 AC 至少一個測試，名稱以 AC 編號開頭；Hook 與元件測試用 `vi.spyOn(userApi, …)`，不連後端。
 - AC-PROF-02 的熱量部分屬於後端，本 change 的測試驗證「儲存體重只呼叫 `updateProfile`，不呼叫任何重算」；後端行為由 #21 的資料庫測試涵蓋。
 - AC-PROF-04 的「歷史列表」由 #33 實作；本 change 以 `formatDistance`、`formatPace` 的測試驗證 3.11 mi 與「/mi」，並驗證切換單位只更新 `unitSystem` 欄位。
-- AC-PROF-05 的「上週仍算達成」等 #54 決定；本 change 驗證目標改為 4 後儲存的值是 4。
+- AC-PROF-05 的「上週仍算達成」由後端記錄（#70）；本 change 驗證目標改為 4 後只送出 `weeklyGoalCount: 4`。
 - `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
 
 **範圍**
@@ -143,7 +159,7 @@ type UserApi = {
 
 ## Risks / Trade-offs
 
-- [#55 的 profiles 欄位與新規格不同] → 不改 #55 的檔案；在 #55 或 #54 回報，等 profiles 有 `gender`、`height_cm` 且體重限制改為 20–200 後再做 `api.supabase.ts`。
+- ~~[#55 的 profiles 欄位與新規格不同]~~ 已由 #70 解決。
 - [#28 還沒開始，頁首與登入保護不存在] → 純函式與元件先做；頁面先掛在沒有保護的路由，PR 說明，#28 合併後補上。
 - [英制體重來回換算有誤差]：例如輸入 150 lb 存成 68.0 kg，再顯示成 149.9 lb → 存值以 kg 為準，顯示時四捨五入到小數 1 位，接受 0.1 lb 的誤差。
 - [jsdom 的 Intl 時區資料與瀏覽器可能不同] → 測試固定用 Asia/Taipei、UTC 這類穩定的時區，不依賴執行環境的預設時區。
@@ -154,8 +170,8 @@ type UserApi = {
 
 ## Open Questions
 
-1. #55 的 `public.profiles` 還是舊規格（有 `avatar_url`、`birth_year`，體重 20–300，沒有 `gender`、`height_cm`）。要由 #21 在合併前修正，還是本 change 另加 migration？
-2. AC-PROF-05「上週仍算達成」需要每週目標的變更紀錄，等 #54 A 類決定。
+1. ~~#55 的 `public.profiles` 還是舊規格（有 `avatar_url`、`birth_year`，體重 20–300，沒有 `gender`、`height_cm`）。要由 #21 在合併前修正，還是本 change 另加 migration？~~ 已由 #70 解決。
+2. ~~AC-PROF-05「上週仍算達成」需要每週目標的變更紀錄，等 #54 A 類決定。~~ 已由 #70 解決：`PATCH /me/profile` 改每週目標時，後端記錄這一週起的新目標。
 3. 英制時體重的範圍與錯誤文字要用 lb 還是 kg？
 4. 英制時身高是否改用呎、吋？
 5. 暱稱是否有長度上限？
