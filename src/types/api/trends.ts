@@ -1,4 +1,4 @@
-// /api/v1/trends 的請求與回應（FR-TRD-01..06）。前後端共用。
+// /api/v1/trends 的請求與回應（FR-TRD-01..06；年見 AC-TRD-11）。前後端共用。
 import { z } from 'zod';
 
 import { activityTypeSchema } from '../enums.ts';
@@ -6,13 +6,17 @@ import { localDateSchema } from './common.ts';
 
 export const trendSummaryQuerySchema = z.object({
   period: z.enum(['week', 'month', 'year']),
-  anchorDate: localDateSchema.describe('期間內的任一天；週為週一至週日'),
+  anchorDate: localDateSchema.describe(
+    '期間內的任一天；週為週一至週日，年為 1 月 1 日至 12 月 31 日',
+  ),
 });
 export type TrendSummaryQuery = z.infer<typeof trendSummaryQuerySchema>;
 
 export const periodTotalsSchema = z.object({
-  from: localDateSchema,
-  to: localDateSchema,
+  from: localDateSchema.describe('加總範圍的第一天'),
+  to: localDateSchema.describe(
+    '加總範圍的最後一天；進行中的週期為今天，上期為同一天（沒有同一天時為上期最後一天）',
+  ),
   kcal: z.number(),
   movingSec: z.number().int(),
   activityCount: z.number().int(),
@@ -24,7 +28,7 @@ export const periodTotalsSchema = z.object({
 
 export const trendSummaryResponseSchema = z.object({
   current: periodTotalsSchema,
-  previous: periodTotalsSchema.describe('上一個同長度的期間'),
+  previous: periodTotalsSchema.describe('上一個週期；本期進行中時只算到同一天'),
 });
 export type TrendSummaryResponse = z.infer<typeof trendSummaryResponseSchema>;
 

@@ -9,6 +9,7 @@ import {
   segmentStatusSchema,
   snapshotReasonSchema,
   type ActivityType,
+  type Mood,
 } from '../enums.ts';
 import { epochMsSchema, localDateSchema, pageQuerySchema, uuidSchema } from './common.ts';
 
@@ -164,12 +165,80 @@ export type ChangedActivityResponse = z.infer<typeof changedActivityResponseSche
 
 // ---------- 讀取 ----------
 
+/** 排序（FR-HIST-15）：default 為日期由新到舊 */
+export const activitySortSchema = z.enum([
+  'default',
+  'startAsc',
+  'distanceDesc',
+  'distanceAsc',
+  'kcalDesc',
+  'kcalAsc',
+]);
+export type ActivitySort = z.infer<typeof activitySortSchema>;
+
+const ACTIVITY_TYPE_LIST = /^(walk|run|ride)(,(walk|run|ride))*$/;
+const MOOD_LIST = /^(happy|neutral|sad)(,(happy|neutral|sad))*$/;
+
+/** 逗號分隔的字串拆成陣列；沒帶或空字串時為 undefined */
+function splitList(value: string | undefined): string[] | undefined {
+  if (value === undefined || value === '') return undefined;
+  return value.split(',');
+}
+
+/** types 與舊參數 type 合併、去除重複（FR-HIST-03）；兩者都沒帶時不篩選 */
+export function parseTypesParam(
+  types: string | undefined,
+  type: ActivityType | undefined,
+): ActivityType[] | undefined {
+  const list = [...(splitList(types) ?? []), ...(type ? [type] : [])];
+  if (list.length === 0) return undefined;
+  return [...new Set(list.map((item) => activityTypeSchema.parse(item)))];
+}
+
+/** 逗號分隔的心情（FR-HIST-13）；沒帶時不篩選 */
+export function parseMoodsParam(moods: string | undefined): Mood[] | undefined {
+  const list = splitList(moods);
+  return list && [...new Set(list.map((item) => moodSchema.parse(item)))];
+}
+
+const distanceQuerySchema = z.coerce.number().nonnegative().optional();
+
+/** 列表與「最近刪除」共用的條件（FR-HIST-03、04、06、08、12～16、FR-EDIT-13） */
 export const activityListQuerySchema = pageQuerySchema.extend({
-  type: activityTypeSchema.optional(),
+  keyword: z
+    .string()
+    .max(200)
+    .optional()
+    .describe('比對標題與標籤名稱，不分大小寫、部分符合；# 開頭只比對標籤名稱（FR-HIST-12）'),
+  types: z
+    .string()
+    .regex(ACTIVITY_TYPE_LIST)
+    .optional()
+    .describe('以逗號分隔的活動類型（walk,run,ride），符合任一（FR-HIST-03）'),
+  type: activityTypeSchema.optional().describe('舊參數：單一活動類型，與 types 合併'),
+  moods: z
+    .string()
+    .regex(MOOD_LIST)
+    .optional()
+    .describe(
+      '以逗號分隔的心情（happy,neutral,sad），符合任一；沒有心情的紀錄不列入（FR-HIST-13）',
+    ),
   includeHidden: z.enum(['true', 'false']).optional().describe('"true" 時包含已隱藏的紀錄'),
   tagIds: z.string().optional().describe('以逗號分隔的標籤 id；回傳有任一標籤的紀錄（FR-HIST-08）'),
+  minDistanceM: distanceQuerySchema.describe(
+    '距離下限（公尺），含；有距離條件時沒有距離的紀錄不列入（FR-HIST-14）',
+  ),
+  maxDistanceM: distanceQuerySchema.describe('距離上限（公尺），含（FR-HIST-14）'),
+  fromDate: localDateSchema.optional().describe('開始日期（使用者時區），含（FR-HIST-06）'),
+  toDate: localDateSchema.optional().describe('結束日期（使用者時區），含（FR-HIST-06）'),
+  sort: activitySortSchema
+    .default('default')
+    .describe(
+      '排序；沒有排序用數值的紀錄排最後，同值依開始時間新到舊。cursor 只能用在產生它的排序（FR-HIST-15）',
+    ),
 });
 export type ActivityListQuery = z.input<typeof activityListQuerySchema>;
+export type ParsedActivityListQuery = z.output<typeof activityListQuerySchema>;
 
 export const activitySummarySchema = z.object({
   id: uuidSchema,
@@ -208,7 +277,35 @@ export type DeletedActivity = z.infer<typeof deletedActivitySchema>;
 
 export const deletedActivityListResponseSchema = z.object({
   items: z.array(deletedActivitySchema),
+  nextCursor: z.string().nullable(),
 });
+export type DeletedActivityListResponse = z.infer<typeof deletedActivityListResponseSchema>;
+
+/** 最長距離（FR-HIST-14）：未刪除（含已隱藏）的紀錄中最長的距離，沒有時為 0 */
+export const maxDistanceResponseSchema = z.object({
+  maxDistanceM: z.number().nonnegative().describe('公尺'),
+});
+export type MaxDistanceResponse = z.infer<typeof maxDistanceResponseSchema>;
+
+/** FR-EDIT-10：一次最多處理的紀錄數 */
+export const MAX_BATCH_IDS = 100;
+
+/** 批次刪除與還原：不帶版本號（FR-EDIT-08、10） */
+export const batchActivitiesRequestSchema = z.object({
+  ids: z
+    .array(uuidSchema)
+    .min(1)
+    .max(MAX_BATCH_IDS)
+    .describe('紀錄 id，1–100 個；重複的只處理一次'),
+});
+export type BatchActivitiesRequest = z.infer<typeof batchActivitiesRequestSchema>;
+
+export const batchActivitiesResponseSchema = z.object({
+  activityIds: z
+    .array(uuidSchema)
+    .describe('實際變更的紀錄 id；批次刪除略過已刪除的、批次還原略過未刪除的'),
+});
+export type BatchActivitiesResponse = z.infer<typeof batchActivitiesResponseSchema>;
 
 export const kcalBreakdownRowSchema = z.object({
   minKmh: z.number().describe('速度區間下限（含）'),

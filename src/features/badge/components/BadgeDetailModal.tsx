@@ -21,7 +21,10 @@ export function BadgeDetailModal({ badge, onClose }: BadgeDetailModalProps) {
   const isEarned = badge.earnedAt !== null;
   // 沒有進度資料（例如單次條件）時當作 0，所以未取得的徽章都顯示「目前 / 目標」
   const progress = badge.progress ?? 0;
-  const progressText = copy.progress(progress, badge.target, copy.unit[badge.unit]);
+  const goal =
+    badge.target !== null && badge.unit !== null
+      ? { target: badge.target, text: copy.progress(progress, badge.target, copy.unit[badge.unit]) }
+      : null;
 
   return (
     // 徽章放大後視窗只往上長：用 top、bottom 把置中的視窗往上移放大量的一半（不用 translate，會和進出場動畫打架而跳一下），底邊位置不變
@@ -54,12 +57,12 @@ export function BadgeDetailModal({ badge, onClose }: BadgeDetailModalProps) {
         <dl className="w-full text-left">
           <dt className="text-small font-bold text-primary/50">{copy.detail.condition}</dt>
           <dd className="mb-3 text-body">{badge.description}</dd>
-          {!isEarned && (
+          {!isEarned && goal && (
             <>
               <dt className="text-small font-bold text-primary/50">{copy.detail.progress}</dt>
               <dd className="flex flex-col gap-1.5 text-body">
-                <span>{progressText}</span>
-                <BadgeProgressBar current={progress} target={badge.target} label={progressText} />
+                <span>{goal.text}</span>
+                <BadgeProgressBar current={progress} target={goal.target} label={goal.text} />
               </dd>
             </>
           )}

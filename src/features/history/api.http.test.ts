@@ -392,7 +392,10 @@ describe('httpActivityApi 列表與標籤', () => {
   it('最近刪除的項目帶剩餘天數', async () => {
     serve({
       'GET /activities/deleted': {
-        body: { items: [{ ...summary(), deletedAt: STARTED_AT, remainingDays: 12 }] },
+        body: {
+          items: [{ ...summary(), deletedAt: STARTED_AT, remainingDays: 12 }],
+          nextCursor: null,
+        },
       },
     });
 

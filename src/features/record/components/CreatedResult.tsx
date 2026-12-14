@@ -5,7 +5,7 @@ import { useActivity } from '@/features/history';
 import { WorkoutResult } from './WorkoutResult';
 
 // 計時後建立的紀錄接到完成冒險畫面，內容照那筆紀錄
-export function CreatedResult({ id }: { id: string }) {
+export function CreatedResult({ id, badgeIds }: { id: string; badgeIds?: string[] }) {
   const { data, isError } = useActivity(id);
   // 讀不到剛建立的紀錄（例如重新整理後）就回列表看
   if (isError) return <Navigate to="/history" replace />;
@@ -19,6 +19,7 @@ export function CreatedResult({ id }: { id: string }) {
       durationSec={Math.round((data.endedAt - data.startedAt) / 1000)}
       distanceM={data.distanceM}
       kcal={data.kcal}
+      earnedBadgeIds={badgeIds}
     />
   );
 }

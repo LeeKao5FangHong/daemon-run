@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ComputeContext, DayActivity } from './activityStore.ts';
 import { PARAMS_2026_12_03, PARAMS_2026_12_10 } from '../../tests/helpers/params.ts';
 import type { ComputeActivity, ComputeInput, DayContext, ParamSet } from './compute.ts';
-import { recomputeAffectedDays, recomputeDay } from './recompute.ts';
+import { recomputeAffectedDays, recomputeBatch, recomputeDay } from './recompute.ts';
 
 const paramSet = { version: '2026-12-03.1', params: {} } as ParamSet;
 const paramSets = { [paramSet.version]: paramSet.params };
@@ -202,6 +202,63 @@ describe('recomputeAffectedDays', () => {
     expect(refreshDates).toEqual(['2026-12-01']);
     expect(results.map((r) => [r.activityId, r.reason])).toEqual([['later', 'recompute']]);
     expect(calls[0].dayContext.dailyEffortBefore).toBe(0);
+  });
+});
+
+describe('recomputeBatch（79-history-filter-api「批次重算以 recomputeAffectedDays 的多筆版本計算」）', () => {
+  it('removes two records of the same day together and recomputes the day once', async () => {
+    const { compute, calls } = fakeCompute();
+    const first = activity('first', '2026-12-01T02:00:00Z');
+    const second = activity('second', '2026-12-01T03:00:00Z');
+    const later = activity('later', '2026-12-01T04:00:00Z');
+    const loadContext = vi.fn(async () => contextFor([first, second, later]));
+
+    const { results, refreshDates } = await recomputeBatch({
+      changes: [first, second].map((item) => ({
+        activityId: item.id,
+        before: { localDate: item.localDate, startedAt: item.startedAt },
+        after: null,
+        reason: 'recompute' as const,
+      })),
+      loadContext,
+      loadTrack,
+      compute,
+    });
+
+    expect(loadContext).toHaveBeenCalledTimes(1);
+    expect(refreshDates).toEqual(['2026-12-01']);
+    expect(results.map((r) => [r.activityId, r.reason, r.expectedVersion])).toEqual([
+      ['later', 'recompute', 3],
+    ]);
+    expect(calls[0].dayContext.dailyEffortBefore).toBe(0);
+  });
+
+  it('adds restored records back as primaries without a version check', async () => {
+    const { compute, calls } = fakeCompute();
+    const kept = activity('kept', '2026-12-01T01:00:00Z');
+    const restoredA = activity('a', '2026-12-01T02:00:00Z');
+    const restoredB = activity('b', '2026-12-02T02:00:00Z');
+    const days: Record<string, DayActivity[]> = { '2026-12-01': [kept], '2026-12-02': [] };
+
+    const { results, refreshDates } = await recomputeBatch({
+      changes: [restoredA, restoredB].map((item) => ({
+        activityId: item.id,
+        before: null,
+        after: item,
+        reason: 'recompute' as const,
+      })),
+      loadContext: async (localDate) => contextFor(days[localDate]),
+      loadTrack,
+      compute,
+    });
+
+    expect(refreshDates).toEqual(['2026-12-01', '2026-12-02']);
+    expect(results.map((r) => [r.activityId, r.expectedVersion])).toEqual([
+      ['a', null],
+      ['b', null],
+    ]);
+    // kept 較早，不重算，努力值沿用 7
+    expect(calls[0].dayContext.dailyEffortBefore).toBe(7);
   });
 });
 
