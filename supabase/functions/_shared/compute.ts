@@ -477,13 +477,3 @@ export const computeActivity: ComputeActivity = (input, paramSet, dayContext) =>
     ),
   };
 };
-
-export interface BadgeGrant {
-  badgeId: string;
-  action: 'grant' | 'revoke';
-}
-
-/** 暫時實作：不發也不收回任何徽章。#38 換成依 badges.rule 判斷 */
-export async function evaluateBadges(_userId: string, _activityId: string): Promise<BadgeGrant[]> {
-  return [];
-}

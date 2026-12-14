@@ -1,9 +1,11 @@
 // 徽章列表（FR-BADGE-01..03）：上架中的徽章與本人的取得時間、進度。
-// 進度的算法屬於 #38；在那之前 user_badges 沒有列，progress 為 null。
+// 進度由 _shared/badges.ts 在紀錄變動時寫入；還沒寫過時 progress 為 null。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BadgeListResponse } from '../../../../src/types/api/notifications.ts';
 import type { BadgeCategory } from '../../../../src/types/enums.ts';
+import { parseBadgeRule, weekOf, type BadgeMetric } from '../../_shared/badges.ts';
+import { localDateOf } from '../../_shared/time.ts';
 import { toEpochMsOrNull } from './convert.ts';
 
 interface BadgeRow {
@@ -12,13 +14,38 @@ interface BadgeRow {
   description: string;
   icon_url: string;
   category: BadgeCategory;
+  rule: unknown;
 }
+
+const UNITS: Record<BadgeMetric, 'km' | 'kcal' | 'min' | 'times' | 'weeks'> = {
+  distance: 'km',
+  kcal: 'kcal',
+  duration: 'min',
+  activity_count: 'times',
+  active_weeks: 'weeks',
+};
 
 interface UserBadgeRow {
   badge_id: string;
   progress: number;
   granted_at: string | null;
   revoked_at: string | null;
+}
+
+// 存的週數只在紀錄變動時更新，停止運動後要在讀取時判斷是否已中斷
+async function isStreakBroken(db: SupabaseClient, userId: string) {
+  const { data, error } = await db
+    .from('activities')
+    .select('local_date, timezone')
+    .eq('user_id', userId)
+    .eq('hidden', false)
+    .is('deleted_at', null)
+    .order('local_date', { ascending: false })
+    .limit(1)
+    .returns<{ local_date: string; timezone: string }[]>();
+  if (error) throw error;
+  const [last] = data;
+  return !last || weekOf(last.local_date) < weekOf(localDateOf(Date.now(), last.timezone)) - 1;
 }
 
 export async function listBadges(
@@ -28,7 +55,7 @@ export async function listBadges(
 ): Promise<BadgeListResponse> {
   let badges = db
     .from('badges')
-    .select('id, name, description, icon_url, category')
+    .select('id, name, description, icon_url, category, rule')
     .eq('status', 'active')
     .order('category')
     .order('name');
@@ -46,11 +73,16 @@ export async function listBadges(
   if (mine.error) throw mine.error;
 
   const byBadge = new Map(mine.data.map((row) => [row.badge_id, row]));
+  const hasStreak = list.data.some(
+    (badge) => parseBadgeRule(badge.rule)?.metric === 'active_weeks',
+  );
+  const isBroken = hasStreak && (await isStreakBroken(db, userId));
   return {
     items: list.data.map((badge) => {
       const own = byBadge.get(badge.id);
       // 撤銷的徽章視為未取得（FR-BADGE-06）
       const earnedAt = own && own.revoked_at === null ? toEpochMsOrNull(own.granted_at) : null;
+      const rule = parseBadgeRule(badge.rule);
       return {
         id: badge.id,
         name: badge.name,
@@ -58,7 +90,14 @@ export async function listBadges(
         iconUrl: badge.icon_url,
         category: badge.category,
         earnedAt,
-        progress: own ? own.progress : null,
+        // numeric 欄位可能以字串回傳
+        progress: !own
+          ? null
+          : isBroken && rule?.metric === 'active_weeks' && earnedAt === null
+            ? 0
+            : Number(own.progress),
+        target: rule?.threshold ?? null,
+        unit: rule ? UNITS[rule.metric] : null,
       };
     }),
   };

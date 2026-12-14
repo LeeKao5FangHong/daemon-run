@@ -5,7 +5,6 @@ import { LATEST_PARAMS, PARAMS_2026_12_03 } from '../../tests/helpers/params.ts'
 import {
   computeActivity,
   dailyCapCalculator,
-  evaluateBadges,
   type ComputeInput,
   type ParamSet,
   type Pause,
@@ -515,11 +514,5 @@ describe('computeActivity', () => {
       },
     };
     expect(() => run(manualInput('run', 30, 4000), broken)).toThrow();
-  });
-});
-
-describe('evaluateBadges', () => {
-  it('evaluateBadges stub grants nothing', async () => {
-    await expect(evaluateBadges('user-id', 'activity-id')).resolves.toEqual([]);
   });
 });

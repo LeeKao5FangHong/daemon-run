@@ -19,7 +19,6 @@ function renderEntry(type = 'run', gps?: 'off' | 'stable') {
       { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
       { path: '/', element: <p>首頁內容</p> },
       { path: '/record/new', element: <p>建立紀錄頁</p> },
-      { path: '/badges', element: <p>徽章頁</p> },
     ],
     {
       initialEntries: [
@@ -330,40 +329,15 @@ describe('計時中頁面', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('從結算頁看徽章再返回：回到同一張結算頁，不重播獲得動畫', async () => {
-    const router = renderPage();
+  it('沒有保存紀錄就沒有新徽章', async () => {
+    renderPage();
     advance(25 * MINUTE);
     click(copy.finish);
     pressDialog(copy.settle);
-    // 等範例徽章載入、獲得動畫可以關閉
-    await act(() => vi.advanceTimersByTimeAsync(5000));
-    expect(
-      screen.getByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
-    ).toBeInTheDocument();
-    // 多枚徽章時一次只換下一批，按到動畫關掉為止
-    for (
-      let i = 0;
-      i < 5 &&
-      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) });
-      i += 1
-    ) {
-      fireEvent.keyDown(document, { key: 'Escape' });
-      await act(() => vi.advanceTimersByTimeAsync(5000));
-    }
-    expect(
-      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
-    ).not.toBeInTheDocument();
-
-    await act(async () => fireEvent.click(screen.getByRole('link', { name: copy.viewBadge })));
-    expect(screen.getByText('徽章頁')).toBeInTheDocument();
-    await goBack(router);
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
     expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
-    expect(screen.getByText('25:00')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.newBadge)).not.toBeInTheDocument();
   });
 
   it('超過 10 分鐘放棄也直接回首頁，不進結算頁', async () => {
@@ -376,23 +350,6 @@ describe('計時中頁面', () => {
     await act(async () => pressDialog(copy.giveUp));
     expect(confirm).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/');
-  });
-
-  it('結算頁的新徽章顯示這次取得的數量與名稱', async () => {
-    renderPage('walk');
-
-    advance(10 * MINUTE);
-    click(copy.finish);
-    pressDialog(copy.settle);
-    // 範例徽章資料是非同步取得的
-    await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
-
-    // 有新徽章：先跳獲得徽章動畫（開場字樣）
-    expect(
-      screen.getByRole('dialog', { name: zhTW.badge.earnedOverlay.intro }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(copy.badgeCount(3))).toBeInTheDocument();
-    expect(screen.getByText(/第一次紀錄、第一次健走、/)).toBeInTheDocument();
   });
 
   it.each(['off', 'stable'] as const)(

@@ -754,6 +754,31 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
+  it('計時帶入後建立：結算頁顯示回應裡取得的徽章', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [
+        { badgeId: 'run-100km', action: 'grant' },
+        { badgeId: 'calories-300', action: 'revoke' },
+      ],
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: zhTW.badge.earnedOverlay.intro }),
+    ).toBeInTheDocument();
+    // 撤銷的不算新徽章
+    expect(screen.getByText('跑步 100 公里')).toBeInTheDocument();
+    expect(screen.queryByText('累計 300 大卡')).not.toBeInTheDocument();
+  });
+
   it('計時帶入後按取消，回到選擇運動頁', async () => {
     renderPage([timed]);
 
