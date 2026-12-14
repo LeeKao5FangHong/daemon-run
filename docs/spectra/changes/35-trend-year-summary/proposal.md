@@ -1,20 +1,22 @@
-涵蓋規格：`docs/specs/03-record-view/trends.md` 的 FR-TRD-01、FR-TRD-02（週月比較與總量，沿用其行為延伸到年）、FR-TRD-07（年檢視，僅年度總量與上期比較的後端部分）；NFR-TRD-01、NFR-TRD-02；NFR-COM-02、NFR-COM-10。沒有對應「年」的 AC 編號（見 Open questions）。
+涵蓋規格：`docs/specs/03-record-view/trends.md` 的 FR-TRD-01（週、月、年切換與同期比較）、FR-TRD-02（總量指標）；NFR-TRD-01、NFR-TRD-02；AC-TRD-01、AC-TRD-02、AC-TRD-11；NFR-COM-02、NFR-COM-10。規格調整（年檢視改列 MVP、同期比較、AC-TRD-11）在同一個 PR 的 `docs/specs/` 修改中，經使用者同意。
 
 ## Why
 
-PR #93（趨勢頁）已在前端提供「週／月／年」切換並送出 `period=year`，但後端 `get_trend_summary` 只接受 `week`、`month`，選「年」會載入失敗；PR #93 把「後端支援 year」列為合併前提。團隊要求在 MVP 截止前補上後端，讓趨勢頁可以合併。
+PR #93（趨勢頁）已在前端提供「週／月／年」切換並送出 `period=year`，但後端 `get_trend_summary` 只接受 `week`、`month`；PR #93 把「後端支援 year」列為合併前提。另外，目前還在進行的週期（例如 12/13 的本月）拿去和上個月整月比較，數字一定偏低，使用者決定改成「進行中的週期比到同一天」。
 
 ## What Changes
 
-- `get_trend_summary` 接受 `period = 'year'`：本期為 `anchorDate` 所在年份的 1 月 1 日到 12 月 31 日，上期為前一年的 1 月 1 日到 12 月 31 日；總量欄位與週、月相同（`from`、`to`、`kcal`、`movingSec`、`activityCount`、`activeDays`、`distanceMByType`）。
-- 不支援的 `period` 錯誤訊息改為列出 week、month、year。
-- `GET /api/v1/trends/summary` 的查詢參數 `period` 加入 `year`（`src/types/api/trends.ts` 的 `trendSummaryQuerySchema`）；路由摘要文字改為「週／月／年」。屬向後相容的擴充，仍在 `/api/v1`。
+- `get_trend_summary` 接受 `period = 'year'`：一年為 anchorDate 所在年份的 1/1–12/31，上期為前一年。
+- 週、月、年都改為同期比較：anchorDate 所在週期包含「今天」（依使用者個人資料的時區）時，本期只算到今天，上期算到上一個週期的同一天（週往前 7 天、月往前一個月、年往前一年）；上期沒有同一天時算到上期最後一天（3/31 對 2/28；2/29 對前一年 2/28）。已結束的週期整期對整期。
+- 回應的 `from`、`to` 改為實際加總的日期範圍（進行中週期的 `to` 為今天，上期 `to` 為同期截止日）；欄位與型別不變。
+- 新增只給 service_role 的 `public.get_trend_ranges(period, anchorDate, today)` 算出兩期日期範圍，`get_trend_summary` 以使用者時區的今天呼叫它；讓「今天」可以在測試中指定。
+- `GET /api/v1/trends/summary` 的 `period` 加入 `year`；`periodTotalsSchema` 的 `from`／`to` 說明改為實際加總範圍。屬向後相容的擴充，仍在 `/api/v1`。
 
 ## Non-Goals (optional)
 
-- FR-TRD-07 其餘項目（配速趨勢、強度分布、文字摘要）：規格標為「後續」，本次不做。
-- 前端的「年」切換：已在 PR #93 完成，本 change 不改前端畫面。
-- 每週熱量長條圖、個人紀錄、持續運動週數的算法（#105）：不受「年」影響，不在本次範圍。
+- FR-TRD-07（配速趨勢、強度分布、文字摘要）：規格標為「後續」，本次不做。
+- 前端顯示（PR #93 的區間文字、「比上週」等用詞）：不在本 change 修改，影響列在 PR 說明。
+- 每週熱量長條圖、個人紀錄、持續運動週數。
 
 ## Capabilities
 
@@ -24,18 +26,17 @@ PR #93（趨勢頁）已在前端提供「週／月／年」切換並送出 `per
 
 ### Modified Capabilities
 
-- `api-endpoints`: 「Trend endpoints return period totals, weekly kcal and personal records」加入年期間的總量與上一年比較。
+- `api-endpoints`: 「Trend endpoints return period totals, weekly kcal and personal records」加入年期間，並改為進行中週期比到同一天。
 
 ## Impact
 
-- 新增 migration：supabase/migrations/20261213030000_trend_summary_year.sql（以 `create or replace` 更新 `public.get_trend_summary`）
-- src/types/api/trends.ts：`period` 列舉加入 `year`（與 PR #93 的同一行改動相同，合併時不會衝突）
+- Migration：supabase/migrations/20261213030000_trend_summary_year.sql（已套用到 verify 的 year 版本）；新增 supabase/migrations/20261213040000_trend_summary_same_day.sql（同期比較與 `get_trend_ranges`）
+- src/types/api/trends.ts：`period` 列舉加入 `year`；`from`／`to` 說明
 - supabase/functions/api/routes/trends.ts：路由摘要與說明文字
-- 測試：supabase/tests/trends.test.ts（test:db）、src/types/api 的 Vitest schema 測試
-- 跨模組影響：紀錄查閱（趨勢頁 PR #93 依賴本 change）；會員、運動紀錄、紀錄編修、通知、徽章：無
+- 測試：supabase/tests/trends.test.ts（test:db）、src/types/api/trends.test.ts（Vitest）
+- 跨模組影響：紀錄查閱（PR #93 趨勢頁顯示的區間會變成實際比較範圍）；會員、運動紀錄、紀錄編修、通知、徽章：無
 
 ## Open questions
 
-- 「年」屬 FR-TRD-07（範圍：後續），但 PR #93 已提前做前端並要求後端支援；本 change 依團隊要求實作，規格是否把年檢視改列 MVP 需由規格負責人決定（不在本 change 修改 `docs/specs/`）。
-- `docs/specs/` 沒有「年」的 AC，也沒寫年的邊界；NFR-TRD-02 只提到週與月依使用者時區切分。本 change 比照月：以 `local_date`（已依紀錄時區切分）取曆年 1/1–12/31，上期為前一個曆年（閏年與平年天數不同，與「月」比較上一個曆月的做法一致）。
-- FR-TRD-01 寫「與上一個同長度區間比較」，月與年都以上一個曆月／曆年為準，天數可能不同；規格是否接受此解讀需確認。
+- AC-TRD-10 已在先前的規格修改中刪除；新 AC 依指示編為 AC-TRD-11，不重用 10，`covers` 寫為 `AC-TRD-01..09, AC-TRD-11`。
+- anchorDate 在未來（尚未開始的週期）時：規格沒寫，本 change 視為非進行中週期，整期對整期（結果為空的本期）。
