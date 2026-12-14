@@ -7,6 +7,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import type { Badge } from '../types';
 import { BadgeSparkles, ConfettiRain } from './BadgeConfetti';
+import { BadgeEarnedIntro } from './BadgeEarnedIntro';
 import { BadgeIcon } from './BadgeIcon';
 import { BadgeNewMark } from './BadgeNewMark';
 import { BadgeNextDots } from './BadgeNextDots';
@@ -22,6 +23,8 @@ const copy = zhTW.badge.earnedOverlay;
 
 // 動畫約 1.2 秒，名稱淡入後再停這麼久，才換下一個徽章
 const HOLD_MS = 3000;
+// 開場的「獲得新徽章！」停留時間
+const INTRO_MS = 2000;
 // 一次最多並排幾枚：平板（768 px 起）與電腦版（1024 px 起）
 const TABLET_PAGE_SIZE = 3;
 const DESKTOP_PAGE_SIZE = 5;
@@ -40,7 +43,22 @@ const CAPTION_CLASS =
 // 一次取得多個時：手機一個一個換，平板並排最多三枚、電腦版最多五枚；
 // 並排時只有中間那枚走 S 形動畫，其餘像分身一樣從它身上丟出去排好。
 // 系統開啟「減少動態」時改為淡入（NFR-COM-07，AC-BADGE-07）
-export function BadgeEarnedOverlay({ badges, onClose }: BadgeEarnedOverlayProps) {
+// 播徽章之前先停 2 秒顯示「獲得新徽章！」
+export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
+  const [isIntroDone, setIntroDone] = useState(false);
+  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (props.badges.length === 0) return null;
+  if (!isIntroDone) return <BadgeEarnedIntro isReducedMotion={isReducedMotion} />;
+  return <BadgeEarnedStage {...props} />;
+}
+
+function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
   const [index, setIndex] = useState(0);
   const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const isDesktop = useMediaQuery('(min-width: 64rem)');

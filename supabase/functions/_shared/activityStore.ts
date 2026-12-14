@@ -7,7 +7,7 @@ import type {
   Mood,
   SnapshotReason,
 } from '../../../src/types/enums.ts';
-import type { ComputationResult, ParamSet, TrackPoints } from './compute.ts';
+import type { ComputationResult, ParamSet, Params, TrackPoints } from './compute.ts';
 import { EndpointError } from './errors.ts';
 
 /** get_compute_context 回傳的一筆當日計入的紀錄；時間為 epoch 毫秒 */
@@ -26,12 +26,17 @@ export interface DayActivity {
   hasTrack: boolean;
   /** 目前快照使用的體重；還沒有快照時為 null */
   weightKgUsed: number | null;
+  /** 目前快照的參數版本；還沒有快照時為 null（FR-KCAL-06） */
+  paramsVersion: string | null;
   /** 目前快照的 effortFinal；還沒有快照時為 0 */
   effortFinal: number;
 }
 
 export interface ComputeContext {
+  /** 最新的參數版本，新紀錄用這個值 */
   paramSet: ParamSet;
+  /** 最新版本加上當日紀錄快照引用的版本：版本 → 參數 */
+  paramSets: Record<string, Params>;
   /** 個人資料目前的體重，新紀錄用這個值 */
   weightKg: number;
   timezone: string;
@@ -53,6 +58,7 @@ export async function getComputeContext(
   if (!context?.paramSet || context.weightKg === null) throw new EndpointError('profile_required');
   return {
     ...context,
+    paramSets: context.paramSets ?? {},
     weightKg: Number(context.weightKg),
     activities: context.activities.map((activity) => ({
       ...activity,
@@ -224,6 +230,8 @@ export interface StoredActivity extends ActivityWrite {
   expectedVersion: number;
   /** 目前快照使用的體重；還沒有快照時為 null */
   weightKgUsed: number | null;
+  /** 目前快照的參數版本；還沒有快照時為 null */
+  paramsVersion: string | null;
   /** 目前的標籤，依名稱排序 */
   tags: { id: string; name: string }[];
 }
@@ -240,7 +248,7 @@ export async function getActivity(
   const { data, error } = await admin
     .from('activities')
     .select(
-      '*, snapshot:effort_snapshots!activities_current_snapshot_fk(weight_kg_used), activity_tags(tag:tags(id, name))',
+      '*, snapshot:effort_snapshots!activities_current_snapshot_fk(weight_kg_used, params_version), activity_tags(tag:tags(id, name))',
     )
     .eq('id', activityId)
     .eq('user_id', userId)
@@ -273,6 +281,7 @@ export async function getActivity(
     deletedAt: toMs(data.deleted_at),
     editedAt: toMs(data.edited_at),
     weightKgUsed: toNumber(data.snapshot?.weight_kg_used ?? null),
+    paramsVersion: data.snapshot?.params_version ?? null,
     tags: ((data.activity_tags ?? []) as { tag: { id: string; name: string } | null }[])
       .flatMap(({ tag }) => (tag ? [tag] : []))
       .toSorted((a, b) => a.name.localeCompare(b.name)),

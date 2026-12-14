@@ -11,3 +11,8 @@ docs/spectra
 # Supabase CLI 的本機暫存（已在 supabase/.gitignore 排除）
 supabase/.temp
 supabase/.branches
+
+# Playwright（npm run test:e2e）的輸出
+test-results
+playwright-report
+blob-report

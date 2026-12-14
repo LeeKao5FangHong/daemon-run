@@ -1,0 +1,166 @@
+import type { ActivityType } from '@/types/activity';
+
+// 往左前進的角色分解動作（走路、跑步、騎車）。同一份幾何同時用在計時頁動畫與 Penpot 元件
+const BODY = '#D4F4B0';
+const FAR = '#BFE39A';
+const LINE = '#0B4A89';
+
+type Point = { x: number; y: number };
+
+const fix = (value: number) => Math.round(value * 10) / 10;
+
+// 兩段腿的膝蓋位置：髖到腳踝固定長度，膝蓋一律往前（左）彎
+function knee(hip: Point, ankle: Point, length: number): Point {
+  const dx = ankle.x - hip.x;
+  const dy = ankle.y - hip.y;
+  const distance = Math.min(Math.hypot(dx, dy), length * 2 - 0.1);
+  const bend = Math.sqrt(length ** 2 - (distance / 2) ** 2);
+  const side = dy > 0 ? 1 : -1;
+  return {
+    x: hip.x + dx / 2 - (side * (bend * dy)) / distance,
+    y: hip.y + dy / 2 + (side * (bend * dx)) / distance,
+  };
+}
+
+// 一條腿：深藍外框加內色，末端往左伸出腳掌。給 length 時中間彎膝蓋（騎車），否則是直腿
+function leg(hip: Point, ankle: Point, fill: string, length?: number): string {
+  const joint = length === undefined ? undefined : knee(hip, ankle, length);
+  const bendTo = joint ? `L${fix(joint.x)} ${fix(joint.y)}` : '';
+  const d = `M${fix(hip.x)} ${fix(hip.y)}${bendTo}L${fix(ankle.x)} ${fix(ankle.y)}h-7`;
+  const stroke = (color: string, width: number) =>
+    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return stroke(LINE, 19) + stroke(fill, 14);
+}
+
+// 首頁吉祥物（mascot-home.svg「首頁吉祥物」）的臉，擺正後靠左：瞳孔看左，嘴巴對齊兩眼中間
+const FACE =
+  '<g transform="translate(2.1 0)"><path d="M39.2624 44.5109C41.0725 44.4835 40.332 48.1136 37.9871 50.0041C36.1769 51.4698 33.5988 51.4424 31.7338 49.9493C30.2391 48.7575 29.4437 46.826 29.6768 44.9904C29.7454 44.5931 30.3214 44.5246 30.5682 44.5109C30.815 44.4972 31.4321 44.5931 31.391 45.0314C31.2264 47.2506 32.9269 49.5246 35.2993 49.2232C37.2877 48.9767 38.4396 47.0315 38.4122 45.1684C38.3985 44.6342 38.9196 44.5109 39.2624 44.5109Z" fill="#0B4A89"/></g><path d="M26.0018 40.9904C29.7658 40.9904 32.8172 37.9422 32.8172 34.1822C32.8172 30.4221 29.7658 27.3739 26.0018 27.3739C22.2377 27.3739 19.1863 30.4221 19.1863 34.1822C19.1863 37.9422 22.2377 40.9904 26.0018 40.9904Z" fill="white" stroke="#0B4A89" stroke-width="1.56"/><g transform="translate(0 1.77)"><path d="M23.8003 36.6844C26.1632 36.6844 28.0788 34.7709 28.0788 32.4104C28.0788 30.05 26.1632 28.1365 23.8003 28.1365C21.4373 28.1365 19.5217 30.05 19.5217 32.4104C19.5217 34.7709 21.4373 36.6844 23.8003 36.6844Z" fill="#0B4A89"/></g><path d="M46.7772 41.9082C50.5412 41.9082 53.5926 38.86 53.5926 35.1C53.5926 31.3399 50.5412 28.2917 46.7772 28.2917C43.0131 28.2917 39.9617 31.3399 39.9617 35.1C39.9617 38.86 43.0131 41.9082 46.7772 41.9082Z" fill="white" stroke="#0B4A89" stroke-width="1.3"/><g transform="translate(0 1.78)"><path d="M44.5556 37.5931C46.9186 37.5931 48.8342 35.6796 48.8342 33.3191C48.8342 30.9587 46.9186 29.0452 44.5556 29.0452C42.1927 29.0452 40.2771 30.9587 40.2771 33.3191C40.2771 35.6796 42.1927 37.5931 44.5556 37.5931Z" fill="#0B4A89"/></g>';
+
+// 喘氣時張開的嘴，蓋掉微笑；open 為 0–1 的張口程度
+function pantingFace(open: number): string {
+  // 第一個群組是微笑的嘴，其餘是眼睛
+  const eyes = FACE.slice(FACE.indexOf('</g>') + 4);
+  return `${eyes}<ellipse cx="36.4" cy="48" rx="4.6" ry="${fix(2.6 + 2.8 * open)}" fill="${LINE}"/>`;
+}
+
+function body(x: number, y: number, face: string = FACE): string {
+  return (
+    `<g>` +
+    `<circle cx="${x}" cy="${fix(y)}" r="39" fill="${BODY}" stroke="${LINE}" stroke-width="2.5"/>` +
+    `<g transform="translate(${x - 13} ${fix(y - 7)}) rotate(-2.5) scale(0.89) translate(-36.39 -34.64)">${face}</g>` +
+    `</g>`
+  );
+}
+
+function wheel(x: number, angle: number): string {
+  const spokes = [0, 60, 120]
+    .map((offset) => {
+      const rad = ((angle + offset) * Math.PI) / 180;
+      const dx = fix(17 * Math.cos(rad));
+      const dy = fix(17 * Math.sin(rad));
+      return `<path d="M${fix(x - dx)} ${fix(102 - dy)}L${fix(x + dx)} ${fix(102 + dy)}" stroke="${LINE}" stroke-width="1.5"/>`;
+    })
+    .join('');
+  return `<circle cx="${x}" cy="102" r="19" fill="#FFFFFF" fill-opacity="0.35" stroke="${LINE}" stroke-width="4"/>${spokes}`;
+}
+
+const GAIT = {
+  walk: { stride: 6, lift: 5, bob: 2 },
+  run: { stride: 11, lift: 9, bob: 4 },
+};
+
+export const MOTION_VIEW_BOX: Record<ActivityType, string> = {
+  walk: '0 0 108 124',
+  run: '0 0 108 124',
+  ride: '0 -4 120 128',
+};
+
+// 喘氣：呼出的白氣往左飄、右上一滴汗。x、y 是身體圓心
+function breath(phase: number, x: number, y: number): string {
+  const puff = (offset: number) => {
+    const t = (phase + offset) % 1;
+    return `<circle cx="${fix(x - 36 - 16 * t)}" cy="${fix(y + 14 - 6 * t)}" r="${fix(2 + 3 * t)}" fill="#FFFFFF" fill-opacity="${fix(1 - t)}"/>`;
+  };
+  const sweat = `<path d="M${x + 36} ${fix(y - 30)}q8 11 0 14q-8 -3 0 -14z" fill="#9AD7F5" stroke="${LINE}" stroke-width="1.5"/>`;
+  return puff(0) + puff(0.5) + sweat;
+}
+
+function bikeFrame(): string {
+  return `<path d="M24 102L36 72L60 100L82 72L98 102M36 72H82M60 100H98M36 72L32 62H22" fill="none" stroke="${LINE}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+function crank(pedal: Point): string {
+  return `<path d="M60 100L${fix(pedal.x)} ${fix(pedal.y)}" stroke="${LINE}" stroke-width="3" stroke-linecap="round"/>`;
+}
+
+// 停住的姿勢：健走、跑步站著，自行車單腳著地坐在車上。
+// rest 是開始前的平靜休息，pant 是運動途中暫停時喘氣
+function stillPose(type: ActivityType, phase: number, isPanting: boolean): string {
+  const breathe = Math.sin(phase * Math.PI * 2);
+  const face = isPanting ? pantingFace((1 - breathe) / 2) : FACE;
+  const heave = isPanting ? (type === 'walk' ? 2.5 : 3.5) : 1;
+  const y = (type === 'ride' ? 47 : 54) + heave * breathe;
+
+  if (type === 'ride') {
+    const hip = { x: 68, y: 82 };
+    const pedal = { x: 67, y: 100 };
+    return (
+      wheel(24, 0) +
+      wheel(98, 0) +
+      crank(pedal) +
+      leg(hip, pedal, FAR, 15) +
+      bikeFrame() +
+      body(68, y, face) +
+      leg(hip, { x: 56, y: 113 }, BODY) +
+      (isPanting ? breath(phase, 68, y) : '')
+    );
+  }
+
+  return (
+    leg({ x: 50, y: 88 }, { x: 47, y: 113 }, FAR) +
+    leg({ x: 64, y: 88 }, { x: 67, y: 113 }, BODY) +
+    body(56, y, face) +
+    (isPanting ? breath(phase, 56, y) : '')
+  );
+}
+
+export type MotionState = 'move' | 'rest' | 'pant';
+
+// 一個週期走兩步；phase 為 0–1。回傳 svg 內層標記，內容只由本檔的常數與數字組成
+export function motionPose(type: ActivityType, phase: number, state: MotionState = 'move'): string {
+  if (state !== 'move') return stillPose(type, phase, state === 'pant');
+  const turn = phase * Math.PI * 2;
+
+  if (type === 'ride') {
+    const hip = { x: 68, y: 82 };
+    // 往左前進：輪子與踏板逆時針轉
+    const pedal = (offset: number) => ({
+      x: 60 + 7 * Math.cos(-turn + offset),
+      y: 100 + 7 * Math.sin(-turn + offset),
+    });
+    return (
+      wheel(24, -phase * 360) +
+      wheel(98, -phase * 360) +
+      crank(pedal(Math.PI)) +
+      leg(hip, pedal(Math.PI), FAR, 15) +
+      bikeFrame() +
+      crank(pedal(0)) +
+      body(68, 47 + Math.sin(turn * 2)) +
+      leg(hip, pedal(0), BODY, 15)
+    );
+  }
+
+  const { stride, lift, bob } = GAIT[type];
+  const rise = -bob * Math.abs(Math.sin(turn));
+  const hip = { x: 56, y: 90 + rise };
+  // 抬起的那隻腳往左（前方）帶，著地的腳往右（後方）蹬
+  const foot = (offset: number) => ({
+    x: hip.x + (offset ? -6 : 6) + stride * Math.cos(turn + offset),
+    y: 113 - lift * Math.max(0, Math.sin(turn + offset)),
+  });
+  return (
+    leg({ x: hip.x - 6, y: hip.y }, foot(Math.PI), FAR) +
+    leg({ x: hip.x + 6, y: hip.y }, foot(0), BODY) +
+    body(56, 54 + rise)
+  );
+}
