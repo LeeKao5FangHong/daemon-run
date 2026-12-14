@@ -137,3 +137,12 @@ The system SHALL show the registration success screen after email verification, 
 
 - **WHEN** the user with a verified email on the registration success screen presses 「建立角色」, fills every field correctly and presses 「完成設定」
 - **THEN** the home page opens with the 「加到主畫面」 dialog offering 「立即加入」 and 「稍後再說」
+
+### Requirement: Welcome and entry screens for signed-out visitors (FR-AUTH-14)
+
+The system SHALL show the welcome screen 「準備好冒險了嗎？」 every time a signed-out visitor opens the app. Its 「開始」 button SHALL open the entry screen, where 「新玩家」 opens registration step one and 「登入」 opens the sign-in page. A signed-out visitor opening any other page URL SHALL go to the sign-in page instead.
+
+#### Scenario: AC-AUTH-18 opening the app shows welcome then entry
+
+- **WHEN** a signed-out visitor opens the app, presses 「開始」, then presses 「新玩家」 or 「登入」
+- **THEN** the welcome screen 「準備好冒險了嗎？」 appears first; 「開始」 shows the entry screen; 「新玩家」 opens registration step one and 「登入」 opens the sign-in page

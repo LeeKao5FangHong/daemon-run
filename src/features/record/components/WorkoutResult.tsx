@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { HomeMascot } from '@/components/HomeMascot';
@@ -123,11 +123,17 @@ export function WorkoutResult({
     [data, activityType, endedAt],
   );
   // 有新徽章時，進頁面先播獲得徽章動畫（和首頁「測試」按鈕同一個）；關掉後才飄彩帶
-  const [isAnnounced, setAnnounced] = useState(false);
+  // 看過的記在瀏覽紀錄，去徽章頁再返回時不重播
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const [isAnnounced, setAnnounced] = useState(
+    () => (state as { badgesSeen?: unknown } | null)?.badgesSeen === true,
+  );
   const closeOverlay = useCallback(() => {
     grantBadges(badges.map((badge) => badge.id));
     setAnnounced(true);
-  }, [badges]);
+    void navigate('.', { replace: true, state: { ...(state as object | null), badgesSeen: true } });
+  }, [badges, navigate, state]);
   const isAnnouncing = !isAnnounced && badges.length > 0;
 
   return (

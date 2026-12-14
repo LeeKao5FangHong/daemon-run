@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useBlocker, useLocation, useParams, useNavigate } from 'react-router';
+import { z } from 'zod';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { IconButton } from '@/components/IconButton';
@@ -112,12 +113,14 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   // 倒數中的數字：3、2、1，0 是 START
   const [countdown, setCountdown] = useState(3);
   const [endStep, setEndStep] = useState<EndStep | null>(null);
-  const [result, setResult] = useState<{
-    endedAt: number;
-    durationSec: number;
-    distanceM?: number | null;
-    kcal?: number | null;
-  } | null>(null);
+  // 結算結果另外記在這一頁的瀏覽紀錄：去看徽章再返回時，回到同一張結算頁
+  const [result, setResult] = useState<WorkoutOutcome | null>(
+    () => outcomeSchema.safeParse(entryState).data?.result ?? null,
+  );
+  useEffect(() => {
+    if (!result || outcomeSchema.safeParse(entryState).success) return;
+    void navigate('.', { replace: true, state: { ...(entryState as object | null), result } });
+  }, [result, entryState, navigate]);
   // GPS 紀錄結束後的上傳狀態
   const [upload, setUpload] = useState<'uploading' | 'failed' | null>(null);
   useLeaveWarning(isStarted && !result && !upload);
@@ -226,6 +229,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
       const created = await uploadDraft(ended.id);
       setUpload(null);
       setResult({
+        startedAt: ended.startedAt,
         endedAt: ended.endedAt ?? Date.now(),
         durationSec: Math.floor(movingMsOf(ended) / 1000),
         distanceM: track.distanceM,
@@ -285,7 +289,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
 
   const showResult = () => {
     setEndStep(null);
-    setResult({ endedAt: Date.now(), durationSec: elapsedSec });
+    if (startedAt !== null) setResult({ startedAt, endedAt: Date.now(), durationSec: elapsedSec });
   };
 
   // 放棄的紀錄只刪手機暫存，不呼叫後端，直接回首頁（AC-REC-07、FR-REC-20）
@@ -304,14 +308,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     void navigate('/record/new', { replace: true, state });
   };
 
-  if (result && startedAt !== null) {
-    return (
-      <WorkoutResult
-        activityType={activityType}
-        startedAt={meta?.startedAt ?? startedAt}
-        {...result}
-      />
-    );
+  if (result) {
+    return <WorkoutResult activityType={activityType} {...result} />;
   }
 
   if (upload && meta) {
@@ -527,11 +525,27 @@ function ResumedSession({ activityType, id }: { activityType: ActivityType; id: 
   return <LiveSession activityType={activityType} restored={stored} />;
 }
 
+// 結算結果，記在路由 state 裡；GPS 紀錄另有距離與熱量
+const outcomeSchema = z.object({
+  result: z.object({
+    startedAt: z.number(),
+    endedAt: z.number(),
+    durationSec: z.number(),
+    distanceM: z.number().nullable().optional(),
+    kcal: z.number().nullable().optional(),
+  }),
+});
+type WorkoutOutcome = z.infer<typeof outcomeSchema>['result'];
+
 // 計時中頁面（#78，Penpot 74–76、38）；GPS 模式接上定位、暫存與上傳（#82）
 export function LiveRecordPage() {
   const parsed = activityTypeSchema.safeParse(useParams().activityType);
-  const resumeId = gpsStateSchema.safeParse(useLocation().state).data?.resumeId;
+  const { state } = useLocation();
+  const resumeId = gpsStateSchema.safeParse(state).data?.resumeId;
+  // 已經結算過（從徽章返回）就直接看結算頁，不再恢復暫存
+  const hasOutcome = outcomeSchema.safeParse(state).success;
   if (!parsed.success) return <Navigate to="/workout/select" replace />;
-  if (resumeId) return <ResumedSession key={resumeId} activityType={parsed.data} id={resumeId} />;
+  if (resumeId && !hasOutcome)
+    return <ResumedSession key={resumeId} activityType={parsed.data} id={resumeId} />;
   return <LiveSession key={parsed.data} activityType={parsed.data} />;
 }

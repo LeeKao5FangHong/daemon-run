@@ -1,4 +1,6 @@
 // 介面文字集中在這裡，不寫死在元件（NFR-COM-11）
+const PERIOD_UNIT = { week: '週', month: '月', year: '年' } as const;
+
 export const zhTW = {
   app: {
     // 產品名稱未定（P-3），先用 repo 名稱
@@ -385,6 +387,13 @@ export const zhTW = {
   // 建立紀錄（#31，外觀先做）
   record: {
     createTitle: '建立紀錄',
+    chooseFile: '選擇檔案',
+    importError: {
+      type: '檔案類型不符',
+      size: '檔案超過 20 MB',
+      broken: '檔案毀損，無法讀取',
+      empty: '檔案裡沒有可匯入的運動紀錄',
+    },
     create: '建立',
     cancel: '取消',
     confirm: '確定',
@@ -516,6 +525,7 @@ export const zhTW = {
       title: '未計入的區段',
       overSpeed: (activityName: string) => `這段速度超過${activityName}上限，未計入`,
       idle: '這段沒有移動，未計入',
+      signalLost: 'GPS 訊號中斷',
     },
     notFoundTitle: '找不到這筆紀錄',
     notFoundDescription: '這筆紀錄不存在，或已經被刪除',
@@ -585,6 +595,39 @@ export const zhTW = {
       kcal: '大卡',
     },
   },
+  trends: {
+    periodLabel: '時間範圍',
+    all: '全部運動',
+    countLine: (count: number) => `運動 ${count} 次`,
+    periods: { week: '週', month: '月', year: '年' },
+    previous: (period: 'week' | 'month' | 'year') => `上一${PERIOD_UNIT[period]}`,
+    next: (period: 'week' | 'month' | 'year') => `下一${PERIOD_UNIT[period]}`,
+    change: (period: 'week' | 'month' | 'year', amount: string) =>
+      `比上${PERIOD_UNIT[period]} ${amount}`,
+    same: (period: 'week' | 'month' | 'year') => `和上${PERIOD_UNIT[period]}持平`,
+    metrics: { kcal: '消耗熱量', time: '運動時間', count: '運動次數', days: '運動天數' },
+    distanceOf: (type: string) => `${type}距離`,
+    hours: '小時',
+    times: '次',
+    days: '天',
+    weeklyKcal: '每週熱量',
+    week: (date: string) => `${date} 起的一週`,
+    weekTotal: (kcal: number) => `合計 ${kcal} kcal`,
+    streak: '目前持續運動',
+    weeks: (count: number) => `${count} 週`,
+    records: '個人紀錄',
+    recordNames: {
+      distance: '最長距離',
+      duration: '最長時間',
+      ascent: '最大爬升',
+      fastest5k: '最快 5 公里（跑步）',
+      streak: '最長持續週數',
+    },
+    duration: (sec: number) => {
+      const minutes = Math.round(sec / 60);
+      return minutes < 60 ? `${minutes} 分` : `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
+    },
+  },
   // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合
   units: {
     km: 'km',
@@ -629,10 +672,26 @@ export const zhTW = {
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
   auth: {
+    // 設計稿 01_Welcome、02_Entry（FR-AUTH-14）
+    welcome: {
+      title: '準備好冒險了嗎？',
+      subtitle: '讓每一步\n都成為新的冒險',
+      start: '開始',
+    },
+    entry: {
+      slogan: '挑戰自己・每天升級',
+      newPlayer: '新玩家',
+      login: '登入',
+    },
     password: {
       show: '顯示密碼',
     },
     submitting: '送出中',
+    // 註冊、忘記密碼共用的一般錯誤，暫定（NFR-COM-08）
+    errors: {
+      rateLimited: '操作太頻繁，請稍後再試',
+      failed: '發生錯誤，請稍後再試',
+    },
     fields: {
       email: '信箱',
       password: '密碼',
@@ -660,9 +719,14 @@ export const zhTW = {
       unmet: '未符合',
     },
     register: {
+      // 依設計稿 04_Register
+      title: '建立帳號',
+      subtitle: '開啟你的運動之旅',
       next: '下一步',
       // AC-AUTH-03
       emailTaken: '此信箱已註冊',
+      // 依設計稿 29_Register_Duplicate
+      emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -677,8 +741,35 @@ export const zhTW = {
       locked: '請 15 分鐘後再試',
       // 暫定
       unknownError: '登入失敗，請稍後再試',
+      // 依設計稿 03_Login
+      forgotPassword: '忘記密碼？',
+      noAccount: '還沒有帳號？',
+      register: '立即註冊',
+      // 設計稿 03_Login 的其他登入方式；Google 登入是後續（FR-AUTH-12），先只放按鈕
+      otherMethods: '其他登入方式',
+      google: '使用 Google 登入',
+      // 暫定
+      googleComingSoon: 'Google 登入即將開放',
+    },
+    // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
+    forgotPassword: {
+      title: '忘記密碼',
+      // 設計稿分兩行
+      description: '輸入註冊時的信箱\n我們會寄送 6 位數驗證碼給你',
+      submit: '發送驗證碼',
+    },
+    // 依設計稿 27_New_Password
+    resetPassword: {
+      title: '設定新密碼',
+      password: '輸入新密碼',
+      confirmPassword: '再次輸入新密碼確認',
+      submit: '完成',
+      // AC-AUTH-13 只寫「顯示完成」，文字暫定
+      done: '密碼已重設，請用新密碼登入',
     },
     profile: {
+      // 設計稿 05_CharacterSetup
+      title: '建立角色',
       // AC-AUTH-14
       submit: '完成設定',
     },
@@ -687,8 +778,17 @@ export const zhTW = {
       message: '請到信箱驗證',
       // 暫定
       resend: '重寄驗證信',
+      resent: '驗證信已重寄',
+      // 登入時信箱未驗證（規格缺漏，2026-12-09 與使用者確認）
+      notVerified: '請先到信箱完成驗證',
     },
     verifyCode: {
+      // 依設計稿 25_Verify_Code；「驗證碼已寄至」為 AC-AUTH-11
+      title: '輸入驗證碼',
+      sentTo: (maskedEmail: string) => `驗證碼已寄至 ${maskedEmail}`,
+      submit: '確認',
+      // AC-AUTH-12 只寫「已失效」，後半句暫定
+      expired: '驗證碼已失效，請重新申請',
       label: '驗證碼',
       digit: (index: number) => `驗證碼第 ${index} 位`,
       // AC-AUTH-15
@@ -709,15 +809,28 @@ export const zhTW = {
       progress: (current: number, total: number) => `第 ${current} 步，共 ${total} 步`,
     },
     success: {
-      // 暫定
-      title: '註冊成功',
+      // 依設計稿 31_Register_Success
+      title: '註冊成功！',
+      // 設計稿分兩行
+      subtitle: '接下來，一起建立\n屬於你的冒險角色吧',
+      // AC-AUTH-06
       verified: '已驗證完成',
       createCharacter: '建立角色',
     },
+    // 驗證信連結失效，暫定
+    verifyEmail: {
+      invalidTitle: '驗證連結已失效',
+      invalidDescription: '連結可能已過期或已使用過',
+      register: '重新註冊',
+      goToLogin: '前往登入',
+    },
+    // 依設計稿 31_Add_To_Home、31b_Add_To_Home；按鈕文字依 AC-AUTH-14
     addToHome: {
       title: '加到主畫面',
-      // 暫定
-      description: '把 App 加到主畫面，下次可以直接開啟',
+      // 設計稿為兩行
+      description: ['把 daemon run 放到手機主畫面', '每天一鍵開始運動冒險！'],
+      // 瀏覽器沒有安裝提示時（例如 iOS Safari）的操作說明
+      manualHint: '點選瀏覽器「分享」→「加入主畫面」',
       accept: '立即加入',
       dismiss: '稍後再說',
     },

@@ -210,13 +210,25 @@ export const deletedActivityListResponseSchema = z.object({
   items: z.array(deletedActivitySchema),
 });
 
+export const kcalBreakdownRowSchema = z.object({
+  minKmh: z.number().describe('速度區間下限（含）'),
+  maxKmh: z.number().nullable().describe('速度區間上限（不含）；null 表示沒有上限'),
+  met: z.number(),
+  durationSec: z.number().int().describe('落在這個區間的秒數；GPS 訊號中斷的時間併入最低區間'),
+  kcal: z.number(),
+});
+export type KcalBreakdownRow = z.infer<typeof kcalBreakdownRowSchema>;
+
 export const snapshotSchema = z.object({
   id: uuidSchema,
   reason: snapshotReasonSchema,
   computedAt: epochMsSchema,
   weightKgUsed: z.number(),
   kcal: z.number(),
-  kcalByMet: z.record(z.string(), z.number()).describe('熱量明細：各 MET 的小計（FR-DTL-02）'),
+  kcalByMet: z.record(z.string(), z.number()).describe('MET → 分鐘數'),
+  kcalBreakdown: z
+    .array(kcalBreakdownRowSchema)
+    .describe('熱量明細：各速度區間一列，依區間順序（FR-KCAL-07、FR-DTL-02）；舊快照為空陣列'),
   intensityMinutes: z.record(z.string(), z.number()),
 });
 
@@ -228,7 +240,9 @@ export const segmentSchema = z.object({
   distanceM: z.number(),
   ascentM: z.number(),
   avgSpeedMps: z.number(),
-  status: segmentStatusSchema.describe('idle、over_speed 的區段未計入（FR-DTL-03）'),
+  status: segmentStatusSchema.describe(
+    'idle、over_speed 的區段未計入；signal_lost 為 GPS 訊號中斷，以最低速度區間計入（FR-DTL-03、FR-REC-18）',
+  ),
 });
 
 export const fieldChangeSchema = z.object({
