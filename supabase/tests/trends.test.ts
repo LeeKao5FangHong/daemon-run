@@ -46,7 +46,7 @@ interface PeriodTotals {
 }
 
 describe('trend summary', () => {
-  it('AC-TRD-01 weekly totals compare with last week', async () => {
+  it('AC-TRD-01 an ended week compares with the whole previous week', async () => {
     const user = await newUser();
     for (const localDate of [
       '2026-11-16',
@@ -83,7 +83,7 @@ describe('trend summary', () => {
     });
   });
 
-  it('AC-TRD-02 monthly totals compare with last month', async () => {
+  it('AC-TRD-02 an ended month compares with the whole previous month', async () => {
     const user = await newUser();
     await insertRecord(user.id, { localDate: '2026-11-03', distanceM: 4000 });
     await insertRecord(user.id, {
@@ -116,6 +116,43 @@ describe('trend summary', () => {
       to: '2026-10-31',
       kcal: 294,
       activityCount: 1,
+    });
+  });
+
+  it('AC-TRD-11 an ended year compares with the whole previous year', async () => {
+    const user = await newUser();
+    for (const localDate of [
+      '2025-01-01',
+      '2025-12-31',
+      '2024-12-31',
+      '2024-01-01',
+      '2023-12-31',
+    ]) {
+      await insertRecord(user.id, { localDate, distanceM: 5000 });
+    }
+
+    const summary = await rpc<{ current: PeriodTotals; previous: PeriodTotals }>(
+      user,
+      'get_trend_summary',
+      { p_period: 'year', p_anchor_date: '2025-06-15' },
+    );
+
+    // 已結束的年整期對整期；2023-12-31 不在兩期之內
+    expect(summary.current).toEqual({
+      from: '2025-01-01',
+      to: '2025-12-31',
+      kcal: 588,
+      movingSec: 3600,
+      activityCount: 2,
+      activeDays: 2,
+      distanceMByType: { run: 10000 },
+    });
+    expect(summary.previous).toMatchObject({
+      from: '2024-01-01',
+      to: '2024-12-31',
+      kcal: 588,
+      activityCount: 2,
+      activeDays: 2,
     });
   });
 
@@ -220,5 +257,164 @@ describe('personal records', () => {
       fastest5kRun: { activityId: run, value: 1500 },
     });
     expect(otherRecords.longestDistance).toBeNull();
+  });
+});
+
+/** 往前或往後推幾個月；沒有同一天時落在該月最後一天 */
+function addMonths(localDate: string, months: number): string {
+  const [year, month, day] = localDate.split('-').map(Number) as [number, number, number];
+  const first = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDay = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  first.setUTCDate(Math.min(day, lastDay));
+  return first.toISOString().slice(0, 10);
+}
+
+describe('same-day comparison', () => {
+  async function ranges(period: string, anchorDate: string, today: string) {
+    const { data, error } = await admin.rpc('get_trend_ranges', {
+      p_period: period,
+      p_anchor_date: anchorDate,
+      p_today: today,
+    });
+    if (error) throw error;
+    return data as Record<string, string>;
+  }
+
+  it.each([
+    [
+      'AC-TRD-01',
+      'week',
+      '2026-12-09',
+      '2026-12-09',
+      '2026-12-07',
+      '2026-12-09',
+      '2026-11-30',
+      '2026-12-02',
+    ],
+    [
+      'AC-TRD-02',
+      'month',
+      '2026-12-13',
+      '2026-12-13',
+      '2026-12-01',
+      '2026-12-13',
+      '2026-11-01',
+      '2026-11-13',
+    ],
+    [
+      'AC-TRD-11',
+      'year',
+      '2026-12-13',
+      '2026-12-13',
+      '2026-01-01',
+      '2026-12-13',
+      '2025-01-01',
+      '2025-12-13',
+    ],
+    [
+      'AC-TRD-02 3/31 vs 2/28',
+      'month',
+      '2027-03-31',
+      '2027-03-31',
+      '2027-03-01',
+      '2027-03-31',
+      '2027-02-01',
+      '2027-02-28',
+    ],
+    [
+      'AC-TRD-11 2/29 vs 2/28',
+      'year',
+      '2028-02-29',
+      '2028-02-29',
+      '2028-01-01',
+      '2028-02-29',
+      '2027-01-01',
+      '2027-02-28',
+    ],
+    [
+      'AC-TRD-02 ended month',
+      'month',
+      '2026-11-18',
+      '2026-12-13',
+      '2026-11-01',
+      '2026-11-30',
+      '2026-10-01',
+      '2026-10-31',
+    ],
+    [
+      'AC-TRD-11 ended year',
+      'year',
+      '2025-06-15',
+      '2026-12-13',
+      '2025-01-01',
+      '2025-12-31',
+      '2024-01-01',
+      '2024-12-31',
+    ],
+  ])(
+    '%s period ranges: %s anchor %s today %s',
+    async (_, period, anchorDate, today, currentFrom, currentTo, previousFrom, previousTo) => {
+      expect(await ranges(period, anchorDate, today)).toEqual({
+        currentFrom,
+        currentTo,
+        previousFrom,
+        previousTo,
+      });
+    },
+  );
+
+  it('rejects an unsupported period', async () => {
+    const { error } = await admin.rpc('get_trend_ranges', {
+      p_period: 'day',
+      p_anchor_date: '2026-12-13',
+      p_today: '2026-12-13',
+    });
+    expect(error?.code).toBe('22023');
+  });
+
+  // 依台北的今天端到端測試：本期兩筆（期初與今天）、上期兩筆（期初與同一天），
+  // 上期同一天的隔天一筆不列入比較（同一天已是上期最後一天時沒有這筆）
+  it.each([
+    ['AC-TRD-01 this week up to today compares with last week up to the same day', 'week'],
+    ['AC-TRD-02 this month up to today compares with last month up to the same day', 'month'],
+    ['AC-TRD-11 this year up to today compares with last year up to the same day', 'year'],
+  ] as const)('%s', async (_, period) => {
+    const today = taipeiToday();
+    const from =
+      period === 'week'
+        ? mondayOf(today)
+        : period === 'month'
+          ? `${today.slice(0, 7)}-01`
+          : `${today.slice(0, 4)}-01-01`;
+    const previousFrom =
+      period === 'week' ? addDays(from, -7) : addMonths(from, period === 'month' ? -1 : -12);
+    const previousTo =
+      period === 'week' ? addDays(today, -7) : addMonths(today, period === 'month' ? -1 : -12);
+    const previousEnd = addDays(from, -1);
+
+    const user = await newUser();
+    await insertRecord(user.id, { localDate: from, distanceM: 5000 });
+    await insertRecord(user.id, { localDate: today, startOffsetMin: 120, distanceM: 5000 });
+    await insertRecord(user.id, { localDate: previousFrom, distanceM: 5000 });
+    await insertRecord(user.id, { localDate: previousTo, startOffsetMin: 120, distanceM: 5000 });
+    if (previousTo < previousEnd) {
+      await insertRecord(user.id, { localDate: addDays(previousTo, 1), distanceM: 5000 });
+    }
+
+    const summary = await rpc<{ current: PeriodTotals; previous: PeriodTotals }>(
+      user,
+      'get_trend_summary',
+      { p_period: period, p_anchor_date: today },
+    );
+
+    expect(summary.current).toMatchObject({ from, to: today, activityCount: 2, kcal: 588 });
+    expect(summary.previous).toMatchObject({
+      from: previousFrom,
+      to: previousTo,
+      activityCount: 2,
+      kcal: 588,
+    });
   });
 });
