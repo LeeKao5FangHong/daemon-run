@@ -10,8 +10,9 @@ import type {
   ActivitySummary,
   DeletedActivityListResponse,
   MaxDistanceResponse,
+  KcalBreakdownRow,
 } from '../../../../src/types/api/activities.ts';
-import type { ActivityType, Mood } from '../../../../src/types/enums.ts';
+import type { ActivityType, Mood, SegmentStatus } from '../../../../src/types/enums.ts';
 import { RESTORE_WINDOW_MS } from './activityWrites.ts';
 import { toEpochMs, toEpochMsOrNull } from './convert.ts';
 
@@ -225,6 +226,7 @@ interface SnapshotRow {
   weight_kg_used: number;
   kcal: number;
   kcal_by_met: Record<string, number>;
+  kcal_breakdown: KcalBreakdownRow[];
   intensity_minutes: Record<string, number>;
 }
 
@@ -236,7 +238,7 @@ interface SegmentRow {
   distance_m: number;
   ascent_m: number;
   avg_speed_mps: number;
-  status: 'counted' | 'idle' | 'over_speed';
+  status: SegmentStatus;
 }
 
 interface EditRow {
@@ -268,7 +270,9 @@ export async function getActivityDetail(
     snapshotId
       ? db
           .from('effort_snapshots')
-          .select('id, reason, computed_at, weight_kg_used, kcal, kcal_by_met, intensity_minutes')
+          .select(
+            'id, reason, computed_at, weight_kg_used, kcal, kcal_by_met, kcal_breakdown, intensity_minutes',
+          )
           .eq('id', snapshotId)
           .maybeSingle<SnapshotRow>()
       : Promise.resolve({ data: null, error: null }),
@@ -315,6 +319,7 @@ export async function getActivityDetail(
           weightKgUsed: snapshot.data.weight_kg_used,
           kcal: snapshot.data.kcal,
           kcalByMet: snapshot.data.kcal_by_met,
+          kcalBreakdown: snapshot.data.kcal_breakdown ?? [],
           intensityMinutes: snapshot.data.intensity_minutes,
         }
       : null,

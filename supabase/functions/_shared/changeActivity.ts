@@ -19,7 +19,7 @@ import { recomputeAffectedDays } from './recompute.ts';
 export const isCounted = (activity: ActivityWrite) =>
   !activity.hidden && activity.deletedAt === null;
 
-/** 變更後計入當日的狀態；沿用紀錄當下的體重（FR-KCAL-05） */
+/** 變更後計入當日的狀態；沿用紀錄當下的體重與參數版本（FR-KCAL-05、06） */
 export function toDayActivity(current: StoredActivity, next: ActivityWrite): DayActivity {
   return {
     id: next.id,
@@ -35,6 +35,8 @@ export function toDayActivity(current: StoredActivity, next: ActivityWrite): Day
     ascentM: next.ascentM,
     hasTrack: next.hasTrack,
     weightKgUsed: current.weightKgUsed,
+    // 沿用快照的參數版本（FR-KCAL-06）
+    paramsVersion: current.paramsVersion,
     effortFinal: 0,
   };
 }
@@ -89,6 +91,8 @@ export async function saveActivityChange(
               hasTrack: next.hasTrack,
               // 沿用紀錄當下的體重（FR-KCAL-05）
               weightKgUsed: current.weightKgUsed,
+              // 沿用快照的參數版本（FR-KCAL-06）
+              paramsVersion: current.paramsVersion,
               effortFinal: 0,
             }
           : null,

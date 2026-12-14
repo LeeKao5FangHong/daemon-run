@@ -72,4 +72,28 @@ describe('fromFunctionResponse', () => {
     expect(error.status).toBe(500);
     expect(error.code).toBe('unknown');
   });
+
+  it('AC-AUTH-15 驗證碼錯誤時帶出剩餘次數', async () => {
+    const response = new Response(
+      JSON.stringify({ error: { code: 'code_invalid', remainingAttempts: 2 } }),
+      { status: 400 },
+    );
+
+    const error = await fromFunctionResponse(response);
+
+    expect(error.code).toBe('code_invalid');
+    expect(error.remainingAttempts).toBe(2);
+  });
+
+  it('其他錯誤不帶剩餘次數', async () => {
+    const response = new Response(
+      JSON.stringify({ error: { code: 'code_expired', remainingAttempts: 2 } }),
+      { status: 400 },
+    );
+
+    const error = await fromFunctionResponse(response);
+
+    expect(error.code).toBe('code_expired');
+    expect(error.remainingAttempts).toBeUndefined();
+  });
 });

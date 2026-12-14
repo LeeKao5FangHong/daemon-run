@@ -31,6 +31,7 @@ function renderLogin(initialEntry: string | { pathname: string; state: unknown }
       { path: '/login', element: <LoginPage /> },
       { path: '/', element: <p>首頁內容</p> },
       { path: '/history', element: <p>歷史紀錄</p> },
+      { path: '/register/profile', element: <p>建立角色頁</p> },
     ],
     { initialEntries: [initialEntry] },
   );
@@ -67,6 +68,52 @@ it('登入後回到原本要去的頁面', async () => {
   await submit(USER.email, 'abcd1234');
 
   expect(await screen.findByText('歷史紀錄')).toBeInTheDocument();
+});
+
+it('AC-AUTH-12 從驗證碼頁導回時，上方 toast 顯示帶回來的提示', async () => {
+  renderLogin({
+    pathname: '/login',
+    state: { notice: { message: '驗證碼已失效，請重新申請', tone: 'error' } },
+  });
+
+  expect(await screen.findByText('驗證碼已失效，請重新申請')).toBeInTheDocument();
+});
+
+it('FR-AUTH-03 信箱未驗證時提示到信箱驗證，並可重寄驗證信', async () => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(403, 'email_not_verified'));
+  const resend = vi.spyOn(authService, 'resendSignup').mockResolvedValue();
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('請先到信箱完成驗證')).toBeInTheDocument();
+  // 不是帳密錯誤：欄位不標紅、不顯示帳密錯誤
+  expect(screen.queryByText('信箱或密碼錯誤，請再試一次')).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: '重寄驗證信' }));
+
+  expect(resend).toHaveBeenCalledWith(USER.email);
+  expect(await screen.findByText('驗證信已重寄')).toBeInTheDocument();
+});
+
+it('依設計稿提供「忘記密碼？」與「立即註冊」連結', async () => {
+  renderLogin();
+
+  expect(await screen.findByRole('link', { name: '忘記密碼？' })).toHaveAttribute(
+    'href',
+    '/forgot-password',
+  );
+  expect(screen.getByText('還沒有帳號？')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '立即註冊' })).toHaveAttribute('href', '/register');
+});
+
+it('FR-AUTH-13 未建立角色的帳號登入後進入建立角色', async () => {
+  vi.spyOn(authService, 'login').mockResolvedValue({ ...USER, hasProfile: false });
+  renderLogin({ pathname: '/login', state: { from: { pathname: '/history' } } });
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
 });
 
 it.each([
@@ -106,4 +153,14 @@ it('NFR-COM-08 網路錯誤時以一般用語說明，不顯示錯誤碼', async
 
   expect(await screen.findByText('請檢查網路連線後再試一次')).toBeInTheDocument();
   expect(screen.queryByText(/network/)).not.toBeInTheDocument();
+});
+
+it('FR-AUTH-12 Google 登入是後續功能，按下只提示即將開放', async () => {
+  const user = userEvent.setup();
+  renderLogin();
+
+  await user.click(await screen.findByRole('button', { name: '使用 Google 登入' }));
+
+  expect(await screen.findByText('Google 登入即將開放')).toBeInTheDocument();
+  expect(screen.getByText('其他登入方式')).toBeInTheDocument();
 });

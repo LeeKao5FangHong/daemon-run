@@ -62,8 +62,8 @@ export function toActivityDetail({
     movingSec: activity.movingSec,
     ascentM: activity.ascentM,
     weightKg: snapshot.weightKgUsed,
-    // 等 #29：快照加上各速度區間的熱量明細（kcalBreakdown）後改為讀取該欄位
-    kcalBreakdown: [],
+    // 各速度區間的熱量明細（#29），欄位與前端相同
+    kcalBreakdown: snapshot.kcalBreakdown,
     segments: segments.map(({ idx, startT, endT, status }) => ({
       idx,
       startAt: startT,

@@ -135,7 +135,8 @@ describe('activities-update', () => {
       .eq('local_date', '2026-11-04')
       .single();
     expect(summary?.kcal).toBe(earlierRow.kcal + laterRow.kcal);
-    expect(earlierRow.kcal).toBe(200);
+    // 跑步 40 分鐘、沒有距離：MET 8.0 × 60 kg × 40/60 小時
+    expect(earlierRow.kcal).toBe(320);
     expect(evaluateBadges).toHaveBeenCalledWith(user.id, earlier);
   });
 

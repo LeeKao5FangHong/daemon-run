@@ -13,13 +13,16 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   /** 給使用者看的訊息 key，對應 locales 的 errors.<code> */
   readonly messageKey: string;
+  /** 只有 code_invalid 會帶：驗證碼還能輸錯的次數（AC-AUTH-15） */
+  readonly remainingAttempts?: number;
 
-  constructor(status: number, code: ApiErrorCode) {
+  constructor(status: number, code: ApiErrorCode, remainingAttempts?: number) {
     super(code);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.messageKey = `errors.${code}`;
+    if (remainingAttempts !== undefined) this.remainingAttempts = remainingAttempts;
   }
 }
 
@@ -45,13 +48,19 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError(500, 'unknown');
 }
 
-/** 讀取 /api/v1 失敗時的回應：`{ "error": { "code": string } }` */
+/** 讀取 /api/v1 失敗時的回應：`{ "error": { "code": string, "remainingAttempts"?: number } }` */
 export async function fromFunctionResponse(response: Response): Promise<ApiError> {
   try {
     const body: unknown = await response.json();
     if (isRecord(body) && isRecord(body.error) && typeof body.error.code === 'string') {
-      const { code } = body.error;
-      if (ENDPOINT_CODES.has(code)) return new ApiError(response.status, code as ApiErrorCode);
+      const { code, remainingAttempts } = body.error;
+      if (ENDPOINT_CODES.has(code)) {
+        const attempts =
+          code === 'code_invalid' && typeof remainingAttempts === 'number'
+            ? remainingAttempts
+            : undefined;
+        return new ApiError(response.status, code as ApiErrorCode, attempts);
+      }
     }
   } catch {
     // 回應不是 JSON，當成未知錯誤

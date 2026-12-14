@@ -1,9 +1,17 @@
 // 介面文字集中在這裡，不寫死在元件（NFR-COM-11）
+const PERIOD_UNIT = { week: '週', month: '月', year: '年' } as const;
+
 export const zhTW = {
   app: {
     // 產品名稱未定（P-3），先用 repo 名稱
     name: 'daemon-run',
     placeholder: '專案骨架已建立，功能開發中。',
+  },
+  menu: {
+    mood: '運動心情日曆',
+    settings: '設定',
+    logout: '登出',
+    version: 'daemon run v1.0',
   },
   nav: {
     main: '主要導覽',
@@ -84,6 +92,7 @@ export const zhTW = {
     },
     testEarned: '測試',
     earnedOverlay: {
+      intro: '獲得新徽章！',
       label: '新獲得',
       close: '關閉',
       next: '下一個徽章',
@@ -95,6 +104,7 @@ export const zhTW = {
     status: { earned: '已獲得', locked: '未獲得' },
     statusFilter: '依取得狀態篩選',
     collectProgress: '收集進度',
+    progressShort: '進度',
     filter: '篩選',
     filterSheet: {
       title: '篩選條件',
@@ -272,9 +282,104 @@ export const zhTW = {
     speed: 'km/h',
     pace: '/km',
   },
+  // 選擇運動與計時中（#78，Penpot 07、74–76、38）
+  workout: {
+    selectTitle: '選擇今天的\n運動方式',
+    descriptions: { run: '用速度突破自己', ride: '騎往下一個目的地', walk: '一步一步探索世界' },
+    selectFooter: '每次運動都能解鎖新的徽章',
+    ready: '準備好開始\n運動了嗎？',
+    // 定位（Penpot 34、35）：目前沒有 GPS，只做示意畫面
+    searching: '正在搜尋 GPS 訊號⋯',
+    searchingHint: '請移動到空曠處，避開高樓與樹蔭',
+    signal: '訊號強度',
+    cancel: '取消',
+    weakTitle: '定位精度不足',
+    weakText: '目前誤差約 — 公尺\n現在開始，距離與配速可能不準確',
+    weakChip: 'GPS 誤差 — m',
+    wait: '繼續等待',
+    noGpsTitle: '不使用 GPS 直接開始？',
+    noGpsText: '只會記錄時間\n不會記錄距離與配速',
+    startWithoutGps: '直接開始',
+    startAnyway: '仍要開始',
+    // 定位權限（Penpot 32、33）：目前沒有 GPS，只做示意畫面
+    permissionTitle: '需要你的定位權限',
+    permissionText: '用來記錄距離、配速與路線\n只有在運動時才會使用',
+    permissionRoute: '記錄運動路線與距離',
+    permissionPace: '精準計算配速與熱量',
+    permissionPrivacy: '資料只用於你的紀錄',
+    allow: '允許定位',
+    later: '稍後再說',
+    deniedTitle: '無法使用 GPS 紀錄',
+    deniedText: '你尚未開啟定位權限\n可以到設定中開啟，或改用手動補登紀錄',
+    openSettings: '前往設定',
+    manualEntry: '手動補登紀錄',
+    stableTitle: 'GPS 訊號穩定',
+    stableHint: '定位完成，可以開始運動了',
+    proceed: '繼續',
+    // 開發環境的定位狀態測試鈕
+    testStable: '測試：穩定',
+    testWeak: '測試：不穩',
+    testFailed: '測試：失效',
+    // 倒數（Penpot 36）
+    countdownTitle: '準備開始！',
+    countdownHint: '螢幕將保持常亮',
+    // 瀏覽器不支援常亮時
+    keepScreenOn: '請保持螢幕開啟',
+    // GPS 中斷（Penpot 39）
+    lostTitle: 'GPS 訊號中斷',
+    lostText: '此段將標記為異常，恢復後自動續記',
+    // 訊號穩定時、只計時時的提示（樣式同訊號中斷）
+    activeTitle: 'GPS 使用中',
+    activeText: '正在記錄距離與路線',
+    timingTitle: '結束時需手動填寫資料',
+    timingText: '本次紀錄只計時，其餘資料需手動輸入',
+    // 結束流程（Penpot 41–43）
+    endTitle: '要結束這次運動嗎？',
+    endText: '結束後將進行結算並發放獎勵',
+    keepMoving: '繼續運動',
+    settle: '結束並結算',
+    giveUpLink: '放棄這次紀錄',
+    shortTitle: '紀錄未滿 10 分鐘',
+    shortText: '未滿 10 分鐘的紀錄無法結算獎勵\n要繼續運動，還是捨棄這次紀錄？',
+    keepRecording: '繼續紀錄',
+    discard: '捨棄',
+    giveUpTitle: '確定放棄這次紀錄？',
+    giveUpText: '放棄後紀錄將被刪除，無法復原',
+    giveUp: '放棄',
+    // 結算（Penpot 44）：徽章是示意內容
+    resultTitle: '完成冒險！',
+    time: '時間',
+    calories: '熱量',
+    rewards: '獲得獎勵',
+    vitality: '活力',
+    stamina: '體力',
+    shard: '碎片',
+    newBadge: '新徽章',
+    viewBadge: '查看徽章 ›',
+    badgeCount: (count: number) => `已獲得 ${count} 個徽章`,
+    backHome: '回到首頁',
+    countdownGo: 'START！',
+    recording: '紀錄中',
+    paused: '已暫停',
+    pause: '暫停',
+    resume: '繼續',
+    finish: '結束運動',
+    distance: '距離',
+    pace: '配速',
+    speed: '速度',
+    ascent: '爬升',
+    leaveConfirm: '離開後這次的計時不會保存，確定要離開嗎？',
+  },
   // 建立紀錄（#31，外觀先做）
   record: {
     createTitle: '建立紀錄',
+    chooseFile: '選擇檔案',
+    importError: {
+      type: '檔案類型不符',
+      size: '檔案超過 20 MB',
+      broken: '檔案毀損，無法讀取',
+      empty: '檔案裡沒有可匯入的運動紀錄',
+    },
     create: '建立',
     cancel: '取消',
     confirm: '確定',
@@ -299,6 +404,7 @@ export const zhTW = {
     myTags: '我的標籤',
     sourceLocked: '以下無法修改',
     tooShort: '未滿 10 分鐘不能儲存，請改用刪除',
+    tooShortCreate: '未滿 10 分鐘，無法儲存',
     confirmTitle: '確認建立紀錄？',
     confirmUntitledTitle: '尚未填寫標題，\n確認建立紀錄？',
     confirmDescription: '紀錄將新增到你的運動紀錄',
@@ -405,6 +511,7 @@ export const zhTW = {
       title: '未計入的區段',
       overSpeed: (activityName: string) => `這段速度超過${activityName}上限，未計入`,
       idle: '這段沒有移動，未計入',
+      signalLost: 'GPS 訊號中斷',
     },
     notFoundTitle: '找不到這筆紀錄',
     notFoundDescription: '這筆紀錄不存在，或已經被刪除',
@@ -474,6 +581,39 @@ export const zhTW = {
       kcal: '大卡',
     },
   },
+  trends: {
+    periodLabel: '時間範圍',
+    all: '全部運動',
+    countLine: (count: number) => `運動 ${count} 次`,
+    periods: { week: '週', month: '月', year: '年' },
+    previous: (period: 'week' | 'month' | 'year') => `上一${PERIOD_UNIT[period]}`,
+    next: (period: 'week' | 'month' | 'year') => `下一${PERIOD_UNIT[period]}`,
+    change: (period: 'week' | 'month' | 'year', amount: string) =>
+      `比上${PERIOD_UNIT[period]} ${amount}`,
+    same: (period: 'week' | 'month' | 'year') => `和上${PERIOD_UNIT[period]}持平`,
+    metrics: { kcal: '消耗熱量', time: '運動時間', count: '運動次數', days: '運動天數' },
+    distanceOf: (type: string) => `${type}距離`,
+    hours: '小時',
+    times: '次',
+    days: '天',
+    weeklyKcal: '每週熱量',
+    week: (date: string) => `${date} 起的一週`,
+    weekTotal: (kcal: number) => `合計 ${kcal} kcal`,
+    streak: '目前持續運動',
+    weeks: (count: number) => `${count} 週`,
+    records: '個人紀錄',
+    recordNames: {
+      distance: '最長距離',
+      duration: '最長時間',
+      ascent: '最大爬升',
+      fastest5k: '最快 5 公里（跑步）',
+      streak: '最長持續週數',
+    },
+    duration: (sec: number) => {
+      const minutes = Math.round(sec / 60);
+      return minutes < 60 ? `${minutes} 分` : `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
+    },
+  },
   // 數值的單位文字（design-system.md「數值顯示」），由 lib/units.ts 組合
   units: {
     km: 'km',
@@ -518,10 +658,26 @@ export const zhTW = {
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
   auth: {
+    // 設計稿 01_Welcome、02_Entry（FR-AUTH-14）
+    welcome: {
+      title: '準備好冒險了嗎？',
+      subtitle: '讓每一步\n都成為新的冒險',
+      start: '開始',
+    },
+    entry: {
+      slogan: '挑戰自己・每天升級',
+      newPlayer: '新玩家',
+      login: '登入',
+    },
     password: {
       show: '顯示密碼',
     },
     submitting: '送出中',
+    // 註冊、忘記密碼共用的一般錯誤，暫定（NFR-COM-08）
+    errors: {
+      rateLimited: '操作太頻繁，請稍後再試',
+      failed: '發生錯誤，請稍後再試',
+    },
     fields: {
       email: '信箱',
       password: '密碼',
@@ -549,9 +705,14 @@ export const zhTW = {
       unmet: '未符合',
     },
     register: {
+      // 依設計稿 04_Register
+      title: '建立帳號',
+      subtitle: '開啟你的運動之旅',
       next: '下一步',
       // AC-AUTH-03
       emailTaken: '此信箱已註冊',
+      // 依設計稿 29_Register_Duplicate
+      emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -566,8 +727,35 @@ export const zhTW = {
       locked: '請 15 分鐘後再試',
       // 暫定
       unknownError: '登入失敗，請稍後再試',
+      // 依設計稿 03_Login
+      forgotPassword: '忘記密碼？',
+      noAccount: '還沒有帳號？',
+      register: '立即註冊',
+      // 設計稿 03_Login 的其他登入方式；Google 登入是後續（FR-AUTH-12），先只放按鈕
+      otherMethods: '其他登入方式',
+      google: '使用 Google 登入',
+      // 暫定
+      googleComingSoon: 'Google 登入即將開放',
+    },
+    // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
+    forgotPassword: {
+      title: '忘記密碼',
+      // 設計稿分兩行
+      description: '輸入註冊時的信箱\n我們會寄送 6 位數驗證碼給你',
+      submit: '發送驗證碼',
+    },
+    // 依設計稿 27_New_Password
+    resetPassword: {
+      title: '設定新密碼',
+      password: '輸入新密碼',
+      confirmPassword: '再次輸入新密碼確認',
+      submit: '完成',
+      // AC-AUTH-13 只寫「顯示完成」，文字暫定
+      done: '密碼已重設，請用新密碼登入',
     },
     profile: {
+      // 設計稿 05_CharacterSetup
+      title: '建立角色',
       // AC-AUTH-14
       submit: '完成設定',
     },
@@ -576,8 +764,17 @@ export const zhTW = {
       message: '請到信箱驗證',
       // 暫定
       resend: '重寄驗證信',
+      resent: '驗證信已重寄',
+      // 登入時信箱未驗證（規格缺漏，2026-12-09 與使用者確認）
+      notVerified: '請先到信箱完成驗證',
     },
     verifyCode: {
+      // 依設計稿 25_Verify_Code；「驗證碼已寄至」為 AC-AUTH-11
+      title: '輸入驗證碼',
+      sentTo: (maskedEmail: string) => `驗證碼已寄至 ${maskedEmail}`,
+      submit: '確認',
+      // AC-AUTH-12 只寫「已失效」，後半句暫定
+      expired: '驗證碼已失效，請重新申請',
       label: '驗證碼',
       digit: (index: number) => `驗證碼第 ${index} 位`,
       // AC-AUTH-15
@@ -598,15 +795,28 @@ export const zhTW = {
       progress: (current: number, total: number) => `第 ${current} 步，共 ${total} 步`,
     },
     success: {
-      // 暫定
-      title: '註冊成功',
+      // 依設計稿 31_Register_Success
+      title: '註冊成功！',
+      // 設計稿分兩行
+      subtitle: '接下來，一起建立\n屬於你的冒險角色吧',
+      // AC-AUTH-06
       verified: '已驗證完成',
       createCharacter: '建立角色',
     },
+    // 驗證信連結失效，暫定
+    verifyEmail: {
+      invalidTitle: '驗證連結已失效',
+      invalidDescription: '連結可能已過期或已使用過',
+      register: '重新註冊',
+      goToLogin: '前往登入',
+    },
+    // 依設計稿 31_Add_To_Home、31b_Add_To_Home；按鈕文字依 AC-AUTH-14
     addToHome: {
       title: '加到主畫面',
-      // 暫定
-      description: '把 App 加到主畫面，下次可以直接開啟',
+      // 設計稿為兩行
+      description: ['把 daemon run 放到手機主畫面', '每天一鍵開始運動冒險！'],
+      // 瀏覽器沒有安裝提示時（例如 iOS Safari）的操作說明
+      manualHint: '點選瀏覽器「分享」→「加入主畫面」',
       accept: '立即加入',
       dismiss: '稍後再說',
     },

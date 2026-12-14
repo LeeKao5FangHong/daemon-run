@@ -1,7 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { PasswordLockIcon } from '@/components/icons/PasswordLockIcon';
+import { MailIcon } from '@/components/icons/MailIcon';
 import { FieldError } from '@/components/FieldError';
 import { PasswordInput } from '@/components/PasswordInput';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -16,6 +18,8 @@ type LoginFormProps = {
   isCredentialsInvalid?: boolean;
   // 其他錯誤（例如網路）顯示在表單上方，欄位不標紅
   errorMessage?: string;
+  // 放在密碼欄與登入按鈕之間，例如「忘記密碼？」連結（設計稿 03_Login）；表單本身不依賴路由
+  passwordAction?: ReactNode;
 };
 
 const text = zhTW.auth;
@@ -26,6 +30,7 @@ export function LoginForm({
   isSubmitting = false,
   isCredentialsInvalid = false,
   errorMessage,
+  passwordAction,
 }: LoginFormProps) {
   const errorId = useId();
   const passwordId = useId();
@@ -50,7 +55,9 @@ export function LoginForm({
         {errorMessage && <FieldError id={errorId} message={errorMessage} />}
       </div>
       <TextField
+        floatingLabel
         label={text.fields.email}
+        startIcon={<MailIcon className="size-5.5" />}
         type="email"
         autoComplete="email"
         error={errors.email?.message}
@@ -60,13 +67,16 @@ export function LoginForm({
         {...register('email')}
       />
       <PasswordInput
+        floatingLabel
         label={text.fields.password}
+        startIcon={<PasswordLockIcon className="size-5.5" />}
         autoComplete="current-password"
         id={passwordId}
         error={errors.password?.message ?? (isCredentialsInvalid ? text.login.failed : undefined)}
         {...register('password')}
       />
-      <SubmitButton disabled={!isValid} isSubmitting={isSubmitting}>
+      {passwordAction && <div className="flex w-full max-w-80 justify-end">{passwordAction}</div>}
+      <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.login.submit}
       </SubmitButton>
     </form>

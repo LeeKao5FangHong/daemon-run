@@ -33,3 +33,9 @@ docs/spectra/.vector-search.db*
 
 # Test coverage
 coverage
+
+# Playwright（npm run test:e2e）的輸出
+test-results
+playwright-report
+blob-report
+playwright/.cache
