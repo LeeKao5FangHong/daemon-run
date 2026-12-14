@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
+import { useEndBounce } from '@/hooks/useEndBounce';
+import { usePullRebound } from '@/hooks/usePullRebound';
 import { zhTW } from '@/locales/zh-TW';
 
-import { usePullRebound } from '../hooks/usePullRebound';
 import { useScrollingDown } from '../hooks/useScrollingDown';
 import { LoadMoreTrigger } from './LoadMoreTrigger';
 
@@ -11,13 +12,6 @@ import { LoadMoreTrigger } from './LoadMoreTrigger';
 const LOAD_DELAY_MS = 1000;
 // 到底後箭頭最多再停這麼久；手指按著拖曳時除外
 const ARROW_LINGER_MS = 300;
-// 回彈動畫長度（index.css 的 --animate-rebound），結束後提示淡出
-const REBOUND_MS = 700;
-// 在底部再往下拉超過這個距離（px）才回彈並顯示「已經到底」；距底部這個距離內算在底部
-const PULL_THRESHOLD_PX = 30;
-const NEAR_BOTTOM_PX = 40;
-// 停手超過這段時間算下一次拉動
-const GESTURE_IDLE_MS = 250;
 
 type LoadMoreAreaProps = {
   // 目前已載入的批數，用來分辨是不是新的底部
@@ -52,8 +46,7 @@ export function LoadMoreArea({
   // 已到底且滑完（或請求已送出）才進入載入畫面
   const isSpinning = hasMore && (isLoading || (isWaiting && !isSwiping));
   // 沒有更多資料時，在底部再往下拉超過一段距離就回彈並顯示提示
-  const [isBounceRequested, setIsBounceRequested] = useState(false);
-  const isBouncing = isEnd && isBounceRequested;
+  const isBouncing = useEndBounce(scrollerRef, isEnd);
   const showArrow = isSwiping && !isLoading;
 
   usePullRebound(ref, scrollerRef);
@@ -63,70 +56,6 @@ export function LoadMoreArea({
     const timer = setTimeout(() => setLingeredBatch(batch), ARROW_LINGER_MS);
     return () => clearTimeout(timer);
   }, [isWaiting, batch]);
-
-  const bouncingRef = useRef(false);
-  useEffect(() => {
-    bouncingRef.current = isBouncing;
-  });
-
-  useEffect(() => {
-    if (!isEnd) return;
-    let pulled = 0;
-    let fired = false;
-    let touchY: number | null = null;
-    let idle: ReturnType<typeof setTimeout> | undefined;
-    const reset = () => {
-      clearTimeout(idle);
-      pulled = 0;
-      fired = false;
-    };
-    const pull = (distance: number) => {
-      const scroller = scrollerRef.current;
-      if (!scroller) return;
-      const rest = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-      if (distance <= 0 || rest >= NEAR_BOTTOM_PX) return reset();
-      pulled += distance;
-      clearTimeout(idle);
-      idle = setTimeout(reset, GESTURE_IDLE_MS);
-      // 一次拉動只回彈一次；回彈途中不重複觸發
-      if (!fired && pulled >= PULL_THRESHOLD_PX && !bouncingRef.current) {
-        fired = true;
-        setIsBounceRequested(true);
-      }
-    };
-    const wheel = (event: WheelEvent) => pull(event.deltaY);
-    const touchStart = (event: TouchEvent) => {
-      touchY = event.touches[0].clientY;
-    };
-    const touchMove = (event: TouchEvent) => {
-      const next = event.touches[0].clientY;
-      if (touchY !== null) pull(touchY - next);
-      touchY = next;
-    };
-    const touchEnd = () => {
-      touchY = null;
-      reset();
-    };
-    window.addEventListener('wheel', wheel, { passive: true });
-    window.addEventListener('touchstart', touchStart, { passive: true });
-    window.addEventListener('touchmove', touchMove, { passive: true });
-    window.addEventListener('touchend', touchEnd);
-    window.addEventListener('touchcancel', touchEnd);
-    return () => {
-      clearTimeout(idle);
-      window.removeEventListener('wheel', wheel);
-      window.removeEventListener('touchstart', touchStart);
-      window.removeEventListener('touchmove', touchMove);
-      window.removeEventListener('touchend', touchEnd);
-      window.removeEventListener('touchcancel', touchEnd);
-    };
-  }, [isEnd, scrollerRef]);
-
-  useEffect(() => {
-    if (!isBouncing) return;
-    const timer = setTimeout(() => setIsBounceRequested(false), REBOUND_MS);
-    return () => clearTimeout(timer);
-  }, [isBouncing]);
 
   const loadRef = useRef(onLoadMore);
   useEffect(() => {

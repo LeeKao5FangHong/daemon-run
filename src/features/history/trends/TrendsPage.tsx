@@ -3,21 +3,34 @@ import { lazy, Suspense, useState } from 'react';
 import { ActivityIcon } from '@/components/ActivityIcon';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
+import { Skeleton } from '@/components/Skeleton';
 import { PageFrame } from '@/components/PageFrame';
 import { formatDistance } from '@/lib/units';
 import { zhTW } from '@/locales/zh-TW';
+import type { ActivityType } from '@/types/activity';
 import { activityTypeSchema } from '@/types/enums';
 
 import type { Period } from './dates';
 import { MetricCard } from './MetricCard';
 import { PeriodSwitcher } from './PeriodSwitcher';
 import { PersonalRecordList } from './PersonalRecordList';
+import { SegmentedControl } from './SegmentedControl';
 import { StreakCard, StreakRing } from './StreakCard';
 import { usePersonalRecords } from './usePersonalRecords';
 import { useTrends } from './useTrends';
 
 const text = zhTW.trends;
 const TYPE_BG = { walk: 'bg-activity-walk', run: 'bg-activity-run', ride: 'bg-activity-ride' };
+
+const PERIOD_OPTIONS = [
+  { value: 'week', label: zhTW.trends.periods.week },
+  { value: 'month', label: zhTW.trends.periods.month },
+  { value: 'year', label: zhTW.trends.periods.year },
+] as const;
+const TYPE_OPTIONS: { value: ActivityType | 'all'; label: string }[] = [
+  { value: 'all', label: text.typeAll },
+  ...activityTypeSchema.options.map((type) => ({ value: type, label: zhTW.activityType[type] })),
+];
 
 // 圖表套件較大，進到本頁才載入（NFR-COM-09）
 const WeeklyKcalBarChart = lazy(() =>
@@ -40,6 +53,7 @@ export function TrendsPage() {
     period: 'week',
     offset: 0,
   });
+  const [filter, setFilter] = useState<ActivityType | 'all'>('all');
   const { profile, summary, weekly } = useTrends(period, offset);
   const records = usePersonalRecords();
   const queries = [profile, summary, weekly, records];
@@ -58,6 +72,12 @@ export function TrendsPage() {
 
     const { current, previous } = summary.data;
     const { unitSystem } = profile.data;
+    // 後端只分類型提供距離和每週熱量；其他總量沒有分類，選了單一類型就不顯示
+    const onlyType = filter === 'all' ? undefined : filter;
+    const types = onlyType ? [onlyType] : activityTypeSchema.options;
+    const count = onlyType
+      ? current.activityCountByType && (current.activityCountByType[onlyType] ?? 0)
+      : current.activityCount;
 
     const metric = (label: string, now: number, before: number, digits: number, unit: string) => {
       const { amount, isSame } = compare(now, before, digits, unit);
@@ -73,33 +93,41 @@ export function TrendsPage() {
 
     return (
       <>
+        <StreakCard
+          currentWeeks={records.data.currentStreakWeeks}
+          longestWeeks={records.data.longestStreakWeeks}
+        />
         <div className="flex items-center gap-3">
-          <h2 className="text-body font-bold">{text.all}</h2>
-          <span aria-hidden="true" className="h-0.5 flex-1 bg-primary" />
-          <p className="text-body text-muted">{text.countLine(current.activityCount)}</p>
+          <h2 className="text-body font-bold">
+            {onlyType ? zhTW.activityType[onlyType] : text.all}
+          </h2>
+          <span aria-hidden="true" className="h-0.5 flex-1 bg-primary/10" />
+          {count !== undefined && <p className="text-body text-muted">{text.countLine(count)}</p>}
         </div>
         {/* 寬螢幕：左邊總量卡，右邊三種運動；窄螢幕上下排列 */}
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="grid grid-cols-2 content-center gap-y-2 rounded-card bg-surface py-2 shadow-card">
-            {metric(text.metrics.kcal, current.kcal, previous.kcal, 0, 'kcal')}
-            {metric(
-              text.metrics.time,
-              current.movingSec / 3600,
-              previous.movingSec / 3600,
-              1,
-              text.hours,
-            )}
-            {metric(
-              text.metrics.count,
-              current.activityCount,
-              previous.activityCount,
-              0,
-              text.times,
-            )}
-            {metric(text.metrics.days, current.activeDays, previous.activeDays, 0, text.days)}
-          </div>
-          <ul className="grid content-between gap-2">
-            {activityTypeSchema.options.map((type) => {
+        <div className={`grid gap-3 ${onlyType ? '' : 'md:grid-cols-2'}`}>
+          {!onlyType && (
+            <div className="grid grid-cols-2 content-center gap-y-2 rounded-card bg-surface py-2 shadow-card">
+              {metric(text.metrics.kcal, current.kcal, previous.kcal, 0, 'kcal')}
+              {metric(
+                text.metrics.time,
+                current.movingSec / 3600,
+                previous.movingSec / 3600,
+                1,
+                text.hours,
+              )}
+              {metric(
+                text.metrics.count,
+                current.activityCount,
+                previous.activityCount,
+                0,
+                text.times,
+              )}
+              {metric(text.metrics.days, current.activeDays, previous.activeDays, 0, text.days)}
+            </div>
+          )}
+          <ul className="grid content-between gap-3">
+            {types.map((type) => {
               const now = formatDistance(current.distanceMByType[type] ?? 0, unitSystem)!;
               const before = formatDistance(previous.distanceMByType[type] ?? 0, unitSystem)!;
               const { amount, isSame } = compare(
@@ -111,17 +139,22 @@ export function TrendsPage() {
               return (
                 <li
                   key={type}
-                  className={`flex flex-wrap items-center gap-x-3 rounded-full px-4 py-2 ${TYPE_BG[type]}`}
+                  className={`flex items-stretch justify-between gap-3 rounded-full px-4 py-2 shadow-card ${TYPE_BG[type]}`}
                 >
-                  <ActivityIcon type={type} />
-                  <span className="text-body font-bold">
-                    {text.distanceOf(zhTW.activityType[type])}
+                  {/* 左半部撐滿卡片內的高度 */}
+                  <span className="flex items-center gap-3">
+                    <ActivityIcon type={type} className="size-11 shrink-0" />
+                    <span className="text-[1.25rem] font-bold whitespace-nowrap">
+                      {text.distanceOf(zhTW.activityType[type])}
+                    </span>
                   </span>
-                  <span className="ml-auto text-body font-bold">
-                    {now.value} {now.unit}
-                  </span>
-                  <span className="w-full text-right text-small">
-                    {isSame ? text.same(period) : text.change(period, amount)}
+                  <span className="flex flex-col items-end pr-2">
+                    <span className="text-[1.25rem] font-bold">
+                      {now.value} {now.unit}
+                    </span>
+                    <span className="text-right text-small text-primary/50">
+                      {isSame ? text.same(period) : text.change(period, amount)}
+                    </span>
                   </span>
                 </li>
               );
@@ -130,17 +163,17 @@ export function TrendsPage() {
         </div>
         <section aria-label={text.weeklyKcal} className="rounded-card bg-surface p-4 shadow-card">
           <h2 className="mb-3 text-body font-bold">{text.weeklyKcal}</h2>
-          <Suspense fallback={<LoadingState />}>
-            <WeeklyKcalBarChart weeks={weekly.data.weeks} />
+          <Suspense
+            fallback={
+              <LoadingState>
+                <Skeleton className="h-40 rounded-card" />
+              </LoadingState>
+            }
+          >
+            <WeeklyKcalBarChart weeks={weekly.data.weeks} type={onlyType} />
           </Suspense>
         </section>
-        <div className="grid gap-3">
-          <StreakCard
-            currentWeeks={records.data.currentStreakWeeks}
-            longestWeeks={records.data.longestStreakWeeks}
-          />
-          <PersonalRecordList records={records.data} unitSystem={unitSystem} />
-        </div>
+        <PersonalRecordList records={records.data} unitSystem={unitSystem} />
       </>
     );
   }
@@ -149,6 +182,16 @@ export function TrendsPage() {
     <PageFrame
       title={zhTW.nav.trends}
       backTo="/"
+      // 頁首到日期列固定不動；寬螢幕的圓圈圖往下捲時收起，週數改放在標題右邊
+      collapsedNote={records.data && text.streakShort(records.data.currentStreakWeeks)}
+      pinned={
+        <PeriodSwitcher
+          period={period}
+          offset={offset}
+          range={summary.data?.current}
+          onChange={(nextPeriod, nextOffset) => setView({ period: nextPeriod, offset: nextOffset })}
+        />
+      }
       headerContent={
         records.data && (
           <StreakRing
@@ -158,12 +201,24 @@ export function TrendsPage() {
         )
       }
     >
-      <div className="flex flex-col gap-4">
-        <PeriodSwitcher
-          period={period}
-          offset={offset}
-          range={summary.data?.current}
-          onChange={(nextPeriod, nextOffset) => setView({ period: nextPeriod, offset: nextOffset })}
+      <div className="flex flex-col gap-3">
+        {/* 週月年放在內容裡，跟著頁面捲動；固定在頁首的只有日期列 */}
+        <SegmentedControl
+          label={text.periodLabel}
+          options={PERIOD_OPTIONS}
+          value={period}
+          isCompact
+          onChange={(next) => setView({ period: next, offset: 0 })}
+        />
+        <SegmentedControl
+          label={text.typeLabel}
+          options={TYPE_OPTIONS}
+          value={filter}
+          onChange={setFilter}
+          isCompact
+          // 選了某一類型時，底塊換成它的顏色
+          activeClass={filter === 'all' ? undefined : TYPE_BG[filter]}
+          activeTextClass={filter === 'all' ? undefined : 'text-primary'}
         />
         {renderBody()}
       </div>

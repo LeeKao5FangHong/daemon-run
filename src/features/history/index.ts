@@ -1,4 +1,5 @@
 export { activityApi, type ActivityApi } from './api';
+export { MoodCalendarDialog } from './calendar/MoodCalendarDialog';
 export { ActivityDetailPage } from './components/ActivityDetailPage';
 export { HistoryPage } from './components/HistoryPage';
 export { useActivities } from './hooks/useActivities';

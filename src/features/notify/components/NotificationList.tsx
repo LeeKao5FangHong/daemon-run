@@ -20,7 +20,7 @@ export function NotificationList({ notifications, onOpen }: NotificationListProp
         return (
           <section key={group} className="flex flex-col gap-3">
             <h2 className="text-small font-bold text-muted">{zhTW.notify.groups[group]}</h2>
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
               {rows.map((item) => (
                 <li key={item.id}>
                   <NotificationItem notification={item} onOpen={onOpen} />

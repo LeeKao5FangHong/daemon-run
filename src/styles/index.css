@@ -14,6 +14,9 @@
 
 /* 設計變數（顏色、字級、間距）集中在這裡，元件用對應的 class，例如 bg-primary。
    數值來源與暫定項目見 docs/conventions/design-system.md。 */
+/* 矮的手機畫面（例如 375×667）：註冊頁要收緊間距才能一頁放完 */
+@custom-variant short (@media (max-height: 740px));
+
 @theme {
   --font-sans: 'Noto Sans TC Variable', 'Noto Sans TC', ui-sans-serif, system-ui, sans-serif;
 
@@ -27,6 +30,8 @@
   --color-sky-top: #75c4e9;
   --color-green: #a6d94a;
   --color-green-hover: #95c93a;
+  /* 淺綠（同吉祥物底色）：選到的輸入格 */
+  --color-green-soft: #d4f4b0;
   /* 焦點框用的深綠（色值暫定） */
   --color-green-deep: #2f7a3a;
   --color-yellow: #fad54a;
@@ -633,8 +638,26 @@ body:has([data-period='day']) header [aria-haspopup='dialog']::before {
   }
 }
 
+/* 建立角色頁的吉祥物：腳不動，身體和臉上下起伏像在呼吸 */
+@media (prefers-reduced-motion: no-preference) {
+  .breathing-mascot :is(#身體, #嘴巴, #左眼, #右眼) {
+    animation: mascot-char-breathe 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes mascot-char-breathe {
+  50% {
+    translate: 0 3px;
+  }
+}
+
 /* 定位、倒數、結算畫面（設計稿沒有選單鈕）暫時藏起漢堡選單 */
 body:has([data-gate]) header [aria-haspopup='dialog'] {
+  visibility: hidden;
+}
+
+/* 整頁載入中只顯示跑步的吉祥物：藏起頭像、通知、選單與導覽；返回鈕留著 */
+body:has([data-page-loading]:not(dialog *)) header :is(a, nav, [aria-haspopup='dialog']) {
   visibility: hidden;
 }
 
@@ -662,4 +685,93 @@ body:has([data-gate]) header [aria-haspopup='dialog'] {
   95% {
     scale: 1 0.1;
   }
+}
+
+/* 載入畫面：吉祥物側面跑步流汗，「載入中」後面三個點依序跳起 */
+@media (prefers-reduced-motion: no-preference) {
+  .running-mascot.is-moving .sweat {
+    animation: mascot-sweat 900ms linear infinite;
+  }
+
+  .running-mascot.is-moving g:nth-of-type(2) > .sweat {
+    animation-delay: -300ms;
+  }
+
+  .running-mascot.is-moving g:nth-of-type(3) > .sweat {
+    animation-delay: -600ms;
+  }
+
+  .loading-dot {
+    animation: loading-dot 900ms ease-in-out infinite;
+  }
+}
+
+/* 汗滴從左上往右下流並淡出（座標已旋轉，+y 是右下方） */
+@keyframes mascot-sweat {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+@keyframes loading-dot {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -0.4em;
+  }
+}
+
+/* 設定關掉「播放動畫」：循環的動畫停在第 0.1 秒的樣子 */
+:root[data-motion-off]
+  :is(
+    .home-mascot *,
+    .breathing-mascot *,
+    .running-mascot *,
+    .loading-dot,
+    .animate-spin,
+    .animate-pulse,
+    .animate-arrow-bounce,
+    .badge-next-dot,
+    .badge-new-pulse,
+    [class*='infinite']
+  ) {
+  animation-delay: -0.1s !important;
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* 其他一次性的動畫和轉場直接到終點 */
+:root[data-motion-off]
+  *:not(
+    .home-mascot *,
+    .breathing-mascot *,
+    .running-mascot *,
+    .loading-dot,
+    .animate-spin,
+    .animate-pulse,
+    .animate-arrow-bounce,
+    .badge-next-dot,
+    .badge-new-pulse,
+    [class*='infinite']
+  ),
+:root[data-motion-off] *::before,
+:root[data-motion-off] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* 頁首的雲不顯示 */
+:root[data-motion-off] [data-testid='cloud'] {
+  display: none;
 }

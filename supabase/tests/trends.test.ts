@@ -43,6 +43,7 @@ interface PeriodTotals {
   activityCount: number;
   activeDays: number;
   distanceMByType: Record<string, number>;
+  activityCountByType: Record<string, number>;
 }
 
 describe('trend summary', () => {
@@ -73,6 +74,7 @@ describe('trend summary', () => {
       activityCount: 3,
       activeDays: 3,
       distanceMByType: { run: 15000 },
+      activityCountByType: { run: 3 },
     });
     expect(summary.previous).toMatchObject({
       from: '2026-11-09',
@@ -110,6 +112,7 @@ describe('trend summary', () => {
       activityCount: 3,
       activeDays: 2,
       distanceMByType: { run: 10000, walk: 2000 },
+      activityCountByType: { run: 2, walk: 1 },
     });
     expect(summary.previous).toMatchObject({
       from: '2026-10-01',

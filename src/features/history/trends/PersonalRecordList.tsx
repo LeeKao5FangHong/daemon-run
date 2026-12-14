@@ -40,9 +40,11 @@ export function PersonalRecordList({ records, unitSystem }: PersonalRecordListPr
     [text.recordNames.streak, text.weeks(records.longestStreakWeeks)],
   ] as const;
 
-  // 桌機版分成左右兩張卡：左 3 項、右 2 項；手機版上下排列
-  const renderCard = (cardRows: readonly (typeof rows)[number][]) => (
-    <dl className="rounded-card bg-surface px-4 py-2 shadow-card">
+  // 窄畫面是一張卡片；放得下兩張手機寬（393 px 螢幕的卡片寬 345 px）的卡片時分成左 3 項、右 2 項
+  const renderCard = (cardRows: readonly (typeof rows)[number][], className: string) => (
+    <dl
+      className={`px-4 @min-[702px]:rounded-card @min-[702px]:bg-surface @min-[702px]:py-2 @min-[702px]:shadow-card ${className}`}
+    >
       {cardRows.map(([name, value]) => (
         <div
           key={name}
@@ -56,14 +58,17 @@ export function PersonalRecordList({ records, unitSystem }: PersonalRecordListPr
   );
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2">
+    <section aria-labelledby={titleId} className="@container flex flex-col gap-2">
       <h2 id={titleId} className="flex items-center gap-2 text-body font-bold">
         <TrophyIcon />
         {text.records}
       </h2>
-      <div className="grid gap-3 md:grid-cols-2 md:items-start">
-        {renderCard(rows.slice(0, 3))}
-        {renderCard(rows.slice(3))}
+      <div className="rounded-card bg-surface shadow-card @min-[702px]:grid @min-[702px]:grid-cols-2 @min-[702px]:items-start @min-[702px]:gap-3 @min-[702px]:bg-transparent @min-[702px]:shadow-none">
+        {renderCard(
+          rows.slice(0, 3),
+          'pt-2 [&>div:last-child]:border-b-2 @min-[702px]:[&>div:last-child]:border-b-0',
+        )}
+        {renderCard(rows.slice(3), 'pb-2')}
       </div>
     </section>
   );

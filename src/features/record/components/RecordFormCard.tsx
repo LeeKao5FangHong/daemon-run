@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 
+import { FieldError } from '@/components/FieldError';
 import { ActivityIcon } from '@/components/ActivityIcon';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
@@ -213,9 +214,12 @@ export function RecordFormCard({
           className={INPUT_CLASS}
         />
         {isTitleMissing && (
-          <p id={`${id}-title-error`} role="alert" className="pl-5 text-small text-error">
-            {zhTW.record.titleRequired}
-          </p>
+          <FieldError
+            id={`${id}-title-error`}
+            role="alert"
+            message={zhTW.record.titleRequired}
+            className=""
+          />
         )}
       </DetailField>
 
@@ -258,11 +262,7 @@ export function RecordFormCard({
               {isMeasured ? (
                 <DetailField label={fields.end}>
                   <p className={PILL_CLASS}>{formatDateTime(endedAt)}</p>
-                  {endError && (
-                    <p role="alert" className="pl-5 text-small text-error">
-                      {endError}
-                    </p>
-                  )}
+                  {endError && <FieldError role="alert" message={endError} className="" />}
                 </DetailField>
               ) : (
                 <DateTimeField

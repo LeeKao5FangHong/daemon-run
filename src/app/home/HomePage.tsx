@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 
 import { ErrorState } from '@/components/ErrorState';
@@ -20,6 +20,8 @@ import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, BadgeTestGrant, useNewBadges } from '@/features/badge';
+import { MoodCalendarDialog } from '@/features/history';
+import { SettingsDialog, useProfile } from '@/features/user';
 import { zhTW } from '@/locales/zh-TW';
 
 import { loadSampleHome, type HomeData } from './api';
@@ -32,15 +34,9 @@ const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 sh
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
 const LINKS = [
   { to: '/history', label: copy.links.records, Icon: NotebookIcon },
-  { to: '/overview', label: copy.links.overview, Icon: ChartIcon },
+  { to: '/trends', label: copy.links.overview, Icon: ChartIcon },
   { to: '/badges', label: copy.links.badges, Icon: BadgeIcon },
-  // 通知設定只有桌機版放在捷徑裡
-  {
-    to: '/notifications/settings',
-    label: copy.links.notificationSettings,
-    Icon: BellIcon,
-    isDesktopOnly: true,
-  },
+  { to: '/notifications', label: zhTW.nav.notifications, Icon: BellIcon },
   { to: '/profile', label: copy.links.settings, Icon: SettingsIcon },
 ];
 
@@ -61,8 +57,14 @@ function DayMark({ day }: { day?: AchievedDay }) {
 
 function HomeContent({ data }: { data: HomeData }) {
   const [now] = useState(Date.now);
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
-  const { dailyGoal, weeklyGoalCount, activities, nickname } = data;
+  const { dailyGoal, weeklyGoalCount, activities } = data;
+  // 招呼語跟著個人資料的暱稱；還沒載到時用首頁資料裡的
+  const nickname = useProfile().profile?.nickname ?? data.nickname;
+  // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
+  const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);
   const days = getWeekProgress(activities, dailyGoal, now);
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
@@ -87,15 +89,17 @@ function HomeContent({ data }: { data: HomeData }) {
         {/* -mb-4 抵掉群組間距，讓角色的腳貼著下方卡片 */}
         <div className="-mb-4 flex items-end justify-between gap-3">
           <div className="min-w-0 pb-4 lg:pb-16.5">
-            <h2 className="text-title leading-[calc(1em+4px)] tracking-[2px] whitespace-pre-line wrap-break-word max-lg:relative max-lg:-top-7.5 lg:text-h1 lg:leading-[calc(1em+4px)]">
-              {copy.greeting(nickname)}
+            <h2 className="text-title leading-[calc(1em+4px)] tracking-[2px] whitespace-pre-line wrap-break-word max-lg:relative max-lg:-top-11.25 lg:text-h1 lg:leading-[calc(1em+4px)]">
+              <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
+              {rest.join('\n')}
             </h2>
             {activities.length === 0 && <p className="mt-4 text-body">{copy.empty}</p>}
           </div>
-          <HomeMascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
+          <HomeMascot className="relative z-10 -mb-0.5 h-32 shrink-0 max-lg:-top-5" />
         </div>
 
-        <section className={CARD_CLASS}>
+        {/* 手機與平板：按鈕群組整組上移 20 px（含站在卡片上的角色），招呼語不動 */}
+        <section className={`max-lg:relative max-lg:-top-5 ${CARD_CLASS}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-button">
               <TargetIcon className="size-5" />
@@ -117,16 +121,22 @@ function HomeContent({ data }: { data: HomeData }) {
 
       <Link
         to="/workout/gps"
-        className="focus-ring press-bounce relative row-start-2 flex h-16 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
+        className="focus-ring press-bounce relative row-start-2 flex h-16 max-lg:-top-5 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
       >
         <PlayIcon className="size-7" />
         {copy.start}
         <ChevronRightIcon className="size-6" />
       </Link>
 
-      <div className="row-start-3 flex flex-col gap-4 py-4 lg:contents">
+      <div className="row-start-3 flex flex-col gap-4 py-4 max-lg:relative max-lg:-top-5 lg:contents">
         <Link
           to="/mood-calendar"
+          aria-haspopup="dialog"
+          // 原地開視窗：換頁的話首頁會卸載再重畫，背景會閃一下
+          onClick={(event) => {
+            event.preventDefault();
+            setCalendarOpen(true);
+          }}
           className={`focus-ring press-bounce lg:col-start-1 lg:row-start-2 ${CARD_CLASS}`}
         >
           <span className="flex flex-wrap justify-between gap-2 text-button">
@@ -148,14 +158,12 @@ function HomeContent({ data }: { data: HomeData }) {
           aria-label={copy.shortcuts}
           className="grid grid-cols-3 gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid-cols-3 lg:grid-rows-3 lg:gap-4"
         >
-          {LINKS.map(({ to, label, Icon, isDesktopOnly }) => {
+          {LINKS.map(({ to, label, Icon }) => {
             const isNewBadge = to === '/badges' && hasNewBadge;
-            return (
-              <Link
-                key={to}
-                to={to}
-                className={`${TILE_CLASS} relative ${isDesktopOnly ? 'max-lg:hidden' : ''}`}
-              >
+            // 設定：手機版進設定頁，電腦版在首頁上開視窗
+            const isSettings = to === '/profile';
+            const tile = (
+              <>
                 {to === '/badges' ? (
                   <BadgeIcon className="mx-auto mb-1 size-12" isHighlighted={isNewBadge} />
                 ) : (
@@ -176,12 +184,31 @@ function HomeContent({ data }: { data: HomeData }) {
                 )}
                 {label}
                 {isNewBadge && <span className="sr-only">{zhTW.badge.hasNewBadge}</span>}
-              </Link>
+              </>
+            );
+            return (
+              <Fragment key={to}>
+                <Link to={to} className={`${TILE_CLASS} relative ${isSettings ? 'lg:hidden' : ''}`}>
+                  {tile}
+                </Link>
+                {isSettings && (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => setSettingsOpen(true)}
+                    className={`${TILE_CLASS} relative cursor-pointer max-lg:hidden`}
+                  >
+                    {tile}
+                  </button>
+                )}
+              </Fragment>
             );
           })}
           <BadgeTestGrant className={`${TILE_CLASS} cursor-pointer bg-lime!`} />
         </nav>
       </div>
+      {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
+      {isSettingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

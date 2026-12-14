@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
@@ -60,7 +60,12 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout title={text.register.title} subtitle={text.register.subtitle} isSubtitleLarge>
+    <AuthLayout
+      title={text.register.title}
+      subtitle={text.register.subtitle}
+      isSubtitleLarge
+      isButtonPinned
+    >
       <RegisterStepper currentStep={1} />
       {sentEmail && (
         <EmailVerifyBanner onResend={() => void handleResend()} isResending={isResending} />
@@ -71,6 +76,17 @@ export function RegisterPage() {
         isEmailTaken={isEmailTaken}
         onGoToLogin={() => void navigate(LOGIN_PATH)}
         onChangeEmail={() => setIsEmailTaken(false)}
+        footer={
+          <p className="text-body whitespace-nowrap">
+            {text.register.haveAccount}
+            <Link
+              to={LOGIN_PATH}
+              className="focus-ring rounded-sm px-1 font-bold underline-offset-4 hover:underline"
+            >
+              {text.login.submit}
+            </Link>
+          </p>
+        }
       />
       <Toast message={toast?.message} tone={toast?.tone} position="top" onDismiss={dismissToast} />
     </AuthLayout>
