@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
+import { ChartIcon } from '@/components/icons/ChartIcon';
 import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { HomeIcon } from '@/components/icons/HomeIcon';
 import { NotebookIcon } from '@/components/icons/NotebookIcon';
@@ -17,6 +18,7 @@ import { zhTW } from '@/locales/zh-TW';
 const NAV_ITEMS = [
   { to: '/', label: zhTW.nav.home, icon: <HomeIcon /> },
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
+  { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
   // 元件展示沒有圖示，在選單中排在其他項目之後
   { to: '/components', label: zhTW.nav.components, menuLast: true },
 ];
@@ -25,6 +27,7 @@ const NAV_ITEMS = [
 const DRAWER_ITEMS = [
   { to: '/', label: zhTW.nav.home, icon: <HomeIcon /> },
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
+  { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
   { to: '/badges', label: zhTW.home.links.badges, icon: <BadgeIcon /> },
   { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
   { to: '/notifications', label: zhTW.nav.notifications, icon: <BellIcon /> },
@@ -49,6 +52,7 @@ const BACK_TO: Record<string, string> = {
 const TITLES: Record<string, string> = {
   '/': zhTW.nav.home,
   '/history': zhTW.nav.history,
+  '/trends': zhTW.nav.trends,
   '/components': zhTW.nav.components,
   '/workout/select': zhTW.home.selectWorkout,
   '/workout/gps': zhTW.home.selectWorkout,
@@ -70,6 +74,7 @@ export function AppLayout() {
     pathname === '/history' ||
     /^\/history\/[^/]+$/.test(pathname) ||
     pathname === '/record/new' ||
+    pathname === '/trends' ||
     pathname === '/badges' ||
     pathname === '/workout/select' ||
     pathname === '/workout/gps' ||

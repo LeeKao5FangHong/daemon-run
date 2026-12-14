@@ -5,7 +5,7 @@ import { activityTypeSchema } from '../enums.ts';
 import { localDateSchema } from './common.ts';
 
 export const trendSummaryQuerySchema = z.object({
-  period: z.enum(['week', 'month']),
+  period: z.enum(['week', 'month', 'year']),
   anchorDate: localDateSchema.describe('期間內的任一天；週為週一至週日'),
 });
 export type TrendSummaryQuery = z.infer<typeof trendSummaryQuerySchema>;

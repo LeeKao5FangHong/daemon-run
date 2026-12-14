@@ -1,7 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { BadgeListPage } from '@/features/badge';
-import { HistoryPage } from '@/features/history';
+import { HistoryPage, TrendsPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import {
   ActivitySelectPage,
@@ -57,6 +57,7 @@ export const routes: RouteObject[] = [
           { path: '/workout/select', element: <ActivitySelectPage /> },
           { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
           // 以下頁面尚未開發，先顯示暫時頁面
+          { path: '/trends', element: <TrendsPage /> },
           { path: '/overview', element: <PlaceholderPage /> },
           { path: '/badges', element: <BadgeListPage /> },
           { path: '/mood-calendar', element: <PlaceholderPage /> },

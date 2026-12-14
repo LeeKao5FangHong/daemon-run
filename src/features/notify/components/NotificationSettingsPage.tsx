@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/PageFrame';
 import { useCallback, useState } from 'react';
 
 import { ErrorState } from '@/components/ErrorState';
@@ -9,7 +10,6 @@ import type { NotificationChannel } from '@/types/enums';
 
 import { useNotificationPrefs } from '../hooks/useNotificationPrefs';
 import { NotificationTypeRow } from './NotificationTypeRow';
-import { NotifyPageFrame } from './NotifyPageFrame';
 import { QuietHoursPicker } from './QuietHoursPicker';
 
 const text = zhTW.notify;
@@ -23,9 +23,9 @@ const TYPES = [
 
 export function NotificationSettingsPage() {
   return (
-    <NotifyPageFrame title={text.settings} backTo="/notifications">
+    <PageFrame title={text.settings} backTo="/notifications">
       <NotificationSettingsContent />
-    </NotifyPageFrame>
+    </PageFrame>
   );
 }
 
