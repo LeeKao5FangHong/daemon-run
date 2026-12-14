@@ -12,7 +12,7 @@
 - [x] 2.3 [after: 2.2] 編修非手動紀錄時不送軌跡欄位：`updateActivity` 送 `PATCH /activities/{id}`（`version` 與 `changes`，標籤名稱先轉 id），`source` 不是 `manual` 時 `changes` 不含 `startedAt`、`elapsedSec`、`distanceM`、`ascentM`；`setHidden` 送 `POST /activities/{id}/hide` 或 `unhide`。完成時 Edits, hiding, deleting and restoring go through the API 的編修與隱藏部分成立。驗證：`api.http.test.ts` 的 `AC-EDIT-01 改類型送出 version 與 changes.type`、`AC-EDIT-02 GPS 與匯入紀錄不送軌跡欄位`、`AC-EDIT-08 409 丟出 conflict`；`EditRecordForm` 既有的 conflict 測試仍通過。
 - [x] 2.4 [after: 2.3] `deleteTag` 送 `DELETE /tags/{id}`，204 時正常完成。驗證：`api.http.test.ts` 的 `AC-EDIT-10 刪除標籤送出 DELETE /tags/{id}`。
 - [x] 2.5 [after: 2.4] 錯誤直接沿用 apiClient 的 ApiError，詳情沒有快照時視為錯誤：確認 Network and invalid responses surface as ApiError——網路失敗丟出 status 0、code `network`，回應不符 schema 或詳情 `snapshot` 為 null 時丟出 code `unknown`；`httpActivityApi` 不自行 catch。NFR-COM-08 檢查項：詳情頁與列表在 `network` 錯誤時以一般用語提示並提供重試、不顯示錯誤碼。驗證：`api.http.test.ts` 的 `NFR-COM-08 網路失敗丟出 network`、`NFR-COM-08 回應缺欄位丟出 unknown`、`NFR-COM-08 詳情沒有快照丟出 unknown`，並在 `ActivityDetailPage.test.tsx` 確認 `network` 錯誤顯示重試按鈕。
-- [ ] 2.6 [after: 2.5] 熱量明細使用 #29 的速度區間明細：`toActivityDetail` 把 #29 在快照新增的速度區間明細（速度範圍、分鐘數、MET、熱量）轉成 `kcalBreakdown`（分鐘數轉 `durationSec`），欄位以 #29 合併後的 `src/types/api/activities.ts` 為準，不從 `kcalByMet` 推算。（依賴 #29）驗證：`api.http.test.ts` 的 `AC-DTL-01 熱量明細每列有速度範圍、時長、MET，小計加總等於熱量`。
+- [x] 2.6 [after: 2.5] 熱量明細使用 #29 的速度區間明細：`toActivityDetail` 把 #29 在快照新增的速度區間明細（速度範圍、分鐘數、MET、熱量）轉成 `kcalBreakdown`（分鐘數轉 `durationSec`），欄位以 #29 合併後的 `src/types/api/activities.ts` 為準，不從 `kcalByMet` 推算。（依賴 #29）驗證：`api.http.test.ts` 的 `AC-DTL-01 熱量明細每列有速度範圍、時長、MET，小計加總等於熱量`。
   - 目前進度（2026-12-11）：等 #29。#29 尚未在 `snapshotSchema` 加上 `kcalBreakdown`，`toActivityDetail` 暫時回傳空陣列並註明「等 #29」。
 
 ## 3. 依賴 #79 的方法

@@ -22,6 +22,7 @@
 | 樣式         | Tailwind CSS                                                 | [react-patterns.md](react-patterns.md)「樣式」           |
 | 部署         | Vercel（`dev` 分支部署到 <https://daemon-run.vercel.app>）   | [supabase/README.md](../../supabase/README.md)「轉發」   |
 | 測試         | Vitest + Testing Library                                     | [react-patterns.md](react-patterns.md)「測試」           |
+| E2E 測試     | Playwright（Chromium、WebKit 手機尺寸，只在本機執行）        | [react-patterns.md](react-patterns.md)「測試」           |
 | 其他套件     | React Router、TanStack Query、React Hook Form、Zod、Recharts | [react-patterns.md](react-patterns.md)「套件」           |
 
 將來可能從 Supabase 改為自建後端，所以元件與 Hook 不直接依賴 Supabase；換後端時只換各功能的 API 實作。

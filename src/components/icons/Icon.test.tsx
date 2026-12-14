@@ -31,6 +31,8 @@ import { RideIcon } from './RideIcon';
 import { EyeOffIcon } from './EyeOffIcon';
 import { PaceIcon } from './PaceIcon';
 import { LockIcon } from './LockIcon';
+import { MailIcon } from './MailIcon';
+import { PasswordLockIcon } from './PasswordLockIcon';
 import { RibbonIcon } from './RibbonIcon';
 import { SkipToLastIcon } from './SkipToLastIcon';
 import { SearchIcon } from './SearchIcon';
@@ -82,6 +84,8 @@ const ICONS = [
   RibbonIcon,
   SkipToLastIcon,
   LockIcon,
+  MailIcon,
+  PasswordLockIcon,
   SettingsIcon,
 ];
 
