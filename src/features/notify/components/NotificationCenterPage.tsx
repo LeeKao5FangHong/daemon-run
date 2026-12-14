@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/PageFrame';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -12,7 +13,6 @@ import type { Notification } from '@/types/api/notifications';
 import { useNotifications } from '../hooks/useNotifications';
 import { MarkAllReadButton } from './MarkAllReadButton';
 import { NotificationList } from './NotificationList';
-import { NotifyPageFrame } from './NotifyPageFrame';
 
 const text = zhTW.notify;
 
@@ -52,9 +52,9 @@ export function NotificationCenterPage() {
   );
 
   const frame = (children: ReactNode) => (
-    <NotifyPageFrame title={zhTW.nav.notifications} backTo="/" toolbar={toolbar}>
+    <PageFrame title={zhTW.nav.notifications} backTo="/" toolbar={toolbar}>
       {children}
-    </NotifyPageFrame>
+    </PageFrame>
   );
 
   if (list.isPending) return frame(<LoadingState />);

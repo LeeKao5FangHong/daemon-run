@@ -72,6 +72,7 @@ export type KcalBreakdownRow = {
   kcal: number;
 };
 
+// signal_lost：GPS 訊號中斷（FR-REC-18），不計距離，熱量以最低速度區間計算
 export type SegmentStatus = 'counted' | 'idle' | 'over_speed' | 'signal_lost';
 
 export type ActivitySegment = {

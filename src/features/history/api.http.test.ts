@@ -83,7 +83,7 @@ function detail(overrides: Partial<ActivityDetailResponse> = {}): ActivityDetail
       weightKgUsed: 60,
       kcal: 294,
       kcalByMet: { '9.8': 30 },
-      kcalBreakdown: [],
+      kcalBreakdown: [{ minKmh: 9, maxKmh: 12, met: 9.8, durationSec: 1800, kcal: 294 }],
       intensityMinutes: {},
     },
     segments: [
@@ -235,6 +235,28 @@ describe('httpActivityApi 紀錄詳情', () => {
       source: 'manual',
       segments: [{ idx: 0, startAt: STARTED_AT, endAt: STARTED_AT + 60_000, status: 'counted' }],
     });
+  });
+
+  it('AC-DTL-01 熱量明細每列有速度範圍、時長、MET，小計加總等於熱量', async () => {
+    const kcalBreakdown = [
+      { minKmh: 0, maxKmh: 9, met: 8, durationSec: 600, kcal: 80 },
+      { minKmh: 9, maxKmh: 12, met: 9.8, durationSec: 1200, kcal: 196 },
+    ];
+    const body = detail();
+    serve({
+      [`GET /activities/${ID}`]: {
+        body: {
+          ...body,
+          activity: { ...body.activity, kcal: 276 },
+          snapshot: { ...body.snapshot!, kcal: 276, kcalBreakdown },
+        },
+      },
+    });
+
+    const result = await api.getActivity(ID);
+
+    expect(result.kcalBreakdown).toEqual(kcalBreakdown);
+    expect(result.kcalBreakdown.reduce((sum, row) => sum + row.kcal, 0)).toBe(result.kcal);
   });
 
   it('AC-DTL-03 編修紀錄依 API 的新到舊順序，含類型的改前與改後', async () => {
