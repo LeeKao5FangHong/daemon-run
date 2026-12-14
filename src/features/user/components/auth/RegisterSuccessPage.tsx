@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
+import mascot from '@/assets/mascot/mascot-avatar.png';
 import { Button } from '@/components/Button';
-import { StatusIcon } from '@/components/StatusIcon';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -25,9 +25,13 @@ export function RegisterSuccessPage({
   const dismissToast = useCallback(() => setToastMessage(undefined), []);
 
   return (
-    <AuthLayout title={text.title}>
-      <StatusIcon tone="success" />
-      <Button size="block" onClick={onCreateCharacter}>
+    <AuthLayout
+      title={text.title}
+      subtitle={text.subtitle}
+      // 設計稿 31_Register_Success：大的吉祥物取代成功圖示
+      illustration={<img src={mascot} alt="" className="-mt-4 mb-6 w-64" />}
+    >
+      <Button size="xl" onClick={onCreateCharacter}>
         {text.createCharacter}
       </Button>
       <Toast message={toastMessage} onDismiss={dismissToast} position="top" />
