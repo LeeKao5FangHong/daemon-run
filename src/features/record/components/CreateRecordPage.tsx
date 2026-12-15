@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 
+import { ApiError } from '@/lib/apiError';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
 import { useCreateActivity } from '@/features/history';
@@ -77,6 +78,7 @@ function CreateRecordForm() {
             onCancel={goBack}
             isSaving={create.isPending}
             hasError={create.isError}
+            errorCode={create.error instanceof ApiError ? create.error.code : undefined}
             onSubmit={(activity) =>
               create.mutate(activity, {
                 onSuccess: ({ activityId, badges }) => {

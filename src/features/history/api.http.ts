@@ -90,6 +90,23 @@ function activityPath(id: string, action?: string) {
   return action ? `${path}/${action}` : path;
 }
 
+// 大檔約需 30 秒，apiClient 沒有設逾時，所以不會比後端的 60 秒短（#32）
+async function importGpx(input: NewActivity, file: File) {
+  const form = new FormData();
+  form.set('file', file);
+  form.set('type', input.type);
+  form.set('title', input.title);
+  if (input.confirmDuplicate) form.set('confirmDuplicate', 'true');
+  if (input.mood) form.set('mood', input.mood);
+  const tagIds = await resolveTagIds(input.tagNames);
+  if (tagIds.length > 0) form.set('tagIds', tagIds.join(','));
+  const { activityId, kcal, brokenRecords, badges } = await apiClient.post(
+    '/activities/import-gpx',
+    { body: form, schema: createdActivityResponseSchema },
+  );
+  return { activityId, kcal, brokenRecords, badges };
+}
+
 export const httpActivityApi: ActivityApi = {
   // 等 #79：keyword、多選類型、心情、距離、日期區間、排序與「最近刪除」的條件與分頁還沒有端點參數，
   // 目前只送 API 已支援的類型（單選時）、顯示已隱藏、標籤與游標
@@ -122,8 +139,9 @@ export const httpActivityApi: ActivityApi = {
     return items;
   },
 
-  // 只有手動輸入走這裡；GPX 匯入用另外的端點
+  // 手動輸入與 GPX 匯入；FIT、Apple Health 屬後續
   async createActivity(input) {
+    if (input.source === 'gpx' && input.file) return importGpx(input, input.file);
     if (input.source !== 'manual') throw new Error(`不支援以 ${input.source} 建立紀錄`);
     const body: CreateManualActivityRequest = {
       type: input.type,

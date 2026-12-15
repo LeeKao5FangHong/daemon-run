@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { activityApi } from '@/features/history';
+import { ApiError } from '@/lib/apiError';
 import { getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -722,6 +723,71 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
         distanceM: 1000,
       }),
     );
+  });
+
+  async function submitGpx() {
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    await userEvent.upload(screen.getByTestId('source-file'), trackFile);
+    await screen.findByText('2026.12.05 07:00');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+  }
+
+  it('AC-REC-06 匯入可能重複時提示，選「仍要匯入」帶 confirmDuplicate 重送', async () => {
+    const create = vi
+      .spyOn(activityApi, 'createActivity')
+      .mockRejectedValueOnce(new ApiError(409, 'possible_duplicate'))
+      .mockResolvedValue({ activityId: 'a1', kcal: 100, brokenRecords: [], badges: [] });
+    await submitGpx();
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(zhTW.record.duplicateDescription)).toBeInTheDocument();
+    expect(create.mock.calls[0][0].confirmDuplicate).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.importAnyway }));
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0]).toMatchObject({ source: 'gpx', confirmDuplicate: true });
+    expect(create.mock.calls[1][0].file).toBeInstanceOf(File);
+  });
+
+  it('AC-REC-06 匯入可能重複時選「取消」不再送出', async () => {
+    const create = vi
+      .spyOn(activityApi, 'createActivity')
+      .mockRejectedValue(new ApiError(409, 'possible_duplicate'));
+    await submitGpx();
+
+    const dialog = await screen.findByRole('dialog');
+    await screen.findByText(zhTW.record.duplicateDescription);
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.cancel }));
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-REC-04 後端回報檔案毀損或過大時顯示原因', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockRejectedValue(new ApiError(422, 'invalid_gpx'));
+    await submitGpx();
+
+    expect(await screen.findByText(zhTW.record.importFailed.invalid_gpx)).toBeInTheDocument();
+  });
+
+  it('大檔上傳中提示要等約 30 秒', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    const big = new File([trackFile], 'big.gpx');
+    Object.defineProperty(big, 'size', { value: 15 * 1024 * 1024 });
+    // 讀檔前會先檢查大小，所以用假的 size 只騙過大檔提示，內容仍是有效的 GPX
+    await userEvent.upload(screen.getByTestId('source-file'), big);
+    await screen.findByText('2026.12.05 07:00');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.record.largeFileWait)).toBeInTheDocument();
   });
 
   it('換回手動輸入時解除鎖定', async () => {

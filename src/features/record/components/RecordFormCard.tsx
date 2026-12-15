@@ -69,7 +69,13 @@ type RecordFormCardProps = {
   hasError: boolean;
   // 有值代表紀錄已在別處被改過（NFR-EDIT-02）
   onReload?: () => void;
+  // 後端回傳的錯誤代碼；GPX 匯入依它顯示重複提示與檔案錯誤（FR-REC-03）
+  errorCode?: string;
 };
+
+// 超過這個大小的 GPX 匯入要等比較久（10 MB 約 5 秒、16 MB 約 30 秒）
+const LARGE_FILE_BYTES = 10 * 1024 * 1024;
+const IMPORT_FAILED: Record<string, string> = zhTW.record.importFailed;
 
 // 建立與編輯紀錄的表單（Penpot「建立」「建立-更多資訊」）：米白圓角卡片、白色膠囊欄位。
 // 建立時時間預設結束＝現在、開始＝昨天同一時間，最晚只能選到開啟表單的當下。
@@ -82,6 +88,7 @@ export function RecordFormCard({
   isSaving,
   hasError,
   onReload,
+  errorCode,
 }: RecordFormCardProps) {
   const isEdit = activity !== undefined;
   // GPS 與匯入紀錄的時間、距離由軌跡計算，不能改（FR-EDIT-02）
@@ -114,6 +121,8 @@ export function RecordFormCard({
   // 從檔案讀到的時間與距離：有值時蓋過手動欄位並鎖住，換回手動輸入時原本填的還在
   const [imported, setImported] = useState<ImportedActivity | null>(null);
   const [importError, setImportError] = useState<ImportErrorReason | null>(null);
+  // GPX 匯入要上傳原檔，後端自己解析軌跡
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
   // 讀檔期間又換了檔案或來源時，丟掉舊的結果
   const latestImport = useRef(0);
   const startedAt = imported?.startedAt ?? manualStartedAt;
@@ -125,6 +134,7 @@ export function RecordFormCard({
 
   function clearImport() {
     latestImport.current += 1;
+    setSourceFile(null);
     setImported(null);
     setImportError(null);
   }
@@ -135,6 +145,7 @@ export function RecordFormCard({
     try {
       const result = await parseActivityFile(file, from);
       if (request !== latestImport.current) return;
+      setSourceFile(file);
       // 表單以分鐘為單位
       setImported({
         ...result,
@@ -192,6 +203,9 @@ export function RecordFormCard({
     startedAt === activity.startedAt &&
     endedAt === activity.endedAt;
   const submitLabel = isEdit ? zhTW.record.save : zhTW.record.create;
+  const isDuplicate = errorCode === 'possible_duplicate';
+  const importFailure = errorCode ? IMPORT_FAILED[errorCode] : undefined;
+  const isLargeUpload = isSaving && sourceFile !== null && sourceFile.size > LARGE_FILE_BYTES;
   // 收起時，有輸入內容的選項仍然顯示，只收起沒輸入的
   const showNote = isMoreOpen || note.trim() !== '';
   const showTags = isMoreOpen || tags.trim() !== '';
@@ -473,15 +487,21 @@ export function RecordFormCard({
         description={
           onReload
             ? zhTW.record.conflict
-            : hasError
-              ? isEdit
-                ? zhTW.record.saveError
-                : zhTW.record.createError
-              : isUntitled
-                ? zhTW.record.confirmUntitledDescription(defaultTitle)
-                : isEdit
-                  ? zhTW.record.confirmSaveDescription
-                  : zhTW.record.confirmDescription
+            : isLargeUpload
+              ? zhTW.record.largeFileWait
+              : isDuplicate
+                ? zhTW.record.duplicateDescription
+                : importFailure
+                  ? importFailure
+                  : hasError
+                    ? isEdit
+                      ? zhTW.record.saveError
+                      : zhTW.record.createError
+                    : isUntitled
+                      ? zhTW.record.confirmUntitledDescription(defaultTitle)
+                      : isEdit
+                        ? zhTW.record.confirmSaveDescription
+                        : zhTW.record.confirmDescription
         }
         onClose={() => setIsConfirming(false)}
       >
@@ -509,10 +529,19 @@ export function RecordFormCard({
               tagNames: [...new Set(tags.split(/[\s,，、#]+/).filter(Boolean))],
               mood,
               ...(isEdit ? { ascentM } : {}),
+              ...(source === 'gpx' && sourceFile
+                ? { file: sourceFile, confirmDuplicate: isDuplicate }
+                : {}),
             });
           }}
         >
-          {onReload ? zhTW.record.reload : isEdit ? zhTW.record.confirm : zhTW.record.create}
+          {onReload
+            ? zhTW.record.reload
+            : isDuplicate
+              ? zhTW.record.importAnyway
+              : isEdit
+                ? zhTW.record.confirm
+                : zhTW.record.create}
         </Button>
       </Dialog>
     </section>
