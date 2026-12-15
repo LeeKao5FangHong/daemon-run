@@ -13,7 +13,7 @@ export function NotificationItem({ notification, onOpen }: NotificationItemProps
   const isUnread = notification.readAt === null;
 
   return (
-    <Card onClick={() => onOpen(notification)} className="max-w-none">
+    <Card onClick={() => onOpen(notification)} className="h-full max-w-none *:h-full">
       <span className="flex items-start gap-2">
         {isUnread && (
           <>

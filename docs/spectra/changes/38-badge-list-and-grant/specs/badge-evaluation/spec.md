@@ -25,6 +25,22 @@ After a record is created, imported, edited, hidden, unhidden, deleted or restor
 - **WHEN** a badge is granted
 - **THEN** the grant log holds one grant entry with the user, the badge, the reason and the triggering record
 
+### Requirement: Consecutive weeks count weeks with at least one activity
+
+A rule with metric `active_weeks` SHALL count consecutive weeks, Monday to Sunday by the activity's local date, that each have at least one counted activity; a current week without activity SHALL NOT break the run (same rule as FR-TRD-06). The badge SHALL be granted when any run reaches the threshold. Before it is earned, the progress SHALL be the current run.
+
+#### Scenario: four weeks in a row
+
+- **GIVEN** the user recorded at least one activity in each of the previous four weeks and none this week
+- **WHEN** badges are evaluated
+- **THEN** a four-week badge is granted
+
+#### Scenario: the run is broken
+
+- **GIVEN** the user has an unearned weekly badge and no activity this week or last week
+- **WHEN** the badge list is read
+- **THEN** the progress of that badge is 0
+
 ### Requirement: A badge is never granted twice
 
 The system SHALL grant a given badge to a given user at most once, enforced by a database unique key, and SHALL NOT play the animation or send a notification for a badge that is already earned (NFR-BADGE-02).
@@ -37,7 +53,7 @@ The system SHALL grant a given badge to a given user at most once, enforced by a
 
 ### Requirement: Earned badges are announced on the result screen and by notification
 
-When a record produces new badges, the result screen SHALL show them one after another and offer a link to the badge list, and the system SHALL send one in-app notification per earned badge through the notification module (FR-BADGE-05). When the system asks for reduced motion, the badges SHALL fade in without animation (NFR-COM-07).
+When a record produces new badges, the result screen SHALL show them one after another and offer a link to the badge list, and the system SHALL send an in-app notification naming every newly earned badge through the notification module (FR-BADGE-05). A notification failure SHALL NOT make saving the record fail. When the system asks for reduced motion, the badges SHALL fade in without animation (NFR-COM-07).
 
 #### Scenario: AC-BADGE-02 two badges at once
 

@@ -370,6 +370,22 @@ describe('計時中頁面', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('上傳回應沒有取得徽章時，結算頁沒有新徽章', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    renderPage();
+    await walkTwoPoints();
+    advance(25 * MINUTE);
+    click(copy.finish);
+    await act(async () => {
+      pressDialog(copy.settle);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(copy.newBadge)).not.toBeInTheDocument();
+  });
+
   it('超過 10 分鐘放棄也直接回首頁，不進結算頁', async () => {
     const confirm = vi.spyOn(window, 'confirm');
     const router = renderPage();
@@ -380,28 +396,6 @@ describe('計時中頁面', () => {
     await act(async () => pressDialog(copy.giveUp));
     expect(confirm).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/');
-  });
-
-  it('結算頁的新徽章顯示這次取得的數量與名稱', async () => {
-    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
-    renderPage('walk');
-    await walkTwoPoints();
-
-    advance(10 * MINUTE);
-    click(copy.finish);
-    await act(async () => {
-      pressDialog(copy.settle);
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    // 範例徽章資料是非同步取得的
-    await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
-
-    // 有新徽章：先跳獲得徽章動畫（開場字樣）
-    expect(
-      screen.getByRole('dialog', { name: zhTW.badge.earnedOverlay.intro }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(copy.badgeCount(3))).toBeInTheDocument();
-    expect(screen.getByText(/第一次紀錄、第一次健走、/)).toBeInTheDocument();
   });
 
   it.each(['off', 'stable'] as const)(

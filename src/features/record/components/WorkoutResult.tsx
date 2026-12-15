@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { HomeMascot } from '@/components/HomeMascot';
@@ -19,6 +19,9 @@ import type { ActivityType } from '@/types/activity';
 import { EarnedBadges } from './EarnedBadges';
 
 const copy = zhTW.workout;
+// 「獲得獎勵」卡片先不顯示，程式保留（之後可能會用到）
+const SHOW_REWARDS: boolean = false;
+const NO_BADGES: string[] = [];
 const CARD = 'w-full rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -101,9 +104,11 @@ type WorkoutResultProps = {
   // 沒有紀錄資料時顯示「—」
   distanceM?: number | null;
   kcal?: number | null;
+  // 建立紀錄的回應裡這次取得的徽章；沒有保存紀錄就沒有
+  earnedBadgeIds?: string[];
 };
 
-// 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是示意內容
+// 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是這筆紀錄取得的
 export function WorkoutResult({
   activityType,
   startedAt,
@@ -111,23 +116,30 @@ export function WorkoutResult({
   durationSec,
   distanceM = null,
   kcal = null,
+  earnedBadgeIds = NO_BADGES,
 }: WorkoutResultProps) {
-  // 示意：這次拿到「第一次紀錄」、該運動的「第一次」和聖誕節徽章。後端判斷完成後改用回應裡實際取得的徽章
+  // 回應只有 id，名稱與圖示從徽章列表取得
   const { data } = useBadges({});
   const badges = useMemo(
     () =>
-      ['first-record', `first-${activityType}`, 'christmas-2026'].flatMap((id) => {
+      earnedBadgeIds.flatMap((id) => {
         const item = data?.items.find((badge) => badge.id === id);
         return item ? [{ ...item, earnedAt: endedAt }] : [];
       }),
-    [data, activityType, endedAt],
+    [data, earnedBadgeIds, endedAt],
   );
   // 有新徽章時，進頁面先播獲得徽章動畫（和首頁「測試」按鈕同一個）；關掉後才飄彩帶
-  const [isAnnounced, setAnnounced] = useState(false);
+  // 看過的記在瀏覽紀錄，去徽章頁再返回時不重播
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const [isAnnounced, setAnnounced] = useState(
+    () => (state as { badgesSeen?: unknown } | null)?.badgesSeen === true,
+  );
   const closeOverlay = useCallback(() => {
     grantBadges(badges.map((badge) => badge.id));
     setAnnounced(true);
-  }, [badges]);
+    void navigate('.', { replace: true, state: { ...(state as object | null), badgesSeen: true } });
+  }, [badges, navigate, state]);
   const isAnnouncing = !isAnnounced && badges.length > 0;
 
   return (
@@ -147,87 +159,92 @@ export function WorkoutResult({
       )}
       {isAnnouncing &&
         createPortal(<BadgeEarnedOverlay badges={badges} onClose={closeOverlay} />, document.body)}
-      <div className="relative mx-auto flex w-full max-w-100 animate-fade-in flex-col items-center gap-4 px-6 pt-10 pb-12">
-        <div className="flex w-full items-end justify-between gap-3">
-          <div>
-            <h1 className="text-h1">{copy.resultTitle}</h1>
-            <p className="mt-1 text-small whitespace-pre-wrap">
-              {`${zhTW.activityType[activityType]} · ${formatPeriod(startedAt, endedAt)}`}
-            </p>
+      {/* 按鈕位置同歡迎畫面的「開始」（離底部 64 px），其他內容在按鈕以上垂直置中 */}
+      <div className="relative mx-auto flex min-h-full w-full max-w-100 animate-fade-in flex-col items-center px-6 pt-10 pb-16">
+        <div className="my-auto flex w-full flex-col items-center gap-4">
+          <div className="flex w-full items-end justify-between gap-3">
+            <div>
+              <h1 className="text-h1">{copy.resultTitle}</h1>
+              <p className="mt-1 text-small whitespace-pre-wrap">
+                {`${zhTW.activityType[activityType]} · ${formatPeriod(startedAt, endedAt)}`}
+              </p>
+            </div>
+            {/* 腳踩在下面那張卡的上緣，圖層在卡片之上 */}
+            <HomeMascot isHappy className="relative z-10 -mb-4.5 h-28 shrink-0" />
           </div>
-          {/* 腳踩在下面那張卡的上緣，圖層在卡片之上 */}
-          <HomeMascot isHappy className="relative z-10 -mb-4.5 h-28 shrink-0" />
+
+          <section className={`${CARD} flex divide-x divide-line px-2`}>
+            <Stat
+              icon={<DistanceIcon className="size-4.5" />}
+              label={copy.distance}
+              value={formatDistanceKm(distanceM) ?? zhTW.stat.empty}
+              unit="km"
+            />
+            <Stat
+              icon={<TimeIcon className="size-4.5" />}
+              label={copy.time}
+              value={formatDuration(durationSec)}
+            />
+            <Stat
+              icon={<CaloriesIcon className="size-4.5" />}
+              label={copy.calories}
+              value={kcal === null ? zhTW.stat.empty : formatKcal(kcal)}
+              unit="kcal"
+            />
+          </section>
+
+          {SHOW_REWARDS && (
+            <section className={CARD}>
+              <h2 className="flex items-center gap-2 text-button">
+                {/* 黃底紅線 */}
+                <GiftIcon className="size-6 text-error [&_rect]:fill-yellow" />
+                {copy.rewards}
+              </h2>
+              <ul className="mt-3 flex justify-around">
+                <Reward
+                  className="bg-lime"
+                  valueClass="text-[#5f8a14]"
+                  value={zhTW.stat.empty}
+                  label={copy.vitality}
+                  icon={
+                    <Icon className="size-7">
+                      <path d="M13 3L5 14h6l-1 7 8-11h-6z" stroke="currentColor" strokeWidth={2} />
+                    </Icon>
+                  }
+                />
+                <Reward
+                  className="bg-pink"
+                  valueClass="text-[#c2457a]"
+                  value={zhTW.stat.empty}
+                  label={copy.stamina}
+                  icon={
+                    <Icon className="size-7 translate-y-px">
+                      <path
+                        d="M12 20s-8-4.800-8-10.5A4.2 4.2 0 0112 7a4.2 4.2 0 018 2.500C20 15.200 12 20 12 20z"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      />
+                    </Icon>
+                  }
+                />
+                <Reward
+                  className="bg-sky"
+                  valueClass="text-[#1c7bb8]"
+                  value={zhTW.stat.empty}
+                  label={copy.shard}
+                  icon={<PuzzleIcon className="size-7 translate-x-px -translate-y-px" />}
+                />
+              </ul>
+            </section>
+          )}
+
+          <EarnedBadges badges={badges} className={CARD} />
         </div>
-
-        <section className={`${CARD} flex divide-x divide-line px-2`}>
-          <Stat
-            icon={<DistanceIcon className="size-4.5" />}
-            label={copy.distance}
-            value={formatDistanceKm(distanceM) ?? zhTW.stat.empty}
-            unit="km"
-          />
-          <Stat
-            icon={<TimeIcon className="size-4.5" />}
-            label={copy.time}
-            value={formatDuration(durationSec)}
-          />
-          <Stat
-            icon={<CaloriesIcon className="size-4.5" />}
-            label={copy.calories}
-            value={kcal === null ? zhTW.stat.empty : formatKcal(kcal)}
-            unit="kcal"
-          />
-        </section>
-
-        <section className={CARD}>
-          <h2 className="flex items-center gap-2 text-button">
-            {/* 黃底紅線 */}
-            <GiftIcon className="size-6 text-error [&_rect]:fill-yellow" />
-            {copy.rewards}
-          </h2>
-          <ul className="mt-3 flex justify-around">
-            <Reward
-              className="bg-lime"
-              valueClass="text-[#5f8a14]"
-              value={zhTW.stat.empty}
-              label={copy.vitality}
-              icon={
-                <Icon className="size-7">
-                  <path d="M13 3L5 14h6l-1 7 8-11h-6z" stroke="currentColor" strokeWidth={2} />
-                </Icon>
-              }
-            />
-            <Reward
-              className="bg-pink"
-              valueClass="text-[#c2457a]"
-              value={zhTW.stat.empty}
-              label={copy.stamina}
-              icon={
-                <Icon className="size-7 translate-y-px">
-                  <path
-                    d="M12 20s-8-4.800-8-10.5A4.2 4.2 0 0112 7a4.2 4.2 0 018 2.500C20 15.200 12 20 12 20z"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  />
-                </Icon>
-              }
-            />
-            <Reward
-              className="bg-sky"
-              valueClass="text-[#1c7bb8]"
-              value={zhTW.stat.empty}
-              label={copy.shard}
-              icon={<PuzzleIcon className="size-7 translate-x-px -translate-y-px" />}
-            />
-          </ul>
-        </section>
-
-        <EarnedBadges badges={badges} className={CARD} />
 
         <Link
           to="/"
           replace
-          className="focus-ring press-bounce mt-2 flex h-15 w-65 items-center justify-center rounded-full border-2 border-primary bg-lime text-button-xl"
+          className="focus-ring press-bounce mt-4 flex h-15 w-65.75 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-lime text-button-xl"
         >
           {copy.backHome}
         </Link>

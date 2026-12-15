@@ -7,7 +7,8 @@ import {
   trackLoader,
   type ActivityWrite,
 } from './activityStore.ts';
-import { evaluateBadges, type BadgeGrant, type TrackPoints } from './compute.ts';
+import { evaluateBadges, type BadgeGrant } from './badges.ts';
+import type { TrackPoints } from './compute.ts';
 import { findBrokenRecords, getPersonalRecordsFor, type BrokenRecord } from './personalRecords.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
@@ -45,8 +46,10 @@ export async function saveNewActivity(
         distanceM: activity.distanceM,
         ascentM: activity.ascentM,
         hasTrack: activity.hasTrack,
+        pauses: activity.pauses,
         // 還沒有快照：用個人資料目前的體重（FR-KCAL-05）
         weightKgUsed: null,
+        paramsVersion: null,
         effortFinal: 0,
       },
       reason: 'initial',
@@ -70,6 +73,6 @@ export async function saveNewActivity(
     version: saved.versions[activity.id],
     kcal: own.computation.kcal,
     brokenRecords: findBrokenRecords(recordsBefore, activity),
-    badges: await evaluateBadges(userId, activity.id),
+    badges: await evaluateBadges(admin, userId, activity.id),
   };
 }

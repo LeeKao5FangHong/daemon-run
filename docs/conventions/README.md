@@ -20,7 +20,9 @@
 | 套件管理工具 | npm                                                          | 文件中的指令一律用 npm                                   |
 | 後端         | Supabase（Auth、資料庫、儲存），前端隔一層介面               | [react-patterns.md](react-patterns.md)「API 與資料取得」 |
 | 樣式         | Tailwind CSS                                                 | [react-patterns.md](react-patterns.md)「樣式」           |
+| 部署         | Vercel（`dev` 分支部署到 <https://daemon-run.vercel.app>）   | [supabase/README.md](../../supabase/README.md)「轉發」   |
 | 測試         | Vitest + Testing Library                                     | [react-patterns.md](react-patterns.md)「測試」           |
+| E2E 測試     | Playwright（Chromium、WebKit 手機尺寸，只在本機執行）        | [react-patterns.md](react-patterns.md)「測試」           |
 | 其他套件     | React Router、TanStack Query、React Hook Form、Zod、Recharts | [react-patterns.md](react-patterns.md)「套件」           |
 
 將來可能從 Supabase 改為自建後端，所以元件與 Hook 不直接依賴 Supabase；換後端時只換各功能的 API 實作。
@@ -37,6 +39,7 @@
 | `commitlint.config.mjs`               | Commit 訊息檢查規則（專案初始化後安裝，見 commit.md） |
 | `.github/ISSUE_TEMPLATE/`             | Issue 表單：新功能、錯誤修正、設計、其他工作、Epic    |
 | `.github/pull_request_template.md`    | PR 描述範本與檢查清單                                 |
+| `vercel.json`                         | Vercel 轉發 `/api/` 到 Supabase、前端路由回傳首頁     |
 
 ## 規則等級
 
@@ -46,10 +49,10 @@
 
 ## 待討論
 
-| 項目                                 | 影響                          |
-| ------------------------------------ | ----------------------------- |
-| 部署平台與環境（預覽環境、正式環境） | CI／CD、環境變數、hotfix 流程 |
-| E2E 測試工具                         | 跨頁流程的驗收方式            |
+| 項目                                | 影響                          |
+| ----------------------------------- | ----------------------------- |
+| 正式環境（部署分支、Supabase 專案） | CI／CD、環境變數、hotfix 流程 |
+| E2E 測試工具                        | 跨頁流程的驗收方式            |
 
 ## 修改慣例
 

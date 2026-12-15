@@ -30,14 +30,13 @@ status: draft
 | movingSec          | number                              |                                  |
 | distanceMByType    | Record<walk \| run \| ride, number> |                                  |
 
-個人紀錄、連續運動週數在 MVP 由查詢即時計算，不另存表。紀錄本體見 [02 運動紀錄](../02-activity/README.md)。
+個人紀錄、持續運動週數在 MVP 由查詢即時計算，不另存表。紀錄本體見 [02 運動紀錄](../02-activity/README.md)。
 
 ## 參數
 
 | 參數                 | 暫定值                |
 | -------------------- | --------------------- |
 | 循序漸進提醒門檻     | 比過去 4 週平均多 50% |
-| 每週目標次數（預設） | 3 次                  |
 
 ## MVP 範圍
 

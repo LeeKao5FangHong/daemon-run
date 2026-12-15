@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
@@ -336,5 +336,24 @@ describe('捲動時收合收集進度', () => {
     expect(fireEvent.wheel(screen.getByRole('searchbox'), { deltaY: 100 })).toBe(false);
     expect(fireEvent.wheel(screen.getByTestId('collect-card'), { deltaY: 100 })).toBe(true);
     expect(fireEvent.wheel(screen.getByTestId('badge-scroller'), { deltaY: 100 })).toBe(true);
+  });
+});
+
+describe('徽章頁的返回鍵', () => {
+  it('回到上一頁（例如完成運動畫面），不是固定回首頁', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/', '/result', '/badges']} initialIndex={2}>
+          <Routes>
+            <Route path="/" element={<p>首頁</p>} />
+            <Route path="/result" element={<p>完成運動畫面</p>} />
+            <Route path="/badges" element={<BadgeListPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: zhTW.nav.back }));
+    expect(await screen.findByText('完成運動畫面')).toBeInTheDocument();
   });
 });

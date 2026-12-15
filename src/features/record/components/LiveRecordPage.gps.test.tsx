@@ -150,6 +150,28 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(await stored()).toEqual([]);
   });
 
+  it('結算頁顯示上傳回應中這次獲得的徽章，收回的不算', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue({
+      ...CREATED,
+      badges: [
+        { badgeId: 'run-100km', action: 'grant' },
+        { badgeId: 'calories-300', action: 'revoke' },
+      ],
+    });
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+    // 徽章資料載入、開場 2 秒、徽章停到中間
+    for (const ms of [100, 2000, 1300]) {
+      await act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    }
+
+    expect(
+      screen.getByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
+    ).toHaveAccessibleName(/跑步 100 公里/);
+    expect(screen.queryByText(/累計 300 大卡/)).not.toBeInTheDocument();
+  });
+
   it('AC-REC-19 暫停兩次各 5 分鐘：pauses 兩段、暫停中沒有定位點、距離不含暫停時走的路', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     await startGps('walk');

@@ -51,6 +51,8 @@ function ModalDialog({
       onCancel={(event) => {
         // 按 Esc 時由 isOpen 控制關閉
         event.preventDefault();
+        // 疊在其他視窗上時只關自己
+        event.stopPropagation();
         onClose();
       }}
       className="m-auto w-82.5 dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45"

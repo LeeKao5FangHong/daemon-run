@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
+import { useGoBack } from '@/hooks/useGoBack';
 import { zhTW } from '@/locales/zh-TW';
 
 import { collectPercent } from '../collectPercent';
@@ -42,7 +42,8 @@ export function BadgeHeader({
   totalCount,
   isCollapsed,
 }: BadgeHeaderProps) {
-  const navigate = useNavigate();
+  // 回上一頁（例如結算頁）；直接開網址時回首頁
+  const goBack = useGoBack('/');
   // 頁首雖然放在捲動區裡，在標題列、搜尋列與分類按鈕上滑不捲動（收集進度那一區可以）：
   // 觸控用 touch-none，滾輪在這裡擋掉（保留縮放）。
   // React 的 onWheel 是 passive，擋不住，所以自己掛
@@ -73,7 +74,7 @@ export function BadgeHeader({
             // 手機版右側讓出通知與選單按鈕，高度與它們所在的頁首相同
             className="pointer-events-auto max-lg:h-18 max-lg:pr-23"
             hideBackOnDesktop
-            onBack={() => void navigate('/')}
+            onBack={goBack}
             title={
               // 標題文字和百分比膠囊上下置中對齊
               <span className="inline-flex items-center gap-1.5 align-top">

@@ -23,7 +23,8 @@
     "vite.config.ts",
     "vitest.db.config.ts",
     "supabase/tests/**/*.ts",
-    "supabase/functions/**/*.ts"
+    "supabase/functions/**/*.ts",
+    "supabase/scripts/**/*.ts"
   ],
   "exclude": ["supabase/functions/*/index.ts"]
 }

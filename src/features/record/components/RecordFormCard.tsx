@@ -1,5 +1,7 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
+import { FieldError } from '@/components/FieldError';
+import { ActivityIcon } from '@/components/ActivityIcon';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { ArrowDownIcon } from '@/components/icons/ArrowDownIcon';
@@ -13,9 +15,17 @@ import { MIN_DURATION_SEC } from '@/types/api/activities';
 
 import { defaultTitle as periodTitle } from '@/lib/defaultTitle';
 import { floorToMinute, toParts, DAY_MS } from '@/lib/taipeiTime';
+import {
+  ImportError,
+  parseActivityFile,
+  type ImportedActivity,
+  type ImportErrorReason,
+  type ImportSource,
+} from '../parseActivityFile';
 import { DateTimeField } from './DateTimeField';
 import { DetailField, INPUT_CLASS, PILL_CLASS } from './DetailField';
 import { MoodPicker } from './MoodPicker';
+import { SourceFileButton } from './SourceFileButton';
 import { TagManager } from './TagManager';
 import { TypeSwitch } from './TypeSwitch';
 
@@ -76,6 +86,8 @@ export function RecordFormCard({
   const isEdit = activity !== undefined;
   // GPS 與匯入紀錄的時間、距離由軌跡計算，不能改（FR-EDIT-02）
   const isLocked = isEdit && activity.source !== 'manual';
+  // 計時帶入的時間是實際量到的，和資料來源一起鎖住
+  const isTimed = !isEdit && initial !== undefined;
   const initialKm =
     activity === undefined || activity.distanceM === null
       ? ''
@@ -85,11 +97,11 @@ export function RecordFormCard({
   const [now] = useState(() => floorToMinute(Date.now()));
   const [title, setTitle] = useState(activity?.title ?? '');
   const [type, setType] = useState<ActivityType>(activity?.type ?? initial?.type ?? 'walk');
-  const [startedAt, setStartedAt] = useState(
+  const [manualStartedAt, setStartedAt] = useState(
     activity?.startedAt ?? initial?.startedAt ?? now - DAY_MS,
   );
-  const [endedAt, setEndedAt] = useState(activity?.endedAt ?? initial?.endedAt ?? now);
-  const [distanceKm, setDistanceKm] = useState(initialKm);
+  const [manualEndedAt, setEndedAt] = useState(activity?.endedAt ?? initial?.endedAt ?? now);
+  const [manualKm, setDistanceKm] = useState(initialKm);
   const initialAscent =
     activity === undefined || activity.ascentM === null ? '' : String(Math.round(activity.ascentM));
   const [ascent, setAscent] = useState(initialAscent);
@@ -99,6 +111,41 @@ export function RecordFormCard({
   const [tags, setTags] = useState(activity?.tagNames.join('、') ?? '');
   const [mood, setMood] = useState<Mood | null>(activity?.mood ?? null);
   const [isConfirming, setIsConfirming] = useState(false);
+  // 從檔案讀到的時間與距離：有值時蓋過手動欄位並鎖住，換回手動輸入時原本填的還在
+  const [imported, setImported] = useState<ImportedActivity | null>(null);
+  const [importError, setImportError] = useState<ImportErrorReason | null>(null);
+  // 讀檔期間又換了檔案或來源時，丟掉舊的結果
+  const latestImport = useRef(0);
+  const startedAt = imported?.startedAt ?? manualStartedAt;
+  const endedAt = imported?.endedAt ?? manualEndedAt;
+  const distanceKm = imported ? roundKm(String(imported.distanceM / 1000)) : manualKm;
+  // 時間是量到的（計時或匯入）：唯讀顯示
+  const isMeasured = isTimed || imported !== null;
+  const needsFile = !isEdit && !isTimed && source !== 'manual' && imported === null;
+
+  function clearImport() {
+    latestImport.current += 1;
+    setImported(null);
+    setImportError(null);
+  }
+
+  async function importFile(file: File, from: ImportSource) {
+    clearImport();
+    const request = latestImport.current;
+    try {
+      const result = await parseActivityFile(file, from);
+      if (request !== latestImport.current) return;
+      // 表單以分鐘為單位
+      setImported({
+        ...result,
+        startedAt: floorToMinute(result.startedAt),
+        endedAt: floorToMinute(result.endedAt),
+      });
+    } catch (error) {
+      if (request !== latestImport.current) return;
+      setImportError(error instanceof ImportError ? error.reason : 'broken');
+    }
+  }
 
   const durationSec = (endedAt - startedAt) / 1000;
   // 計算一律用四捨五入後的距離，輸入中還沒離開欄位時也一致
@@ -117,13 +164,23 @@ export function RecordFormCard({
   const isTitleMissing = isEdit && isUntitled;
   // 手動紀錄至少 10 分鐘，建立與編輯都擋（FR-REC-04、FR-EDIT-04）
   // 計時帶入的紀錄不到 1 分鐘時，開始與結束同一分鐘，也算未滿 10 分鐘
+  // 10 分鐘下限只用在手動紀錄，匯入的不擋
   const isTooShort =
     !isLocked &&
+    !imported &&
     (durationSec > 0 || (initial !== undefined && durationSec === 0)) &&
     durationSec < MIN_DURATION_SEC;
+  const endError = isTooShort
+    ? isEdit
+      ? zhTW.record.tooShort
+      : zhTW.record.tooShortCreate
+    : endedAt <= startedAt
+      ? zhTW.record.endBeforeStart
+      : undefined;
   const keepsNoDistance = isEdit && activity.distanceM === null && distanceKm === '';
   const canSubmit =
     !isTitleMissing &&
+    !needsFile &&
     (isLocked || ((distanceM > 0 || keepsNoDistance) && durationSec > 0 && !isTooShort));
   // 沒動到爬升就沿用原本的值
   const ascentM =
@@ -144,7 +201,7 @@ export function RecordFormCard({
 
   // 寬螢幕（768 px 以上）分左右兩欄，欄位依序左、右排列
   return (
-    <section className="flex flex-col gap-4 rounded-card border-2 border-sky bg-cream px-3 py-5 md:grid md:grid-cols-2 md:items-start md:gap-x-6 md:px-6 wide:border-0 wide:bg-transparent wide:p-0">
+    <section className="flex flex-col gap-4 rounded-card bg-cream px-3 py-5 md:grid md:grid-cols-2 md:items-start md:gap-x-6 md:px-6 wide:bg-transparent wide:p-0">
       <DetailField label={fields.title} htmlFor={`${id}-title`}>
         <input
           id={`${id}-title`}
@@ -157,25 +214,44 @@ export function RecordFormCard({
           className={INPUT_CLASS}
         />
         {isTitleMissing && (
-          <p id={`${id}-title-error`} role="alert" className="pl-5 text-small text-error">
-            {zhTW.record.titleRequired}
-          </p>
+          <FieldError
+            id={`${id}-title-error`}
+            role="alert"
+            message={zhTW.record.titleRequired}
+            className=""
+          />
         )}
       </DetailField>
 
-      <TypeSwitch value={type} onChange={setType} />
+      {/* 計時帶入的運動類型是開始運動前選的，不能改 */}
+      {isTimed ? (
+        <DetailField label={fields.type}>
+          <p className={PILL_CLASS}>
+            <ActivityIcon type={type} />
+            <span className="ml-1">{zhTW.activityType[type]}</span>
+          </p>
+        </DetailField>
+      ) : (
+        <TypeSwitch value={type} onChange={setType} />
+      )}
 
       {/* 開始與結束之間的箭頭：單欄時朝下，高度在開始與結束兩個輸入框的正中間、不另外佔高度
           （開始、結束的間距與其他欄位一樣）；兩欄時朝右，放在中間 */}
       {!isLocked && (
         <>
           <div className="flex flex-col md:col-span-2 md:grid md:grid-cols-[1fr_auto_1fr] md:items-start md:gap-x-2">
-            <DateTimeField
-              label={fields.start}
-              value={startedAt}
-              max={now}
-              onChange={setStartedAt}
-            />
+            {isMeasured ? (
+              <DetailField label={fields.start}>
+                <p className={PILL_CLASS}>{formatDateTime(startedAt)}</p>
+              </DetailField>
+            ) : (
+              <DateTimeField
+                label={fields.start}
+                value={startedAt}
+                max={now}
+                onChange={setStartedAt}
+              />
+            )}
             <div className="relative h-0 md:h-auto">
               <ArrowDownIcon
                 aria-hidden="true"
@@ -183,48 +259,53 @@ export function RecordFormCard({
               />
             </div>
             <div className="mt-4 md:mt-0">
-              <DateTimeField
-                label={fields.end}
-                value={endedAt}
-                max={now}
-                onChange={setEndedAt}
-                error={
-                  isTooShort
-                    ? isEdit
-                      ? zhTW.record.tooShort
-                      : zhTW.record.tooShortCreate
-                    : endedAt <= startedAt
-                      ? zhTW.record.endBeforeStart
-                      : undefined
-                }
-              />
+              {isMeasured ? (
+                <DetailField label={fields.end}>
+                  <p className={PILL_CLASS}>{formatDateTime(endedAt)}</p>
+                  {endError && <FieldError role="alert" message={endError} className="" />}
+                </DetailField>
+              ) : (
+                <DateTimeField
+                  label={fields.end}
+                  value={endedAt}
+                  max={now}
+                  onChange={setEndedAt}
+                  error={endError}
+                />
+              )}
             </div>
           </div>
 
-          <DetailField
-            label={fields.distance}
-            htmlFor={`${id}-distance`}
-            required
-            hint={zhTW.record.distanceHint}
-            hintId={`${id}-distance-hint`}
-          >
-            <input
-              id={`${id}-distance`}
-              type="text"
-              inputMode="decimal"
+          {imported ? (
+            <DetailField label={fields.distance}>
+              <p className={PILL_CLASS}>{distanceKm}</p>
+            </DetailField>
+          ) : (
+            <DetailField
+              label={fields.distance}
+              htmlFor={`${id}-distance`}
               required
-              placeholder="0.00"
-              aria-describedby={`${id}-distance-hint`}
-              value={distanceKm}
-              onChange={(event) => {
-                const next = event.target.value;
-                if (/^\d*\.?\d*$/.test(next)) setDistanceKm(next);
-              }}
-              // 不管輸入幾位小數，離開欄位時自動四捨五入到小數點後二位
-              onBlur={() => setDistanceKm(roundKm(distanceKm))}
-              className={`${INPUT_CLASS} w-40`}
-            />
-          </DetailField>
+              hint={zhTW.record.distanceHint}
+              hintId={`${id}-distance-hint`}
+            >
+              <input
+                id={`${id}-distance`}
+                type="text"
+                inputMode="decimal"
+                required
+                placeholder="0.00"
+                aria-describedby={`${id}-distance-hint`}
+                value={distanceKm}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (/^\d*\.?\d*$/.test(next)) setDistanceKm(next);
+                }}
+                // 不管輸入幾位小數，離開欄位時自動四捨五入到小數點後二位
+                onBlur={() => setDistanceKm(roundKm(distanceKm))}
+                className={`${INPUT_CLASS} w-40`}
+              />
+            </DetailField>
+          )}
           {isEdit && (
             <DetailField label={fields.ascent} htmlFor={`${id}-ascent`}>
               <input
@@ -243,15 +324,34 @@ export function RecordFormCard({
         </>
       )}
 
-      {!isEdit && (
-        <SelectField
-          label={fields.source}
-          options={SOURCE_OPTIONS}
-          value={source}
-          onChange={(value) => setSource(value as (typeof SOURCE_KEYS)[number])}
-          compact
-          className="max-w-none"
-        />
+      {isTimed && (
+        <DetailField label={fields.source}>
+          <p className={PILL_CLASS}>{zhTW.detail.source[source]}</p>
+        </DetailField>
+      )}
+      {!isEdit && !isTimed && (
+        <div className="flex flex-col gap-2">
+          <SelectField
+            label={fields.source}
+            options={SOURCE_OPTIONS}
+            value={source}
+            onChange={(value) => {
+              clearImport();
+              setSource(value as (typeof SOURCE_KEYS)[number]);
+            }}
+            compact
+            className="max-w-none"
+          />
+          {/* 換來源就重新掛載，清掉原本選的檔案 */}
+          {source !== 'manual' && (
+            <SourceFileButton
+              key={source}
+              source={source}
+              onFile={(file) => void importFile(file, source)}
+              error={importError ? zhTW.record.importError[importError] : undefined}
+            />
+          )}
+        </div>
       )}
 
       <button
