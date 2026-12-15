@@ -19,6 +19,7 @@ import type { ActivityType } from '@/types/activity';
 import { EarnedBadges } from './EarnedBadges';
 
 const copy = zhTW.workout;
+const NO_BADGES: string[] = [];
 const CARD = 'w-full rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -101,9 +102,11 @@ type WorkoutResultProps = {
   // 沒有紀錄資料時顯示「—」
   distanceM?: number | null;
   kcal?: number | null;
+  // 建立紀錄的回應裡這次取得的徽章；沒有保存紀錄就沒有
+  earnedBadgeIds?: string[];
 };
 
-// 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是示意內容
+// 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是這筆紀錄取得的
 export function WorkoutResult({
   activityType,
   startedAt,
@@ -111,16 +114,17 @@ export function WorkoutResult({
   durationSec,
   distanceM = null,
   kcal = null,
+  earnedBadgeIds = NO_BADGES,
 }: WorkoutResultProps) {
-  // 示意：這次拿到「第一次紀錄」、該運動的「第一次」和聖誕節徽章。後端判斷完成後改用回應裡實際取得的徽章
+  // 回應只有 id，名稱與圖示從徽章列表取得
   const { data } = useBadges({});
   const badges = useMemo(
     () =>
-      ['first-record', `first-${activityType}`, 'christmas-2026'].flatMap((id) => {
+      earnedBadgeIds.flatMap((id) => {
         const item = data?.items.find((badge) => badge.id === id);
         return item ? [{ ...item, earnedAt: endedAt }] : [];
       }),
-    [data, activityType, endedAt],
+    [data, earnedBadgeIds, endedAt],
   );
   // 有新徽章時，進頁面先播獲得徽章動畫（和首頁「測試」按鈕同一個）；關掉後才飄彩帶
   // 看過的記在瀏覽紀錄，去徽章頁再返回時不重播

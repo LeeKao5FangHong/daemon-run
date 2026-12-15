@@ -207,7 +207,13 @@ describe('範例資料實作', () => {
     const found = await getAll({ keyword: '#新標籤' });
     const detail = await sampleActivityApi.getActivity(id);
 
-    expect(created).toEqual({ activityId: id, kcal: detail.kcal, brokenRecords: [], badges: [] });
+    expect(created).toMatchObject({ activityId: id, kcal: detail.kcal, brokenRecords: [] });
+    // 示意用的取得徽章，接上後端後由回應決定
+    expect(created.badges.map((badge) => badge.badgeId)).toEqual([
+      'first-record',
+      `first-${detail.type}`,
+      'christmas-2026',
+    ]);
     expect(found.map((item) => item.id)).toEqual([id]);
     expect(detail).toMatchObject({ note: '備註', route: null, movingSec: 3840 });
     expect(detail.kcalBreakdown.reduce((sum, row) => sum + row.kcal, 0)).toBeCloseTo(

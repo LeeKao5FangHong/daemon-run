@@ -13,3 +13,5 @@ export { VerifyCodePage } from './components/auth/VerifyCodePage';
 export { VerifyEmailPage } from './components/auth/VerifyEmailPage';
 export { WelcomePage } from './components/auth/WelcomePage';
 export { useAuth } from './hooks/useAuth';
+export { useProfile } from './hooks/useProfile';
+export { useUnits } from './hooks/useUnits';

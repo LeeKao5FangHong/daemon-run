@@ -176,17 +176,31 @@ export async function saveActivityResults(
   const { data, error } = await admin.rpc('save_activity_results', {
     p_payload: toRpcPayload(payload),
   });
-  if (error) {
-    if (error.code === 'P0409') throw new EndpointError('conflict');
-    if (error.code === 'P0404') throw new EndpointError('not_found');
-    // 23503：標籤不是這個使用者的（activity_tags 的外鍵）
-    if (error.code === '23503') throw new EndpointError('invalid_request');
-    throw error;
-  }
+  if (error) throw toSaveError(error);
   return data as SaveResponse;
 }
 
+function toSaveError(error: { code?: string }): unknown {
+  if (error.code === 'P0409') return new EndpointError('conflict');
+  if (error.code === 'P0404') return new EndpointError('not_found');
+  // 23503：標籤不是這個使用者的（activity_tags 的外鍵）
+  if (error.code === '23503') return new EndpointError('invalid_request');
+  return error;
+}
+
 /** 確認標籤都屬於 userId；有別人的或不存在的標籤時回傳 invalid_request */
+/** save_activity_batch：依序寫入多個 payload，同一個交易，任一失敗全部回滾（FR-EDIT-10） */
+export async function saveActivityBatch(
+  admin: SupabaseClient,
+  payloads: SavePayload[],
+): Promise<SaveResponse[]> {
+  const { data, error } = await admin.rpc('save_activity_batch', {
+    p_payloads: payloads.map(toRpcPayload),
+  });
+  if (error) throw toSaveError(error);
+  return data as SaveResponse[];
+}
+
 export async function assertOwnTags(
   admin: SupabaseClient,
   userId: string,
@@ -247,6 +261,9 @@ export interface StoredActivity extends ActivityWrite {
 const toMs = (value: string | null) => (value === null ? null : Date.parse(value));
 const toNumber = (value: number | string | null) => (value === null ? null : Number(value));
 
+const STORED_ACTIVITY_COLUMNS =
+  '*, snapshot:effort_snapshots!activities_current_snapshot_fk(weight_kg_used, params_version), activity_tags(tag:tags(id, name))';
+
 /** 讀一筆屬於 userId 的紀錄（含隱藏與已刪除）；不存在或不屬於本人時回傳 not_found */
 export async function getActivity(
   admin: SupabaseClient,
@@ -255,14 +272,64 @@ export async function getActivity(
 ): Promise<StoredActivity> {
   const { data, error } = await admin
     .from('activities')
-    .select(
-      '*, snapshot:effort_snapshots!activities_current_snapshot_fk(weight_kg_used, params_version), activity_tags(tag:tags(id, name))',
-    )
+    .select(STORED_ACTIVITY_COLUMNS)
     .eq('id', activityId)
     .eq('user_id', userId)
-    .maybeSingle();
+    .maybeSingle<StoredActivityRow>();
   if (error) throw error;
   if (!data) throw new EndpointError('not_found');
+  return toStoredActivity(data);
+}
+
+/** 一次讀多筆屬於 userId 的紀錄（含隱藏與已刪除）；不存在或不屬於本人的 id 不在結果中 */
+export async function getActivities(
+  admin: SupabaseClient,
+  userId: string,
+  activityIds: string[],
+): Promise<Map<string, StoredActivity>> {
+  const { data, error } = await admin
+    .from('activities')
+    .select(STORED_ACTIVITY_COLUMNS)
+    .eq('user_id', userId)
+    .in('id', activityIds)
+    .returns<StoredActivityRow[]>();
+  if (error) throw error;
+  return new Map(data.map((row) => [row.id, toStoredActivity(row)]));
+}
+
+/** STORED_ACTIVITY_COLUMNS 查回的一列；numeric 欄位可能是字串 */
+interface StoredActivityRow {
+  id: string;
+  version: number;
+  type: ActivityType;
+  source: ActivitySource;
+  started_at: string;
+  ended_at: string;
+  raw_started_at: string;
+  raw_ended_at: string | null;
+  timezone: string;
+  local_date: string;
+  elapsed_sec: number;
+  moving_sec: number;
+  distance_m: number | string | null;
+  ascent_m: number | string | null;
+  descent_m: number | string | null;
+  avg_speed_mps: number | string | null;
+  max_speed_mps: number | string | null;
+  has_track: boolean;
+  end_reason: EndReason | null;
+  pauses: Pause[] | null;
+  note: string | null;
+  title: string;
+  mood: Mood | null;
+  hidden: boolean;
+  deleted_at: string | null;
+  edited_at: string | null;
+  snapshot: { weight_kg_used: number | string; params_version: string | null } | null;
+  activity_tags: { tag: { id: string; name: string } | null }[] | null;
+}
+
+function toStoredActivity(data: StoredActivityRow): StoredActivity {
   return {
     id: data.id,
     expectedVersion: data.version,
@@ -283,7 +350,7 @@ export async function getActivity(
     maxSpeedMps: toNumber(data.max_speed_mps),
     hasTrack: data.has_track,
     endReason: data.end_reason ?? null,
-    pauses: (data.pauses as Pause[] | null) ?? [],
+    pauses: data.pauses ?? [],
     note: data.note,
     title: data.title,
     mood: data.mood,
@@ -292,7 +359,7 @@ export async function getActivity(
     editedAt: toMs(data.edited_at),
     weightKgUsed: toNumber(data.snapshot?.weight_kg_used ?? null),
     paramsVersion: data.snapshot?.params_version ?? null,
-    tags: ((data.activity_tags ?? []) as { tag: { id: string; name: string } | null }[])
+    tags: (data.activity_tags ?? [])
       .flatMap(({ tag }) => (tag ? [tag] : []))
       .toSorted((a, b) => a.name.localeCompare(b.name)),
   };

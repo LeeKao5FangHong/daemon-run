@@ -86,6 +86,7 @@ export const zhTW = {
       kcal: '大卡',
       min: '分鐘',
       times: '次',
+      weeks: '週',
       days: '天',
       steps: '步',
       badges: '枚',
@@ -654,6 +655,15 @@ export const zhTW = {
       weightRange: '請輸入 20–200 kg',
       timezoneRequired: '請選擇時區',
       weeklyGoalRange: '請輸入 1–7 次',
+    },
+    // 個人資料、偏好設定頁沒有設計稿，文字暫定
+    saveFailed: '儲存失敗，請稍後再試',
+    profile: {
+      title: '個人資料',
+      save: '儲存',
+    },
+    preferences: {
+      title: '偏好設定',
     },
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md

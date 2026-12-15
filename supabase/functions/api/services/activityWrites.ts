@@ -1,25 +1,36 @@
-// 紀錄的寫入：新增手動紀錄、匯入 GPX、編修、隱藏／取消隱藏／刪除／還原。
+// 紀錄的寫入：新增手動紀錄、匯入 GPX、編修、隱藏／取消隱藏／刪除／還原、批次刪除與還原。
 // 2026-12-05 從原本 5 支 Edge Function 的 handler.ts 搬來，行為與錯誤代碼不變；請求已由路由的 schema 驗證。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   assertOwnTags,
+  getActivities,
   getActivity,
   getComputeContext,
   getProfile,
+  saveActivityBatch,
+  trackLoader,
   type ActivityWrite,
   type FieldChange,
+  type SavePayload,
 } from '../../_shared/activityStore.ts';
-import { saveActivityChange, type ChangedActivity } from '../../_shared/changeActivity.ts';
+import {
+  isCounted,
+  saveActivityChange,
+  toDayActivity,
+  type ChangedActivity,
+} from '../../_shared/changeActivity.ts';
 import { saveNewActivity, type CreatedActivity } from '../../_shared/createActivity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import { roundGpsTrack, summarizeGpsTrack, validateGpsUpload } from '../../_shared/gpsUpload.ts';
 import { MAX_GPX_BYTES, parseGpx, summarizeTrack } from '../../_shared/gpx.ts';
+import { recomputeBatch, type ActivityChange } from '../../_shared/recompute.ts';
 import { localDateOf } from '../../_shared/time.ts';
 import {
   defaultActivityTitle,
   MIN_DURATION_SEC,
   type ActivityStateAction,
+  type BatchActivitiesResponse,
   type CreateGpsActivityRequest,
   type CreateManualActivityRequest,
   type UpdateActivityRequest,
@@ -377,4 +388,79 @@ export async function setActivityState(
     reason: 'recompute',
     changes: [{ field, before: current[field], after: next[field] }],
   });
+}
+
+export type BatchAction = 'delete' | 'restore';
+
+/**
+ * 批次刪除與還原（FR-EDIT-08、FR-EDIT-10、NFR-EDIT-02）：不檢查版本號，整批在同一個交易寫入
+ * （design.md「批次寫入用 save_activity_batch 在單一交易中依序呼叫 save_activity_results」）。
+ * 任一 id 不存在或不屬於本人（還原時另含已刪除滿 30 天）→ not_found，全部不變；
+ * 刪除時略過已刪除的、還原時略過未刪除的（design.md「批次的版本號與錯誤處理」）。
+ */
+export async function batchSetDeleted(
+  admin: SupabaseClient,
+  userId: string,
+  ids: string[],
+  action: BatchAction,
+): Promise<BatchActivitiesResponse> {
+  const uniqueIds = [...new Set(ids)];
+  const stored = await getActivities(admin, userId, uniqueIds);
+  if (stored.size !== uniqueIds.length) throw new EndpointError('not_found');
+  const now = Date.now();
+  const currents = uniqueIds.map((id) => stored.get(id)!);
+  if (
+    action === 'restore' &&
+    currents.some(({ deletedAt }) => deletedAt !== null && now - deletedAt >= RESTORE_WINDOW_MS)
+  ) {
+    throw new EndpointError('not_found');
+  }
+
+  const targets = currents
+    .filter(({ deletedAt }) => (action === 'delete' ? deletedAt === null : deletedAt !== null))
+    .map((current) => ({
+      current,
+      next: { ...current, deletedAt: action === 'delete' ? now : null } as ActivityWrite,
+    }));
+  if (targets.length === 0) return { activityIds: [] };
+
+  // 隱藏中的紀錄刪除或還原都不影響當日累計，不需要重算
+  const changes: ActivityChange[] = targets
+    .filter(({ current, next }) => isCounted(current) !== isCounted(next))
+    .map(({ current, next }) => ({
+      activityId: current.id,
+      before: isCounted(current)
+        ? { localDate: current.localDate, startedAt: current.startedAt }
+        : null,
+      after: isCounted(next) ? toDayActivity(current, next) : null,
+      reason: 'recompute',
+    }));
+  const { results, refreshDates } =
+    changes.length > 0
+      ? await recomputeBatch({
+          changes,
+          loadContext: (localDate) => getComputeContext(admin, userId, localDate),
+          loadTrack: trackLoader(admin, userId),
+        })
+      : { results: [], refreshDates: [] };
+
+  const targetIds = new Set(targets.map(({ current }) => current.id));
+  const payloads: SavePayload[] = targets.map(({ current, next }) => ({
+    userId,
+    activity: { ...next, expectedVersion: current.expectedVersion },
+    // 還原的紀錄自己的重算結果和它放在一起，編修紀錄才會連到新快照
+    results: results.filter((result) => result.activityId === current.id),
+    edit: {
+      activityId: current.id,
+      changes: [{ field: 'deletedAt', before: current.deletedAt, after: next.deletedAt }],
+    },
+  }));
+  payloads.push({
+    userId,
+    results: results.filter((result) => !targetIds.has(result.activityId)),
+    refreshDates,
+  });
+
+  await saveActivityBatch(admin, payloads);
+  return { activityIds: targets.map(({ current }) => current.id) };
 }

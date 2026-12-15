@@ -3,7 +3,7 @@ import type { BadgeCategory } from '@/types/enums';
 export type { BadgeCategory };
 
 // 目標值的單位（badge.md 的 rule.metric：次數、距離、時長、熱量、連續週數）
-export type BadgeUnit = 'km' | 'kcal' | 'min' | 'times' | 'days' | 'steps' | 'badges';
+export type BadgeUnit = 'km' | 'kcal' | 'min' | 'times' | 'weeks' | 'days' | 'steps' | 'badges';
 
 // 列表的分區（運動、紀錄相關、其他）。規格沒有這個欄位，目前只存在範例資料（暫定），
 // 之後要由後端提供或由前端依規則推導，需先和組員確認
@@ -21,9 +21,9 @@ export type Badge = {
   earnedAt: number | null;
   // 目前進度；null 表示還沒有進度資料
   progress: number | null;
-  // 目標值與單位，說明卡顯示「目前 / 目標 單位」（階段二由後端回應提供）
-  target: number;
-  unit: BadgeUnit;
+  // 目標值與單位，說明卡顯示「目前 / 目標 單位」；沒有門檻的徽章為 null，不顯示進度
+  target: number | null;
+  unit: BadgeUnit | null;
 };
 
 export type GetBadgesParams = {

@@ -457,7 +457,12 @@ export const sampleActivityApi: ActivityApi = {
   // 範例資料不判斷破紀錄與徽章；需要時在測試以 vi.spyOn 指定
   async createActivity(input) {
     const activityId = addActivity(input);
-    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges: [] };
+    // 示意：固定回「第一次紀錄」、該運動的「第一次」和聖誕節徽章，讓結算頁有東西可播；實際由後端判斷
+    const badges = ['first-record', `first-${input.type}`, 'christmas-2026'].map((badgeId) => ({
+      badgeId,
+      action: 'grant' as const,
+    }));
+    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges };
   },
   async getTags() {
     return TAGS;
