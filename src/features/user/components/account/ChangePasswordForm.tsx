@@ -26,7 +26,7 @@ type ChangePasswordFormProps = {
 const text = zhTW.user.account;
 
 // 修改密碼：目前密碼、新密碼、確認新密碼與密碼規則清單（FR-ACC-01、NFR-ACC-01）。
-// 目前密碼滿版，右上角是編輯的筆；寬度足夠時新密碼兩欄在左、密碼規則在右側、底部比確認新密碼高 3px（沒有設計稿，暫定）
+// 目前密碼滿版，右上角是編輯的筆；寬度足夠時新密碼兩欄在左、密碼規則在右側、底部比確認新密碼高 6px（沒有設計稿，暫定）
 export function ChangePasswordForm({
   isEditing,
   onEditToggle,
@@ -106,8 +106,8 @@ export function ChangePasswordForm({
             {...register('confirmPassword')}
           />
         </div>
-        {/* 電腦版比確認新密碼的底部高 3px（使用者指定） */}
-        <div className="@xl:mb-0.75">
+        {/* 電腦版比確認新密碼的底部高 6px（使用者指定） */}
+        <div className="@xl:mb-1.5">
           <PasswordRuleList password={newPassword} confirmPassword={confirmPassword} />
         </div>
       </div>
