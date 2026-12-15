@@ -21,35 +21,25 @@ export type SettingsSection = 'profile' | 'notify';
 export function SettingsSections({ openSection }: { openSection?: SettingsSection }) {
   // 個人資料預設鎖定，按筆才能改；存好後鎖回去
   const [isEditing, setIsEditing] = useState(false);
-  const [isPasswordEditing, setIsPasswordEditing] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
-      <CollapsibleCard
-        title={zhTW.user.account.title}
-        isLazy
-        action={
-          <EditToggle
-            label={zhTW.user.account.editPassword}
-            isEditing={isPasswordEditing}
-            onToggle={() => setIsPasswordEditing(!isPasswordEditing)}
-          />
-        }
-      >
-        <AccountSettings
-          isEditing={isPasswordEditing}
-          onPasswordSaved={() => setIsPasswordEditing(false)}
-        />
+      <CollapsibleCard title={zhTW.user.account.title} isLazy>
+        <AccountSettings />
       </CollapsibleCard>
       <CollapsibleCard
         title={zhTW.user.profile.title}
         defaultOpen={openSection === 'profile'}
         action={
-          <EditToggle
-            label={zhTW.user.profile.edit}
-            isEditing={isEditing}
-            onToggle={() => setIsEditing(!isEditing)}
-          />
+          <button
+            type="button"
+            aria-label={zhTW.user.profile.edit}
+            aria-pressed={isEditing}
+            onClick={() => setIsEditing(!isEditing)}
+            className={`focus-ring press-bounce flex size-11 cursor-pointer items-center justify-center rounded-full ${isEditing ? 'bg-primary text-surface' : ''}`}
+          >
+            <PencilIcon />
+          </button>
         }
       >
         <ProfileContent isEditing={isEditing} onSaved={() => setIsEditing(false)} />
@@ -61,27 +51,6 @@ export function SettingsSections({ openSection }: { openSection?: SettingsSectio
         <PersonalSettings />
       </CollapsibleCard>
     </div>
-  );
-}
-
-type EditToggleProps = {
-  label: string;
-  isEditing: boolean;
-  onToggle: () => void;
-};
-
-// 區塊標題旁的筆：按下開始編輯，再按一次取消
-function EditToggle({ label, isEditing, onToggle }: EditToggleProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={isEditing}
-      onClick={onToggle}
-      className={`focus-ring press-bounce flex size-11 cursor-pointer items-center justify-center rounded-full ${isEditing ? 'bg-primary text-surface' : ''}`}
-    >
-      <PencilIcon />
-    </button>
   );
 }
 

@@ -15,7 +15,7 @@ async function fill(current: string, next: string, confirm: string) {
 
 it('NFR-ACC-01 三欄都正確時送出目前密碼與新密碼', async () => {
   const onSubmit = vi.fn();
-  render(<ChangePasswordForm isEditing onSubmit={onSubmit} />);
+  render(<ChangePasswordForm isEditing onEditToggle={vi.fn()} onSubmit={onSubmit} />);
 
   const user = await fill('old12345', 'new12345', 'new12345');
   await user.click(screen.getByRole('button', { name: '更新密碼' }));
@@ -25,7 +25,7 @@ it('NFR-ACC-01 三欄都正確時送出目前密碼與新密碼', async () => {
 
 it('新密碼和目前密碼相同時顯示錯誤，不能送出', async () => {
   const onSubmit = vi.fn();
-  render(<ChangePasswordForm isEditing onSubmit={onSubmit} />);
+  render(<ChangePasswordForm isEditing onEditToggle={vi.fn()} onSubmit={onSubmit} />);
 
   await fill('same1234', 'same1234', 'same1234');
 
@@ -34,7 +34,7 @@ it('新密碼和目前密碼相同時顯示錯誤，不能送出', async () => {
 });
 
 it('新密碼不符規則或兩次不一致時不能送出', async () => {
-  render(<ChangePasswordForm isEditing onSubmit={vi.fn()} />);
+  render(<ChangePasswordForm isEditing onEditToggle={vi.fn()} onSubmit={vi.fn()} />);
 
   await fill('old12345', 'short', 'other');
 
@@ -44,13 +44,20 @@ it('新密碼不符規則或兩次不一致時不能送出', async () => {
 });
 
 it('AC-ACC-01 目前密碼錯誤時顯示在目前密碼欄下方', () => {
-  render(<ChangePasswordForm isEditing onSubmit={vi.fn()} currentPasswordError="目前密碼錯誤" />);
+  render(
+    <ChangePasswordForm
+      isEditing
+      onEditToggle={vi.fn()}
+      onSubmit={vi.fn()}
+      currentPasswordError="目前密碼錯誤"
+    />,
+  );
 
   expect(screen.getByLabelText('輸入目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/);
 });
 
 it('沒按筆之前欄位停用，標題是「密碼」，沒有更新按鈕', () => {
-  render(<ChangePasswordForm isEditing={false} onSubmit={vi.fn()} />);
+  render(<ChangePasswordForm isEditing={false} onEditToggle={vi.fn()} onSubmit={vi.fn()} />);
 
   expect(screen.getByLabelText('密碼')).toBeDisabled();
   expect(screen.getByLabelText('新密碼')).toBeDisabled();

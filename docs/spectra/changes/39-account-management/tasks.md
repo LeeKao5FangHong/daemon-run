@@ -16,7 +16,7 @@
 
 ## 4. 帳號設定區塊與全域未登入處理
 
-- [x] 4.1 在設定的帳號設定區塊 `AccountSettings`（#114）加入修改密碼與「刪除帳號」，放在信箱、Google 之後、登出之前。修改密碼比照個人資料：預設停用，按區塊標題的筆才能輸入，改好後鎖回去；第一欄未編輯時標題「密碼」、編輯時「輸入目前密碼」且滿版，「修改密碼」標題在它下方，寬度足夠時新密碼兩欄在左、密碼規則在右（2026-12-15 使用者決定）。沒有設計稿，版面暫定。原本的獨立頁 `AccountSettingsPage` 拿掉（#115 規格改為區塊）。驗證：`AccountSettings.test.tsx`。
+- [x] 4.1 在設定的帳號設定區塊 `AccountSettings`（#114）加入修改密碼與「刪除帳號」，放在信箱、Google 之後、登出之前。修改密碼比照個人資料：預設停用，按密碼那一列右邊的筆才能輸入，改好後鎖回去；第一欄未編輯時標題「密碼」、編輯時「輸入目前密碼」且滿版，「修改密碼」標題在它下方，寬度足夠時新密碼兩欄在左、密碼規則在右側置中（2026-12-15 使用者決定）。沒有設計稿，版面暫定。原本的獨立頁 `AccountSettingsPage` 拿掉（#115 規格改為區塊）。驗證：`AccountSettings.test.tsx`。
 - [x] 4.2 依「未登入時全域清除登入狀態」，滿足 Other devices return to sign-in after a password change (FR-ACC-01, NFR-ACC-02)，在 `src/app/queryClient.ts`（`providers.tsx` 使用）的 `QueryCache`、`MutationCache` 加 `onError`：`ApiError` code 為 `unauthorized` 時把 `authKeys.session()` 設為 null。驗證：`queryClient.test.tsx` 的 `AC-ACC-02 其他裝置改密碼後，下次操作 API 回未登入時導回登入頁`。（AC-ACC-02、NFR-ACC-02）
 - [x] 4.3 入口：#114 已把設定接到 `/profile`（受保護路由），電腦版是設定視窗，帳號設定是其中第一個區塊，不另外新增 `/account`。驗證：`AccountSettings.test.tsx` 以 `/profile` 與真的 `AuthGuard` 測試；密碼錯誤回 401（`invalid_password`）不會被登出。
 

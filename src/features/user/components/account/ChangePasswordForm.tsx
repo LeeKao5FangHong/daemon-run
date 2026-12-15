@@ -1,5 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useId } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+
+import { PencilIcon } from '@/components/icons/PencilIcon';
 
 import { PasswordInput } from '@/components/PasswordInput';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -11,6 +14,8 @@ import type { ChangePasswordRequest } from '@/types/api/auth';
 type ChangePasswordFormProps = {
   // 按筆之前欄位停用、不顯示送出按鈕（同個人資料）
   isEditing: boolean;
+  // 密碼那一列右邊的筆：按下開始編輯，再按一次取消
+  onEditToggle: () => void;
   headingId?: string;
   onSubmit: (values: ChangePasswordRequest) => void;
   isSubmitting?: boolean;
@@ -21,9 +26,10 @@ type ChangePasswordFormProps = {
 const text = zhTW.user.account;
 
 // 修改密碼：目前密碼、新密碼、確認新密碼與密碼規則清單（FR-ACC-01、NFR-ACC-01）。
-// 目前密碼滿版；寬度足夠時新密碼兩欄在左、密碼規則在右（沒有設計稿，暫定）
+// 目前密碼滿版，右上角是編輯的筆；寬度足夠時新密碼兩欄在左、密碼規則在右側置中（沒有設計稿，暫定）
 export function ChangePasswordForm({
   isEditing,
+  onEditToggle,
   headingId,
   onSubmit,
   isSubmitting = false,
@@ -40,6 +46,7 @@ export function ChangePasswordForm({
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
 
+  const currentLabelId = useId();
   const [newPassword, confirmPassword] = useWatch({
     control,
     name: ['newPassword', 'confirmPassword'],
@@ -53,18 +60,36 @@ export function ChangePasswordForm({
       )}
       className="@container flex w-full flex-col gap-4"
     >
-      <PasswordInput
-        label={isEditing ? text.enterCurrentPassword : text.password}
-        autoComplete="current-password"
-        disabled={!isEditing}
-        className="max-w-none"
-        error={errors.currentPassword?.message ?? currentPasswordError}
-        {...register('currentPassword')}
-      />
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between">
+          {/* 看得到的欄位名稱；輸入框的名稱由隱藏的 label 提供 */}
+          <span id={currentLabelId} aria-hidden="true" className="text-body">
+            {isEditing ? text.enterCurrentPassword : text.password}
+          </span>
+          <button
+            type="button"
+            aria-label={text.editPassword}
+            aria-pressed={isEditing}
+            onClick={onEditToggle}
+            className={`focus-ring press-bounce flex size-11 cursor-pointer items-center justify-center rounded-full ${isEditing ? 'bg-primary text-surface' : ''}`}
+          >
+            <PencilIcon />
+          </button>
+        </div>
+        <PasswordInput
+          label={isEditing ? text.enterCurrentPassword : text.password}
+          hideLabel
+          autoComplete="current-password"
+          disabled={!isEditing}
+          className="max-w-none"
+          error={errors.currentPassword?.message ?? currentPasswordError}
+          {...register('currentPassword')}
+        />
+      </div>
       <h3 id={headingId} className="text-body font-bold">
         {text.changePassword}
       </h3>
-      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-start">
+      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-center">
         <div className="flex flex-col gap-4">
           <PasswordInput
             label={text.newPassword}
