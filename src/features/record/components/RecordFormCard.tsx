@@ -511,9 +511,17 @@ export function RecordFormCard({
                         ? zhTW.record.confirmSaveDescription
                         : zhTW.record.confirmDescription
         }
-        onClose={() => setIsConfirming(false)}
+        onClose={() => {
+          if (!isLargeUpload) setIsConfirming(false);
+        }}
       >
-        <Button size="dialog" variant="white" onClick={() => setIsConfirming(false)}>
+        {/* 大檔上傳送出後無法中斷，關掉視窗會讓使用者重送而重複匯入 */}
+        <Button
+          size="dialog"
+          variant="white"
+          disabled={isLargeUpload}
+          onClick={() => setIsConfirming(false)}
+        >
           {zhTW.record.cancel}
         </Button>
         <Button

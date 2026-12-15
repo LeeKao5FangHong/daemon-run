@@ -788,6 +788,10 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     );
 
     expect(await screen.findByText(zhTW.record.largeFileWait)).toBeInTheDocument();
+    // 送出後無法中斷，取消鈕停用，避免使用者關掉視窗又重送
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.cancel }),
+    ).toBeDisabled();
   });
 
   it('換回手動輸入時解除鎖定', async () => {
