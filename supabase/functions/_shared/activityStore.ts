@@ -4,10 +4,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   ActivitySource,
   ActivityType,
+  EndReason,
   Mood,
   SnapshotReason,
 } from '../../../src/types/enums.ts';
-import type { ComputationResult, ParamSet, Params, TrackPoints } from './compute.ts';
+import type { ComputationResult, ParamSet, Params, Pause, TrackPoints } from './compute.ts';
 import { EndpointError } from './errors.ts';
 
 /** get_compute_context 回傳的一筆當日計入的紀錄；時間為 epoch 毫秒 */
@@ -24,6 +25,8 @@ export interface DayActivity {
   distanceM: number | null;
   ascentM: number | null;
   hasTrack: boolean;
+  /** 暫停時段（FR-REC-17）；沒有暫停為空陣列 */
+  pauses: Pause[];
   /** 目前快照使用的體重；還沒有快照時為 null */
   weightKgUsed: number | null;
   /** 目前快照的參數版本；還沒有快照時為 null（FR-KCAL-06） */
@@ -64,6 +67,7 @@ export async function getComputeContext(
       ...activity,
       distanceM: activity.distanceM === null ? null : Number(activity.distanceM),
       ascentM: activity.ascentM === null ? null : Number(activity.ascentM),
+      pauses: activity.pauses ?? [],
       weightKgUsed: activity.weightKgUsed === null ? null : Number(activity.weightKgUsed),
       effortFinal: Number(activity.effortFinal),
     })),
@@ -91,6 +95,10 @@ export interface ActivityWrite {
   avgSpeedMps: number | null;
   maxSpeedMps: number | null;
   hasTrack: boolean;
+  /** 只有 GPS 即時紀錄有值（FR-REC-19、22）；新增後不會改 */
+  endReason: EndReason | null;
+  /** 暫停時段（FR-REC-17）；手動與匯入為空陣列；新增後不會改 */
+  pauses: Pause[];
   note: string | null;
   /** 1–120 字（FR-REC-13） */
   title: string;
@@ -309,6 +317,8 @@ interface StoredActivityRow {
   avg_speed_mps: number | string | null;
   max_speed_mps: number | string | null;
   has_track: boolean;
+  end_reason: EndReason | null;
+  pauses: Pause[] | null;
   note: string | null;
   title: string;
   mood: Mood | null;
@@ -339,6 +349,8 @@ function toStoredActivity(data: StoredActivityRow): StoredActivity {
     avgSpeedMps: toNumber(data.avg_speed_mps),
     maxSpeedMps: toNumber(data.max_speed_mps),
     hasTrack: data.has_track,
+    endReason: data.end_reason ?? null,
+    pauses: data.pauses ?? [],
     note: data.note,
     title: data.title,
     mood: data.mood,
