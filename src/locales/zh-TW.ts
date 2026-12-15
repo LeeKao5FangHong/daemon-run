@@ -5,6 +5,9 @@ export const zhTW = {
   app: {
     // 產品名稱未定（P-3），先用 repo 名稱
     name: 'daemon-run',
+    // 歡迎到註冊完成前的左上角品牌區塊，同信件頁首（設計規格 1. 品牌）
+    brandName: 'daemon run',
+    tagline: 'MOVE. PLAY. LEVEL UP',
     placeholder: '專案骨架已建立，功能開發中。',
   },
   menu: {
@@ -817,8 +820,12 @@ export const zhTW = {
       // AC-AUTH-05
       message: '請到信箱驗證',
       // 暫定
-      resend: '重寄驗證信',
+      resend: '沒收到驗證信？',
       resent: '驗證信已重寄',
+      // 註冊送出後，表單收起、只留重寄按鈕與這句
+      sent: '已寄送驗證碼，請查看信箱',
+      // 回到欄位都在的畫面，例如信箱打錯要重填
+      back: '上一步',
       // 登入時信箱未驗證（規格缺漏，2026-12-09 與使用者確認）
       notVerified: '請先到信箱完成驗證',
     },

@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
-import { useErrorToast } from '@/components/useErrorToast';
-import { AlertIcon } from '@/components/icons/AlertIcon';
 import { PasswordLockIcon } from '@/components/icons/PasswordLockIcon';
 import { MailIcon } from '@/components/icons/MailIcon';
 import { UserIcon } from '@/components/icons/UserIcon';
 import { Button } from '@/components/Button';
+import { Dialog } from '@/components/Dialog';
 import { PasswordInput } from '@/components/PasswordInput';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TextField } from '@/components/TextField';
@@ -26,6 +26,8 @@ type RegisterAccountFormProps = {
   onChangeEmail: () => void;
   // 按鈕下方的內容，例如「已有帳號？登入」；不佔高度，按鈕位置不受影響
   footer?: ReactNode;
+  // 從「已寄送」畫面按「上一步」回來時，保留原本填的暱稱與信箱（密碼不保留）
+  initialValues?: { nickname: string; email: string };
 };
 
 const text = zhTW.auth;
@@ -39,6 +41,7 @@ export function RegisterAccountForm({
   onGoToLogin,
   onChangeEmail,
   footer,
+  initialValues,
 }: RegisterAccountFormProps) {
   const {
     register,
@@ -49,17 +52,29 @@ export function RegisterAccountForm({
   } = useForm<RegisterAccountFormValues>({
     resolver: zodResolver(registerAccountSchema),
     mode: 'onTouched',
-    defaultValues: { nickname: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: {
+      nickname: initialValues?.nickname ?? '',
+      email: initialValues?.email ?? '',
+      password: '',
+      confirmPassword: '',
+    },
   });
 
   const [password, confirmPassword] = useWatch({ control, name: ['password', 'confirmPassword'] });
+
+  // 關掉提示窗後紅字還在，改了信箱才清掉；信箱再被擋時提示窗要再跳出來
+  const [isDialogClosed, setIsDialogClosed] = useState(false);
+  if (!isEmailTaken && isDialogClosed) setIsDialogClosed(false);
 
   function handleChangeEmail() {
     onChangeEmail();
     setFocus('email', { shouldSelect: true });
   }
 
-  useErrorToast(isEmailTaken ? text.register.emailTaken : undefined);
+  function handleCloseDialog() {
+    setIsDialogClosed(true);
+    setFocus('email', { shouldSelect: true });
+  }
 
   return (
     <form
@@ -67,7 +82,7 @@ export function RegisterAccountForm({
       onSubmit={handleSubmit(({ confirmPassword: _confirm, ...values }) => onSubmit(values))}
       // 這一頁的錯誤訊息放在該欄框線上、浮起的欄位名稱右邊 8 px（--error-x = 名稱右緣 + 8），
       // 樣子同浮起的名稱；欄位間距維持一行紅字加上下各 2 px
-      className="flex w-full flex-col items-center gap-(--field-gap) [--field-gap:calc(var(--text-caption)*1.4+4px)] max-md:flex-1 [&>div]:relative [&_[data-field-error]]:absolute [&_[data-field-error]]:top-0 [&_[data-field-error]]:left-(--error-x,84px) [&_[data-field-error]]:mt-0 [&_[data-field-error]]:-translate-y-1/2 [&_[data-field-error]]:gap-1 [&_[data-field-error]]:rounded-full [&_[data-field-error]]:bg-error-soft [&_[data-field-error]]:px-1 [&_[data-field-error]]:whitespace-nowrap [&_[data-field-error]>span]:flex [&_[data-field-error]>span]:items-center [&_[data-field-error]_svg]:static [&_[data-field-error]_svg]:mr-1 [&_[data-field-error]_svg]:translate-y-0 [&_[data-field-error]_svg]:self-center"
+      className="flex w-full flex-col items-center gap-(--field-gap) [--field-gap:calc(var(--text-caption)*1.4+4px)] short:[--field-gap:0.625rem] max-md:flex-1 [&>div]:relative [&_[data-field-error]]:absolute [&_[data-field-error]]:top-0 [&_[data-field-error]]:left-(--error-x,84px) [&_[data-field-error]]:mt-0 [&_[data-field-error]]:-translate-y-1/2 [&_[data-field-error]]:gap-1 [&_[data-field-error]]:rounded-full [&_[data-field-error]]:bg-error-soft [&_[data-field-error]]:px-1 [&_[data-field-error]]:whitespace-nowrap [&_[data-field-error]>span]:flex [&_[data-field-error]>span]:items-center [&_[data-field-error]_svg]:static [&_[data-field-error]_svg]:mr-1 [&_[data-field-error]_svg]:translate-y-0 [&_[data-field-error]_svg]:self-center"
     >
       <TextField
         floatingLabel
@@ -83,31 +98,10 @@ export function RegisterAccountForm({
         startIcon={<MailIcon className="size-5.5" />}
         type="email"
         autoComplete="email"
-        error={errors.email?.message}
-        {...register('email')}
+        // 信箱已註冊的紅字跟格式錯誤用同一個位置與樣式；改了信箱就清掉
+        error={errors.email?.message ?? (isEmailTaken ? text.register.emailTaken : undefined)}
+        {...register('email', { onChange: () => isEmailTaken && onChangeEmail() })}
       />
-      {isEmailTaken && (
-        <div
-          role="alert"
-          className="mt-[calc(2px-var(--field-gap))] mb-[calc(2px-var(--field-gap))] flex w-full max-w-80 flex-col items-center gap-3"
-        >
-          <p className="text-body font-bold text-error">
-            <span className="relative">
-              <AlertIcon className="absolute top-1/2 right-full mr-1 size-4 -translate-y-1/2" />
-              {text.register.emailTaken}
-            </span>
-          </p>
-          <p className="text-center text-body">{text.register.emailTakenDescription}</p>
-          <div className="flex gap-3">
-            <Button size="pill" onClick={onGoToLogin}>
-              {text.register.goToLogin}
-            </Button>
-            <Button size="pill" variant="white" onClick={handleChangeEmail}>
-              {text.register.changeEmail}
-            </Button>
-          </div>
-        </div>
-      )}
       <PasswordInput
         floatingLabel
         label={text.fields.password}
@@ -127,12 +121,26 @@ export function RegisterAccountForm({
         {...register('confirmPassword')}
       />
       <PasswordRuleList password={password} confirmPassword={confirmPassword} />
-      <div className="flex w-full flex-col items-center max-md:mt-auto">
+      <div className="flex w-full shrink-0 flex-col items-center max-md:mt-auto">
         <SubmitButton size="xl" disabled={!isValid || isEmailTaken} isSubmitting={isSubmitting}>
           {text.register.next}
         </SubmitButton>
         {footer && <div className="h-0 *:pt-3">{footer}</div>}
       </div>
+      <Dialog
+        isOpen={isEmailTaken && !isDialogClosed}
+        title={text.register.emailTaken}
+        description={text.register.emailTakenDescription}
+        tone="warning"
+        onClose={handleCloseDialog}
+      >
+        <Button variant="white" size="dialog" onClick={handleChangeEmail}>
+          {text.register.changeEmail}
+        </Button>
+        <Button size="dialog" onClick={onGoToLogin}>
+          {text.register.goToLogin}
+        </Button>
+      </Dialog>
     </form>
   );
 }

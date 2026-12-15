@@ -40,7 +40,7 @@ it('依設計稿顯示標題與第一步', () => {
   expect(screen.getByText('帳號資料').closest('li')).toHaveAttribute('aria-current', 'step');
 });
 
-it('AC-AUTH-05 送出後顯示「請到信箱驗證」提示條並可重寄', async () => {
+it('AC-AUTH-05 送出後表單收起，只留重寄按鈕與「已寄送驗證碼，請查看信箱」', async () => {
   const user = userEvent.setup();
   const signup = vi.spyOn(authService, 'signup').mockResolvedValue();
   const resend = vi.spyOn(authService, 'resendSignup').mockResolvedValue();
@@ -53,24 +53,44 @@ it('AC-AUTH-05 送出後顯示「請到信箱驗證」提示條並可重寄', as
     email: 'ming@example.com',
     password: 'abcd1234',
   });
-  expect(await screen.findByText('請到信箱驗證')).toBeInTheDocument();
+  expect(await screen.findByText('已寄送驗證碼，請查看信箱')).toBeInTheDocument();
+  expect(screen.queryByLabelText('暱稱')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('信箱')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('密碼')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '下一步' })).not.toBeInTheDocument();
 
-  await user.click(screen.getByRole('button', { name: '重寄驗證信' }));
+  await user.click(screen.getByRole('button', { name: '沒收到驗證信？' }));
 
   expect(resend).toHaveBeenCalledWith('ming@example.com');
   expect(await screen.findByText('驗證信已重寄')).toBeInTheDocument();
 });
 
-it('AC-AUTH-03 信箱已註冊時顯示兩個按鈕，按「前往登入」回到登入頁', async () => {
+it('寄出後按「上一步」回到欄位都在的畫面，並保留暱稱與信箱', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(authService, 'signup').mockResolvedValue();
+  renderRegister();
+  await fillAndSubmit(user);
+  await screen.findByText('已寄送驗證碼，請查看信箱');
+
+  await user.click(screen.getByRole('button', { name: '上一步' }));
+
+  expect(screen.getByLabelText('暱稱')).toHaveValue('阿明');
+  expect(screen.getByLabelText('信箱')).toHaveValue('ming@example.com');
+  expect(screen.getByLabelText('密碼')).toHaveValue('');
+  expect(screen.queryByText('已寄送驗證碼，請查看信箱')).not.toBeInTheDocument();
+});
+
+it('AC-AUTH-03 信箱已註冊時跳出提示窗，按「前往登入」回到登入頁', async () => {
   const user = userEvent.setup();
   vi.spyOn(authService, 'signup').mockRejectedValue(new ApiError(409, 'email_taken'));
   const router = renderRegister();
 
   await fillAndSubmit(user);
 
-  expect(await screen.findByText('此信箱已註冊')).toBeInTheDocument();
-  expect(screen.getByText('這個信箱已經建立過帳號，要直接登入嗎？')).toBeInTheDocument();
-  expect(screen.queryByText('請到信箱驗證')).not.toBeInTheDocument();
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('此信箱已註冊');
+  expect(dialog).toHaveTextContent('這個信箱已經建立過帳號，要直接登入嗎？');
+  expect(screen.queryByText('已寄送驗證碼，請查看信箱')).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: '前往登入' }));
 
@@ -85,5 +105,5 @@ it('NFR-COM-08 其他錯誤以一般用語提示，不顯示錯誤碼', async ()
   await fillAndSubmit(user);
 
   expect(await screen.findByText('操作太頻繁，請稍後再試')).toBeInTheDocument();
-  expect(screen.queryByText('請到信箱驗證')).not.toBeInTheDocument();
+  expect(screen.queryByText('已寄送驗證碼，請查看信箱')).not.toBeInTheDocument();
 });

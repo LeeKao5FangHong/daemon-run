@@ -128,7 +128,8 @@ export function AppShell({
               <BackIcon />
             </IconButton>
           )}
-          {profileLink('mr-auto hidden lg:inline-flex')}
+          {/* 首頁的頭像緊貼在通知左邊；其他頁面仍在最左 */}
+          {profileLink(isBare ? 'hidden lg:inline-flex' : 'mr-auto hidden lg:inline-flex')}
           {hasNotificationButton && (
             <NotificationLink
               to={notificationsTo}
