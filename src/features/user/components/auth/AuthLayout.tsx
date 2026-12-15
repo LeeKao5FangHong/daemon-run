@@ -40,7 +40,7 @@ export function AuthLayout({
   return (
     // 版面高度固定為畫面高度，間距隨高度縮放，一般手機不必捲動；畫面太矮時仍可捲動，按鈕才按得到
     <main
-      className={`relative flex h-dvh flex-col items-center overflow-y-auto px-9 text-primary ${isCentered ? 'py-6' : isButtonPinned ? 'pt-[clamp(1.5rem,7dvh,6rem)] pb-16 short:pt-4' : 'pt-[clamp(2rem,15dvh,9rem)] pb-12'}`}
+      className={`relative flex h-dvh flex-col items-center overflow-y-auto px-9 text-primary ${isCentered ? 'py-6' : isButtonPinned ? 'pt-[min(clamp(1.5rem,7dvh,6rem),calc(0.75rem+var(--squeeze)*0.195))] pb-[min(4rem,calc(2.5rem+var(--squeeze)*0.1))]' : 'pt-[clamp(2rem,15dvh,9rem)] pb-12'}`}
     >
       {/* 設計稿 24–28：沒有圓框的箭頭 28 px，可點範圍 48 px，位置 (12, 46) */}
       {onBack && (
@@ -55,17 +55,23 @@ export function AuthLayout({
       )}
       <section
         aria-labelledby={titleId}
-        className={`flex w-full max-w-80 flex-col items-center gap-[clamp(0.5rem,2.5dvh,1.5rem)] ${isButtonPinned ? 'max-md:flex-1 short:gap-2' : ''} ${isCentered ? 'my-auto' : ''}`}
+        className={`flex w-full max-w-80 flex-col items-center ${isButtonPinned ? 'max-md:flex-1 gap-[min(clamp(0.5rem,2.5dvh,1.5rem),calc(0.5rem+var(--squeeze)*0.054))]' : 'gap-[clamp(0.5rem,2.5dvh,1.5rem)]'} ${isCentered ? 'my-auto' : ''}`}
       >
         <hgroup
-          className={`flex flex-col items-center gap-[clamp(0.25rem,1.5dvh,0.75rem)] text-center tracking-[0.1em] ${isButtonPinned ? 'mb-[clamp(0px,2dvh,1.5rem)]' : 'mb-[clamp(0px,5dvh,3rem)]'} ${isGroupCentered ? 'max-md:mt-auto' : ''}`}
+          className={`flex flex-col items-center gap-[clamp(0.25rem,1.5dvh,0.75rem)] text-center tracking-[0.1em] ${isButtonPinned ? 'mb-[min(clamp(0px,2dvh,1.5rem),calc(var(--squeeze)*0.07))]' : 'mb-[clamp(0px,5dvh,3rem)]'} ${isGroupCentered ? 'max-md:mt-auto' : ''}`}
         >
           <h1 id={titleId} className="text-title whitespace-pre-line">
             {title}
           </h1>
           {subtitle && (
             <p
-              className={`whitespace-pre-line ${isSubtitleLarge ? 'text-title short:text-body' : 'text-body'}`}
+              className={`whitespace-pre-line ${isSubtitleLarge ? 'text-title' : 'text-body'}`}
+              // 和標題同字級的副標題：畫面變矮時從 24 px 慢慢縮到 16 px
+              style={
+                isSubtitleLarge
+                  ? { fontSize: 'min(var(--text-title), calc(1rem + var(--squeeze) * 0.0333))' }
+                  : undefined
+              }
             >
               {subtitle}
             </p>
