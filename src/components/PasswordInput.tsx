@@ -27,7 +27,8 @@ export function PasswordInput({ disabled, ...props }: PasswordInputProps) {
           onClick={() => setIsVisible((visible) => !visible)}
           className="focus-ring inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-primary disabled:cursor-not-allowed disabled:text-disabled-text"
         >
-          {isVisible ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
+          {/* 圖示表示目前狀態：密碼藏著是閉眼，看得到是開眼 */}
+          {isVisible ? <EyeIcon className="size-5" /> : <EyeOffIcon className="size-5" />}
         </button>
       }
     />

@@ -9,10 +9,15 @@ import { CaloriesIcon } from './CaloriesIcon';
 import { CheckIcon } from './CheckIcon';
 import { ChevronDownIcon } from './ChevronDownIcon';
 import { CloseIcon } from './CloseIcon';
+import { DiamondIcon } from './DiamondIcon';
+import { PuzzleIcon } from './PuzzleIcon';
 import { DistanceIcon } from './DistanceIcon';
 import { EyeIcon } from './EyeIcon';
 import { FilterIcon } from './FilterIcon';
 import { GiftIcon } from './GiftIcon';
+import { GpsIcon } from './GpsIcon';
+import { LocationPinIcon } from './LocationPinIcon';
+import { ShieldIcon } from './ShieldIcon';
 import { GridIcon } from './GridIcon';
 import { HomeIcon } from './HomeIcon';
 import { InfoIcon } from './InfoIcon';
@@ -28,6 +33,8 @@ import { PaceIcon } from './PaceIcon';
 import { LockIcon } from './LockIcon';
 import { MailIcon } from './MailIcon';
 import { PasswordLockIcon } from './PasswordLockIcon';
+import { RibbonIcon } from './RibbonIcon';
+import { SkipToLastIcon } from './SkipToLastIcon';
 import { SearchIcon } from './SearchIcon';
 import { SettingsIcon } from './SettingsIcon';
 import { ShareIcon } from './ShareIcon';
@@ -49,6 +56,9 @@ const ICONS = [
   EyeIcon,
   FilterIcon,
   GiftIcon,
+  GpsIcon,
+  LocationPinIcon,
+  ShieldIcon,
   GridIcon,
   InfoIcon,
   MenuIcon,
@@ -68,11 +78,15 @@ const ICONS = [
   EyeOffIcon,
   BellIcon,
   ShareIcon,
+  HomeIcon,
+  DiamondIcon,
+  PuzzleIcon,
+  RibbonIcon,
+  SkipToLastIcon,
   LockIcon,
   MailIcon,
   PasswordLockIcon,
   SettingsIcon,
-  HomeIcon,
 ];
 
 describe('圖示元件', () => {

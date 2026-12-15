@@ -60,6 +60,15 @@ function renderAt(page: React.ReactNode) {
   return router;
 }
 
+function FailingPage() {
+  const { isError } = useQuery({
+    queryKey: ['x'],
+    queryFn: () => Promise.reject(new ApiError(500, 'unknown')),
+    retry: false,
+  });
+  return <p>{isError ? '載入失敗' : '載入中'}</p>;
+}
+
 it('AC-ACC-02 其他裝置改密碼後，下次操作 API 回未登入時導回登入頁', async () => {
   const router = renderAt(<ExpiredQueryPage />);
 
@@ -76,14 +85,6 @@ it('NFR-ACC-02 送出操作時回未登入，也導回登入頁', async () => {
 });
 
 it('其他錯誤不會登出', async () => {
-  function FailingPage() {
-    const { isError } = useQuery({
-      queryKey: ['x'],
-      queryFn: () => Promise.reject(new ApiError(500, 'unknown')),
-      retry: false,
-    });
-    return <p>{isError ? '載入失敗' : '載入中'}</p>;
-  }
   renderAt(<FailingPage />);
 
   expect(await screen.findByText('載入失敗')).toBeInTheDocument();

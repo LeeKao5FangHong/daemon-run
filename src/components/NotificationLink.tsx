@@ -7,13 +7,21 @@ import { BellIcon } from './icons/BellIcon';
 type NotificationLinkProps = {
   to: string;
   unreadCount: number;
+  // 有給就開視窗，不換頁
+  onOpen?: () => void;
 };
 
 // 未讀數 0 不顯示，超過 99 顯示 99+（FR-NOTI-01）
-export function NotificationLink({ to, unreadCount }: NotificationLinkProps) {
+export function NotificationLink({ to, unreadCount, onOpen }: NotificationLinkProps) {
   return (
     <Link
       to={to}
+      aria-haspopup={onOpen ? 'dialog' : undefined}
+      onClick={(event) => {
+        if (!onOpen) return;
+        event.preventDefault();
+        onOpen();
+      }}
       aria-label={unreadCount > 0 ? zhTW.nav.unread(unreadCount) : zhTW.nav.notifications}
       className="focus-ring press-bounce relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
     >

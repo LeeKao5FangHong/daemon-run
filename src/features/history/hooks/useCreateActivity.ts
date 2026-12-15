@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { activityApi } from '../api';
-import { activityKeys } from '../queryKeys';
+import { activityKeys, trendKeys } from '../queryKeys';
 import type { NewActivity } from '../types';
 
 export function useCreateActivity() {
   const queryClient = useQueryClient();
 
+  // 成功時的資料是 CreatedActivity，結果畫面用它顯示熱量、破紀錄與徽章（FR-REC-06）
   return useMutation({
     mutationFn: (input: NewActivity) => activityApi.createActivity(input),
     // 列表、最長距離與標籤都可能改變
@@ -14,6 +15,7 @@ export function useCreateActivity() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: activityKeys.all }),
         queryClient.invalidateQueries({ queryKey: activityKeys.tags }),
+        queryClient.invalidateQueries({ queryKey: trendKeys.all }),
       ]),
   });
 }

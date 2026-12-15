@@ -14,11 +14,11 @@
 - [x] 3.2 依「刪除帳號：先說明，再輸入密碼」串接，滿足 Request account deletion with a 30-day grace period (FR-ACC-02, NFR-ACC-01)：成功後清除登入狀態，導到 `/login` 並以 `LoginNotice` 顯示「帳號將於 M 月 D 日刪除」（依使用者時區）；密碼錯誤時對話框不關並顯示錯誤。驗證：`AccountSettingsPage.test.tsx` 的 `AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某月某日刪除`。（AC-ACC-03）
 - [x] 3.3 依「待刪除提示放在 App 版面」實作 `PendingDeletionNotice` 並放進 `AppLayout`，滿足 Cancel deletion during the grace period (FR-ACC-03)：`deletionRequestedAt` 不為 null 時顯示提示與「取消刪除」，取消後提示消失。驗證：`PendingDeletionNotice.test.tsx` 的 `AC-ACC-04 待刪除期間登入並按取消刪除後帳號恢復`。（AC-ACC-04）
 
-## 4. 帳號設定頁與全域未登入處理
+## 4. 帳號設定區塊與全域未登入處理
 
-- [x] 4.1 實作 `AccountSettingsPage`（用 `UserPageFrame`）：修改密碼區塊與「刪除帳號」按鈕；沒有設計稿時用暫定版面。驗證：`AccountSettingsPage.test.tsx`。
+- [x] 4.1 在設定的帳號設定區塊 `AccountSettings`（#114）加入修改密碼與「刪除帳號」，放在信箱、Google 之後、登出之前；沒有設計稿時用暫定版面。原本的獨立頁 `AccountSettingsPage` 拿掉（#115 規格改為區塊）。驗證：`AccountSettings.test.tsx`。
 - [x] 4.2 依「未登入時全域清除登入狀態」，滿足 Other devices return to sign-in after a password change (FR-ACC-01, NFR-ACC-02)，在 `src/app/queryClient.ts`（`providers.tsx` 使用）的 `QueryCache`、`MutationCache` 加 `onError`：`ApiError` code 為 `unauthorized` 時把 `authKeys.session()` 設為 null。驗證：`queryClient.test.tsx` 的 `AC-ACC-02 其他裝置改密碼後，下次操作 API 回未登入時導回登入頁`。（AC-ACC-02、NFR-ACC-02）
-- [ ] 4.3 #96 合併後在 `src/app/router.tsx` 新增 `/account`（受保護路由），並在選單加入口。驗證：`router.test.tsx` 登入後開 `/account` 看得到帳號設定頁。
+- [x] 4.3 入口：#114 已把設定接到 `/profile`（受保護路由），電腦版是設定視窗，帳號設定是其中第一個區塊，不另外新增 `/account`。驗證：`AccountSettings.test.tsx` 以 `/profile` 與真的 `AuthGuard` 測試；密碼錯誤回 401（`invalid_password`）不會被登出。
 
 ## 5. 收尾檢查
 

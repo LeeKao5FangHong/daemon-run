@@ -23,16 +23,17 @@ status: draft
 
 | 欄位                      | 型別                                           | 說明                                                                                                                      |
 | ------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| id                        | string（UUID）                                 |                                                                                                                           |
+| id                        | string（UUID）                                 | web_gps 由手機在開始紀錄時以 `crypto.randomUUID()` 產生；同一個 id 重送時回傳已建立的結果（FR-REC-21）                  |
 | userId                    | string                                         |                                                                                                                           |
 | type                      | enum：walk / run / ride                        | 可編輯，改後重算                                                                                                          |
-| source                    | enum：web_gps / gpx / fit / healthkit / manual | 原型只用 gpx、manual                                                                                                      |
-| status                    | enum：recording / ended / computed             | 未滿 10 分鐘的紀錄不保留                                                                                                  |
-| endReason                 | enum：manual / idle_auto                       | idle_auto 時 endedAt 取閒置開始時間                                                                                       |
+| source                    | enum：web_gps / gpx / fit / healthkit / manual | MVP 用 web_gps、gpx、manual                                                                                               |
+| status                    | enum：recording / ended / computed             | recording 只存在手機暫存，伺服器不保存紀錄中的資料（FR-REC-16）；未滿 10 分鐘的紀錄不保留                                 |
+| endReason                 | enum：manual / idle_auto / max_duration        | idle_auto 時 endedAt 取閒置開始時間，後端驗證不晚於最後一個定位點（FR-REC-19）；max_duration 為到達單筆最長時長（FR-REC-22） |
 | startedAt / endedAt       | number（epoch ms, UTC）                        | 裁切後的有效範圍                                                                                                          |
 | rawStartedAt / rawEndedAt | number（epoch ms）                             | 原始範圍，供還原裁切                                                                                                      |
 | timezone                  | string（IANA）                                 |                                                                                                                           |
 | localDate                 | string（YYYY-MM-DD）                           | 依開始時間的當地日期，決定月曆與每日彙總歸屬                                                                              |
+| pauses                    | Array<{ from, to }>（epoch ms）                | 暫停時段，沒有暫停為空陣列；不可重疊、須在紀錄範圍內（FR-REC-17）                                                         |
 | elapsedSec / movingSec    | number                                         | movingSec 扣掉閒置與暫停                                                                                                  |
 | distanceM | number \| null | 手動輸入未填時為 null（FR-REC-01） |
 | ascentM / descentM | number \| null | 濾波後累計值；手動輸入不填爬升時為 null，descentM 手動輸入一律為 null |
@@ -62,7 +63,7 @@ status: draft
 | hAccM / vAccM | number \| null        | GPX、FIT 沒有      |
 | speedMps      | number \| null        | 沒有時由前後點推算 |
 
-裁切不刪除軌跡點，只改 Activity 的 startedAt / endedAt。每秒一點時，一小時約 3,600 點；原型把整條軌跡存成欄式陣列放進同一份 JSON，正式版再拆表或存成壓縮檔。
+裁切不刪除軌跡點，只改 Activity 的 startedAt / endedAt。網頁 GPS 暫停期間不記錄定位點，上傳時的小數位數見 [shared/import-mapping.md](../shared/import-mapping.md)（NFR-REC-06）。每秒一點時，一小時約 3,600 點；原型把整條軌跡存成欄式陣列放進同一份 JSON，正式版再拆表或存成壓縮檔。
 
 **Segment**（計算區段）
 
@@ -73,8 +74,8 @@ status: draft
 | startT / endT                     | number（epoch ms）                |                                       |
 | durationSec / distanceM / ascentM | number                            |                                       |
 | avgSpeedMps                       | number                            | 查 MET 與強度係數時換成 km/h          |
-| status                            | enum：counted / idle / over_speed | 非 counted 在詳情頁顯示為灰色並附原因 |
-| coef                              | number                            | 非 counted 為 0                       |
+| status                            | enum：counted / idle / over_speed / signal_lost | 非 counted 在詳情頁顯示為灰色並附原因；signal_lost 為 GPS 訊號中斷（FR-REC-18），不計距離，熱量與努力值以該活動最低速度區間計算 |
+| coef                              | number                            | idle、over_speed 為 0；signal_lost 為該活動最低速度區間的係數 |
 | effort                            | number                            | durationSec ÷ 60 × coef               |
 
 **EffortSnapshot**（計算快照：熱量與努力值）：每次初次計算或編修都新增一份，不覆蓋。
@@ -87,9 +88,9 @@ status: draft
 | reason             | enum：initial / edit / recompute | recompute 用於批次重算，或同日較早紀錄被編修時 |
 | computedAt         | number（epoch ms）               |                                                |
 | weightKgUsed       | number                           | 計算熱量時使用的體重                           |
-| kcal               | number                           | counted 區段熱量加總，前台顯示這個值           |
+| kcal               | number                           | counted 與 signal_lost 區段熱量加總，前台顯示這個值 |
 | kcalByMet          | Record<string, number>           | MET → 分鐘數，給熱量明細                       |
-| effortFromSegments | number                           | counted 區段努力值加總（後台）                 |
+| effortFromSegments | number                           | counted 與 signal_lost 區段努力值加總（後台）  |
 | ascentBonus        | number                           | 每爬升 10 m +1（後台）                         |
 | effortRaw          | number                           | 上面兩項相加（後台）                           |
 | dailyEffortBefore  | number                           | 當日在這筆之前已累計，用來重現軟上限（後台）   |
@@ -123,6 +124,9 @@ status: draft
 | 閒置速度門檻 | 1.5 km/h                                             |
 | 閒置詢問     | 連續 30 分鐘                                         |
 | 自動結束     | 連續 60 分鐘                                         |
+| 單筆最長時長 | 12 小時，到達時自動結束                              |
+| GPS 中斷門檻 | 連續 30 秒以上沒有定位點                             |
+| GPS 精度門檻 | 水平精度差於 50 m                                    |
 | 預設標題時段 | 白天 07:00–15:30、黃昏 15:30–19:00、夜晚 19:00–07:00 |
 | 標題長度上限 | 120 字                                               |
 | 標籤名稱上限 | 20 字                                                |
@@ -139,9 +143,9 @@ status: draft
 
 | MVP                                                                  | 後續版本                                                                 |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 手動輸入、GPX 匯入、標題、心情、標籤、熱量、努力值（後台）、異常區段 | 手機 GPS、閒置偵測、FIT／Apple Health／Google Fit／Strava 匯入、心率區間 |
+| 手動輸入、GPX 匯入、手機 GPS 即時紀錄（結束時一次上傳）、閒置偵測、標題、心情、標籤、熱量、努力值（後台）、異常區段 | FIT／Apple Health／Google Fit／Strava 匯入、心率區間 |
 
-閒置偵測只有 GPS 即時紀錄才用得到，所以跟著手機 GPS 一起上。
+閒置偵測只有 GPS 即時紀錄才用得到，所以跟著手機 GPS 一起上。GPS 紀錄的耗電目標（NFR-REC-05）實測後調整。
 
 ## 待討論
 

@@ -1,4 +1,4 @@
-// /api/v1/trends：週／月總量、每週熱量、個人紀錄（FR-TRD-01..06）。
+// /api/v1/trends：週／月／年總量、每週熱量、個人紀錄（FR-TRD-01..06）。
 // 以使用者 token 呼叫既有的 Postgres function，函式內只查 auth.uid() 的資料。
 import { createRoute } from '@hono/zod-openapi';
 
@@ -38,8 +38,9 @@ export function registerTrendRoutes(deps: ApiDeps) {
       method: 'get',
       path: '/trends/summary',
       tags,
-      summary: '週／月總量與上期比較',
-      description: '不含隱藏與已刪除的紀錄；週為週一至週日（FR-TRD-01、02）。',
+      summary: '週／月／年總量與上期比較',
+      description:
+        '不含隱藏與已刪除的紀錄；週為週一至週日，年為 1 月 1 日至 12 月 31 日。進行中的週期只算到今天（使用者時區），與上一個週期的同一天比較；已結束的週期整期對整期（FR-TRD-01、02）。',
       security: signedIn,
       middleware: [auth, profile] as const,
       request: { query: trendSummaryQuerySchema },

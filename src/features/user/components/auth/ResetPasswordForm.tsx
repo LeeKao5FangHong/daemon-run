@@ -46,9 +46,6 @@ export function ResetPasswordForm({
       onSubmit={handleSubmit(({ password: value }) => onSubmit({ password: value }))}
       className="flex w-full flex-col items-center gap-4"
     >
-      <div role="alert" className="w-full max-w-80 empty:hidden">
-        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
-      </div>
       <PasswordInput
         floatingLabel
         label={text.password}
@@ -65,6 +62,11 @@ export function ResetPasswordForm({
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
+      {/* 整張表單的錯誤放在最後一個輸入框下方；role="alert" 讓螢幕閱讀器讀出 */}
+      {/* -mt-4 抵掉表單的間距，訊息距離輸入框 8px */}
+      <div role="alert" className="-mt-4 w-full max-w-80 empty:hidden">
+        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
+      </div>
       <PasswordRuleList password={password} confirmPassword={confirmPassword} />
       <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.submit}

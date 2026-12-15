@@ -1,0 +1,59 @@
+import { useId } from 'react';
+
+type SegmentedControlProps<T extends string> = {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  // 較矮的版本（高 40）
+  isCompact?: boolean;
+  className?: string;
+  // 底塊與選中文字的顏色
+  activeClass?: string;
+  activeTextClass?: string;
+};
+
+// 分段膠囊的單選切換，外觀依 Penpot「15_Records_Overview」
+export function SegmentedControl<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  isCompact = false,
+  className = '',
+  activeClass = 'bg-primary',
+  activeTextClass = 'text-surface',
+}: SegmentedControlProps<T>) {
+  const name = useId();
+
+  return (
+    <fieldset className={`relative flex rounded-full bg-surface p-1 shadow-chip ${className}`}>
+      <legend className="sr-only">{label}</legend>
+      {/* 底塊在選項間滑動；系統開啟「減少動態」時直接切換 */}
+      <span
+        aria-hidden="true"
+        style={{
+          width: `calc((100% - 0.5rem) / ${options.length})`,
+          transform: `translateX(${options.findIndex((option) => option.value === value) * 100}%)`,
+        }}
+        className={`absolute inset-y-1 left-1 rounded-full transition duration-300 ease-out motion-reduce:transition-none ${activeClass}`}
+      />
+      {options.map((option) => (
+        <label
+          key={option.value}
+          className={`relative flex ${isCompact ? 'h-8' : 'h-11'} flex-1 cursor-pointer items-center justify-center rounded-full text-body font-bold whitespace-nowrap transition-colors duration-300 has-focus-visible:outline-3 has-focus-visible:outline-primary motion-reduce:transition-none ${option.value === value ? activeTextClass : ''}`}
+        >
+          <input
+            type="radio"
+            name={name}
+            value={option.value}
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+            className="sr-only"
+          />
+          {option.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}

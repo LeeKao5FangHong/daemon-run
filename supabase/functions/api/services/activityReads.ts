@@ -1,4 +1,4 @@
-// 紀錄的讀取：列表、最近刪除、詳情（FR-HIST-01..04、08、09、FR-DTL-01..04、FR-EDIT-08）。
+// 紀錄的讀取：列表、最近刪除、最長距離、詳情（FR-HIST-01..16、FR-DTL-01..04、FR-EDIT-08、13）。
 // 用使用者 token 建立的 client 查詢，受 RLS 限制只看得到本人的紀錄；欄位明列，不含努力值（FR-EFF-05）。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -6,12 +6,15 @@ import { EndpointError } from '../../_shared/errors.ts';
 import type {
   ActivityDetailResponse,
   ActivityListResponse,
+  ActivitySort,
   ActivitySummary,
-  DeletedActivity,
+  DeletedActivityListResponse,
+  MaxDistanceResponse,
+  KcalBreakdownRow,
 } from '../../../../src/types/api/activities.ts';
-import type { ActivityType, Mood } from '../../../../src/types/enums.ts';
+import type { ActivityType, Mood, SegmentStatus } from '../../../../src/types/enums.ts';
 import { RESTORE_WINDOW_MS } from './activityWrites.ts';
-import { decodeCursor, encodeCursor, toEpochMs, toEpochMsOrNull } from './convert.ts';
+import { toEpochMs, toEpochMsOrNull } from './convert.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -64,73 +67,149 @@ export function toActivitySummary(row: ActivityRow): ActivitySummary {
   };
 }
 
-interface ListOptions {
-  type?: ActivityType;
+export interface ListOptions {
+  /** 去除前後空白後比對；# 開頭只比對標籤名稱（FR-HIST-12） */
+  keyword?: string;
+  /** 符合任一類型（FR-HIST-03） */
+  types?: ActivityType[];
+  /** 符合任一心情；沒有心情的不列入（FR-HIST-13） */
+  moods?: Mood[];
   /** 有任一標籤的紀錄（FR-HIST-08） */
   tagIds?: string[];
   includeHidden: boolean;
+  /** 公尺，兩端都包含；有條件時沒有距離的不列入（FR-HIST-14） */
+  minDistanceM?: number;
+  maxDistanceM?: number;
+  /** 使用者時區的日期，兩端都包含（FR-HIST-06） */
+  fromDate?: string;
+  toDate?: string;
+  sort: ActivitySort;
   cursor?: string;
   limit: number;
 }
 
-/** 新到舊（started_at、id 遞減），未刪除；cursor 是上一頁最後一筆的位置 */
-export async function listActivities(
-  db: SupabaseClient,
-  { type, tagIds, includeHidden, cursor, limit }: ListOptions,
-): Promise<ActivityListResponse> {
-  const filterByTags = tagIds !== undefined && tagIds.length > 0;
-  // 依標籤篩選時以 inner join 只留下有任一標籤的紀錄；一筆紀錄符合多個標籤也只回傳一次
-  let query = db
-    .from('activities')
-    .select(filterByTags ? `${ACTIVITY_COLUMNS}, activity_tags!inner(tag_id)` : ACTIVITY_COLUMNS)
-    .is('deleted_at', null)
-    .neq('status', 'recording')
-    .order('started_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(limit + 1);
-  if (type) query = query.eq('type', type);
-  if (filterByTags) query = query.in('activity_tags.tag_id', tagIds);
-  if (!includeHidden) query = query.eq('hidden', false);
-  if (cursor) {
-    const after = decodeCursor(cursor);
-    const at = new Date(after.at).toISOString();
-    query = query.or(`started_at.lt.${at},and(started_at.eq.${at},id.lt.${after.id})`);
-  }
+/** list_activities 回傳的一筆：時間為資料庫的 ISO 字串，cursor 是這筆之後接續的位置 */
+type ListedRow = ActivityRow & { deleted_at: string | null; cursor: ListCursor };
 
-  const { data, error } = await query.returns<ActivityRow[]>();
+interface ListCursor {
+  /** 排序值（距離或熱量）的資料庫文字表示；日期排序或沒有值時為 null */
+  v: string | null;
+  /** started_at 的資料庫文字表示 */
+  at: string;
+  id: string;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 游標對前端是不透明字串：base64url 的 { sort, v, at, id }（design.md「排序游標帶排序值與開始時間字串」） */
+export function encodeListCursor(sort: ActivitySort, cursor: ListCursor): string {
+  const json = JSON.stringify({ sort, v: cursor.v, at: cursor.at, id: cursor.id });
+  return btoa(String.fromCharCode(...new TextEncoder().encode(json)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+}
+
+/** 格式錯誤或與這次排序不同的游標回傳 invalid_request */
+export function decodeListCursor(value: string, sort: ActivitySort): ListCursor {
+  try {
+    const base64 = value.replaceAll('-', '+').replaceAll('_', '/');
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('bad cursor');
+    const { sort: cursorSort, v, at, id } = parsed as Record<string, unknown>;
+    if (cursorSort !== sort) throw new Error('sort mismatch');
+    if (v !== null && (typeof v !== 'string' || !Number.isFinite(Number(v)))) {
+      throw new Error('bad value');
+    }
+    if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) throw new Error('bad time');
+    if (typeof id !== 'string' || !UUID_PATTERN.test(id)) throw new Error('bad id');
+    return { v, at, id };
+  } catch {
+    throw new EndpointError('invalid_request');
+  }
+}
+
+async function queryList(
+  db: SupabaseClient,
+  deleted: boolean,
+  options: ListOptions,
+): Promise<{ rows: ListedRow[]; nextCursor: string | null }> {
+  const after = options.cursor ? decodeListCursor(options.cursor, options.sort) : null;
+  const { data, error } = await db.rpc('list_activities', {
+    p_deleted: deleted,
+    p_keyword: options.keyword ?? null,
+    p_types: options.types ?? null,
+    p_moods: options.moods ?? null,
+    p_tag_ids: options.tagIds ?? null,
+    p_include_hidden: options.includeHidden,
+    p_min_distance_m: options.minDistanceM ?? null,
+    p_max_distance_m: options.maxDistanceM ?? null,
+    p_from_date: options.fromDate ?? null,
+    p_to_date: options.toDate ?? null,
+    p_sort: options.sort,
+    p_after: after,
+    p_limit: options.limit,
+  });
   if (error) throw error;
-  const page = data.slice(0, limit).map(toActivitySummary);
+  const rows = data as ListedRow[];
+  const page = rows.slice(0, options.limit);
   const last = page.at(-1);
   return {
-    items: page,
+    rows: page,
     nextCursor:
-      data.length > limit && last ? encodeCursor({ at: last.startedAt, id: last.id }) : null,
+      rows.length > options.limit && last ? encodeListCursor(options.sort, last.cursor) : null,
   };
 }
 
-/** 最近刪除：刪除未滿 30 天的紀錄與剩餘天數（FR-EDIT-08） */
+/**
+ * 列表：未刪除的紀錄，依條件篩選並排序（FR-HIST-01..06、08、12～16）。
+ * 由 list_activities 以使用者權限查詢（design.md「列表查詢改用資料庫函式 list_activities」）。
+ */
+export async function listActivities(
+  db: SupabaseClient,
+  options: ListOptions,
+): Promise<ActivityListResponse> {
+  const { rows, nextCursor } = await queryList(db, false, options);
+  return { items: rows.map(toActivitySummary), nextCursor };
+}
+
+/** 最近刪除：刪除未滿 30 天的紀錄與剩餘天數，條件與排序同列表（FR-EDIT-08、FR-EDIT-13） */
 export async function listDeletedActivities(
   db: SupabaseClient,
+  options: ListOptions,
   now = Date.now(),
-): Promise<{ items: DeletedActivity[] }> {
-  const { data, error } = await db
-    .from('activities')
-    .select(`${ACTIVITY_COLUMNS}, deleted_at`)
-    .not('deleted_at', 'is', null)
-    .gt('deleted_at', new Date(now - RESTORE_WINDOW_MS).toISOString())
-    .order('deleted_at', { ascending: false })
-    .returns<(ActivityRow & { deleted_at: string })[]>();
-  if (error) throw error;
+): Promise<DeletedActivityListResponse> {
+  const { rows, nextCursor } = await queryList(db, true, options);
   return {
-    items: data.map((row) => {
-      const deletedAt = toEpochMs(row.deleted_at);
+    items: rows.map((row) => {
+      const deletedAt = toEpochMs(row.deleted_at!);
       return {
         ...toActivitySummary(row),
         deletedAt,
-        remainingDays: Math.max(0, Math.ceil((deletedAt + RESTORE_WINDOW_MS - now) / DAY_MS)),
+        remainingDays: Math.min(
+          30,
+          Math.max(0, Math.ceil((deletedAt + RESTORE_WINDOW_MS - now) / DAY_MS)),
+        ),
       };
     }),
+    nextCursor,
   };
+}
+
+/** 最長距離（FR-HIST-14）：本人未刪除（含已隱藏）紀錄的最大距離，沒有時為 0 */
+export async function getMaxDistance(db: SupabaseClient): Promise<MaxDistanceResponse> {
+  const { data, error } = await db
+    .from('activities')
+    .select('distance_m')
+    .is('deleted_at', null)
+    .neq('status', 'recording')
+    .not('distance_m', 'is', null)
+    .order('distance_m', { ascending: false })
+    .limit(1)
+    .returns<{ distance_m: number }[]>();
+  if (error) throw error;
+  return { maxDistanceM: data[0] ? Number(data[0].distance_m) : 0 };
 }
 
 interface DetailRow extends ActivityRow {
@@ -147,6 +226,7 @@ interface SnapshotRow {
   weight_kg_used: number;
   kcal: number;
   kcal_by_met: Record<string, number>;
+  kcal_breakdown: KcalBreakdownRow[];
   intensity_minutes: Record<string, number>;
 }
 
@@ -158,7 +238,7 @@ interface SegmentRow {
   distance_m: number;
   ascent_m: number;
   avg_speed_mps: number;
-  status: 'counted' | 'idle' | 'over_speed';
+  status: SegmentStatus;
 }
 
 interface EditRow {
@@ -190,7 +270,9 @@ export async function getActivityDetail(
     snapshotId
       ? db
           .from('effort_snapshots')
-          .select('id, reason, computed_at, weight_kg_used, kcal, kcal_by_met, intensity_minutes')
+          .select(
+            'id, reason, computed_at, weight_kg_used, kcal, kcal_by_met, kcal_breakdown, intensity_minutes',
+          )
           .eq('id', snapshotId)
           .maybeSingle<SnapshotRow>()
       : Promise.resolve({ data: null, error: null }),
@@ -237,6 +319,7 @@ export async function getActivityDetail(
           weightKgUsed: snapshot.data.weight_kg_used,
           kcal: snapshot.data.kcal,
           kcalByMet: snapshot.data.kcal_by_met,
+          kcalBreakdown: snapshot.data.kcal_breakdown ?? [],
           intensityMinutes: snapshot.data.intensity_minutes,
         }
       : null,

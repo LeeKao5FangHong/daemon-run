@@ -5,7 +5,7 @@
   - `POST /me/deletion`（`password`）：回 `deletionRequestedAt`、`deletionScheduledAt`（申請後 30 天），並清掉 Cookie、登出所有裝置；密碼錯誤回 `invalid_password`。
   - `DELETE /me/deletion`：回 `{ cancelled }`。
   - 待刪除狀態在個人資料 `deletionRequestedAt`（`GET /me/profile`），登入回應 `CurrentUser` 沒有這個欄位。
-- #96 提供登入頁上方提示（router state `LoginNotice`）、`AuthGuard`、`PasswordInput`、`PasswordRuleList`、`passwordSchema`。#100 提供 `useProfile`、`UserPageFrame`。
+- #96 提供登入頁上方提示（router state `LoginNotice`）、`AuthGuard`、`PasswordInput`、`PasswordRuleList`、`passwordSchema`。#100 提供 `useProfile`。
 - 帳號設定頁目前沒有確認過的設計稿（Penpot「A 註冊登入、帳號延伸」頁要再確認）。依使用者決定，沒有設計稿先用暫定版面。
 
 ## Goals / Non-Goals
@@ -21,7 +21,7 @@
 - 通知信（密碼變更、刪除申請）：後端與 #40。
 - 時間紀錄（NFR-ACC-04）：後端。
 - 匯出資料（FR-ACC-05）：第二階段。修改信箱：MVP 不做。
-- 路由 `/account` 與選單入口：#96 合併後在 4.x 任務接上。
+- 入口：#114 把個人資料頁改成「設定」（`/profile`，電腦版是視窗），帳號設定是第一個區塊；修改密碼與刪除帳號直接放進這個區塊，不另外新增 `/account`（2026-12-15 依組員建議改）。
 
 ## Decisions
 

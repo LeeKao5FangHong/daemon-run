@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { FieldError } from '@/components/FieldError';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
 import { formatDateTime } from '@/lib/formatActivity';
 
@@ -34,11 +35,7 @@ export function DateTimeField({ label, value, max, onChange, error }: DateTimeFi
           <CalendarIcon aria-hidden="true" className="size-6" />
         </button>
       </DetailField>
-      {error && (
-        <p role="alert" className="pl-5 text-small text-error">
-          {error}
-        </p>
-      )}
+      {error && <FieldError role="alert" message={error} className="mt-1" />}
       {isOpen && (
         <DateTimeSheet
           title={label}
