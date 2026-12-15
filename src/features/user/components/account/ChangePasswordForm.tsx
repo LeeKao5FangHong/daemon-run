@@ -26,7 +26,7 @@ type ChangePasswordFormProps = {
 const text = zhTW.user.account;
 
 // 修改密碼：目前密碼、新密碼、確認新密碼與密碼規則清單（FR-ACC-01、NFR-ACC-01）。
-// 目前密碼滿版，右上角是編輯的筆；寬度足夠時新密碼兩欄在左、密碼規則在右側置中（沒有設計稿，暫定）
+// 目前密碼滿版，右上角是編輯的筆；寬度足夠時新密碼兩欄在左、密碼規則在右側、底部對齊確認新密碼（沒有設計稿，暫定）
 export function ChangePasswordForm({
   isEditing,
   onEditToggle,
@@ -89,7 +89,7 @@ export function ChangePasswordForm({
       <h3 id={headingId} className="text-body font-bold">
         {text.changePassword}
       </h3>
-      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-center">
+      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
         <div className="flex flex-col gap-4">
           <PasswordInput
             label={text.newPassword}
