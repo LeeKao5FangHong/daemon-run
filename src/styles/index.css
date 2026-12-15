@@ -14,8 +14,12 @@
 
 /* 設計變數（顏色、字級、間距）集中在這裡，元件用對應的 class，例如 bg-primary。
    數值來源與暫定項目見 docs/conventions/design-system.md。 */
-/* 矮的手機畫面（例如 375×667）：註冊頁要收緊間距才能一頁放完 */
-@custom-variant short (@media (max-height: 740px));
+/* 矮的手機畫面（例如 375×667）：註冊頁要收緊間距才能一頁放完。
+   --squeeze 是畫面高度比 600 px 多出的部分（0 到 240 px）：高度 600 以下是最緊的版面、840 以上是正常版面，
+   中間每一項間距、字級、圖示都按比例慢慢變化，不會在某個高度突然跳一下。 */
+:root {
+  --squeeze: clamp(0px, calc(100dvh - 600px), 240px);
+}
 
 @theme {
   --font-sans: 'Noto Sans TC Variable', 'Noto Sans TC', ui-sans-serif, system-ui, sans-serif;

@@ -4,6 +4,7 @@ import { Link, NavLink } from 'react-router';
 import mascotAvatar from '@/assets/mascot/mascot-avatar.svg';
 import { zhTW } from '@/locales/zh-TW';
 
+import { BrandMark } from './BrandMark';
 import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
 import { MenuDrawer, type MenuProfile } from './MenuDrawer';
@@ -118,6 +119,12 @@ export function AppShell({
           className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-18 items-center justify-end gap-3 px-4 *:pointer-events-auto print:hidden lg:px-6 ${hasPageHeader && !hasMobileActions ? 'hidden lg:flex' : 'flex'}`}
         >
           {isBare && <h1 className="sr-only">{title}</h1>}
+          {/* 首頁電腦版左上角的品牌區塊，同登入前的畫面 */}
+          {isBare && (
+            <div className="mr-auto hidden lg:block">
+              <BrandMark />
+            </div>
+          )}
           {onBack && (
             // 手機版的返回鈕由頁面自己的標題列提供
             <IconButton
