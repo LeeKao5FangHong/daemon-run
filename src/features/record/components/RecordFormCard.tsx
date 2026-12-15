@@ -205,7 +205,8 @@ export function RecordFormCard({
   const submitLabel = isEdit ? zhTW.record.save : zhTW.record.create;
   const isDuplicate = errorCode === 'possible_duplicate';
   const importFailure = errorCode ? IMPORT_FAILED[errorCode] : undefined;
-  const isLargeUpload = isSaving && sourceFile !== null && sourceFile.size > LARGE_FILE_BYTES;
+  const isImporting = isSaving && sourceFile !== null;
+  const isLargeUpload = isImporting && sourceFile.size > LARGE_FILE_BYTES;
   // 收起時，有輸入內容的選項仍然顯示，只收起沒輸入的
   const showNote = isMoreOpen || note.trim() !== '';
   const showTags = isMoreOpen || tags.trim() !== '';
@@ -477,10 +478,10 @@ export function RecordFormCard({
       <Dialog
         isOpen={isConfirming}
         tone={
-          isLargeUpload ? 'pending' : isDuplicate ? 'warning' : importFailure ? 'error' : 'success'
+          isImporting ? 'pending' : isDuplicate ? 'warning' : importFailure ? 'error' : 'success'
         }
         title={
-          isLargeUpload
+          isImporting
             ? zhTW.record.importingTitle
             : isDuplicate
               ? zhTW.record.duplicateTitle
@@ -495,8 +496,10 @@ export function RecordFormCard({
         description={
           onReload
             ? zhTW.record.conflict
-            : isLargeUpload
-              ? zhTW.record.largeFileWait
+            : isImporting
+              ? isLargeUpload
+                ? zhTW.record.largeFileWait
+                : zhTW.record.importingDescription
               : isDuplicate
                 ? zhTW.record.duplicateDescription
                 : importFailure

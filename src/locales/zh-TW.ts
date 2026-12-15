@@ -418,6 +418,7 @@ export const zhTW = {
     // FR-REC-24：大檔要等比較久，避免使用者以為卡住而重複送出
     largeFileWait: '檔案較大，處理需要一些時間',
     importingTitle: '匯入中',
+    importingDescription: '正在匯入，請稍候',
     duplicateTitle: '可能重複匯入',
     importFailedTitle: '匯入失敗',
     importFailed: {

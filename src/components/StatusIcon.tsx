@@ -23,7 +23,9 @@ export function StatusIcon({ tone }: StatusIconProps) {
     <span
       className={`inline-flex size-15 shrink-0 items-center justify-center rounded-full border-2 border-primary ${className}`}
     >
-      <Glyph className="size-8" />
+      <Glyph
+        className={`size-8 ${tone === 'pending' ? 'animate-spin motion-reduce:animate-none' : ''}`}
+      />
     </span>
   );
 }
