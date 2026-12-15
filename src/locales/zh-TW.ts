@@ -416,7 +416,10 @@ export const zhTW = {
     duplicateDescription: '這個時段已有運動紀錄，可能是重複匯入。要仍然匯入嗎？',
     importAnyway: '仍要匯入',
     // 大檔約需 30 秒（#21 實測），避免使用者以為卡住而重複送出
-    largeFileWait: '檔案較大，約需 30 秒，請不要離開此頁',
+    largeFileWait: '檔案較大，約需 30 秒，請稍候',
+    importingTitle: '匯入中',
+    duplicateTitle: '可能重複匯入',
+    importFailedTitle: '匯入失敗',
     importFailed: {
       invalid_file_type: '檔案類型不符，請選擇 GPX 檔',
       invalid_gpx: '檔案毀損或內容無法讀取',

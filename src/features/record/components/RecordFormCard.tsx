@@ -476,13 +476,19 @@ export function RecordFormCard({
       </div>
       <Dialog
         isOpen={isConfirming}
-        tone="success"
+        tone={isDuplicate ? 'warning' : importFailure ? 'error' : 'success'}
         title={
-          isEdit
-            ? zhTW.record.confirmSaveTitle
-            : isUntitled
-              ? zhTW.record.confirmUntitledTitle
-              : zhTW.record.confirmTitle
+          isLargeUpload
+            ? zhTW.record.importingTitle
+            : isDuplicate
+              ? zhTW.record.duplicateTitle
+              : importFailure
+                ? zhTW.record.importFailedTitle
+                : isEdit
+                  ? zhTW.record.confirmSaveTitle
+                  : isUntitled
+                    ? zhTW.record.confirmUntitledTitle
+                    : zhTW.record.confirmTitle
         }
         description={
           onReload
