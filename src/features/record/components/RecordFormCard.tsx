@@ -476,7 +476,9 @@ export function RecordFormCard({
       </div>
       <Dialog
         isOpen={isConfirming}
-        tone={isDuplicate ? 'warning' : importFailure ? 'error' : 'success'}
+        tone={
+          isLargeUpload ? 'pending' : isDuplicate ? 'warning' : importFailure ? 'error' : 'success'
+        }
         title={
           isLargeUpload
             ? zhTW.record.importingTitle
