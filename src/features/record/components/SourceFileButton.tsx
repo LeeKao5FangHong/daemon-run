@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { FieldError } from '@/components/FieldError';
 import { zhTW } from '@/locales/zh-TW';
 
 import { ACCEPT, type ImportSource } from '../parseActivityFile';
@@ -46,11 +47,7 @@ export function SourceFileButton({ source, onFile, error }: SourceFileButtonProp
           }}
         />
       </div>
-      {error && (
-        <p role="alert" className="pl-5 text-small text-error">
-          {error}
-        </p>
-      )}
+      {error && <FieldError role="alert" message={error} className="mt-1" />}
     </div>
   );
 }

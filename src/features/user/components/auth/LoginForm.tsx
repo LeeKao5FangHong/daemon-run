@@ -50,10 +50,6 @@ export function LoginForm({
       onSubmit={handleSubmit((values) => onSubmit(values))}
       className="flex w-full flex-col items-center gap-4"
     >
-      {/* 用 role="alert" 讓螢幕閱讀器在訊息出現時讀出 */}
-      <div role="alert" className="w-full max-w-80 empty:hidden">
-        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
-      </div>
       <TextField
         floatingLabel
         label={text.fields.email}
@@ -73,8 +69,15 @@ export function LoginForm({
         autoComplete="current-password"
         id={passwordId}
         error={errors.password?.message ?? (isCredentialsInvalid ? text.login.failed : undefined)}
+        // 帳密錯誤時頁面上方已有失敗提示，不重複跳
+        isErrorToastOff={isCredentialsInvalid && !errors.password}
         {...register('password')}
       />
+      {/* 整張表單的錯誤放在最後一個輸入框下方；role="alert" 讓螢幕閱讀器讀出 */}
+      {/* -mt-4 抵掉表單的間距，訊息距離輸入框 8px */}
+      <div role="alert" className="-mt-4 w-full max-w-80 empty:hidden">
+        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
+      </div>
       {passwordAction && <div className="flex w-full max-w-80 justify-end">{passwordAction}</div>}
       <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.login.submit}

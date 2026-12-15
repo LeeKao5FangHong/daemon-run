@@ -75,14 +75,19 @@ export const MOTION_VIEW_BOX: Record<ActivityType, string> = {
   ride: '0 -4 120 128',
 };
 
-// 喘氣：呼出的白氣往左飄、右上一滴汗。x、y 是身體圓心
-function breath(phase: number, x: number, y: number): string {
+// 呼出的氣往左飄。x、y 是身體圓心
+function puffs(phase: number, x: number, y: number, color = '#FFFFFF'): string {
   const puff = (offset: number) => {
     const t = (phase + offset) % 1;
-    return `<circle cx="${fix(x - 36 - 16 * t)}" cy="${fix(y + 14 - 6 * t)}" r="${fix(2 + 3 * t)}" fill="#FFFFFF" fill-opacity="${fix(1 - t)}"/>`;
+    return `<circle cx="${fix(x - 36 - 16 * t)}" cy="${fix(y + 14 - 6 * t)}" r="${fix(2 + 3 * t)}" fill="${color}" fill-opacity="${fix(1 - t)}"/>`;
   };
+  return puff(0) + puff(0.5);
+}
+
+// 暫停時喘氣：呼氣加右上一滴汗
+function breath(phase: number, x: number, y: number): string {
   const sweat = `<path d="M${x + 36} ${fix(y - 30)}q8 11 0 14q-8 -3 0 -14z" fill="#9AD7F5" stroke="${LINE}" stroke-width="1.5"/>`;
-  return puff(0) + puff(0.5) + sweat;
+  return puffs(phase, x, y) + sweat;
 }
 
 function bikeFrame(): string {
@@ -124,11 +129,12 @@ function stillPose(type: ActivityType, phase: number, isPanting: boolean): strin
   );
 }
 
-export type MotionState = 'move' | 'rest' | 'pant';
+// tired 是邊跑邊喘（載入畫面用）
+export type MotionState = 'move' | 'rest' | 'pant' | 'tired';
 
 // 一個週期走兩步；phase 為 0–1。回傳 svg 內層標記，內容只由本檔的常數與數字組成
 export function motionPose(type: ActivityType, phase: number, state: MotionState = 'move'): string {
-  if (state !== 'move') return stillPose(type, phase, state === 'pant');
+  if (state === 'rest' || state === 'pant') return stillPose(type, phase, state === 'pant');
   const turn = phase * Math.PI * 2;
 
   if (type === 'ride') {
@@ -161,6 +167,10 @@ export function motionPose(type: ActivityType, phase: number, state: MotionState
   return (
     leg({ x: hip.x - 6, y: hip.y }, foot(Math.PI), FAR) +
     leg({ x: hip.x + 6, y: hip.y }, foot(0), BODY) +
-    body(56, 54 + rise)
+    (state === 'tired'
+      ? body(56, 54 + rise, pantingFace((1 - Math.sin(turn)) / 2)) +
+        // 淺藍色的氣，米色底上才看得到
+        puffs(phase, 56, 54 + rise, '#9AD7F5')
+      : body(56, 54 + rise))
   );
 }

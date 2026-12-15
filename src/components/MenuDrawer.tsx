@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
 
@@ -7,9 +7,20 @@ import { HomeMascot } from './HomeMascot';
 import { CloseIcon } from './icons/CloseIcon';
 import { LogoutIcon } from './icons/LogoutIcon';
 
-type MenuItem = { to: string; label: string; icon?: ReactNode };
+type MenuItem = {
+  to: string;
+  label: string;
+  icon?: ReactNode;
+  // 有給就改用這個（開視窗），不換頁
+  onSelect?: () => void;
+};
 
-export type MenuProfile = { name: string };
+export type MenuProfile = {
+  name: string;
+  // 有給時整塊頭像可以點
+  to?: string;
+  onSelect?: () => void;
+};
 
 type MenuDrawerProps = {
   isOpen: boolean;
@@ -18,6 +29,8 @@ type MenuDrawerProps = {
   footerItems?: readonly MenuItem[];
   profile?: MenuProfile;
   onClose: () => void;
+  // 按「登出」：收起選單後交給版面處理
+  onLogout?: () => void;
 };
 
 // 圖示固定占一格；沒有圖示的項目留同樣寬的空位，文字才對齊
@@ -41,7 +54,41 @@ function menuLinkClass({ isActive }: { isActive: boolean }) {
   return `${ROW_CLASS} ${isActive ? 'border-primary bg-lime font-bold' : 'border-transparent font-medium hover:bg-surface-hover'}`;
 }
 
-export function MenuDrawer({ isOpen, items, footerItems = [], profile, onClose }: MenuDrawerProps) {
+// 選單最上方的頭像與名稱
+function ProfileHead({ profile, onClose }: { profile: MenuProfile; onClose: () => void }) {
+  const className = 'flex items-center gap-6 px-2.5';
+  const content = (
+    <>
+      <HomeMascot className="mascot-look-down h-15 shrink-0" />
+      <span className="text-[1.375rem] font-bold">{profile.name}</span>
+    </>
+  );
+  if (!profile.to) return <div className={className}>{content}</div>;
+  return (
+    <Link
+      to={profile.to}
+      className={`focus-ring press-bounce rounded-card ${className}`}
+      onClick={(event) => {
+        if (profile.onSelect) {
+          event.preventDefault();
+          profile.onSelect();
+        }
+        onClose();
+      }}
+    >
+      {content}
+    </Link>
+  );
+}
+
+export function MenuDrawer({
+  isOpen,
+  items,
+  footerItems = [],
+  profile,
+  onClose,
+  onLogout,
+}: MenuDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const onCloseRef = useRef(onClose);
@@ -89,10 +136,7 @@ export function MenuDrawer({ isOpen, items, footerItems = [], profile, onClose }
       </div>
       {profile && (
         <div className="shrink-0 px-2 pb-6">
-          <div className="flex items-center gap-6 px-2.5">
-            <HomeMascot className="mascot-look-down h-15 shrink-0" />
-            <p className="text-[1.375rem] font-bold">{profile.name}</p>
-          </div>
+          <ProfileHead profile={profile} onClose={onClose} />
           <div aria-hidden="true" className="mt-5 border-t border-line" />
         </div>
       )}
@@ -102,7 +146,13 @@ export function MenuDrawer({ isOpen, items, footerItems = [], profile, onClose }
             key={item.to}
             to={item.to}
             end={item.to === '/'}
-            onClick={onClose}
+            onClick={(event) => {
+              if (item.onSelect) {
+                event.preventDefault();
+                item.onSelect();
+              }
+              onClose();
+            }}
             className={menuLinkClass}
           >
             <MenuItemContent item={item} />
@@ -110,10 +160,12 @@ export function MenuDrawer({ isOpen, items, footerItems = [], profile, onClose }
         ))}
       </nav>
       <div className={`mx-2 mt-5 shrink-0 pt-4 ${ICON_STROKE}`}>
-        {/* 登出尚未串接，按了只收起選單 */}
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            onClose();
+            onLogout?.();
+          }}
           className="focus-ring flex min-h-12.5 w-full cursor-pointer items-center gap-3.5 rounded-full px-3.5 text-[1.0625rem] font-bold text-error hover:bg-surface-hover"
         >
           <LogoutIcon />

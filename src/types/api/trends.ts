@@ -22,6 +22,8 @@ export const periodTotalsSchema = z.object({
   activityCount: z.number().int(),
   activeDays: z.number().int(),
   distanceMByType: z.partialRecord(activityTypeSchema, z.number()),
+  // 資料庫還沒套用新版函式時沒有這一項，畫面就不顯示各類型的次數
+  activityCountByType: z.partialRecord(activityTypeSchema, z.number().int()).optional(),
 });
 
 export const trendSummaryResponseSchema = z.object({

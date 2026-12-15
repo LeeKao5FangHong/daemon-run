@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import { AppShell } from '@/components/AppShell';
@@ -11,8 +12,11 @@ import { NotebookIcon } from '@/components/icons/NotebookIcon';
 import { TimeIcon } from '@/components/icons/TimeIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
 import { ToastHost } from '@/components/ToastHost';
-import { useUnreadCount } from '@/features/notify';
-import { AddToHomePrompt } from '@/features/user';
+import { useUnreadCount, NotificationPopup } from '@/features/notify';
+import { MoodCalendarDialog } from '@/features/history';
+import { AddToHomePrompt, LogoutDialog, SettingsDialog } from '@/features/user';
+import { NotificationSettingsContext } from '@/components/settingsActions';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
 const NAV_ITEMS = [
@@ -56,25 +60,47 @@ const TITLES: Record<string, string> = {
   '/components': zhTW.nav.components,
   '/workout/select': zhTW.home.selectWorkout,
   '/workout/gps': zhTW.home.selectWorkout,
-  '/overview': zhTW.home.links.overview,
   '/notifications/settings': zhTW.home.links.notificationSettings,
   '/badges': zhTW.home.links.badges,
   '/mood-calendar': zhTW.home.weekTitle,
   '/notifications': zhTW.nav.notifications,
-  '/profile': zhTW.nav.profile,
+  '/profile': zhTW.menu.settings,
 };
 
 export function AppLayout() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const unreadCount = useUnreadCount(pathname);
   // 列表、詳情、建立紀錄、通知的兩頁與選擇運動、計時中自己畫頁首（返回在頁面內）
+  const [isCalendarOpen, setCalendarOpen] = useState(false);
+  const [isNotifyOpen, setNotifyOpen] = useState(false);
+  const [isLogoutOpen, setLogoutOpen] = useState(false);
+  // 電腦版的「設定」一律開視窗，手機版進設定頁
+  // 'profile'、'notify'：開啟時展開並捲到該區塊（選單的頭像、通知頁的設定鈕）
+  const [settings, setSettings] = useState<'all' | 'profile' | 'notify'>();
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const openSettings = isDesktop ? () => setSettings('all') : undefined;
+  // 「設定」在電腦版是視窗、較窄時是一頁：電腦版開到 /profile（含把視窗拉寬）就回首頁並開視窗
+  const isProfileRoute = isDesktop && pathname === '/profile';
+  const section = new URLSearchParams(search).get('section');
+  const routeSettings = section === 'profile' || section === 'notify' ? section : 'all';
+  if (isProfileRoute && settings !== routeSettings) setSettings(routeSettings);
+  useEffect(() => {
+    if (isProfileRoute) void navigate('/', { replace: true });
+  }, [isProfileRoute, navigate]);
+  // 運動心情日曆是視窗，不是一頁：直接進網址時回首頁並開啟
+  const isCalendarRoute = pathname === '/mood-calendar';
+  if (isCalendarRoute && !isCalendarOpen) setCalendarOpen(true);
+  useEffect(() => {
+    if (isCalendarRoute) void navigate('/', { replace: true });
+  }, [isCalendarRoute, navigate]);
   const isLivePage = pathname.startsWith('/workout/live/');
   const hasPageHeader =
     pathname === '/history' ||
     /^\/history\/[^/]+$/.test(pathname) ||
     pathname === '/record/new' ||
     pathname === '/trends' ||
+    pathname === '/profile' ||
     pathname === '/badges' ||
     pathname === '/workout/select' ||
     pathname === '/workout/gps' ||
@@ -94,19 +120,56 @@ export function AppLayout() {
     <AppShell
       title={TITLES[pathname] ?? zhTW.app.name}
       hasPageHeader={hasPageHeader}
-      hasMobileActions={isRecordPage || isDetailPage || pathname === '/badges' || isLivePage}
+      hasMobileActions={
+        isRecordPage ||
+        isDetailPage ||
+        pathname === '/badges' ||
+        pathname === '/profile' ||
+        isLivePage
+      }
       extraMenuItems={footerItems}
       isBare={pathname === '/'}
-      hasNotificationButton={!isLivePage}
+      // 通知頁本身不放鈴鐺
+      hasNotificationButton={!isLivePage && !pathname.startsWith('/notifications')}
       onBack={pathname === '/' ? undefined : () => void navigate(BACK_TO[pathname] ?? '/')}
       navItems={NAV_ITEMS}
-      drawerItems={DRAWER_ITEMS}
-      menuProfile={MENU_PROFILE}
+      drawerItems={DRAWER_ITEMS.map((item) => {
+        // 運動心情日曆：在目前的頁面上開視窗
+        if (item.to === '/mood-calendar') return { ...item, onSelect: () => setCalendarOpen(true) };
+        if (item.to === '/profile') return { ...item, onSelect: openSettings };
+        return item;
+      })}
+      onOpenProfile={openSettings}
+      // 選單的吉祥物與名稱：設定裡的個人資料
+      menuProfile={{
+        ...MENU_PROFILE,
+        to: '/profile?section=profile',
+        onSelect: isDesktop ? () => setSettings('profile') : undefined,
+      }}
+      onLogout={() => setLogoutOpen(true)}
       notificationsTo="/notifications"
+      onOpenNotifications={() => setNotifyOpen(true)}
       profileTo="/profile"
       unreadCount={unreadCount}
     >
-      <Outlet />
+      {/* 通知頁的設定鈕：電腦版開視窗，手機版進設定頁 */}
+      <NotificationSettingsContext
+        value={() => {
+          if (isDesktop) setSettings('notify');
+          else void navigate('/profile?section=notify');
+        }}
+      >
+        <Outlet />
+      </NotificationSettingsContext>
+      {settings && (
+        <SettingsDialog
+          openSection={settings === 'all' ? undefined : settings}
+          onClose={() => setSettings(undefined)}
+        />
+      )}
+      {isLogoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
+      {isNotifyOpen && <NotificationPopup onClose={() => setNotifyOpen(false)} />}
+      {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
       {/* 放在版面上，換頁後提示仍看得到 */}
       <ToastHost />
       <AddToHomePrompt />

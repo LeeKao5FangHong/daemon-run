@@ -96,7 +96,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title={text.title}>
+    <AuthLayout title={text.title} isCentered>
       {unverifiedEmail && (
         <EmailVerifyBanner
           message={zhTW.auth.emailVerify.notVerified}
@@ -136,7 +136,13 @@ export function LoginPage() {
         </Link>
       </p>
       {/* 設計稿 23_Login_Error：toast 在上方 */}
-      <Toast message={toast?.message} tone={toast?.tone} position="top" onDismiss={dismissToast} />
+      <Toast
+        message={toast?.message}
+        tone={toast?.tone}
+        position="top"
+        isDropIn
+        onDismiss={dismissToast}
+      />
     </AuthLayout>
   );
 }

@@ -1,20 +1,25 @@
 import { useState } from 'react';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
+import { SelectField } from '@/components/SelectField';
 import { zhTW } from '@/locales/zh-TW';
 import type { WeeklyKcalResponse } from '@/types/api/trends';
+import type { ActivityType } from '@/types/activity';
 import { activityTypeSchema } from '@/types/enums';
 
 import { shortDate } from './dates';
 
 const text = zhTW.trends;
-const TYPES = activityTypeSchema.options;
+const ALL_TYPES = activityTypeSchema.options;
 
 type WeeklyKcalBarChartProps = {
   weeks: WeeklyKcalResponse['weeks'];
+  // 只看某一類型時傳入；沒給時三種堆疊
+  type?: ActivityType;
 };
 
-export function WeeklyKcalBarChart({ weeks }: WeeklyKcalBarChartProps) {
+export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChartProps) {
+  const types = onlyType ? [onlyType] : ALL_TYPES;
   const [selected, setSelected] = useState<string>();
   const week = weeks.find((item) => item.weekStart === selected) ?? weeks.at(-1);
   const data = weeks.map((item) => ({
@@ -31,7 +36,7 @@ export function WeeklyKcalBarChart({ weeks }: WeeklyKcalBarChartProps) {
           <BarChart data={data} accessibilityLayer={false}>
             <XAxis dataKey="label" tickLine={false} fontSize={12} />
             <YAxis width={40} tickLine={false} axisLine={false} fontSize={12} />
-            {TYPES.map((type) => (
+            {types.map((type) => (
               <Bar
                 key={type}
                 dataKey={type}
@@ -44,7 +49,21 @@ export function WeeklyKcalBarChart({ weeks }: WeeklyKcalBarChartProps) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex flex-wrap gap-2">
+      {/* 手機版用下拉選單選週（樣式同個人資料頁的時區選單），寬螢幕用一排按鈕 */}
+      {week && (
+        <SelectField
+          label={text.weekLabel}
+          hideLabel
+          className="mx-auto md:hidden"
+          options={weeks.map((item) => ({
+            value: item.weekStart,
+            label: shortDate(item.weekStart),
+          }))}
+          value={week.weekStart}
+          onChange={setSelected}
+        />
+      )}
+      <div className="flex flex-wrap gap-2 max-md:hidden">
         {weeks.map((item) => (
           <button
             key={item.weekStart}
@@ -60,8 +79,11 @@ export function WeeklyKcalBarChart({ weeks }: WeeklyKcalBarChartProps) {
       </div>
       {week && (
         <output className="flex flex-wrap gap-x-4 gap-y-1 text-body">
-          <span className="font-bold">{text.week(shortDate(week.weekStart))}</span>
-          {TYPES.map((type) => (
+          <span className="flex w-full items-center gap-3">
+            <span className="font-bold">{text.week(shortDate(week.weekStart))}</span>
+            <span aria-hidden="true" className="h-0.5 flex-1 bg-primary/10" />
+          </span>
+          {types.map((type) => (
             <span key={type} className="inline-flex items-center gap-1">
               <span
                 aria-hidden="true"
@@ -71,7 +93,11 @@ export function WeeklyKcalBarChart({ weeks }: WeeklyKcalBarChartProps) {
               {`${zhTW.activityType[type]} ${Math.round(week.kcalByType[type] ?? 0)} kcal`}
             </span>
           ))}
-          <span className="font-bold">{text.weekTotal(Math.round(week.totalKcal))}</span>
+          <span className="font-bold">
+            {text.weekTotal(
+              Math.round(onlyType ? (week.kcalByType[onlyType] ?? 0) : week.totalKcal),
+            )}
+          </span>
         </output>
       )}
     </div>

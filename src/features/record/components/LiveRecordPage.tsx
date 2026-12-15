@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useBlocker, useLocation, useParams, useNavigate } from 'react-router';
 import { z } from 'zod';
 
+import { MascotMotion } from '@/components/MascotMotion';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { IconButton } from '@/components/IconButton';
 import { BackIcon } from '@/components/icons/BackIcon';
@@ -20,7 +21,6 @@ import { isWakeLockSupported, useWakeLock } from '../hooks/useWakeLock';
 import { EndDialogs, type EndStep } from './EndDialogs';
 import { GpsNotice } from './GpsNotice';
 import { LiveStatsPanel } from './LiveStatsPanel';
-import { MascotMotion } from './MascotMotion';
 import { PeriodScenery } from './PeriodScenery';
 import { RecordControls } from './RecordControls';
 import { WorkoutResult } from './WorkoutResult';

@@ -19,6 +19,7 @@ const totals = (kcal: number, activityCount: number) => ({
   activityCount,
   activeDays: activityCount,
   distanceMByType: { run: activityCount * 5000 },
+  activityCountByType: { run: activityCount },
 });
 
 beforeEach(() => {
@@ -199,6 +200,21 @@ describe('趨勢頁', () => {
     const list = await section(text.records);
     expect(await list.findByText('7.46 mi')).toBeInTheDocument();
     expect(list.getByText('328 ft')).toBeInTheDocument();
+  });
+
+  it('切換運動類型後只顯示該類型的距離與熱量', async () => {
+    renderPage();
+    const chart = await section(text.weeklyKcal);
+    expect(screen.getByText(text.metrics.kcal)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.run }));
+
+    expect(screen.queryByText(text.metrics.kcal)).not.toBeInTheDocument();
+    expect(screen.getByText(text.countLine(3))).toBeInTheDocument();
+    expect(screen.getByText(text.distanceOf(zhTW.activityType.run))).toBeInTheDocument();
+    expect(screen.queryByText(text.distanceOf(zhTW.activityType.walk))).not.toBeInTheDocument();
+    expect(chart.getByText(text.weekTotal(240))).toBeInTheDocument();
+    expect(chart.queryByText(new RegExp(`^${zhTW.activityType.walk} `))).not.toBeInTheDocument();
   });
 
   it('載入中顯示載入狀態', async () => {

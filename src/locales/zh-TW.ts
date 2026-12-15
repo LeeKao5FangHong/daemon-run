@@ -10,6 +10,7 @@ export const zhTW = {
   menu: {
     mood: '運動心情日曆',
     settings: '設定',
+    closeSettings: '關閉設定',
     logout: '登出',
     version: 'daemon run v1.0',
   },
@@ -22,7 +23,7 @@ export const zhTW = {
     menu: '選單',
     home: '首頁',
     history: '運動紀錄',
-    trends: '趨勢',
+    trends: '紀錄總覽',
     badges: '徽章',
     notifications: '通知',
     profile: '個人資料與設定',
@@ -127,6 +128,10 @@ export const zhTW = {
     noUnread: '沒有未讀通知',
     markAllRead: '全部標為已讀',
     allReadDone: '已全部標為已讀',
+    closePopup: '關閉通知',
+    endOfNew: '沒有通知啦！快去運動吧(>< ; )～',
+    markAllReadPopup: '全部標示為已讀',
+    viewHistory: '查看歷史通知',
     actionFailed: '操作失敗，請再試一次',
     loadMore: '載入更多',
     settings: '通知設定',
@@ -169,6 +174,26 @@ export const zhTW = {
     deleted: '刪除成功',
     created: '建立成功',
     saved: '已成功儲存',
+  },
+  moodCalendar: {
+    close: '關閉運動心情日曆',
+    // 月份與星期照 Penpot 用英文縮寫
+    monthNames: [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ],
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    dayLabel: (date: string, mood: string) => `${date}，${mood}`,
   },
   calendar: {
     previousMonth: '上個月',
@@ -571,6 +596,8 @@ export const zhTW = {
       failed: '儲存失敗',
     },
     state: {
+      play: '播放',
+      stop: '停止',
       emptyTitle: '還沒有運動紀錄',
       emptyDescription: '新增第一筆，就能在這裡看到',
       emptyAction: '新增紀錄',
@@ -583,6 +610,9 @@ export const zhTW = {
     },
   },
   trends: {
+    typeLabel: '運動類型',
+    weekLabel: '週次',
+    typeAll: '全部',
     periodLabel: '時間範圍',
     all: '全部運動',
     countLine: (count: number) => `運動 ${count} 次`,
@@ -602,6 +632,7 @@ export const zhTW = {
     weekTotal: (kcal: number) => `合計 ${kcal} kcal`,
     streak: '目前持續運動',
     weeks: (count: number) => `${count} 週`,
+    streakShort: (count: number) => `持續 ${count} 週`,
     records: '個人紀錄',
     recordNames: {
       distance: '最長距離',
@@ -637,6 +668,17 @@ export const zhTW = {
   },
   // 個人資料與偏好（01-member/profile.md）
   user: {
+    personal: {
+      title: '個人偏好設定',
+      motion: '播放動畫',
+      motionHint: '關閉後停用所有動畫',
+    },
+    account: {
+      title: '帳號設定',
+      email: '信箱',
+      google: 'Google',
+      notConnected: '未連接',
+    },
     fields: {
       nickname: '暱稱',
       gender: '性別',
@@ -660,6 +702,7 @@ export const zhTW = {
     saveFailed: '儲存失敗，請稍後再試',
     profile: {
       title: '個人資料',
+      edit: '編輯個人資料',
       save: '儲存',
     },
     preferences: {
@@ -723,6 +766,7 @@ export const zhTW = {
       emailTaken: '此信箱已註冊',
       // 依設計稿 29_Register_Duplicate
       emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
+      haveAccount: '已有帳號？',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -797,6 +841,8 @@ export const zhTW = {
       // 暫定
       label: '登出',
       failed: '登出失敗，請稍後再試',
+      confirmTitle: '確定要登出嗎？',
+      cancel: '取消',
     },
     stepper: {
       label: '註冊步驟',

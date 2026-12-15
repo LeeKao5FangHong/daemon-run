@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { useMotionOff } from '@/lib/motion';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { SkipToLastIcon } from '@/components/icons/SkipToLastIcon';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -36,6 +37,12 @@ const FADE_MS = 400;
 const CAPTION_CLASS =
   'badge-earned-caption text-center text-surface drop-shadow-[0_1px_3px_rgb(0_0_0/0.35)]';
 
+// 系統要求減少動態效果，或設定裡關掉了動畫
+function useReducedMotion() {
+  const isMotionOff = useMotionOff();
+  return useMediaQuery('(prefers-reduced-motion: reduce)') || isMotionOff;
+}
+
 // 獲得徽章：滿版漸層，徽章轉 360 度、由小放大、沿 S 形路徑移到畫面中央，
 // 下方顯示「新獲得」與名稱；右上角白色 X 關閉（FR-BADGE-05）。
 // 徽章到中間之後，點畫面、X 或 Escape 才有作用；後面還有徽章時是跳到下一批，最後一批才關閉。
@@ -46,7 +53,7 @@ const CAPTION_CLASS =
 // 播徽章之前先停 2 秒顯示「獲得新徽章！」
 export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
   const [isIntroDone, setIntroDone] = useState(false);
-  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isReducedMotion = useReducedMotion();
 
   useEffect(() => {
     const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
@@ -60,7 +67,7 @@ export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
 
 function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
   const [index, setIndex] = useState(0);
-  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery('(min-width: 64rem)');
   const isTablet = useMediaQuery('(min-width: 48rem)');
   const closeRef = useRef<HTMLButtonElement>(null);

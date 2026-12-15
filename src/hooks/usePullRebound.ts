@@ -1,5 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 
+import { prefersStillness } from '@/lib/motion';
+
 // 阻尼：畫面只移動手指距離的一部分，且有上限
 const RESISTANCE = 0.4;
 const MAX_PULL_PX = 96;
@@ -32,7 +34,7 @@ export function usePullRebound(
     const move = (event: TouchEvent) => {
       const element = ref.current;
       if (!element || event.touches.length !== 1) return;
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      if (prefersStillness()) return;
       if (!isAtBottom(scrollerRef.current)) {
         release();
         return;

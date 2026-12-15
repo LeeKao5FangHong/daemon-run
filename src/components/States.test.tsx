@@ -24,6 +24,21 @@ it('NFR-COM-08 載入超過 300 ms 才顯示載入中', () => {
   expect(screen.getByText(zhTW.state.loading)).toBeInTheDocument();
 });
 
+it('角色和點只有載入時會動', () => {
+  vi.useFakeTimers();
+  const { container, rerender } = render(<LoadingState />);
+  act(() => vi.advanceTimersByTime(300));
+  expect(container.querySelector('.is-moving')).not.toBeNull();
+  expect(container.querySelectorAll('.loading-dot')).toHaveLength(3);
+
+  rerender(<LoadingState isLoading={false} />);
+  expect(container.querySelector('.is-moving')).toBeNull();
+  expect(container.querySelector('.loading-dot')).toBeNull();
+  const still = container.innerHTML;
+  act(() => vi.advanceTimersByTime(500));
+  expect(container.innerHTML).toBe(still);
+});
+
 it('NFR-COM-08 錯誤畫面用一般用語並可重試', async () => {
   const handleRetry = vi.fn();
   render(<ErrorState onRetry={handleRetry} />);

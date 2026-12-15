@@ -62,7 +62,7 @@ function ResetPasswordContent({ email }: { email: string }) {
   }
 
   return (
-    <AuthLayout title={text.resetPassword.title} onBack={handleBack}>
+    <AuthLayout title={text.resetPassword.title} onBack={handleBack} isCentered>
       <ResetPasswordForm
         onSubmit={(values) => void handleSubmit(values)}
         isSubmitting={isSubmitting}
