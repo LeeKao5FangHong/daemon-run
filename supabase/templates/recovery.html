@@ -1,6 +1,250 @@
-<!-- 忘記密碼的驗證碼信（FR-AUTH-09）：有效時間與使用限制寫在信中，App 畫面不顯示；信中不出現 Supabase 的網域 -->
-<h2>daemon run 的重設密碼驗證碼</h2>
-<p>你的驗證碼是：</p>
-<p style="font-size: 24px; font-weight: bold; letter-spacing: 4px">{{ .Token }}</p>
-<p>驗證碼 30 分鐘內有效、只能使用一次，最多輸錯 3 次。</p>
-<p>如果不是你申請的，可以忽略這封信，密碼不會改變。</p>
+<!-- 忘記密碼的驗證碼信（FR-AUTH-09）：有效時間與使用限制寫在信中，網站畫面不顯示；信中不出現 Supabase 的網域 -->
+<!-- 外觀依 Penpot「#27 通知」27-04b／27-D04b。信件只能用表格排版與寫在標籤上的樣式；網路字體在多數信箱不會載入，字型要寫備用字 -->
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <!-- 深色模式（Penpot 設計規格 D1）：只有支援 prefers-color-scheme 的信箱（Apple 郵件等）會套用；Gmail 等會自己反轉顏色，不受這裡控制 -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        supported-color-schemes: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        .dm-page {
+          background-color: #0b1a2e !important;
+        }
+        .dm-card {
+          background-color: #142a45 !important;
+        }
+        .dm-header {
+          background-color: #0f213a !important;
+        }
+        .dm-light,
+        .dm-light a {
+          color: #f2f6fb !important;
+        }
+        .dm-muted {
+          color: #9fb3cc !important;
+        }
+        .dm-footer {
+          background-color: #0b1a2e !important;
+          color: #9fb3cc !important;
+        }
+        .dm-footer a {
+          color: #a7dffa !important;
+        }
+        .dm-btn {
+          background-color: #a7dffa !important;
+          border-color: #a7dffa !important;
+        }
+        .dm-btn-text {
+          color: #0a3f77 !important;
+        }
+        .dm-box {
+          background-color: #0b1a2e !important;
+          border-color: #2e4f78 !important;
+        }
+      }
+    </style>
+    <title>daemon run 的重設密碼驗證碼</title>
+  </head>
+  <body class="dm-page" style="margin: 0; padding: 0; background-color: #faf8ef">
+    <!-- 信箱列表的預覽文字，信件本身看不到 -->
+    <div
+      style="
+        display: none;
+        max-height: 0;
+        overflow: hidden;
+        font-size: 1px;
+        line-height: 1px;
+        color: #faf8ef;
+      "
+    >
+      請在網站輸入 6 位數驗證碼重設密碼，30 分鐘內有效。
+    </div>
+    <table
+      role="presentation"
+      class="dm-page"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="background-color: #faf8ef"
+    >
+      <tr>
+        <td align="center" style="padding: 0">
+          <table
+            role="presentation"
+            class="dm-card"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="
+              max-width: 600px;
+              background-color: #ffffff;
+              font-family:
+                'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', sans-serif;
+              color: #0a3f77;
+            "
+          >
+            <tr>
+              <td class="dm-header" style="background-color: #0a3f77; padding: 14px 24px">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <!-- 圖片要用完整的公開網址（不能用 SiteURL：dev 專案的 SiteURL 是 localhost，也不能是 Supabase 網域）。圖被擋掉時旁邊的文字還在，所以 alt 留空 -->
+                    <td style="padding: 0 12px 0 0; vertical-align: top">
+                      <img
+                        src="https://daemon-run.vercel.app/email/app-icon.png"
+                        width="48"
+                        height="48"
+                        alt=""
+                        style="display: block; width: 48px; height: 48px; border: 0"
+                      />
+                    </td>
+                    <td style="vertical-align: top">
+                      <div
+                        class="dm-light"
+                        style="font-size: 26px; line-height: 30px; font-weight: 700; color: #faf8ef"
+                      >
+                        daemon run
+                      </div>
+                      <div
+                        style="
+                          padding-left: 1px;
+                          font-size: 11px;
+                          line-height: 18px;
+                          font-weight: 700;
+                          letter-spacing: 2px;
+                          color: #a7dffa;
+                        "
+                      >
+                        MOVE. PLAY. LEVEL UP
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-light"
+                style="
+                  padding: 32px 24px 0 24px;
+                  font-size: 22px;
+                  line-height: 30px;
+                  font-weight: 700;
+                  color: #0a3f77;
+                "
+              >
+                你的重設密碼驗證碼
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-light"
+                style="
+                  padding: 16px 24px 0 24px;
+                  font-size: 15px;
+                  line-height: 26px;
+                  color: #0a3f77;
+                "
+              >
+                我們收到重設 daemon run 密碼的申請。<br />
+                請在網站的「輸入驗證碼」頁面輸入以下 6 位數驗證碼：
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 24px 0 24px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      align="center"
+                      class="dm-box dm-light"
+                      bgcolor="#faf8ef"
+                      style="
+                        background-color: #faf8ef;
+                        border: 2px solid #0a3f77;
+                        border-radius: 12px;
+                        padding: 18px 8px;
+                        font-size: 34px;
+                        line-height: 51px;
+                        font-weight: 700;
+                        letter-spacing: 8px;
+                        color: #0a3f77;
+                      "
+                    >
+                      {{ .Token }}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 16px 24px 0 24px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      class="dm-box dm-light"
+                      bgcolor="#faf8ef"
+                      style="
+                        background-color: #faf8ef;
+                        border: 1px solid #e4e9e3;
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                        font-size: 14px;
+                        line-height: 23px;
+                        color: #0a3f77;
+                      "
+                    >
+                      <strong style="font-size: 15px">使用限制</strong><br />
+                      ・30 分鐘內有效<br />
+                      ・只能使用一次<br />
+                      ・最多可輸錯 3 次，超過需重新申請
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-muted"
+                style="
+                  padding: 16px 24px 32px 24px;
+                  font-size: 13px;
+                  line-height: 21px;
+                  color: #5b748e;
+                "
+              >
+                如果不是你本人申請，請忽略這封信，你的密碼不會被更改。<br />為了帳號安全，請不要把驗證碼告訴任何人，daemon
+                run 也不會向你索取密碼或驗證碼。
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-footer"
+                style="
+                  background-color: #faf8ef;
+                  padding: 20px 24px;
+                  font-size: 12px;
+                  line-height: 20px;
+                  color: #5b748e;
+                "
+              >
+                這封信由 daemon run 自動寄出，請勿直接回覆。<br />
+                有任何問題，請寄信到
+                <a href="mailto:support@daemon-run.app" style="color: #0a3f77"
+                  >support@daemon-run.app</a
+                >。<!-- TODO: 客服信箱尚未確認，上線前請換成真正的信箱 -->
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
