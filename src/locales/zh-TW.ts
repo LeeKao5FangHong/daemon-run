@@ -415,8 +415,8 @@ export const zhTW = {
     // FR-REC-03：時間與既有紀錄重疊
     duplicateDescription: '這個時段已有運動紀錄，可能是重複匯入。要仍然匯入嗎？',
     importAnyway: '仍要匯入',
-    // 大檔約需 30 秒（#21 實測），避免使用者以為卡住而重複送出
-    largeFileWait: '檔案較大，約需 30 秒，請稍候',
+    // FR-REC-24：大檔要等比較久，避免使用者以為卡住而重複送出
+    largeFileWait: '檔案較大，處理需要一些時間',
     importingTitle: '匯入中',
     duplicateTitle: '可能重複匯入',
     importFailedTitle: '匯入失敗',

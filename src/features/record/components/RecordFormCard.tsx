@@ -73,8 +73,8 @@ type RecordFormCardProps = {
   errorCode?: string;
 };
 
-// 超過這個大小的 GPX 匯入要等比較久（10 MB 約 5 秒、16 MB 約 30 秒）
-const LARGE_FILE_BYTES = 10 * 1024 * 1024;
+// 超過這個大小的 GPX 匯入要等比較久（FR-REC-24；#21 實測 16 MB 約 29 秒、20 MB 約 31 秒）
+const LARGE_FILE_BYTES = 15 * 1024 * 1024;
 const IMPORT_FAILED: Record<string, string> = zhTW.record.importFailed;
 
 // 建立與編輯紀錄的表單（Penpot「建立」「建立-更多資訊」）：米白圓角卡片、白色膠囊欄位。

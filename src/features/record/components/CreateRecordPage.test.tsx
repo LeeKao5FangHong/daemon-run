@@ -778,7 +778,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     renderPage();
     await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
     const big = new File([trackFile], 'big.gpx');
-    Object.defineProperty(big, 'size', { value: 15 * 1024 * 1024 });
+    Object.defineProperty(big, 'size', { value: 16 * 1024 * 1024 });
     // 讀檔前會先檢查大小，所以用假的 size 只騙過大檔提示，內容仍是有效的 GPX
     await userEvent.upload(screen.getByTestId('source-file'), big);
     await screen.findByText('2026.12.05 07:00');
@@ -792,6 +792,22 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(
       within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.cancel }),
     ).toBeDisabled();
+  });
+
+  it('FR-REC-24 未超過 15 MB 的檔案上傳中不顯示等待提示', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    const medium = new File([trackFile], 'medium.gpx');
+    Object.defineProperty(medium, 'size', { value: 14 * 1024 * 1024 });
+    await userEvent.upload(screen.getByTestId('source-file'), medium);
+    await screen.findByText('2026.12.05 07:00');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(screen.queryByText(zhTW.record.largeFileWait)).not.toBeInTheDocument();
   });
 
   it('換回手動輸入時解除鎖定', async () => {
