@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
@@ -15,7 +15,9 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { zhTW } from '@/locales/zh-TW';
 
 import { dayPeriod } from '../dayPeriod';
+import { getLocationSource } from '../geo/getLocationSource';
 import type { GpsState } from '../gpsState';
+import { POOR_ACCURACY_M } from '../liveTrack';
 import { LocationGate } from './LocationGate';
 import { PeriodScenery } from './PeriodScenery';
 
@@ -43,15 +45,34 @@ function Heading({ title, text }: { title: string; text: string }) {
   );
 }
 
-// 開始運動前的定位流程（Penpot 32–35）。目前沒有 GPS：搜尋畫面不會自己跳走，
-// 開發環境用測試鈕假裝訊號穩定、不穩或失效
+// 開始運動前的定位流程（Penpot 32–35）：允許後向瀏覽器要定位，第一個點的水平精度決定
+// 訊號穩定或精度不足；被拒時說明如何開啟，並提供只計時與手動輸入（FR-REC-12）。
+// 開發環境另有測試鈕可以假裝訊號穩定、不穩或失效
 export function GpsGatePage() {
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const [source] = useState(() => getLocationSource(search));
+  const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const goHome = useGoBack('/');
   const [step, setStep] = useState<Step>('permission');
   const [isAskingNoGps, setAskingNoGps] = useState(false);
   const [period] = useState(() => dayPeriod(Date.now()));
   const isNight = period === 'night';
+
+  // 搜尋中與精度不足時持續定位；權限被拒或無法定位時顯示說明
+  const isWatching = step === 'locating' || step === 'weak';
+  useEffect(() => {
+    if (!isWatching) return undefined;
+    return source.watch(
+      (fix) => {
+        setAccuracyM(fix.hAccM);
+        const isGood = fix.hAccM === null || fix.hAccM <= POOR_ACCURACY_M;
+        // 精度不足的畫面等使用者自己選，不自動跳
+        setStep((current) => (current !== 'locating' ? current : isGood ? 'stable' : 'weak'));
+      },
+      () => setStep('denied'),
+    );
+  }, [isWatching, source]);
 
   // 定位完成後才選運動
   const choose = (gps?: GpsState['gps']) =>
@@ -102,17 +123,20 @@ export function GpsGatePage() {
           />
         </span>
         <Heading title={copy.deniedTitle} text={copy.deniedText} />
-        {/* 網頁打不開系統設定，照設計稿的示意回到搜尋畫面 */}
+        {/* 只計時：結束時到建立紀錄頁補距離（#78 的流程） */}
         <button
           type="button"
-          onClick={() => setStep('locating')}
+          onClick={() => choose('off')}
           className={`${BIG_BUTTON} mt-20 bg-lime`}
         >
-          {copy.openSettings}
+          {copy.timerOnly}
         </button>
-        {/* 先照只計時開始，結束時到建立紀錄頁補距離 */}
-        <button type="button" onClick={() => choose('off')} className={`${BIG_BUTTON} mt-4 bg-sky`}>
-          {copy.manualEntry}
+        <button
+          type="button"
+          onClick={() => void navigate('/record/new')}
+          className={`${BIG_BUTTON} mt-4 bg-sky`}
+        >
+          {copy.manualInput}
         </button>
       </>
     );
@@ -150,6 +174,7 @@ export function GpsGatePage() {
       ) : (
         <LocationGate
           step={step as 'locating' | 'stable' | 'weak'}
+          accuracyM={accuracyM}
           isNight={isNight}
           onCancel={() => setAskingNoGps(true)}
           onWait={() => setStep('locating')}

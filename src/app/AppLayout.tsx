@@ -14,6 +14,7 @@ import { TrashIcon } from '@/components/icons/TrashIcon';
 import { ToastHost } from '@/components/ToastHost';
 import { useUnreadCount, NotificationPopup } from '@/features/notify';
 import { MoodCalendarDialog } from '@/features/history';
+import { RecordingRecovery } from '@/features/record';
 import { AddToHomePrompt, LogoutDialog, SettingsDialog } from '@/features/user';
 import { NotificationSettingsContext } from '@/components/settingsActions';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -173,6 +174,8 @@ export function AppLayout() {
       {/* 放在版面上，換頁後提示仍看得到 */}
       <ToastHost />
       <AddToHomePrompt />
+      {/* 未上傳的 GPS 紀錄自動重送、紀錄中的恢復（#82） */}
+      <RecordingRecovery />
     </AppShell>
   );
 }
