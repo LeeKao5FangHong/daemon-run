@@ -2,11 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
 
 import { AppLayout } from './AppLayout';
+
+// 版面上的 RecordingRecovery 要讀目前使用者（正式畫面由 AuthProvider 提供）
+vi.mock('@/features/user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAuth: () => ({ user: null, status: 'signedOut' }),
+}));
 
 function renderAt(url: string) {
   render(

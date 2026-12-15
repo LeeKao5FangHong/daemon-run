@@ -72,3 +72,36 @@ describe('useRecordTimer', () => {
     expect(result.current.elapsedSec).toBe(1801);
   });
 });
+
+describe('useRecordTimer 恢復（#82）', () => {
+  it('從暫存恢復開始時間與暫停時段，經過時間扣掉暫停', () => {
+    const { result } = renderHook(() => useRecordTimer());
+    act(() =>
+      result.current.restore({
+        startedAt: START - 20 * MINUTE,
+        pauses: [{ from: START - 15 * MINUTE, to: START - 10 * MINUTE }],
+        pausedAt: null,
+      }),
+    );
+
+    expect(result.current).toMatchObject({ status: 'recording', elapsedSec: 15 * 60 });
+    expect(result.current.pauses).toEqual([{ from: START - 15 * MINUTE, to: START - 10 * MINUTE }]);
+  });
+
+  it('恢復時仍在暫停中，pausedAt 為暫停開始', () => {
+    const { result } = renderHook(() => useRecordTimer());
+    act(() =>
+      result.current.restore({
+        startedAt: START - 20 * MINUTE,
+        pauses: [],
+        pausedAt: START - MINUTE,
+      }),
+    );
+
+    expect(result.current).toMatchObject({
+      status: 'paused',
+      pausedAt: START - MINUTE,
+      elapsedSec: 19 * 60,
+    });
+  });
+});
