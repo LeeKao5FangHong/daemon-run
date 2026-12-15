@@ -9,6 +9,9 @@ import { zhTW } from '@/locales/zh-TW';
 import type { ChangePasswordRequest } from '@/types/api/auth';
 
 type ChangePasswordFormProps = {
+  // 按筆之前欄位停用、不顯示送出按鈕（同個人資料）
+  isEditing: boolean;
+  headingId?: string;
   onSubmit: (values: ChangePasswordRequest) => void;
   isSubmitting?: boolean;
   // 後端回目前密碼錯誤時顯示在「目前密碼」欄下方（AC-ACC-01）
@@ -17,8 +20,11 @@ type ChangePasswordFormProps = {
 
 const text = zhTW.user.account;
 
-// 修改密碼：目前密碼、新密碼、確認新密碼與密碼規則清單（FR-ACC-01、NFR-ACC-01）
+// 修改密碼：目前密碼、新密碼、確認新密碼與密碼規則清單（FR-ACC-01、NFR-ACC-01）。
+// 目前密碼滿版；寬度足夠時新密碼兩欄在左、密碼規則在右（沒有設計稿，暫定）
 export function ChangePasswordForm({
+  isEditing,
+  headingId,
   onSubmit,
   isSubmitting = false,
   currentPasswordError,
@@ -45,30 +51,43 @@ export function ChangePasswordForm({
       onSubmit={handleSubmit(({ currentPassword, newPassword: value }) =>
         onSubmit({ currentPassword, newPassword: value }),
       )}
-      className="flex w-full flex-col gap-4"
+      className="@container flex w-full flex-col gap-4"
     >
       <PasswordInput
-        label={text.currentPassword}
+        label={isEditing ? text.enterCurrentPassword : text.password}
         autoComplete="current-password"
+        disabled={!isEditing}
+        className="max-w-none"
         error={errors.currentPassword?.message ?? currentPasswordError}
         {...register('currentPassword')}
       />
-      <PasswordInput
-        label={text.newPassword}
-        autoComplete="new-password"
-        error={errors.newPassword?.message}
-        {...register('newPassword')}
-      />
-      <PasswordInput
-        label={text.confirmNewPassword}
-        autoComplete="new-password"
-        error={errors.confirmPassword?.message}
-        {...register('confirmPassword')}
-      />
-      <PasswordRuleList password={newPassword} confirmPassword={confirmPassword} />
-      <SubmitButton className="self-center" disabled={!isValid} isSubmitting={isSubmitting}>
-        {text.submitPassword}
-      </SubmitButton>
+      <h3 id={headingId} className="text-body font-bold">
+        {text.changePassword}
+      </h3>
+      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-start">
+        <div className="flex flex-col gap-4">
+          <PasswordInput
+            label={text.newPassword}
+            autoComplete="new-password"
+            disabled={!isEditing}
+            error={errors.newPassword?.message}
+            {...register('newPassword')}
+          />
+          <PasswordInput
+            label={text.confirmNewPassword}
+            autoComplete="new-password"
+            disabled={!isEditing}
+            error={errors.confirmPassword?.message}
+            {...register('confirmPassword')}
+          />
+        </div>
+        <PasswordRuleList password={newPassword} confirmPassword={confirmPassword} />
+      </div>
+      {isEditing && (
+        <SubmitButton className="self-center" disabled={!isValid} isSubmitting={isSubmitting}>
+          {text.submitPassword}
+        </SubmitButton>
+      )}
     </form>
   );
 }

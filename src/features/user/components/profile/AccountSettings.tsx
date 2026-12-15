@@ -30,7 +30,13 @@ type DeleteStep = 'closed' | 'explain' | 'password';
 
 // 帳號設定：信箱只能看；Google 登入是後續（FR-AUTH-12），先顯示未連接，按下只提示即將開放。
 // 修改密碼、刪除帳號（FR-ACC-01、02）沒有設計稿，版面與文字暫定
-export function AccountSettings() {
+type AccountSettingsProps = {
+  // 設定區塊標題的筆：按下才能改密碼；改好後鎖回去（同個人資料）
+  isEditing: boolean;
+  onPasswordSaved: () => void;
+};
+
+export function AccountSettings({ isEditing, onPasswordSaved }: AccountSettingsProps) {
   // 顯示登入中的帳號；沒有登入狀態時（測試）用個人資料的信箱
   const { profile } = useProfile();
   const email = useContext(AuthContext)?.user?.email ?? profile?.email ?? '';
@@ -61,7 +67,7 @@ export function AccountSettings() {
             </button>
             <span className="text-small text-muted">{text.notConnected}</span>
           </div>
-          <PasswordSection onError={setMessage} />
+          <PasswordSection isEditing={isEditing} onSaved={onPasswordSaved} onError={setMessage} />
           <DeleteSection />
           <Button
             variant="white"
@@ -80,7 +86,13 @@ export function AccountSettings() {
 }
 
 // 修改密碼（FR-ACC-01）
-function PasswordSection({ onError }: { onError: (message: string) => void }) {
+type PasswordSectionProps = {
+  isEditing: boolean;
+  onSaved: () => void;
+  onError: (message: string) => void;
+};
+
+function PasswordSection({ isEditing, onSaved, onError }: PasswordSectionProps) {
   const headingId = useId();
   const { changePassword } = useAccount();
   // 成功後換一個 key，表單清空重來
@@ -93,6 +105,7 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
       onSuccess: () => {
         setFormKey((key) => key + 1);
         showToast(text.passwordChanged);
+        onSaved();
       },
       onError: (error) => {
         // 目前密碼錯誤標在欄位上，其他欄位保留（AC-ACC-01）
@@ -107,11 +120,11 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
       aria-labelledby={headingId}
       className="flex flex-col gap-4 border-t border-line pt-4 @xl:col-span-2"
     >
-      <h3 id={headingId} className="text-body font-bold">
-        {text.changePassword}
-      </h3>
       <ChangePasswordForm
-        key={formKey}
+        // 取消編輯時丟掉沒送出的輸入
+        key={`${formKey}${isEditing}`}
+        isEditing={isEditing}
+        headingId={headingId}
         onSubmit={submit}
         isSubmitting={changePassword.isPending}
         currentPasswordError={currentPasswordError}

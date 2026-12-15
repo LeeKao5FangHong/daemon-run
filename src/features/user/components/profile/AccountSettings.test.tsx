@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ import type { Profile } from '@/types/api/account';
 import { accountApi } from '../../accountApi';
 import { userApi } from '../../api';
 
-import { AccountSettings } from './AccountSettings';
+import { SettingsSections } from './SettingsSections';
 
 const USER: CurrentUser = {
   id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
@@ -51,7 +51,7 @@ function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(
     [
-      { path: '/profile', element: <AccountSettings /> },
+      { path: '/profile', element: <SettingsSections /> },
       { path: '/login', element: <LoginStub /> },
     ],
     { initialEntries: ['/profile'] },
@@ -71,7 +71,7 @@ function renderWithGuard() {
       { path: '/', element: <p>首頁</p> },
       {
         element: <AuthGuard require="signedIn" />,
-        children: [{ path: '/profile', element: <AccountSettings /> }],
+        children: [{ path: '/profile', element: <SettingsSections /> }],
       },
       {
         element: <AuthGuard require="signedOut" />,
@@ -88,8 +88,14 @@ function renderWithGuard() {
   return router;
 }
 
+// 展開帳號設定區塊
+async function openAccount(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: '帳號設定' }, { timeout: 3000 }));
+}
+
 async function fillPasswords(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('目前密碼'), 'wrong123');
+  await user.click(screen.getByRole('button', { name: '編輯密碼' }));
+  await user.type(screen.getByLabelText('輸入目前密碼'), 'wrong123');
   await user.type(screen.getByLabelText('新密碼'), 'new12345');
   await user.type(screen.getByLabelText('確認新密碼'), 'new12345');
   await user.click(screen.getByRole('button', { name: '更新密碼' }));
@@ -101,12 +107,13 @@ it('AC-ACC-01 目前密碼錯誤時顯示錯誤，密碼不變', async () => {
     .spyOn(accountApi, 'changePassword')
     .mockRejectedValue(new ApiError(400, 'invalid_password'));
   renderPage();
+  await openAccount(user);
 
   await fillPasswords(user);
 
   expect(change).toHaveBeenCalledTimes(1);
   await waitFor(() =>
-    expect(screen.getByLabelText('目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/),
+    expect(screen.getByLabelText('輸入目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/),
   );
   // 其他欄位保留，可以直接改目前密碼再送出
   expect(screen.getByLabelText('新密碼')).toHaveValue('new12345');
@@ -116,10 +123,11 @@ it('FR-ACC-01 修改成功後清空表單', async () => {
   const user = userEvent.setup();
   vi.spyOn(accountApi, 'changePassword').mockResolvedValue();
   renderPage();
+  await openAccount(user);
 
   await fillPasswords(user);
 
-  await waitFor(() => expect(screen.getByLabelText('目前密碼')).toHaveValue(''));
+  await waitFor(() => expect(screen.getByLabelText('密碼')).toHaveValue(''));
   expect(screen.getByLabelText('新密碼')).toHaveValue('');
 });
 
@@ -140,12 +148,18 @@ it('AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某
   });
   // 用真的 AuthGuard 與登入頁：登出狀態傳到 AuthGuard 前就進登入頁，會被導回首頁，提示消失
   const router = renderWithGuard();
+  await openAccount(user);
 
   await user.click(await screen.findByRole('button', { name: '刪除帳號' }, { timeout: 3000 }));
   expect(screen.getByRole('dialog', { name: '確定要刪除帳號？' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '繼續' }));
-  expect(await screen.findByLabelText('密碼')).toHaveFocus();
-  await user.type(screen.getByLabelText('密碼'), 'pass1234');
+  expect(
+    await within(await screen.findByRole('dialog', { name: '請輸入密碼' })).findByLabelText('密碼'),
+  ).toHaveFocus();
+  await user.type(
+    within(screen.getByRole('dialog', { name: '請輸入密碼' })).getByLabelText('密碼'),
+    'pass1234',
+  );
   await user.click(screen.getByRole('button', { name: '確認刪除' }));
 
   expect(request).toHaveBeenCalledWith('pass1234');
@@ -157,14 +171,20 @@ it('NFR-ACC-01 刪除時密碼錯誤，對話框不關並顯示錯誤', async ()
   const user = userEvent.setup();
   vi.spyOn(accountApi, 'requestDeletion').mockRejectedValue(new ApiError(400, 'invalid_password'));
   const router = renderPage();
+  await openAccount(user);
 
   await user.click(await screen.findByRole('button', { name: '刪除帳號' }));
   await user.click(screen.getByRole('button', { name: '繼續' }));
-  await user.type(await screen.findByLabelText('密碼'), 'wrong123');
+  await user.type(
+    await within(await screen.findByRole('dialog', { name: '請輸入密碼' })).findByLabelText('密碼'),
+    'wrong123',
+  );
   await user.keyboard('{Enter}');
 
   await waitFor(() =>
-    expect(screen.getByLabelText('密碼')).toHaveAccessibleDescription(/密碼錯誤/),
+    expect(
+      within(screen.getByRole('dialog', { name: '請輸入密碼' })).getByLabelText('密碼'),
+    ).toHaveAccessibleDescription(/密碼錯誤/),
   );
   expect(screen.getByRole('dialog', { name: '請輸入密碼' })).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/profile');
@@ -174,6 +194,7 @@ it('按取消關閉刪除說明，不會刪除', async () => {
   const user = userEvent.setup();
   const request = vi.spyOn(accountApi, 'requestDeletion');
   renderPage();
+  await openAccount(user);
 
   await user.click(await screen.findByRole('button', { name: '刪除帳號' }));
   await user.click(screen.getByRole('button', { name: '取消' }));
@@ -188,12 +209,27 @@ it('NFR-ACC-01 密碼錯誤時後端回 401，只顯示密碼錯誤，不會被�
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
   vi.spyOn(accountApi, 'changePassword').mockRejectedValue(new ApiError(401, 'invalid_password'));
   const router = renderWithGuard();
+  await openAccount(user);
 
-  await screen.findByLabelText('目前密碼', undefined, { timeout: 3000 });
   await fillPasswords(user);
 
   await waitFor(() =>
-    expect(screen.getByLabelText('目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/),
+    expect(screen.getByLabelText('輸入目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/),
   );
   expect(router.state.location.pathname).toBe('/profile');
+});
+
+it('沒按筆之前不能改密碼；改好後自動鎖回去', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(accountApi, 'changePassword').mockResolvedValue();
+  renderPage();
+  await openAccount(user);
+
+  expect(screen.getByLabelText('密碼')).toBeDisabled();
+  expect(screen.queryByRole('button', { name: '更新密碼' })).not.toBeInTheDocument();
+
+  await fillPasswords(user);
+
+  await waitFor(() => expect(screen.getByLabelText('密碼')).toBeDisabled());
+  expect(screen.getByRole('button', { name: '編輯密碼' })).toHaveAttribute('aria-pressed', 'false');
 });

@@ -709,6 +709,8 @@ export const zhTW = {
       google: 'Google',
       notConnected: '未連接',
       changePassword: '修改密碼',
+      editPassword: '編輯密碼',
+      enterCurrentPassword: '輸入目前密碼',
       currentPassword: '目前密碼',
       newPassword: '新密碼',
       confirmNewPassword: '確認新密碼',
