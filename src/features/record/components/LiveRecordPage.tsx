@@ -8,8 +8,8 @@ import { IconButton } from '@/components/IconButton';
 import { BackIcon } from '@/components/icons/BackIcon';
 import { ChevronRightIcon } from '@/components/icons/ChevronRightIcon';
 import { PlayIcon } from '@/components/icons/PlayIcon';
+import { useAuth } from '@/features/user';
 import { useGoBack } from '@/hooks/useGoBack';
-import { ApiError } from '@/lib/apiError';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
@@ -23,7 +23,14 @@ import { useRecordingDraft } from '../hooks/useRecordingDraft';
 import { useRecordTimer } from '../hooks/useRecordTimer';
 import { isWakeLockSupported, useWakeLock } from '../hooks/useWakeLock';
 import { checkLimits, POOR_ACCURACY_M } from '../liveTrack';
-import { createDraft, discardDraft, endMeta, movingMsOf, uploadDraft } from '../recordingDraft';
+import {
+  createDraft,
+  discardDraft,
+  endMeta,
+  isPermanentUploadError,
+  movingMsOf,
+  uploadDraft,
+} from '../recordingDraft';
 import { recordingStore } from '../store';
 import { timedRecordSchema, type TimedRecord } from '../timedRecord';
 import type { GpsEndReason, RecordingMeta, StoredRecording } from '../types';
@@ -137,6 +144,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   const [source] = useState(() => getLocationSource(search));
   const [meta, setMeta] = useState<RecordingMeta | null>(restored?.meta ?? null);
   const [isEnding, setEnding] = useState(false);
+  const userId = useAuth().user?.id ?? null;
   const geo = useGeoTracker({
     source,
     isActive: isGps && isStarted && !isEnding,
@@ -168,10 +176,10 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   // 開始計時就建立暫存（id 在這時產生，FR-REC-21）
   const isCreating = useRef(false);
   useEffect(() => {
-    if (!isGps || startedAt === null || meta || isCreating.current) return;
+    if (!isGps || startedAt === null || meta || isCreating.current || userId === null) return;
     isCreating.current = true;
-    void createDraft(activityType, startedAt).then(setMeta);
-  }, [isGps, startedAt, meta, activityType]);
+    void createDraft(activityType, startedAt, userId).then(setMeta);
+  }, [isGps, startedAt, meta, activityType, userId]);
 
   // 暫停與繼續時立刻存一次
   useEffect(() => {
@@ -239,9 +247,13 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           .map((badge) => badge.badgeId),
       });
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'duration_too_short') {
+      if (isPermanentUploadError(error)) {
         await discardDraft(ended.id);
-        showToast(zhTW.workout.autoDiscarded);
+        showToast(
+          error.code === 'duration_too_short'
+            ? zhTW.workout.autoDiscarded
+            : zhTW.workout.uploadRejected,
+        );
         void navigate('/', { replace: true, state: DISCARDED });
         return;
       }
@@ -527,15 +539,18 @@ type WorkoutOutcome = z.infer<typeof outcomeSchema>['result'];
 // 讀出要恢復的暫存紀錄；找不到就回首頁
 function ResumedSession({ activityType, id }: { activityType: ActivityType; id: string }) {
   const [stored, setStored] = useState<StoredRecording | null | undefined>(undefined);
+  const userId = useAuth().user?.id ?? null;
   useEffect(() => {
     let isCurrent = true;
-    void recordingStore
-      .load(id)
-      .then((next) => isCurrent && setStored(next?.meta.status === 'recording' ? next : null));
+    // 只恢復目前使用者還在紀錄中的暫存
+    void recordingStore.load(id).then((next) => {
+      if (!isCurrent) return;
+      setStored(next?.meta.status === 'recording' && next.meta.userId === userId ? next : null);
+    });
     return () => {
       isCurrent = false;
     };
-  }, [id]);
+  }, [id, userId]);
   if (stored === null) return <Navigate to="/" replace />;
   if (stored === undefined) return <div className="flex-1 bg-sky-morning" />;
   return <LiveSession activityType={activityType} restored={stored} />;

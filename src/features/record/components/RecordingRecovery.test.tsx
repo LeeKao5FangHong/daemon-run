@@ -10,12 +10,20 @@ import { recordingStore } from '../store';
 import type { RecordingMeta } from '../types';
 import { RecordingRecovery } from './RecordingRecovery';
 
+// 目前登入者（暫存只處理自己的紀錄）
+const USER_ID = 'user-1';
+vi.mock('@/features/user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAuth: () => ({ user: { id: USER_ID } }),
+}));
+
 const T0 = Date.UTC(2026, 11, 13, 0, 0, 0);
 const MIN = 60_000;
 const CREATED = { activityId: 'x', version: 1, kcal: 1, brokenRecords: [], badges: [] };
 
-const meta = (id: string, status: RecordingMeta['status']): RecordingMeta => ({
+const meta = (id: string, status: RecordingMeta['status'], userId = USER_ID): RecordingMeta => ({
   id,
+  userId,
   type: 'run',
   startedAt: T0,
   pauses: [],
@@ -111,6 +119,31 @@ describe('App 啟動時處理手機暫存', () => {
     await flush();
 
     expect(await recordingStore.list()).toEqual([]);
+  });
+
+  it('伺服器回 not_found 時刪除暫存，不再重送', async () => {
+    await seed(meta('a', 'ended'));
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockRejectedValue(new ApiError(404, 'not_found'));
+
+    renderApp();
+    await flush();
+
+    expect(await recordingStore.list()).toEqual([]);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('同一台裝置換帳號：別人的暫存不上傳、不恢復，也不刪除', async () => {
+    await seed(meta('a', 'ended', 'someone-else'));
+    await seed(meta('b', 'recording', 'someone-else'));
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+
+    const router = renderApp();
+    await flush();
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(await recordingStore.list()).toHaveLength(2);
   });
 
   it('還在紀錄中的暫存：回到計時頁恢復', async () => {

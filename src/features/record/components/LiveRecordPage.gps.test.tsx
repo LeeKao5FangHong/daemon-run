@@ -19,6 +19,13 @@ vi.mock('../geo/getLocationSource', async () => {
   return { getLocationSource: () => fake.source };
 });
 
+// 目前登入者（暫存只處理自己的紀錄）
+const USER_ID = 'user-1';
+vi.mock('@/features/user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAuth: () => ({ user: { id: USER_ID } }),
+}));
+
 const START = new Date(2026, 11, 13, 8, 0, 0).getTime();
 const MIN = 60_000;
 const copy = zhTW.workout;
@@ -311,10 +318,48 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(await stored()).toEqual([]);
   });
 
+  it('伺服器回 not_found（id 屬於別人）時刪除暫存，不再重送', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockRejectedValue(new ApiError(404, 'not_found'));
+    const router = await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(await stored()).toEqual([]);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('暫存記錄開始紀錄的使用者', async () => {
+    await startGps();
+    await moveMinutes(1);
+    expect((await stored())[0].userId).toBe(USER_ID);
+  });
+
+  it('別人的紀錄中暫存不恢復，回到首頁', async () => {
+    const id = 'other-1';
+    await recordingStore.save({
+      id,
+      userId: 'someone-else',
+      type: 'run',
+      startedAt: START - 20 * MIN,
+      pauses: [],
+      pausedAt: null,
+      status: 'recording',
+      endedAt: null,
+      endReason: null,
+    });
+
+    const router = renderRoutes({ gps: 'stable', resumeId: id });
+    await flush();
+
+    expect(router.state.location.pathname).toBe('/');
+    expect(await stored()).toHaveLength(1);
+  });
+
   it('AC-REC-27 重新開啟 App 後恢復紀錄：沿用開始時間與暫存的定位點', async () => {
     const id = 'resume-1';
     await recordingStore.save({
       id,
+      userId: USER_ID,
       type: 'run',
       startedAt: START - 20 * MIN,
       pauses: [],

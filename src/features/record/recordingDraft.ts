@@ -1,4 +1,5 @@
 import type { ActivityType } from '@/types/activity';
+import { ApiError } from '@/lib/apiError';
 import type { CreatedActivityResponse } from '@/types/api/activities';
 
 import { recordingApi } from './api';
@@ -13,9 +14,14 @@ import type {
 } from './types';
 
 // 開始 GPS 紀錄：id 由手機產生（FR-REC-21），並請瀏覽器不要在空間不足時清掉暫存（NFR-REC-04）
-export async function createDraft(type: ActivityType, startedAt: number): Promise<RecordingMeta> {
+export async function createDraft(
+  type: ActivityType,
+  startedAt: number,
+  userId: string,
+): Promise<RecordingMeta> {
   const meta: RecordingMeta = {
     id: crypto.randomUUID(),
+    userId,
     type,
     startedAt,
     pauses: [],
@@ -73,6 +79,20 @@ export async function uploadDraft(id: string): Promise<CreatedActivityResponse> 
   const result = await recordingApi.uploadGpsActivity(toUploadRequest(stored));
   await recordingStore.remove(id);
   return result;
+}
+
+// 重送也不會成功的錯誤，收到時刪除暫存：未滿 10 分鐘（duration_too_short），
+// 以及 id 屬於別人、或本人已刪除的紀錄（not_found，#103 註明前端應視為不可重送）
+export function isPermanentUploadError(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError && (error.code === 'duration_too_short' || error.code === 'not_found')
+  );
+}
+
+// 目前使用者的暫存。沒有 userId 的（舊格式）或別人的都不處理，也不刪除
+export async function listOwnDrafts(userId: string): Promise<RecordingMeta[]> {
+  const metas = await recordingStore.list();
+  return metas.filter((meta) => meta.userId === userId);
 }
 
 // 放棄或捨棄：只刪手機暫存，不呼叫後端（FR-REC-20）

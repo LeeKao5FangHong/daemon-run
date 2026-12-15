@@ -9,6 +9,13 @@ import { recordingApi } from '../api';
 import type { GeoFix } from '../geo/locationSource';
 import { LiveRecordPage } from './LiveRecordPage';
 
+// 目前登入者（暫存只處理自己的紀錄）
+const USER_ID = 'user-1';
+vi.mock('@/features/user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAuth: () => ({ user: { id: USER_ID } }),
+}));
+
 // GPS 模式用測試用的假定位來源（#82）
 const geo = vi.hoisted(() => ({
   emit: (_fix: GeoFix) => undefined as void,

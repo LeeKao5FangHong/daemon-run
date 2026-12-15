@@ -400,6 +400,7 @@ export const zhTW = {
     uploadFailedTitle: '上傳失敗，紀錄已保留',
     uploadFailedText: '請檢查網路後重試\n下次開啟 App 也會自動重新上傳',
     autoDiscarded: '紀錄未滿 10 分鐘，已捨棄',
+    uploadRejected: '這筆紀錄無法上傳，已從手機移除',
     pendingUploads: (count: number) => `有 ${count} 筆紀錄尚未上傳`,
     pendingRetrying: '正在重新上傳⋯',
     pendingUploaded: '紀錄已上傳',

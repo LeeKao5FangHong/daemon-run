@@ -1,26 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '@/lib/apiError';
-
-import { discardDraft, uploadDraft } from '../recordingDraft';
-import { recordingStore } from '../store';
+import {
+  discardDraft,
+  isPermanentUploadError,
+  listOwnDrafts,
+  uploadDraft,
+} from '../recordingDraft';
 import type { RecordingMeta } from '../types';
 
 export type PendingStatus = 'idle' | 'uploading' | 'failed' | 'done';
 
-// App 啟動時處理手機暫存（FR-REC-23、NFR-REC-04）：已結束但沒上傳成功的逐筆重送，
-// 還在紀錄中的回傳給畫面導回計時頁恢復
-export function usePendingUploads() {
+// App 啟動與換帳號登入時處理目前使用者的手機暫存（FR-REC-23、NFR-REC-04）：
+// 已結束但沒上傳成功的逐筆重送，還在紀錄中的回傳給畫面導回計時頁恢復。userId 為 null（未登入）時不處理
+export function usePendingUploads(userId: string | null) {
   const [count, setCount] = useState(0);
   const [status, setStatus] = useState<PendingStatus>('idle');
   const [resumable, setResumable] = useState<RecordingMeta | null>(null);
   const isRunning = useRef(false);
 
   const run = useCallback(async () => {
-    if (isRunning.current) return;
+    if (isRunning.current || userId === null) return;
     isRunning.current = true;
     try {
-      const metas = await recordingStore.list();
+      const metas = await listOwnDrafts(userId);
       setResumable(metas.find((meta) => meta.status === 'recording') ?? null);
       const ended = metas.filter((meta) => meta.status === 'ended');
       let left = ended.length;
@@ -32,8 +34,7 @@ export function usePendingUploads() {
           await uploadDraft(meta.id);
           left -= 1;
         } catch (error) {
-          // 伺服器不收未滿 10 分鐘的紀錄，重送也沒用
-          if (error instanceof ApiError && error.code === 'duration_too_short') {
+          if (isPermanentUploadError(error)) {
             await discardDraft(meta.id);
             left -= 1;
           }
@@ -44,7 +45,7 @@ export function usePendingUploads() {
     } finally {
       isRunning.current = false;
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- 讀 IndexedDB 是外部系統，setState 都在 await 之後

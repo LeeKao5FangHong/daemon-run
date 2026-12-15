@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 async function endedDraft(minutes: number) {
-  const meta = await createDraft('run', T0);
+  const meta = await createDraft('run', T0, 'user-1');
   await recordingStore.appendChunk(meta.id, 0, [point(T0), point(T0 + minutes * MIN)]);
   const ended = endMeta(meta, T0 + minutes * MIN, 'manual');
   await recordingStore.save(ended);
@@ -45,7 +45,7 @@ describe('手機暫存與上傳', () => {
   it('開始時以 crypto.randomUUID() 產生 id 並呼叫 navigator.storage.persist()', async () => {
     const persist = vi.fn().mockResolvedValue(true);
     vi.stubGlobal('navigator', { ...navigator, storage: { persist } });
-    const meta = await createDraft('walk', T0);
+    const meta = await createDraft('walk', T0, 'user-1');
 
     expect(meta.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(persist).toHaveBeenCalled();
@@ -56,7 +56,7 @@ describe('手機暫存與上傳', () => {
   it('AC-REC-07 放棄只刪除手機暫存，不送出任何請求', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
-    const meta = await createDraft('run', T0);
+    const meta = await createDraft('run', T0, 'user-1');
 
     await discardDraft(meta.id);
 
@@ -102,6 +102,7 @@ describe('手機暫存與上傳', () => {
   it('結束時進行中的暫停收在結束時間', () => {
     const meta: RecordingMeta = {
       id: 'a',
+      userId: 'user-1',
       type: 'run',
       startedAt: T0,
       pauses: [{ from: T0 + MIN, to: T0 + 2 * MIN }],
@@ -119,7 +120,7 @@ describe('手機暫存與上傳', () => {
 
 describe('useRecordingDraft', () => {
   it('AC-REC-27 紀錄 20 分鐘後分頁被關閉，暫存遺失的軌跡不超過最後 30 秒', async () => {
-    const meta = await createDraft('run', T0);
+    const meta = await createDraft('run', T0, 'user-1');
     const points: GeoFix[] = [];
     const { rerender, unmount } = renderHook((props) => useRecordingDraft(props), {
       initialProps: { meta, points: [...points] },
@@ -146,7 +147,7 @@ describe('useRecordingDraft', () => {
   });
 
   it('切到背景時立刻存一段', async () => {
-    const meta = await createDraft('run', T0);
+    const meta = await createDraft('run', T0, 'user-1');
     const points = [point(T0), point(T0 + 1000)];
     renderHook(() => useRecordingDraft({ meta, points }));
 

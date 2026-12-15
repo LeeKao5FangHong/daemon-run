@@ -6,6 +6,7 @@ import { memoryRecordingStore } from './memoryRecordingStore';
 
 const META: RecordingMeta = {
   id: 'a',
+  userId: 'user-1',
   type: 'run',
   startedAt: 0,
   pauses: [],
