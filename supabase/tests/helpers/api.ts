@@ -11,8 +11,8 @@ import { createAdminClient, type TestUser } from './testUser.ts';
  * （64-align-member-api design.md「寄信操作集中在 AuthMail，test:db 不寄真的信」）。
  */
 export const sentMail = {
-  /** 驗證信：信箱與連結中的 token_hash */
-  verifications: [] as { email: string; tokenHash: string }[],
+  /** 驗證信：信箱、連結中的 token_hash，以及連結要回到的前端 origin（沒有時為 undefined，連結用 site_url） */
+  verifications: [] as { email: string; tokenHash: string; redirectTo?: string }[],
   /** 驗證碼信：只有已註冊的信箱會有 */
   resetCodes: [] as { email: string; code: string }[],
   clear() {
@@ -32,7 +32,7 @@ export const sentMail = {
 const testAdmin = createAdminClient();
 
 const recordingMail: AuthMail = {
-  async signUp({ email, password, nickname }) {
+  async signUp({ email, password, nickname }, _clientIp, redirectTo) {
     const { data, error } = await testAdmin.auth.admin.generateLink({
       type: 'signup',
       email,
@@ -48,15 +48,17 @@ const recordingMail: AuthMail = {
     sentMail.verifications.push({
       email: email.toLowerCase(),
       tokenHash: data.properties.hashed_token,
+      redirectTo,
     });
   },
-  async resendSignup(email) {
+  async resendSignup(email, _clientIp, redirectTo) {
     // 未驗證的帳號用 magiclink 產生新的 token；驗證時同樣以 type email 驗證並完成信箱驗證
     const { data, error } = await testAdmin.auth.admin.generateLink({ type: 'magiclink', email });
     if (error) throw error;
     sentMail.verifications.push({
       email: email.toLowerCase(),
       tokenHash: data.properties.hashed_token,
+      redirectTo,
     });
   },
   async sendPasswordResetCode(email) {

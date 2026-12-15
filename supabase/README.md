@@ -95,11 +95,31 @@ npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
 npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
 ```
 
-不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
+不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`。
 
 註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
 
-信件範本 `supabase/templates/confirmation.html`（驗證連結開在跑著 `npm run dev` 的那台電腦的 `/register/verified`）與 `recovery.html`（顯示 6 位數驗證碼）在 `config.toml` 裡先註解：免費方案用內建寄信服務時不能改範本，`config push` 會回 `entitlement_required`。接上自訂 SMTP（#40）後再取消註解。在那之前，預設範本的驗證連結回不到前端、驗證碼信也不顯示 6 位數，所以這兩個流程只能用 `test:db` 測。
+### 寄信
+
+雲端的 dev 與驗證用專案：驗證信與忘記密碼驗證碼信由 Supabase Auth 經由 Resend 的 SMTP 寄出，寄件地址 `noreply@daemon-run.app`，任何信箱都收得到。SMTP 設定寫在 `config.toml` 最後的 `[remotes.dev]`、`[remotes.verify]`（依 `project_id` 對應專案，其他設定沿用檔案前面的基本設定）；推到這兩個專案時 `config diff` 會顯示 `local_scope` 為 `remotes.dev` 或 `remotes.verify`。
+
+本機 `npx supabase start` 只讀基本設定，沒有 SMTP，信件留在本機測試信箱 <http://localhost:54324>，不需要 Resend 金鑰，也不會寄出真的信（2026-12-15 實測：`npm run dev -- --mode localdb` 註冊後信件出現在測試信箱，連結開回 `http://localhost:5173/register/verified`）。若把 SMTP 寫進基本設定，本機沒有金鑰時註冊會回 `Error sending confirmation email`。
+
+寄信網域 `daemon-run.app` 在 Resend 驗證，DNS 設有 SPF、DKIM，DMARC 在 `_dmarc.daemon-run.app`。Resend 免費方案每日 100 封、每月 3,000 封；`[auth.rate_limit] email_sent = 30` 限制每小時 30 封。
+
+**Resend 金鑰**：`config.toml` 只寫 `pass = "env(RESEND_API_KEY)"`。執行 `config push` 前先在 shell 設定，不要寫進檔案（`.gitignore` 只忽略 `*.local`，`supabase/.env` 這類檔案會被 commit）：
+
+```bash
+export RESEND_API_KEY=re_...   # PowerShell：$env:RESEND_API_KEY = 're_...'
+npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
+npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
+```
+
+沒有設定 `RESEND_API_KEY` 時 `config diff` 照常運作（密碼欄位不比對），但**不要在沒設定時 `config push`**：雲端的 SMTP 密碼可能被改成空值，信會寄不出去。
+
+**信件範本**：`supabase/templates/confirmation.html`（驗證信）與 `recovery.html`（顯示 6 位數驗證碼）。驗證連結是 `{{ .RedirectTo }}/register/verified?token_hash=...`：`api` 函式把註冊或重寄請求的 `Origin` 標頭當作 `emailRedirectTo` 傳給 Supabase Auth，所以在測試站 `https://beta.daemon-run.app` 註冊就回到測試站，在本機 `npm run dev` 註冊就回到本機。允許的網址有本機、正式站 `https://daemon-run.app`、測試站與過渡期的 `https://daemon-run.vercel.app`。`Origin` 不在 `additional_redirect_urls` 內時，Supabase Auth 改用 `site_url`；Vercel 預覽部署的網址要用時，加進 `additional_redirect_urls`。
+
+`test:db` 不寄真的信（見上方「測試」），`sentMail.verifications` 會記下傳給寄信的 `redirectTo`。
 
 ### Auth 頻率限制與 secret key
 
