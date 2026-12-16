@@ -149,6 +149,7 @@ describe('trend summary', () => {
       activityCount: 2,
       activeDays: 2,
       distanceMByType: { run: 10000 },
+      activityCountByType: { run: 2 },
     });
     expect(summary.previous).toMatchObject({
       from: '2024-01-01',
