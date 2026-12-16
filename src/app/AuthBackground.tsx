@@ -17,8 +17,8 @@ export function AuthBackground() {
         {/* 模糊遮罩，讓欄位與文字在背景上看得清楚 */}
         <div className="absolute inset-0 backdrop-blur-[3px]" />
       </div>
-      {/* 左上角的品牌區塊，只在電腦版顯示；不佔版面，也不擋點擊 */}
-      <div className="fixed top-3 left-6 z-10 hidden lg:block">
+      {/* 左上角的品牌區塊，只在電腦版顯示；不佔版面，也不擋點擊。位置同首頁（頁首 72px 高內垂直置中） */}
+      <div className="fixed top-4.5 left-6 z-10 hidden lg:block">
         <BrandMark />
       </div>
       <Outlet />
