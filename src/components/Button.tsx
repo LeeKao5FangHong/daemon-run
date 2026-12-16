@@ -12,7 +12,7 @@ const VARIANT_CLASS = {
   white: 'bg-surface text-primary',
   // 刪除用 danger（primary 字），警告與錯誤用 alert（配色與提示圖示一致）
   danger: 'bg-rose text-primary',
-  alert: 'bg-error text-surface',
+  alert: 'bg-error text-white',
 };
 
 const SIZE_CLASS = {
