@@ -2,8 +2,8 @@
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { authSecretKey, createAuthClient } from './deps.ts';
-import { clientIpOf } from './session.ts';
+import { authSecretKey, createAuthClient, supabaseMail } from './deps.ts';
+import { clientIpOf, requestOriginOf } from './session.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -60,6 +60,68 @@ describe('calls to Supabase Auth', () => {
 
     expect(headers.get('apikey')).toBe('anon-key');
     expect(headers.has('sb-forwarded-for')).toBe(false);
+  });
+});
+
+// 驗證連結依請求來源回到前端（111-resend-auth-email design.md「驗證連結依請求來源回到前端」）
+function originApp() {
+  const app = new Hono();
+  app.get('/origin', (c) => c.json({ origin: requestOriginOf(c) ?? null }));
+  return app;
+}
+
+describe('request origin', () => {
+  it.each([
+    ['https://daemon-run.vercel.app', 'https://daemon-run.vercel.app'],
+    ['http://localhost:5173', 'http://localhost:5173'],
+    ['null', null],
+    ['javascript:alert(1)', null],
+    [undefined, null],
+  ])('request origin accepts only http and https origins：%s', async (origin, expected) => {
+    const response = await originApp().request('/origin', {
+      headers: origin === undefined ? {} : { Origin: origin },
+    });
+
+    expect(await response.json()).toEqual({ origin: expected });
+  });
+});
+
+/** 以假的 fetch 執行寄信操作，回傳送到 Supabase Auth 的網址 */
+async function sentUrls(send: (mail: ReturnType<typeof supabaseMail>) => Promise<void>) {
+  const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+  await send(supabaseMail(base));
+  return fetchMock.mock.calls.map((call) => new URL((call as unknown as [string])[0]));
+}
+
+describe('verification email redirect', () => {
+  it('AC-AUTH-06 sign-up and resend pass the request origin to Supabase Auth as redirect_to', async () => {
+    const urls = await sentUrls(async (mail) => {
+      await mail.signUp(
+        { email: 'someone@example.com', password: 'correct-pass1', nickname: '新朋友' },
+        undefined,
+        'https://daemon-run.vercel.app',
+      );
+      await mail.resendSignup('someone@example.com', undefined, 'https://daemon-run.vercel.app');
+    });
+
+    expect(urls.map((url) => url.searchParams.get('redirect_to'))).toEqual([
+      'https://daemon-run.vercel.app',
+      'https://daemon-run.vercel.app',
+    ]);
+  });
+
+  it('sends no redirect_to without a request origin, so Supabase Auth uses the site URL', async () => {
+    const urls = await sentUrls(async (mail) => {
+      await mail.signUp({
+        email: 'someone@example.com',
+        password: 'correct-pass1',
+        nickname: '新朋友',
+      });
+      await mail.resendSignup('someone@example.com');
+    });
+
+    expect(urls.map((url) => url.searchParams.has('redirect_to'))).toEqual([false, false]);
   });
 });
 

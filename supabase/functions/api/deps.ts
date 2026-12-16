@@ -22,6 +22,8 @@ export interface ApiDeps {
   secretKey?: string;
   /** 這個請求的使用者 IP；由 requestDeps 依請求填入 */
   clientIp?: string;
+  /** 送出這個請求的前端 origin，驗證連結依它回到前端；由 requestDeps 依請求填入 */
+  requestOrigin?: string;
 }
 
 /**
@@ -29,10 +31,13 @@ export interface ApiDeps {
  * 頻率限制回傳 EndpointError('rate_limited')；密碼不符規則回傳 EndpointError('invalid_request')。
  */
 export interface AuthMail {
-  /** 註冊第一步：建立未驗證的帳號、暱稱放進 user metadata，並寄驗證信（FR-AUTH-01、03） */
-  signUp(input: SignUpInput, clientIp?: string): Promise<void>;
-  /** 重寄驗證信給未驗證的帳號（FR-AUTH-03） */
-  resendSignup(email: string, clientIp?: string): Promise<void>;
+  /**
+   * 註冊第一步：建立未驗證的帳號、暱稱放進 user metadata，並寄驗證信（FR-AUTH-01、03）。
+   * redirectTo 是前端 origin，驗證連結回到這裡；省略或不在允許清單內時用 site_url（AC-AUTH-06）。
+   */
+  signUp(input: SignUpInput, clientIp?: string, redirectTo?: string): Promise<void>;
+  /** 重寄驗證信給未驗證的帳號（FR-AUTH-03）；redirectTo 同 signUp */
+  resendSignup(email: string, clientIp?: string, redirectTo?: string): Promise<void>;
   /** 寄 6 位數驗證碼；Email 不存在時 Supabase 也回傳成功，不透露帳號是否存在（FR-AUTH-09） */
   sendPasswordResetCode(email: string, clientIp?: string): Promise<void>;
 }
@@ -97,11 +102,11 @@ function authRequestHeaders(target: AuthTarget): { key: string; headers: Record<
 
 export function supabaseMail(deps: Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey'>): AuthMail {
   return {
-    async signUp({ email, password, nickname }, clientIp) {
+    async signUp({ email, password, nickname }, clientIp, redirectTo) {
       const { error } = await createAuthClient({ ...deps, clientIp }).auth.signUp({
         email,
         password,
-        options: { data: { nickname } },
+        options: { data: { nickname }, emailRedirectTo: redirectTo },
       });
       if (!error) return;
       if (error.status === 429) throw new EndpointError('rate_limited');
@@ -110,10 +115,11 @@ export function supabaseMail(deps: Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey'
       }
       throw error;
     },
-    async resendSignup(email, clientIp) {
+    async resendSignup(email, clientIp, redirectTo) {
       const { error } = await createAuthClient({ ...deps, clientIp }).auth.resend({
         type: 'signup',
         email,
+        options: { emailRedirectTo: redirectTo },
       });
       if (!error) return;
       if (error.status === 429) throw new EndpointError('rate_limited');
