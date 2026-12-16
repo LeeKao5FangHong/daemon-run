@@ -108,6 +108,9 @@ export type NewActivity = {
   mood: Mood | null;
   // 只有編輯時帶；手動紀錄沒填為 null
   ascentM?: number | null;
+  // GPX 匯入：上傳原檔，由後端解析軌跡（FR-REC-02）；confirmDuplicate 是使用者確認仍要匯入（FR-REC-03）
+  file?: File;
+  confirmDuplicate?: boolean;
 };
 
 export type FieldChange = { field: string; before: unknown; after: unknown };

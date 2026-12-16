@@ -437,6 +437,20 @@ export const zhTW = {
     today: '跳轉到今日',
     closePicker: '收起選擇畫面',
     createError: '建立失敗，請稍後再試',
+    // FR-REC-03：時間與既有紀錄重疊
+    duplicateDescription: '這個時段已有運動紀錄，可能是重複匯入。要仍然匯入嗎？',
+    importAnyway: '仍要匯入',
+    // FR-REC-24：大檔要等比較久，避免使用者以為卡住而重複送出
+    largeFileWait: '檔案較大，處理需要一些時間',
+    importingTitle: '匯入中',
+    importingDescription: '正在匯入，請稍候',
+    duplicateTitle: '可能重複匯入',
+    importFailedTitle: '匯入失敗',
+    importFailed: {
+      invalid_file_type: '檔案類型不符，請選擇 GPX 檔',
+      invalid_gpx: '檔案毀損或內容無法讀取',
+      file_too_large: '檔案超過 20 MB',
+    },
     save: '儲存',
     restore: '復原',
     saveError: '儲存失敗，請稍後再試',
