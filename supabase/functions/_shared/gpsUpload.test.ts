@@ -164,6 +164,13 @@ const requestBody = () => {
   };
 };
 
+/** 第二個定位點的速度改成 speedMps */
+const withSpeed = (speedMps: number) => {
+  const body = requestBody();
+  body.track.speedMps[1] = speedMps;
+  return body;
+};
+
 describe('createGpsActivityRequestSchema', () => {
   it('accepts a well-formed upload', () => {
     expect(createGpsActivityRequestSchema.safeParse(requestBody()).success).toBe(true);
@@ -182,6 +189,11 @@ describe('createGpsActivityRequestSchema', () => {
     for (const invalid of [uneven, decreasing, single]) {
       expect(createGpsActivityRequestSchema.safeParse(invalid).success).toBe(false);
     }
+  });
+
+  it('accepts a speed of 999.99 m/s and rejects 999.996 m/s, which rounds to 1000', () => {
+    expect(createGpsActivityRequestSchema.safeParse(withSpeed(999.99)).success).toBe(true);
+    expect(createGpsActivityRequestSchema.safeParse(withSpeed(999.996)).success).toBe(false);
   });
 
   it('accepts max_duration and rejects an unknown end reason', () => {
