@@ -111,6 +111,25 @@ export const resetPasswordSchema = z
   });
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
+// 修改密碼（FR-ACC-01、NFR-ACC-01）：新密碼規則同註冊；不能和目前密碼相同（39-account-management Open question 1，暫定）
+const accountMessages = zhTW.user.account;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, accountMessages.currentPasswordRequired),
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: authMessages.passwordMismatch,
+  })
+  .refine((values) => values.newPassword !== values.currentPassword, {
+    path: ['newPassword'],
+    message: accountMessages.samePassword,
+  });
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
+
 // 建立角色：與個人資料用同一組範圍（FR-AUTH-02、05，AC-AUTH-04）；時區由瀏覽器帶入，不在表單驗證
 export const registerProfileSchema = profileFormSchema.pick({
   gender: true,

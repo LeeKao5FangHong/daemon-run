@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import googleLogo from '@/assets/brand/google-g.svg';
@@ -6,6 +6,8 @@ import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
   FORGOT_PASSWORD_PATH,
+  clearPendingLoginNotice,
+  peekPendingLoginNotice,
   readLoginNotice,
   REGISTER_PATH,
   redirectPathAfterLogin,
@@ -50,10 +52,12 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCredentialsInvalid, setIsCredentialsInvalid] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
-  // 從驗證碼、重設密碼頁導回來時帶的提示（AC-AUTH-12、13）
-  const [toast, setToast] = useState<LoginNotice | undefined>(() =>
-    readLoginNotice(location.state),
+  // 從驗證碼、重設密碼頁導回來時帶的提示（AC-AUTH-12、13），或刪除帳號後的刪除日期（AC-ACC-03）
+  const [toast, setToast] = useState<LoginNotice | undefined>(
+    () => readLoginNotice(location.state) ?? peekPendingLoginNotice(),
   );
+  // 在 effect 清掉，開發模式重跑初始化時仍讀得到
+  useEffect(() => clearPendingLoginNotice(), []);
   const dismissToast = useCallback(() => setToast(undefined), []);
   // 登入時回應信箱未驗證的信箱；有值時顯示提示條與重寄
   const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
