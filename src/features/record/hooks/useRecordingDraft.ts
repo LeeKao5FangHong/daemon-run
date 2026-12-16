@@ -29,13 +29,23 @@ export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecording
     const run = async () => {
       const current = override ?? latest.current.meta;
       if (!current) return;
-      const fresh = latest.current.points.slice(saved.current);
-      if (fresh.length > 0) {
-        // 段號用目前已存的點數，恢復後接著存也不會重複
-        await recordingStore.appendChunk(current.id, saved.current, fresh);
-        saved.current += fresh.length;
+      const write = async () => {
+        const fresh = latest.current.points.slice(saved.current);
+        if (fresh.length > 0) {
+          // 段號用目前已存的點數，恢復後接著存也不會重複
+          await recordingStore.appendChunk(current.id, saved.current, fresh);
+          saved.current += fresh.length;
+        }
+        await recordingStore.save(current);
+      };
+      try {
+        await write();
+      } catch (error) {
+        // 暫存寫不進去：改用記憶體版，前面存過的段讀不到，所以從第一個點整筆重寫
+        if (!recordingStore.fallBack()) throw error;
+        saved.current = 0;
+        await write();
       }
-      await recordingStore.save(current);
     };
     queue.current = queue.current.then(run, run);
     return queue.current;
