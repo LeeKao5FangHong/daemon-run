@@ -33,6 +33,7 @@ export function SettingsDialog({ onClose, openSection }: SettingsDialogProps) {
       closeLabel={zhTW.menu.closeSettings}
       onClose={onClose}
       isWide
+      closeOnBackdrop
     >
       <SettingsSections openSection={openSection} />
     </PopupDialog>

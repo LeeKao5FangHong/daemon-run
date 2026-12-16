@@ -43,6 +43,10 @@ export const zhTW = {
   home: {
     greeting: (nickname: string) => `嗨，${nickname}！\n今天也一起\n動起來吧！`,
     dailyTitle: '今日運動目標',
+    // 沒設定每日目標時
+    dailyTitleUnset: '今日運動時數',
+    dailyEdit: '前往設定目標',
+    dailyDone: '已達成',
     unit: { distance: 'km', calories: '大卡', minutes: '分鐘' },
     start: '開始運動',
     selectWorkout: '選擇運動',
@@ -742,6 +746,26 @@ export const zhTW = {
     },
     preferences: {
       title: '偏好設定',
+    },
+    // 設定目標區域沒有設計稿，文字暫定（規格：設計稿 70_Daily_Goal）
+    goal: {
+      title: '設定目標',
+      label: '每日運動目標',
+      unset: '未設定',
+      unit: '分鐘',
+      // 設計稿 70_Daily_Goal：從下方升起的面板
+      body: '設定每天想運動的時間，達成後可獲得額外獎勵',
+      unitPerDay: '分鐘 / 天',
+      stepHint: '每按一次 ±5 分鐘',
+      decrease: '減少 5 分鐘',
+      increase: '增加 5 分鐘',
+      presets: '快選',
+      preset: (minutes: number) => `${minutes} 分`,
+      clear: '取消目標',
+      edit: '編輯每日運動目標',
+      dialogTitle: '每日運動目標',
+      close: '關閉',
+      save: '儲存目標',
     },
     // 設定裡的帳號設定區塊；修改密碼、刪除帳號沒有設計稿，文字暫定（39-account-management）
     account: {

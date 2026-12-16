@@ -16,6 +16,15 @@ export const weightKgSchema = z.number().min(20).max(200).describe('體重（kg�
 /** FR-AUTH-05、AC-PROF-03：身高 100–250 cm */
 export const heightCmSchema = z.number().min(100).max(250).describe('身高（cm），100–250');
 
+/** FR-PROF-06：每日運動目標 5–180 分鐘、5 的倍數；null 表示沒有設定 */
+export const dailyGoalMinutesSchema = z
+  .number()
+  .int()
+  .min(5)
+  .max(180)
+  .multipleOf(5)
+  .describe('每日運動目標（分鐘），5–180 且為 5 的倍數');
+
 export const profileSchema = z.object({
   id: z.uuid(),
   email: z.string(),
@@ -27,6 +36,10 @@ export const profileSchema = z.object({
   unitSystem: unitSystemSchema,
   defaultActivityType: activityTypeSchema,
   weeklyGoalCount: z.number().int(),
+  dailyGoalMinutes: dailyGoalMinutesSchema
+    .nullable()
+    .optional()
+    .describe('選填；null 表示沒有設定。後端還沒回傳（#113）時前端視為 null'),
   deletionRequestedAt: epochMsSchema.nullable().describe('不為 null 表示在 30 天待刪除期間'),
 });
 export type Profile = z.infer<typeof profileSchema>;
@@ -41,6 +54,7 @@ export const updateProfileRequestSchema = z
     unitSystem: unitSystemSchema,
     defaultActivityType: activityTypeSchema,
     weeklyGoalCount: z.number().int().min(1).max(7),
+    dailyGoalMinutes: dailyGoalMinutesSchema.nullable(),
   })
   .partial()
   .strict();

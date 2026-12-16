@@ -15,6 +15,11 @@ export const HEIGHT_CM_MIN = 100;
 export const HEIGHT_CM_MAX = 250;
 export const WEEKLY_GOAL_MIN = 1;
 export const WEEKLY_GOAL_MAX = 7;
+// 每日運動目標（FR-PROF-06）：5–180 分鐘，每次調整 5 分鐘
+export const DAILY_GOAL_MIN = 5;
+export const DAILY_GOAL_MAX = 180;
+export const DAILY_GOAL_STEP = 5;
+export const DAILY_GOAL_PRESETS = [15, 30, 45, 60] as const;
 
 export const genderSchema = z.enum(genderValuesSchema.options, { error: messages.genderRequired });
 
