@@ -49,11 +49,7 @@
 
    要確認能從頭建立時，重設驗證用專案（會清空資料）：`npx supabase db reset --remote --yes`
 
-3. PR 合併進 `dev` 後，由一位組員推到 dev 專案，並在 PR 留言說明已推送：
-
-   ```bash
-   npx supabase db push --remote=xxvzvihyaqmjwamtwdwa
-   ```
+3. PR 合併進 `dev` 後，由一位組員推到 dev 專案，並在 PR 留言說明已推送。做法見「更新雲端專案」。
 
 已推到 dev 專案的 migration 不要再修改，要改就新增一個 migration。
 
@@ -74,28 +70,41 @@
 - verify 只有一個：重設前先確認上面多出來的 migration 都已合併或所屬 PR 已關閉；重設了別人還在用的 verify 時，到對方 PR 留言。
 - 本機 Supabase：`npx supabase start -x studio,logflare,vector,imgproxy,realtime,supavisor`，再 `npx supabase functions serve api`。第一次要下載數 GB 的 image；`supabase/.temp/rest-version` 等檔案指定的版本找不到 image 時，移走該檔案改用 CLI 內建版本。不用時 `npx supabase stop`。
 
-## 部署 Edge Function
+## 更新雲端專案
 
-只有一支 `api` 函式，提供全部 `/api/v1` 路由：
+PR 合併進 `dev` 後，dev 專案的資料庫、`api` 函式與 Auth 設定不會自動更新，要由一位組員推上去（Claude Code：`/cloud-update`；Codex：`$cloud-update`）。skill 會：
+
+1. 從乾淨的 `origin/dev` 建立暫存 checkout，只從這裡推送，不會把自己還沒合併的修改推上去。
+2. 比對三樣東西：還沒套用的 migration、上次部署後才合併的函式改動、`config.toml` 的差異；並列出推送後雲端會失去的設定（多半是還沒合併的 PR 先推上去測試的），以及還開著、改到後端的 PR。
+3. 經過確認後依序執行 `db push`、`functions deploy`、`config push`，再比對一次並跑 `npm run smoke:api`。
+
+只想看差異、不推送時，跑到比對那一步就好：
 
 ```bash
-npx supabase functions deploy api --use-api --project-ref xxvzvihyaqmjwamtwdwa
+git worktree add --detach <暫存資料夾> origin/dev
+node .claude/skills/cloud-update/scripts/cloud-status.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
 ```
 
-部署後執行 `npm run smoke:api` 確認。`supabase/config.toml` 的 `[functions.api] verify_jwt = false`：登入前的請求沒有 JWT，登入檢查由函式自己做。
+手動推送時也一樣，在 repo 根目錄執行，並加上 `--workdir <暫存資料夾>`，不要從自己的工作資料夾推：
+
+```bash
+npx supabase db push --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+npx supabase functions deploy api --use-api --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+node .claude/skills/cloud-update/scripts/push-config.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
+```
+
+Auth 設定一律用 `push-config.mjs` 推送，不要直接 `config push`：`config.toml` 的寄信密碼寫成 `env(RESEND_API_KEY)`，推送時沒有這個環境變數就會把密碼清空，而且 `config diff` 看不出來。腳本會從 repo 根目錄的 `.env.cloud.local` 讀金鑰（複製 `.env.cloud.example` 後填入；worktree 裡沒有時讀主要 checkout 的），找不到就不推送。金鑰只放進子程序的環境變數，不會出現在指令列或輸出。
+
+## 部署 Edge Function
+
+只有一支 `api` 函式，提供全部 `/api/v1` 路由。部署到 dev 專案見「更新雲端專案」；部署後執行 `npm run smoke:api` 確認。`supabase/config.toml` 的 `[functions.api] verify_jwt = false`：登入前的請求沒有 JWT，登入檢查由函式自己做。
 
 函式資料夾：`index.ts`（只負責 `Deno.serve`）、`app.ts`（Hono app）、`routes/`（每條路由的定義與 OpenAPI 說明）、`services/`（處理邏輯）、`deno.json`（套件版本，與 `package.json` 相同）。函式可以匯入 `src/types/`；被匯入的檔案不能用 Vite 專屬語法或瀏覽器 API，檔案之間的 import 要寫 `.ts` 副檔名。
 
 ## Auth 設定
 
-`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，再推到雲端。推送前一定先看差異，只應該出現這次要改的項目：
-
-```bash
-npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
-npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
-```
-
-不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
+`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，合併後再推到 dev 專案（見「更新雲端專案」）。推送前一定先看差異，只應該出現這次要改的項目。`config diff`、`config push` 不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
 
 註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
 
