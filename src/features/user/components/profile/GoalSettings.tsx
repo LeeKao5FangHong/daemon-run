@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { PencilIcon } from '@/components/icons/PencilIcon';
 import { LoadingState } from '@/components/LoadingState';
-import { PopupDialog } from '@/components/PopupDialog';
+
 import { Toast } from '@/components/Toast';
 import { useProfile } from '@/features/user/hooks/useProfile';
 import { showToast } from '@/lib/toastStore';
@@ -66,24 +67,21 @@ function GoalDialog({ saved, onClose }: { saved: number | null; onClose: () => v
   };
 
   return (
-    <PopupDialog title={text.dialogTitle} closeLabel={text.close} onClose={onClose} isFit>
-      <div className="flex flex-col gap-4 px-6 pb-6">
-        <DailyGoalInput value={value} onChange={setValue} disabled={isUpdating} />
-        <div className="flex gap-3">
-          <Button variant="white" size="dialog" onClick={onClose} disabled={isUpdating}>
-            {text.cancel}
-          </Button>
-          <Button
-            size="dialog"
-            disabled={value === saved || isUpdating}
-            aria-busy={isUpdating || undefined}
-            onClick={() => void save()}
-          >
-            {text.save}
-          </Button>
+    <BottomSheet title={text.dialogTitle} closeLabel={text.close} onCancel={onClose}>
+      <div className="flex flex-col items-center gap-5 pt-3">
+        <div className="w-full">
+          <DailyGoalInput value={value} onChange={setValue} disabled={isUpdating} />
         </div>
+        <Button
+          size="xl"
+          disabled={value === saved || isUpdating}
+          aria-busy={isUpdating || undefined}
+          onClick={() => void save()}
+        >
+          {text.save}
+        </Button>
       </div>
       <Toast message={saveError} tone="error" onDismiss={dismissError} />
-    </PopupDialog>
+    </BottomSheet>
   );
 }

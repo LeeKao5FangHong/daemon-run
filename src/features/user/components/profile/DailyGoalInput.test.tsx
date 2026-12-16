@@ -41,14 +41,14 @@ it('最少 5 分鐘、最多 180 分鐘，到了就不能再調', () => {
 
 it.each([15, 30, 45, 60])('快選 %i 分鐘', async (minutes) => {
   const onChange = setup(null);
-  await userEvent.click(screen.getByRole('button', { name: `${minutes} 分鐘` }));
+  await userEvent.click(screen.getByRole('button', { name: `${minutes} 分` }));
   expect(onChange).toHaveBeenCalledWith(minutes);
 });
 
 it('目前的值對應的快選呈現選取狀態', () => {
   setup(45);
-  expect(screen.getByRole('button', { name: '45 分鐘' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: '30 分鐘' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: '45 分' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: '30 分' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 it('取消目標會回傳 null', async () => {

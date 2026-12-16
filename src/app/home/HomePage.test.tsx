@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
@@ -32,6 +32,11 @@ function renderPage(load: () => Promise<HomeData>) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p data-testid="where">{pathname + search}</p>;
 }
 
 const href = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
@@ -79,6 +84,55 @@ describe('首頁（#68）', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('設定視窗點外面的空白處會關閉，點視窗裡面不會', async () => {
+    renderPage(() => Promise.resolve(data()));
+    fireEvent.click(await screen.findByRole('button', { name: copy.links.settings }));
+    const dialog = screen.getByRole('dialog', { name: zhTW.menu.settings });
+    // 測試環境沒有版面，視窗範圍是 0，座標 (10, 10) 就在視窗外
+    fireEvent.click(within(dialog).getByRole('button', { name: zhTW.user.profile.title }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.click(dialog, { clientX: 10, clientY: 10 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('電腦版按今日運動目標開設定視窗，並展開「設定目標」', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderPage(() => Promise.resolve(data()));
+
+    fireEvent.click(await screen.findByRole('button', { name: copy.dailyEdit }));
+
+    const dialog = screen.getByRole('dialog', { name: zhTW.menu.settings });
+    expect(
+      within(dialog).getByRole('button', { name: zhTW.user.goal.title, expanded: true }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: zhTW.user.profile.title, expanded: false }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('較窄的畫面按今日運動目標進設定頁，並指定「設定目標」', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HomePage load={() => Promise.resolve(data())} />
+          <Where />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: copy.dailyEdit }));
+
+    expect(screen.getByTestId('where')).toHaveTextContent('/profile?section=goal');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('按「本週運動進度」在首頁上開運動心情日曆', async () => {
     renderPage(() => Promise.resolve(data()));
 
@@ -116,6 +170,37 @@ describe('首頁（#68）', () => {
   ] as const)('每日目標為 %s 時顯示對應的數值與單位', async (type, target, text) => {
     renderPage(() => Promise.resolve(data({ dailyGoal: { type, target } })));
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('今日目標達成後，百分比最多 100%，左邊的完成量改顯示「已達成」', async () => {
+    const now = Date.now();
+    renderPage(() =>
+      Promise.resolve(
+        data({ activities: [{ startedAt: now, movingSec: 45 * 60, distanceM: 4000, kcal: 300 }] }),
+      ),
+    );
+
+    expect(await screen.findByText('已達成 / 30 分鐘')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.queryByText('150%')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: copy.dailyTitle })).toHaveValue(100);
+  });
+
+  it('沒設定每日目標時，標題改「今日運動時數」，只顯示今日時數（靠右），沒有目標、百分比與進度條', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+      nickname: '阿明',
+      dailyGoalMinutes: null,
+    } as Profile);
+    renderPage(() => Promise.resolve(data()));
+
+    expect(await screen.findByText(copy.dailyTitleUnset)).toBeInTheDocument();
+    expect(screen.getByText('21 分鐘')).toBeInTheDocument();
+    expect(screen.getByText('21 分鐘')).toHaveClass('text-right');
+    expect(
+      screen.queryByRole('progressbar', { name: copy.dailyTitleUnset }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.dailyTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   });
 
   it('設定裡有每日運動分鐘數時，今日目標改用它', async () => {

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { ErrorState } from '@/components/ErrorState';
 import { HeaderScenery } from '@/components/HeaderScenery';
@@ -22,6 +22,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, BadgeTestGrant, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
 import { SettingsDialog, useProfile } from '@/features/user';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
 import { loadSampleHome, type HomeData } from './api';
@@ -57,7 +58,11 @@ function DayMark({ day }: { day?: AchievedDay }) {
 
 function HomeContent({ data }: { data: HomeData }) {
   const [now] = useState(Date.now);
+  const navigate = useNavigate();
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [isSettingsOpen, setSettingsOpen] = useState(false);
+  // 點今日運動目標開設定並展開「設定目標」；其他入口開設定時不指定區塊
+  const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
   const { weeklyGoalCount, activities } = data;
@@ -68,6 +73,8 @@ function HomeContent({ data }: { data: HomeData }) {
   const dailyGoal: DailyGoal = profile?.dailyGoalMinutes
     ? { type: 'minutes', target: profile.dailyGoalMinutes }
     : data.dailyGoal;
+  // 已載到個人資料但沒設定每日目標：標題改「今日運動時數」，只顯示今日進度，不寫目標
+  const isGoalUnset = profile !== undefined && !profile.dailyGoalMinutes;
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);
@@ -75,6 +82,11 @@ function HomeContent({ data }: { data: HomeData }) {
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
   const done =
     dailyGoal.type === 'distance' ? Math.floor(today.done * 10) / 10 : Math.floor(today.done);
+
+  // 達成後百分比最多顯示 100%，左邊的完成量改顯示「已達成」
+  const percent = Math.min(today.percent, 100);
+  const isDailyDone = !isGoalUnset && today.percent >= 100;
+  const dailyTitle = isGoalUnset ? copy.dailyTitleUnset : copy.dailyTitle;
 
   // 上下兩列等高，「開始運動」落在畫面正中央，其他內容依它往上、往下排。
   // 畫面不夠高時照順序往下排。
@@ -104,23 +116,53 @@ function HomeContent({ data }: { data: HomeData }) {
         </div>
 
         {/* 手機與平板：按鈕群組整組上移 20 px（含站在卡片上的角色），招呼語不動 */}
-        <section className={`max-lg:relative max-lg:-top-5 ${CARD_CLASS}`}>
+        <section className={`relative max-lg:-top-5 ${CARD_CLASS}`}>
+          {/* 整張卡片可點：開設定並展開「設定目標」；按鈕蓋在卡片上，卡片裡的標題與進度條維持原本的語意 */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={copy.dailyEdit}
+            onClick={() => {
+              // 設定在電腦版是視窗，較窄時是一頁（和「設定」捷徑一樣）
+              if (!isDesktop) {
+                void navigate('/profile?section=goal');
+                return;
+              }
+              setSettingsSection('goal');
+              setSettingsOpen(true);
+            }}
+            className="focus-ring absolute inset-0 z-10 cursor-pointer rounded-card"
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-button">
               <TargetIcon className="size-5" />
-              {copy.dailyTitle}
+              {dailyTitle}
             </h3>
-            <span className="rounded-full bg-lime px-3 text-button">{today.percent}%</span>
+            {!isGoalUnset && (
+              <span className="rounded-full bg-lime px-3 text-button">{percent}%</span>
+            )}
           </div>
-          <p className="text-stat">
-            {done} / {dailyGoal.target} {copy.unit[dailyGoal.type]}
-          </p>
-          <progress
-            aria-label={copy.dailyTitle}
-            max={100}
-            value={Math.min(today.percent, 100)}
-            className="mt-2 h-3 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-green [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-green"
-          />
+          {/* 有無目標兩種版面的下半部同高（16 + 數字 36.4 + 間距 8 + 進度條 12 px），卡片大小才不會跳動 */}
+          <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
+            {isGoalUnset ? (
+              // 沒設定目標：沒有進度條，今日時數靠右、字放大
+              <p className="text-right text-[2.5rem] leading-none font-bold">
+                {done} {copy.unit[dailyGoal.type]}
+              </p>
+            ) : (
+              <>
+                <p className="pt-4 text-stat">
+                  {`${isDailyDone ? copy.dailyDone : done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
+                </p>
+                <progress
+                  aria-label={dailyTitle}
+                  max={100}
+                  value={percent}
+                  className="mt-2 h-3 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-green [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-green"
+                />
+              </>
+            )}
+          </div>
         </section>
       </div>
 
@@ -200,7 +242,10 @@ function HomeContent({ data }: { data: HomeData }) {
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    onClick={() => setSettingsOpen(true)}
+                    onClick={() => {
+                      setSettingsSection(undefined);
+                      setSettingsOpen(true);
+                    }}
                     className={`${TILE_CLASS} relative cursor-pointer max-lg:hidden`}
                   >
                     {tile}
@@ -213,7 +258,9 @@ function HomeContent({ data }: { data: HomeData }) {
         </nav>
       </div>
       {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
-      {isSettingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {isSettingsOpen && (
+        <SettingsDialog openSection={settingsSection} onClose={() => setSettingsOpen(false)} />
+      )}
     </div>
   );
 }

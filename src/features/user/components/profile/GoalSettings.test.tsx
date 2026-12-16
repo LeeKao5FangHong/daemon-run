@@ -61,9 +61,9 @@ it('未設定時顯示「未設定」，設定 30 分鐘並儲存後欄位顯示
   expect(await field()).toHaveValue('未設定');
 
   await openEditor();
-  expect(dialog().getByRole('button', { name: '儲存' })).toBeDisabled();
-  await userEvent.click(dialog().getByRole('button', { name: '30 分鐘' }));
-  await userEvent.click(dialog().getByRole('button', { name: '儲存' }));
+  expect(dialog().getByRole('button', { name: '儲存目標' })).toBeDisabled();
+  await userEvent.click(dialog().getByRole('button', { name: '30 分' }));
+  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: 30 });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -78,7 +78,7 @@ it('30 分鐘改為 45 分鐘並儲存', async () => {
   for (let i = 0; i < 3; i++) {
     await userEvent.click(dialog().getByRole('button', { name: '增加 5 分鐘' }));
   }
-  await userEvent.click(dialog().getByRole('button', { name: '儲存' }));
+  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: 45 });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -90,19 +90,19 @@ it('取消目標並儲存會送出 null，欄位回到未設定', async () => {
   await field();
   await openEditor();
   await userEvent.click(dialog().getByRole('button', { name: '取消目標' }));
-  await userEvent.click(dialog().getByRole('button', { name: '儲存' }));
+  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: null });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(await field()).toHaveValue('未設定');
 });
 
-it('按取消不儲存，欄位維持原本的數字', async () => {
+it('關閉面板不儲存，欄位維持原本的數字', async () => {
   const update = renderGoal({ ...PROFILE, dailyGoalMinutes: 30 });
   await field();
   await openEditor();
-  await userEvent.click(dialog().getByRole('button', { name: '60 分鐘' }));
-  await userEvent.click(dialog().getByRole('button', { name: '取消' }));
+  await userEvent.click(dialog().getByRole('button', { name: '60 分' }));
+  await userEvent.click(dialog().getByRole('button', { name: '關閉' }));
 
   expect(update).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -114,10 +114,10 @@ it('儲存失敗時顯示錯誤，視窗與調整的值留著', async () => {
   update.mockRejectedValue(new ApiError(500, 'unknown'));
   await field();
   await openEditor();
-  await userEvent.click(dialog().getByRole('button', { name: '60 分鐘' }));
-  await userEvent.click(dialog().getByRole('button', { name: '儲存' }));
+  await userEvent.click(dialog().getByRole('button', { name: '60 分' }));
+  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
 
   expect(await screen.findByText('儲存失敗，請稍後再試')).toBeInTheDocument();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
-  expect(dialog().getByText('60 分鐘', { selector: 'output' })).toBeInTheDocument();
+  expect(dialog().getByText('60', { selector: 'output' })).toBeInTheDocument();
 });
