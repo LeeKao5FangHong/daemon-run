@@ -317,17 +317,14 @@ describe('詳情頁的分享', () => {
     expect(screen.queryByRole('list', { name: zhTW.detail.shareMenu })).not.toBeInTheDocument();
   });
 
-  it('瀏覽器不支援分享時只有「複製連結」，點了顯示已複製', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  it('分享選單沒有「複製連結」，瀏覽器不支援分享時只剩下載成 PDF', async () => {
     vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: zhTW.detail.share }));
+    expect(screen.queryByRole('button', { name: zhTW.detail.copyLink })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: zhTW.detail.shareToApp })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: zhTW.detail.copyLink }));
-    expect(await screen.findByRole('button', { name: zhTW.detail.linkCopied })).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    expect(screen.getByRole('button', { name: zhTW.detail.downloadPdf })).toBeInTheDocument();
   });
 
   it('「下載成 PDF」會開啟列印視窗並收起選單', async () => {

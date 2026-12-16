@@ -690,6 +690,8 @@ export const zhTW = {
       title: '個人偏好設定',
       motion: '播放動畫',
       motionHint: '關閉後停用所有動畫',
+      night: '深色模式',
+      nightHint: '開啟後變更為深色模式，預設跟隨瀏覽器',
     },
     account: {
       title: '帳號設定',

@@ -23,7 +23,7 @@ import walkDusk from '@/assets/scenery/ground-walk-afternoon.svg';
 import walkDay from '@/assets/scenery/ground-walk-morning.svg';
 import walkNight from '@/assets/scenery/ground-walk-night.svg';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useDark } from '@/lib/theme';
 import type { ActivityType } from '@/types/activity';
 
 import type { DayPeriod } from '../dayPeriod';
@@ -129,7 +129,7 @@ export function PeriodScenery({
   ...props
 }: SceneryProps & { period: DayPeriod }) {
   // 深色模式（系統設定）不分時段一律用夜晚版
-  const isDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const isDark = useDark();
   const period: DayPeriod = isDark ? 'night' : dayPeriod;
   const [layers, setLayers] = useState<DayPeriod[]>([period]);
   const container = useRef<HTMLDivElement>(null);

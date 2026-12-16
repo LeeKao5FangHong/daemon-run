@@ -10,7 +10,7 @@ import grassFlowers from '@/assets/scenery/grass-flowers.svg';
 import morningMountain from '@/assets/scenery/mountain-morning.svg';
 import morningSand from '@/assets/scenery/ground-walk-morning.svg';
 
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useDark } from '@/lib/theme';
 
 import { FLOWER_SPRITE_WIDTH, FLOWERS, scatterMeadow, type MeadowItem } from './meadowScatter';
 
@@ -168,7 +168,7 @@ export function LandscapeScenery({
   isBushStill?: boolean;
 }) {
   // 深色模式（系統設定）的背景全部換成夜晚版；外層指定素材時（計時頁依時段）照外層的
-  const isDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const isDark = useDark();
   const assets = givenAssets ?? (isDark ? NIGHT : MORNING);
 
   // 步道與草地（前兩項）要和花叢一起放大，小花與草葉另外畫

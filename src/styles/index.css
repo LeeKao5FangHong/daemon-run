@@ -1,6 +1,9 @@
 @import '@fontsource-variable/noto-sans-tc/index.css';
 @import 'tailwindcss';
 
+/* 夜間背景（系統外觀或個人偏好為深色）時才套用的樣式，用法：night:text-white */
+@custom-variant night (html[data-theme='dark'] &);
+
 /* 寬到放得下兩欄卡片的螢幕（768px 以上）或列印時，用兩欄排列 */
 @custom-variant wide {
   @media (min-width: 48rem) {
@@ -56,6 +59,8 @@
   --color-error-soft: #fdecec;
   --color-rose: #f09ab0;
   --color-overlay: #0a1f3a;
+  /* 固定的深藍：深色模式下 primary 會變淺，需要深藍底時用它 */
+  --color-ink: #0a3f77;
 
   /* 活動類型 */
   --color-activity-walk: var(--color-yellow);
@@ -233,8 +238,8 @@
     #fcee21 100%
   );
 
-  /* 深色模式（系統設定為深色）：改成夜晚漸層，色票同 sky-night.svg（上紫下藍） */
-  @media (prefers-color-scheme: dark) {
+  /* 夜間背景（系統外觀或個人偏好為深色）：改成夜晚漸層，色票同 sky-night.svg（上紫下藍） */
+  html[data-theme='dark'] & {
     background-image: linear-gradient(
       to bottom,
       #724c92 0%,
@@ -245,6 +250,47 @@
       #2996e2 100%
     );
   }
+}
+
+/* 夜間背景（系統外觀或個人偏好為深色）：米白、白色底改成深藍底，文字與框線改淺色。
+   primary 在這裡變淺；彩色底（萊姆綠、綠、黃…）上的字改回深藍，不然看不清楚 */
+html[data-theme='dark'] {
+  --color-primary: #f2f7fc;
+  --color-primary-hover: #cfe0f2;
+  --color-surface: #12355d;
+  --color-surface-hover: #1b4673;
+  --color-cream: #0c2748;
+  --color-line: #2b4f7c;
+  --color-muted: #a9bfd6;
+  --color-placeholder: #8fa8c4;
+  --color-input-text: #eaf2fb;
+  --color-disabled: #25405f;
+  --color-disabled-soft: #1f3856;
+  --color-disabled-line: #3e5c80;
+  --color-disabled-text: #b4c9e2;
+  --color-error-soft: #4a2230;
+}
+html[data-theme='dark']
+  :is(
+    .bg-lime,
+    .bg-green,
+    .bg-green-soft,
+    .bg-yellow,
+    .bg-pink,
+    .bg-sky,
+    .bg-rose,
+    .bg-lime\!,
+    .bg-green\!,
+    .bg-yellow\!,
+    .bg-pink\!,
+    .bg-sky\!,
+    [class*='bg-activity-']
+  ) {
+  --color-primary: #0a3f77;
+  --color-primary-hover: #1c5a9c;
+  --color-muted: #5b748e;
+  --color-disabled-text: #8aa2c0;
+  color: var(--color-primary);
 }
 
 /* 背景／計時 黃昏（Penpot 75）：上方色調蓋在早晨漸層上，往下淡出 */
@@ -297,8 +343,8 @@
     background-color: var(--color-sky-top);
   }
 }
-@media screen and (prefers-color-scheme: dark) {
-  body:has(.bg-sky-morning) {
+@media screen {
+  html[data-theme='dark'] body:has(.bg-sky-morning) {
     background-color: var(--color-sky-top-night);
   }
 }

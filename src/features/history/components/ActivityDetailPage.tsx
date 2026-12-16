@@ -201,7 +201,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           <button
             type="button"
             onClick={() => setIsEditing(true)}
-            className={`${ACTION_CLASS} flex-1 border-primary bg-primary text-surface`}
+            className={`${ACTION_CLASS} flex-1 border-primary bg-primary text-surface night:border-white night:bg-surface night:text-white`}
           >
             {zhTW.detail.edit}
           </button>

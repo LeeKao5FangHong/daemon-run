@@ -218,7 +218,7 @@ export function TrendsPage() {
           isCompact
           // 選了某一類型時，底塊換成它的顏色
           activeClass={filter === 'all' ? undefined : TYPE_BG[filter]}
-          activeTextClass={filter === 'all' ? undefined : 'text-primary'}
+          activeTextClass={filter === 'all' ? undefined : 'text-primary night:text-ink'}
         />
         {renderBody()}
       </div>

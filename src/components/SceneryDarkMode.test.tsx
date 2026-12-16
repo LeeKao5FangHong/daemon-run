@@ -8,6 +8,8 @@ import grassNight from '@/assets/scenery/ground-grass-night.svg';
 import mountainDay from '@/assets/scenery/mountain-morning.svg';
 import mountainNight from '@/assets/scenery/mountain-night.svg';
 
+import { setDark } from '@/lib/theme';
+
 import { HeaderScenery } from './HeaderScenery';
 import { LandscapeScenery } from './LandscapeScenery';
 
@@ -28,6 +30,7 @@ const sources = (container: HTMLElement) =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('背景的深色模式', () => {
@@ -66,5 +69,17 @@ describe('背景的深色模式', () => {
     mockColorScheme(false);
     render(<HeaderScenery />);
     expect(screen.getByTestId('mountain').getAttribute('src')).toBe(mountainDay);
+  });
+
+  it('個人偏好選過夜間背景，以選擇為準，不管系統外觀', () => {
+    mockColorScheme(false);
+    setDark(true);
+    expect(sources(render(<LandscapeScenery />).container)).toContain(mountainNight);
+  });
+
+  it('個人偏好關掉夜間背景，系統為深色也用早晨版', () => {
+    mockColorScheme(true);
+    setDark(false);
+    expect(sources(render(<LandscapeScenery />).container)).toContain(mountainDay);
   });
 });
