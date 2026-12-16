@@ -21,3 +21,4 @@
 ## 5. 收尾
 
 - [x] 5.1 依 `supabase/README.md` 先推 migration 到驗證用專案，`npm run test:db -- --mode verify` 全部通過；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過。NFR-COM-02（只能存取自己的資料）以 AC-EDIT-18 與 list_activities 測試確認。[after: 3.2, 3.3, 4.2]
+  - 結果（2026-12-16，dev `1c3fba1`，含 #128 修正）：`test:db -- --mode verify` 214 項中 213 項通過；`historyFilters.test.ts`、`batchActivities.test.ts` 全部通過。唯一失敗的是 `trends.test.ts` 的 AC-TRD-11：migration `20261214010000_add_activity_count_by_type` 讓回應多了 `activityCountByType`，測試仍用 `toEqual` 比對舊欄位，與本 change 無關。#104 當時的 1 項失敗（`computeFunctions.test.ts`）同樣與本 change 無關。
