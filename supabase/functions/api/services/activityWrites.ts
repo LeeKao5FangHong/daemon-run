@@ -404,7 +404,8 @@ export async function batchSetDeleted(
   ids: string[],
   action: BatchAction,
 ): Promise<BatchActivitiesResponse> {
-  const uniqueIds = [...new Set(ids)];
+  // 請求可帶大寫 UUID，資料庫回傳小寫；統一成小寫才對得上，也能去掉大小寫不同的重複 id
+  const uniqueIds = [...new Set(ids.map((id) => id.toLowerCase()))];
   const stored = await getActivities(admin, userId, uniqueIds);
   if (stored.size !== uniqueIds.length) throw new EndpointError('not_found');
   const now = Date.now();

@@ -77,29 +77,7 @@ export async function saveActivityChange(
         before: countedBefore
           ? { localDate: current.localDate, startedAt: current.startedAt }
           : null,
-        after: countedAfter
-          ? {
-              id: next.id,
-              version: current.expectedVersion,
-              type: next.type,
-              source: next.source,
-              localDate: next.localDate,
-              startedAt: next.startedAt,
-              endedAt: next.endedAt,
-              elapsedSec: next.elapsedSec,
-              movingSec: next.movingSec,
-              distanceM: next.distanceM,
-              ascentM: next.ascentM,
-              hasTrack: next.hasTrack,
-              // 暫停時段不能編修，沿用儲存的值（FR-REC-17）
-              pauses: next.pauses,
-              // 沿用紀錄當下的體重（FR-KCAL-05）
-              weightKgUsed: current.weightKgUsed,
-              // 沿用快照的參數版本（FR-KCAL-06）
-              paramsVersion: current.paramsVersion,
-              effortFinal: 0,
-            }
-          : null,
+        after: countedAfter ? toDayActivity(current, next) : null,
         reason: options.reason,
       },
       loadContext: (localDate) => getComputeContext(admin, userId, localDate),
