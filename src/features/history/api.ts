@@ -31,5 +31,5 @@ export type ActivityApi = {
   deleteActivities(ids: string[]): Promise<void>;
 };
 
-// 後端完成前使用固定範例資料；串接後改為 api.supabase.ts
+// 測試預設改用範例實作（任務 4.1）後，改為 api.http.ts 的 httpActivityApi（任務 4.2）
 export const activityApi: ActivityApi = sampleActivityApi;

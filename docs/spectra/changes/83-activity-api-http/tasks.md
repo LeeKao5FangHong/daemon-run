@@ -13,16 +13,16 @@
 - [x] 2.4 [after: 2.3] `deleteTag` 送 `DELETE /tags/{id}`，204 時正常完成。驗證：`api.http.test.ts` 的 `AC-EDIT-10 刪除標籤送出 DELETE /tags/{id}`。
 - [x] 2.5 [after: 2.4] 錯誤直接沿用 apiClient 的 ApiError，詳情沒有快照時視為錯誤：確認 Network and invalid responses surface as ApiError——網路失敗丟出 status 0、code `network`，回應不符 schema 或詳情 `snapshot` 為 null 時丟出 code `unknown`；`httpActivityApi` 不自行 catch。NFR-COM-08 檢查項：詳情頁與列表在 `network` 錯誤時以一般用語提示並提供重試、不顯示錯誤碼。驗證：`api.http.test.ts` 的 `NFR-COM-08 網路失敗丟出 network`、`NFR-COM-08 回應缺欄位丟出 unknown`、`NFR-COM-08 詳情沒有快照丟出 unknown`，並在 `ActivityDetailPage.test.tsx` 確認 `network` 錯誤顯示重試按鈕。
 - [x] 2.6 [after: 2.5] 熱量明細使用 #29 的速度區間明細：`toActivityDetail` 把 #29 在快照新增的速度區間明細（速度範圍、分鐘數、MET、熱量）轉成 `kcalBreakdown`（分鐘數轉 `durationSec`），欄位以 #29 合併後的 `src/types/api/activities.ts` 為準，不從 `kcalByMet` 推算。（依賴 #29）驗證：`api.http.test.ts` 的 `AC-DTL-01 熱量明細每列有速度範圍、時長、MET，小計加總等於熱量`。
-  - 目前進度（2026-12-11）：等 #29。#29 尚未在 `snapshotSchema` 加上 `kcalBreakdown`，`toActivityDetail` 暫時回傳空陣列並註明「等 #29」。
+  - 完成：#29（PR #91）合併時，`toActivityDetail` 改為讀取 `snapshot.kcalBreakdown`。
 
 ## 3. 依賴 #79 的方法
 
-- [ ] 3.1 [after: 2.5] 依賴 #79 的方法在 #79 合併後實作——列表：`getActivities`（非 deleted）送 `GET /activities`，帶類型、`includeHidden`、`tagIds`、`cursor` 與 #79 新增的 `keyword`、`types`、`moods`、`minDistanceM`／`maxDistanceM`、`fromDay`／`toDay`、`sort`，回應以 #79 的 schema 驗證並轉為 `ActivityPage`。完成時 Activity list is read from the API with filters and cursor paging 成立。（依賴 #79）驗證：`api.http.test.ts` 的 `AC-HIST-01 第一頁 20 筆帶 nextCursor、第二頁 5 筆`、`AC-HIST-02 篩選跑步送出類型條件`、`AC-HIST-03 打開顯示已隱藏送出 includeHidden=true`、`AC-HIST-05 多選標籤以逗號送出 tagIds`。
-  - 目前進度（2026-12-11）：等 #79。`httpActivityApi.getActivities` 已送 API 現有的參數（單選類型、`includeHidden`、`tagIds`、`cursor`），有 `api.http.test.ts` 測試；關鍵字、多選類型、心情、距離、日期、排序等 #79 的參數。
-- [ ] 3.2 [after: 3.1] 最近刪除與批次刪除、還原：`getActivities({ deleted: true })` 送 #79 的「最近刪除」端點（同樣條件與分頁，帶 `remainingDays`）；`deleteActivities`、`restoreActivities` 送 #79 的批次端點（不帶版本號，批次還原任一筆不可還原時整批 404）。（依賴 #79）驗證：`api.http.test.ts` 的 `AC-EDIT-06 刪除後最近刪除帶 remainingDays、還原呼叫批次端點`、`AC-EDIT-07 滿 30 天還原丟出 not_found`。
-  - 目前進度（2026-12-11）：等 #79。最近刪除暫用現有的 `GET /activities/deleted`（沒有篩選與分頁）；`deleteActivities`、`restoreActivities` 丟出「等 #79」錯誤。
-- [ ] 3.3 [after: 3.2] `getMaxDistanceM` 送 #79 的最長距離端點並回傳公尺數，沒有紀錄時為 0。（依賴 #79）驗證：`api.http.test.ts` 的 `getMaxDistanceM 回傳最長距離、沒有紀錄時為 0`。
-  - 目前進度（2026-12-11）：等 #79。`getMaxDistanceM` 丟出「等 #79」錯誤。
+- [x] 3.1 [after: 2.5] 依賴 #79 的方法在 #79 合併後實作——列表：`getActivities`（非 deleted）送 `GET /activities`，帶類型、`includeHidden`、`tagIds`、`cursor` 與 #79 新增的 `keyword`、`types`、`moods`、`minDistanceM`／`maxDistanceM`、`fromDate`／`toDate`、`sort`，回應以 #79 的 schema 驗證並轉為 `ActivityPage`。完成時 Activity list is read from the API with filters and cursor paging 成立。（依賴 #79）驗證：`api.http.test.ts` 的 `AC-HIST-01 第一頁 20 筆帶 nextCursor、第二頁 5 筆`、`AC-HIST-02 篩選跑步送出類型條件`、`AC-HIST-03 打開顯示已隱藏送出 includeHidden=true`、`AC-HIST-05 多選標籤以逗號送出 tagIds`。
+  - 完成（2026-12-16）：條件由 `toListQuery` 轉成 #79 的參數；`fromDay`／`toDay`（台灣時間 00:00）轉成 `YYYY-MM-DD`，關鍵字去掉前後空白，預設排序與空條件不送。除上列測試外，另有 AC-HIST-09～16 的參數測試。
+- [x] 3.2 [after: 3.1] 最近刪除與批次刪除、還原：`getActivities({ deleted: true })` 送 #79 的「最近刪除」端點（同樣條件與分頁，帶 `remainingDays`）；`deleteActivities`、`restoreActivities` 送 #79 的批次端點（不帶版本號，批次還原任一筆不可還原時整批 404）。（依賴 #79）驗證：`api.http.test.ts` 的 `AC-EDIT-06 刪除後最近刪除帶 remainingDays、還原呼叫批次端點`、`AC-EDIT-07 滿 30 天還原丟出 not_found`。
+  - 完成（2026-12-16）：最近刪除帶和列表相同的條件、排序與游標並傳回 `nextCursor`；批次刪除、還原送 `POST /activities/batch-delete`、`batch-restore`。另有 AC-EDIT-13、AC-EDIT-14 的測試。
+- [x] 3.3 [after: 3.2] `getMaxDistanceM` 送 #79 的最長距離端點並回傳公尺數，沒有紀錄時為 0。（依賴 #79）驗證：`api.http.test.ts` 的 `AC-HIST-14 最長距離取自 GET /activities/max-distance，沒有紀錄時為 0`。
+  - 完成（2026-12-16）：送 `GET /activities/max-distance`，以 `maxDistanceResponseSchema` 驗證。
 
 - [x] 3.4 日期分段標題測試改用 #79 的新 AC 編號：`HistoryPage.test.tsx` 的「依開始時間排序時依日期分組」與 `HistoryPage.deleted.test.tsx` 的「最近刪除也依日期分區」目前以 AC-HIST-12 命名，但 dev 的 docs/specs/03-record-view/history.md 沒有 AC-HIST-12；改用 #79 規格 PR 給的 AC 編號，測試內容不變。（依賴 #79 的 docs PR）驗證：`grep -rn "AC-HIST-12" src` 沒有結果、兩個測試檔通過。
   - 完成（2026-12-13）：#89 合併後，兩個測試改名為 AC-HIST-17（AC-HIST-12 改為心情篩選），測試內容不變。

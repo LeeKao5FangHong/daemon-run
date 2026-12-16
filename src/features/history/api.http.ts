@@ -2,15 +2,19 @@
 // 再轉成畫面使用的前端型別；錯誤一律由 apiClient 轉成 ApiError 往上丟。
 import { apiClient } from '@/lib/apiClient';
 import { ApiError } from '@/lib/apiError';
+import { toParts } from '@/lib/taipeiTime';
 import {
   activityDetailResponseSchema,
   activityListResponseSchema,
+  batchActivitiesResponseSchema,
   changedActivityResponseSchema,
   createdActivityResponseSchema,
   deletedActivityListResponseSchema,
+  maxDistanceResponseSchema,
   tagListResponseSchema,
   tagSchema,
   type ActivityDetailResponse,
+  type ActivityListQuery,
   type ActivitySummary as ApiActivitySummary,
   type CreateManualActivityRequest,
   type DeletedActivity,
@@ -18,7 +22,7 @@ import {
 } from '@/types/api/activities';
 
 import type { ActivityApi } from './api';
-import type { ActivityDetail, ActivitySummary, NewActivity } from './types';
+import type { ActivityDetail, ActivitySummary, GetActivitiesParams, NewActivity } from './types';
 
 /** API 的紀錄摘要轉成列表項目；結束時間缺少時用開始時間加時長補上 */
 export function toActivitySummary(item: ApiActivitySummary): ActivitySummary {
@@ -81,6 +85,51 @@ async function resolveTagIds(names: string[]): Promise<string[]> {
   return tags.map((tag) => tag.id);
 }
 
+function pad2(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+/** 台灣時間當天 00:00 的時間戳轉成 YYYY-MM-DD（列表的日期區間以台灣時間計算） */
+function toDateParam(day: number | null): string | undefined {
+  if (day === null) return undefined;
+  const { year, month, day: date } = toParts(day);
+  return `${year}-${pad2(month)}-${pad2(date)}`;
+}
+
+function listParam(values: readonly string[]): string | undefined {
+  return values.length > 0 ? values.join(',') : undefined;
+}
+
+/** 列表與「最近刪除」共用的條件、排序與游標（FR-HIST-03、04、06、08、12～16、FR-EDIT-13） */
+export function toListQuery({
+  keyword,
+  types,
+  moods,
+  includeHidden,
+  tagIds,
+  minDistanceM,
+  maxDistanceM,
+  fromDay,
+  toDay,
+  sort,
+  cursor,
+}: GetActivitiesParams) {
+  const trimmed = keyword.trim();
+  return {
+    keyword: trimmed === '' ? undefined : trimmed,
+    types: listParam(types),
+    moods: listParam(moods),
+    includeHidden: includeHidden ? 'true' : undefined,
+    tagIds: listParam(tagIds),
+    minDistanceM: minDistanceM ?? undefined,
+    maxDistanceM: maxDistanceM ?? undefined,
+    fromDate: toDateParam(fromDay),
+    toDate: toDateParam(toDay),
+    sort: sort === 'default' ? undefined : sort,
+    cursor: cursor ?? undefined,
+  } satisfies { [K in keyof ActivityListQuery]?: unknown };
+}
+
 function elapsedSecOf({ startedAt, endedAt }: NewActivity) {
   return Math.round((endedAt - startedAt) / 1000);
 }
@@ -91,24 +140,16 @@ function activityPath(id: string, action?: string) {
 }
 
 export const httpActivityApi: ActivityApi = {
-  // 等 #79：keyword、多選類型、心情、距離、日期區間、排序與「最近刪除」的條件與分頁還沒有端點參數，
-  // 目前只送 API 已支援的類型（單選時）、顯示已隱藏、標籤與游標
-  async getActivities({ deleted = false, types, includeHidden, tagIds, cursor }) {
-    if (deleted) {
-      const { items } = await apiClient.get('/activities/deleted', {
+  async getActivities(params) {
+    const query = toListQuery(params);
+    if (params.deleted) {
+      const page = await apiClient.get('/activities/deleted', {
+        query,
         schema: deletedActivityListResponseSchema,
       });
-      return { items: items.map(toDeletedSummary), nextCursor: null };
+      return { items: page.items.map(toDeletedSummary), nextCursor: page.nextCursor };
     }
-    const page = await apiClient.get('/activities', {
-      query: {
-        type: types.length === 1 ? types[0] : undefined,
-        includeHidden: includeHidden ? 'true' : undefined,
-        tagIds: tagIds.length > 0 ? tagIds.join(',') : undefined,
-        cursor: cursor ?? undefined,
-      },
-      schema: activityListResponseSchema,
-    });
+    const page = await apiClient.get('/activities', { query, schema: activityListResponseSchema });
     return { items: page.items.map(toActivitySummary), nextCursor: page.nextCursor };
   },
 
@@ -175,14 +216,24 @@ export const httpActivityApi: ActivityApi = {
     await apiClient.delete(`/tags/${encodeURIComponent(id)}`);
   },
 
-  // 等 #79：批次刪除、批次還原與最長距離的端點
-  async deleteActivities() {
-    throw new Error('等 #79：批次刪除端點');
+  // 批次刪除與還原不帶版本號；任一筆不存在、不屬於自己或已滿 30 天時整批不處理並丟出 404（FR-EDIT-08、10）
+  async deleteActivities(ids) {
+    await apiClient.post('/activities/batch-delete', {
+      body: { ids },
+      schema: batchActivitiesResponseSchema,
+    });
   },
-  async restoreActivities() {
-    throw new Error('等 #79：批次還原端點');
+  async restoreActivities(ids) {
+    await apiClient.post('/activities/batch-restore', {
+      body: { ids },
+      schema: batchActivitiesResponseSchema,
+    });
   },
+
   async getMaxDistanceM() {
-    throw new Error('等 #79：最長距離端點');
+    const { maxDistanceM } = await apiClient.get('/activities/max-distance', {
+      schema: maxDistanceResponseSchema,
+    });
+    return maxDistanceM;
   },
 };
