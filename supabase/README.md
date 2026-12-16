@@ -109,6 +109,25 @@ dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration�
 
 失敗的 run 有一部分已經推上去時（例如 `db push` 成功、函式部署失敗），雲端會暫時不一致，要盡快處理。
 
+### 手動推送
+
+不用 skill、自己下指令時，先從乾淨的 `origin/dev` 建立暫存 checkout 並看差異，再在 repo 根目錄執行推送指令，加上 `--workdir <暫存資料夾>`，不要從自己的工作資料夾推：
+
+```bash
+git fetch origin dev
+git worktree add --detach <暫存資料夾> origin/dev
+node .claude/skills/cloud-update/scripts/cloud-status.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
+```
+
+```bash
+npx supabase db push --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+npx supabase functions deploy api --use-api --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+node .claude/skills/cloud-update/scripts/push-config.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
+```
+
+Auth 設定一律用 `push-config.mjs` 推送，不要直接 `config push`：`config.toml` 的寄信密碼寫成 `env(RESEND_API_KEY)`，推送時沒有這個環境變數就會把密碼清空，而且 `config diff` 看不出來。腳本會從 repo 根目錄的 `.env.cloud.local` 讀金鑰（複製 `.env.cloud.example` 後填入；worktree 裡沒有時讀主要 checkout 的），找不到就不推送。金鑰只放進子程序的環境變數，不會出現在指令列或輸出。
+
 ## 部署 Edge Function
 
 只有一支 `api` 函式，提供全部 `/api/v1` 路由。部署到 dev 專案見「更新雲端專案」；部署到驗證用專案時：
