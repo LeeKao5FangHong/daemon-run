@@ -1,25 +1,20 @@
 import type { ActivityType } from '@/types/activity';
 import { ApiError } from '@/lib/apiError';
-import type { CreatedActivityResponse } from '@/types/api/activities';
+import type {
+  CreateGpsActivityRequest,
+  CreatedActivityResponse,
+  Pause,
+} from '@/types/api/activities';
+import type { EndReason } from '@/types/enums';
 
 import { recordingApi } from './api';
 import { toUploadTrack } from './liveTrack';
 import { recordingStore } from './store';
-import type {
-  GpsEndReason,
-  GpsUploadRequest,
-  PauseRange,
-  RecordingMeta,
-  StoredRecording,
-} from './types';
+import type { RecordingMeta, StoredRecording } from './types';
 
-// 開始 GPS 紀錄：id 由手機產生（FR-REC-21），並請瀏覽器不要在空間不足時清掉暫存（NFR-REC-04）
-export async function createDraft(
-  type: ActivityType,
-  startedAt: number,
-  userId: string,
-): Promise<RecordingMeta> {
-  const meta: RecordingMeta = {
+// 剛開始的紀錄：id 由手機產生（FR-REC-21）
+export function newDraftMeta(type: ActivityType, startedAt: number, userId: string): RecordingMeta {
+  return {
     id: crypto.randomUUID(),
     userId,
     type,
@@ -30,22 +25,33 @@ export async function createDraft(
     endedAt: null,
     endReason: null,
   };
+}
+
+// 開始 GPS 紀錄並存進暫存，並請瀏覽器不要在空間不足時清掉暫存（NFR-REC-04）
+export async function createDraft(
+  type: ActivityType,
+  startedAt: number,
+  userId: string,
+): Promise<RecordingMeta> {
+  const meta = newDraftMeta(type, startedAt, userId);
   try {
     void navigator.storage?.persist?.().catch(() => undefined);
   } catch {
     // 不支援時照常紀錄
   }
-  await recordingStore.save(meta);
+  try {
+    await recordingStore.save(meta);
+  } catch {
+    // 暫存寫不進去：改用記憶體版，照常紀錄
+    recordingStore.fallBack();
+    await recordingStore.save(meta);
+  }
   return meta;
 }
 
 // 結束時把進行中的暫停收在結束時間，並去掉長度為 0 的暫停（FR-REC-17：暫停須在紀錄範圍內）
-export function endMeta(
-  meta: RecordingMeta,
-  endedAt: number,
-  endReason: GpsEndReason,
-): RecordingMeta {
-  const open: PauseRange[] = meta.pausedAt === null ? [] : [{ from: meta.pausedAt, to: endedAt }];
+export function endMeta(meta: RecordingMeta, endedAt: number, endReason: EndReason): RecordingMeta {
+  const open: Pause[] = meta.pausedAt === null ? [] : [{ from: meta.pausedAt, to: endedAt }];
   const pauses = [...meta.pauses, ...open]
     .map((pause) => ({ from: pause.from, to: Math.min(pause.to, endedAt) }))
     .filter((pause) => pause.to > pause.from);
@@ -59,7 +65,7 @@ export function movingMsOf(meta: RecordingMeta): number {
   return meta.endedAt - meta.startedAt - paused;
 }
 
-export function toUploadRequest({ meta, points }: StoredRecording): GpsUploadRequest {
+export function toUploadRequest({ meta, points }: StoredRecording): CreateGpsActivityRequest {
   if (meta.endedAt === null || meta.endReason === null) throw new Error('紀錄尚未結束');
   return {
     id: meta.id,

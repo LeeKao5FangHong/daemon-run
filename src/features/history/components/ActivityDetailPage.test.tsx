@@ -317,17 +317,14 @@ describe('詳情頁的分享', () => {
     expect(screen.queryByRole('list', { name: zhTW.detail.shareMenu })).not.toBeInTheDocument();
   });
 
-  it('瀏覽器不支援分享時只有「複製連結」，點了顯示已複製', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  it('分享選單沒有「複製連結」，瀏覽器不支援分享時只剩下載成 PDF', async () => {
     vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
     renderPage();
 
     await userEvent.click(await screen.findByRole('button', { name: zhTW.detail.share }));
+    expect(screen.queryByRole('button', { name: zhTW.detail.copyLink })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: zhTW.detail.shareToApp })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: zhTW.detail.copyLink }));
-    expect(await screen.findByRole('button', { name: zhTW.detail.linkCopied })).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    expect(screen.getByRole('button', { name: zhTW.detail.downloadPdf })).toBeInTheDocument();
   });
 
   it('「下載成 PDF」會開啟列印視窗並收起選單', async () => {
@@ -617,6 +614,28 @@ describe('隱藏與編修紀錄（#36）', () => {
     vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
     renderPage('a1', ['/history/a1?edits=1']);
     expect(await screen.findByText(zhTW.detail.noEdits)).toBeInTheDocument();
+  });
+
+  it('已隱藏的紀錄在「已編輯」左邊顯示「已隱藏」，沒隱藏就不顯示', async () => {
+    const edit = {
+      id: 'e1',
+      editedAt: START,
+      changes: [{ field: 'type', before: 'walk', after: 'run' }],
+    };
+    const get = vi
+      .spyOn(activityApi, 'getActivity')
+      .mockResolvedValue(run({ isHidden: true, edits: [edit] }));
+    const { unmount } = renderPage();
+
+    const hidden = await screen.findByText(zhTW.history.hidden);
+    const edited = screen.getByText(zhTW.detail.edited);
+    expect(hidden.compareDocumentPosition(edited) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+
+    get.mockResolvedValue(run({ edits: [edit] }));
+    renderPage();
+    await screen.findByText(zhTW.detail.edited);
+    expect(screen.queryByText(zhTW.history.hidden)).not.toBeInTheDocument();
   });
 
   it('沒編修過不顯示「已編輯」', async () => {

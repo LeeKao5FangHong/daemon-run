@@ -32,7 +32,7 @@ export function TypeSwitch({ value, onChange }: TypeSwitchProps) {
         {TYPES.map((type) => (
           <label
             key={type}
-            className="press-bounce relative flex cursor-pointer items-center justify-center gap-1 rounded-full text-small font-bold has-focus-visible:outline-3 has-focus-visible:outline-green-deep"
+            className="press-bounce relative flex cursor-pointer items-center justify-center gap-1 rounded-full text-small font-bold night:has-checked:text-ink has-focus-visible:outline-3 has-focus-visible:outline-green-deep"
           >
             <input
               type="radio"

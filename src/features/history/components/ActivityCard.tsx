@@ -20,7 +20,7 @@ export function ActivityCard({ activity, selection }: ActivityCardProps) {
     <ActivityFrame
       activity={activity}
       selection={selection}
-      className="flex h-full flex-col rounded-card bg-surface px-2.5 py-2.5 text-primary shadow-card"
+      className="flex h-full flex-col rounded-card bg-surface px-2.5 py-2.5 text-primary shadow-card night:bg-surface-hover"
     >
       <p className="line-clamp-2 text-body font-bold break-all">{title}</p>
       {isHidden && (
@@ -65,7 +65,10 @@ export function ActivityCard({ activity, selection }: ActivityCardProps) {
         </div>
       </div>
       {activity.remainingDays !== undefined && (
-        <p data-testid="remaining" className="text-caption font-bold text-[#8f1d1d]">
+        <p
+          data-testid="remaining"
+          className="text-caption font-bold text-[#8f1d1d] night:text-[#ffb4b4]"
+        >
           {zhTW.history.remainingDays(activity.remainingDays)}
         </p>
       )}

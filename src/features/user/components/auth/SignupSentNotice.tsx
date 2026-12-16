@@ -65,7 +65,13 @@ export function SignupSentNotice({ onResend, isResending = false, onBack }: Sign
               <InfoIcon className="size-5 shrink-0" />
               <p className="text-body">{text.sent}</p>
             </span>
-            <Button size="pill" variant="white" disabled={isResending} onClick={onResend}>
+            <Button
+              size="pill"
+              variant="white"
+              className="night:text-white"
+              disabled={isResending}
+              onClick={onResend}
+            >
               {text.resend}
             </Button>
           </output>

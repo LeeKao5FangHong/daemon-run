@@ -5,7 +5,7 @@ import { zhTW } from '@/locales/zh-TW';
 // 歡迎、登入、註冊到首頁之前的畫面放在左上角（只有電腦版）
 export function BrandMark() {
   return (
-    <div className="pointer-events-none flex items-start gap-2 text-primary select-none">
+    <div className="pointer-events-none flex items-start gap-2 text-primary select-none night:text-white">
       <img src={appIcon} alt="" width={36} height={36} className="size-9 shrink-0" />
       <div>
         <p className="text-body leading-5 font-bold">{zhTW.app.brandName}</p>

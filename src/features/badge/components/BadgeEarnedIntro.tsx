@@ -27,7 +27,7 @@ export function BadgeEarnedIntro({ isReducedMotion }: { isReducedMotion: boolean
       className="m-0 h-dvh max-h-none w-full max-w-none border-0 bg-sky-morning p-0 fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
     >
       <div className={`relative ${isReducedMotion ? 'badge-earned-fade' : 'badge-intro-pop'}`}>
-        <p className="text-h1 font-bold whitespace-nowrap text-surface [text-shadow:0_0_6px_rgb(255_255_255/0.6),0_0_18px_rgb(240_252_135/0.55),0_2px_6px_rgb(10_63_119/0.45)]">
+        <p className="text-h1 font-bold whitespace-nowrap text-white [text-shadow:0_0_6px_rgb(255_255_255/0.6),0_0_18px_rgb(240_252_135/0.55),0_2px_6px_rgb(10_63_119/0.45)]">
           {copy.intro}
         </p>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">

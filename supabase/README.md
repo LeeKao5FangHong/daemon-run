@@ -49,7 +49,7 @@
 
    要確認能從頭建立時，重設驗證用專案（會清空資料）：`npx supabase db reset --remote --yes`
 
-3. PR 合併進 `dev` 後，由一位組員推到 dev 專案，並在 PR 留言說明已推送。做法見「更新雲端專案」。
+3. PR 合併進 `dev` 後，workflow 會自動推到 dev 專案；合併的人確認 workflow 成功（見「更新雲端專案」）。
 
 已推到 dev 專案的 migration 不要再修改，要改就新增一個 migration。
 
@@ -72,20 +72,52 @@
 
 ## 更新雲端專案
 
-PR 合併進 `dev` 後，dev 專案的資料庫、`api` 函式與 Auth 設定不會自動更新，要由一位組員推上去（Claude Code：`/cloud-update`；Codex：`$cloud-update`）。skill 會：
+PR 合併進 `dev` 後，GitHub Actions 的 **Deploy dev**（`.github/workflows/deploy-dev.yml`）自動把 dev 專案更新成和 `dev` 一致。不要從自己的工作資料夾手動推送。
 
-1. 從乾淨的 `origin/dev` 建立暫存 checkout，只從這裡推送，不會把自己還沒合併的修改推上去。
-2. 比對三樣東西：還沒套用的 migration、上次部署後才合併的函式改動、`config.toml` 的差異；並列出推送後雲端會失去的設定（多半是還沒合併的 PR 先推上去測試的），以及還開著、改到後端的 PR。
-3. 經過確認後依序執行 `db push`、`functions deploy`、`config push`，再比對一次並跑 `npm run smoke:api`。
+- **什麼時候跑**：push 到 `dev`，而且改到 `supabase/migrations`、`supabase/functions`、`supabase/templates`、`supabase/config.toml` 或 `src/types`。同一時間只跑一次，後來的會排隊。
+- **做什麼**：先做完只讀的檢查（`config diff`、寄信金鑰、要套用的 migration），全部通過才依序 `db push`、`config push`（有差異時才推）、`functions deploy api --use-api`。任何一步失敗就停，後面的步驟不執行。
+- **合併後**：到 GitHub 的 **Actions → Deploy dev** 確認這次合併的 run 成功。有改到函式時，可以再跑 `npm run smoke:api` 確認。
 
-只想看差異、不推送時，跑到比對那一步就好：
+### 還沒合併的 PR 不推到 dev 專案
+
+dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration、函式或 Auth 設定時，推到驗證用專案（見「在本機測試 PR」）。有人先把設定推到 dev 專案時，雲端就比 `dev` 新，照 `dev` 推送會把它拿掉（例如寄信設定被清掉）。
+
+所以 workflow 推送 Auth 設定前會檢查：`config diff` 的每一項差異，如果雲端的值和**上一次成功部署的** `config.toml` 也不一樣，代表有人在 workflow 以外改過雲端，workflow 停下來、什麼都不推。只有這次合併改到的設定項目才會推送。沒有成功部署過的紀錄時，任何差異都會停。
+
+### 寄信金鑰
+
+`config.toml` 的 SMTP 密碼寫成 `env(RESEND_API_KEY)` 時，`config push` 要有這個值，否則會把雲端的寄信密碼清空，而且 `config diff` 看不出密碼的差異（API 會遮蔽憑證）。workflow 在 `config.toml` 用到它、卻沒有設定 secret 時會停下來。
+
+### 需要的 GitHub secrets
+
+在 **Settings → Secrets and variables → Actions → Repository secrets** 設定，不進版控、不貼在 issue 或 PR：
+
+| Secret                  | 內容                                                | 什麼時候需要                                |
+| ----------------------- | --------------------------------------------------- | ------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN` | Supabase 帳號的 access token（能管理 dev 專案）     | 一開始                                      |
+| `RESEND_API_KEY`        | Resend 的 API key（`re_` 開頭），與雲端寄信用同一把 | `config.toml` 用到 `env(RESEND_API_KEY)` 前 |
+
+### workflow 失敗時
+
+1. 在 Actions 打開失敗的 run，看停在哪一步、錯誤訊息是什麼。`config diff` 會列出預期外的項目和雲端、設定兩邊的值。
+2. 依原因處理：
+   - 預期外的設定差異：找出是誰為了什麼推上去的。那是還沒合併的 PR，就等它合併，或請對方把 dev 專案改回來；是該保留的設定，就改進 `config.toml` 走 PR。
+   - 缺 secret：照上表設定。
+   - migration 或部署錯誤：修正後走 PR。已推到 dev 專案的 migration 不要修改，新增一個 migration。
+3. 修好後在 **Actions → Deploy dev → Run workflow** 重跑（分支選 `dev`）。要指定比對基準時填 `baseline`（提交 SHA）。
+4. 需要手動推送時（例如 workflow 不能用），用 skill 處理（Claude Code：`/cloud-update`；Codex：`$cloud-update`）：它從乾淨的 `origin/dev` 比對差異、經確認後再推送，並處理寄信金鑰。
+
+失敗的 run 有一部分已經推上去時（例如 `db push` 成功、函式部署失敗），雲端會暫時不一致，要盡快處理。
+
+### 手動推送
+
+不用 skill、自己下指令時，先從乾淨的 `origin/dev` 建立暫存 checkout 並看差異，再在 repo 根目錄執行推送指令，加上 `--workdir <暫存資料夾>`，不要從自己的工作資料夾推：
 
 ```bash
+git fetch origin dev
 git worktree add --detach <暫存資料夾> origin/dev
 node .claude/skills/cloud-update/scripts/cloud-status.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
 ```
-
-手動推送時也一樣，在 repo 根目錄執行，並加上 `--workdir <暫存資料夾>`，不要從自己的工作資料夾推：
 
 ```bash
 npx supabase db push --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
@@ -98,13 +130,26 @@ Auth 設定一律用 `push-config.mjs` 推送，不要直接 `config push`：`co
 
 ## 部署 Edge Function
 
-只有一支 `api` 函式，提供全部 `/api/v1` 路由。部署到 dev 專案見「更新雲端專案」；部署後執行 `npm run smoke:api` 確認。`supabase/config.toml` 的 `[functions.api] verify_jwt = false`：登入前的請求沒有 JWT，登入檢查由函式自己做。
+只有一支 `api` 函式，提供全部 `/api/v1` 路由。部署到 dev 專案見「更新雲端專案」；部署到驗證用專案時：
+
+```bash
+npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes
+```
+
+部署後執行 `npm run smoke:api` 確認。`supabase/config.toml` 的 `[functions.api] verify_jwt = false`：登入前的請求沒有 JWT，登入檢查由函式自己做。
 
 函式資料夾：`index.ts`（只負責 `Deno.serve`）、`app.ts`（Hono app）、`routes/`（每條路由的定義與 OpenAPI 說明）、`services/`（處理邏輯）、`deno.json`（套件版本，與 `package.json` 相同）。函式可以匯入 `src/types/`；被匯入的檔案不能用 Vite 專屬語法或瀏覽器 API，檔案之間的 import 要寫 `.ts` 副檔名。
 
 ## Auth 設定
 
-`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，合併後再推到 dev 專案（見「更新雲端專案」）。推送前一定先看差異，只應該出現這次要改的項目。`config diff`、`config push` 不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
+`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，合併後由 workflow 推到 dev 專案（見「更新雲端專案」）。在驗證用專案測試時，推送前一定先看差異，只應該出現這次要改的項目：
+
+```bash
+npx supabase config diff --remote
+npx supabase config push --remote
+```
+
+不加 `=<ref>` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`，內建寄信服務每小時只寄 2 封，而且只寄給專案成員的信箱。
 
 註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
 

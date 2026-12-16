@@ -7,9 +7,9 @@
 ## 2. 暫存與上傳
 
 - [x] 2.1 Recording store on the device：RecordingStore 介面、IndexedDB 與記憶體實作，`appendChunk` 只新增；以 `memoryRecordingStore.test.ts` 驗證存取與刪除
-- [x] 2.2 上傳介面：`RecordingApi.uploadGpsActivity` 以 `apiClient` 呼叫 `POST /activities/gps`，`GpsUploadRequest` 依 #81 定義；以 `api.http.test.ts` 驗證路徑與請求內容
+- [x] 2.2 上傳介面：`RecordingApi.uploadGpsActivity` 以 `apiClient` 呼叫 `POST /activities/gps`，請求型別用 #81 的 `CreateGpsActivityRequest`；以 `api.http.test.ts` 驗證路徑與請求內容
 - [x] 2.3 useGeoTracker 與 useRecordingDraft：開始產生 id、persist、每 30 秒新增一段、放棄刪除、上傳成功才刪除、失敗保留；以 `useRecordingDraft.test.tsx` 的 AC-REC-07、AC-REC-24、AC-REC-27 驗證 [after: 2.1, 2.2]
-- [x] 2.4 Upload once at the end and retry：`usePendingUploads` 與 PendingUploadBanner 在 App 啟動時重送並提示「有 N 筆紀錄尚未上傳」，紀錄中的紀錄導回計時頁；以 `PendingUploadBanner.test.tsx` 的 AC-REC-26 驗證 [after: 2.3]
+- [x] 2.4 Upload once at the end and retry：`usePendingUploads` 與 PendingUploadBanner 在 App 啟動時重送並提示「有 N 筆紀錄尚未上傳」，紀錄中的紀錄導回計時頁；以 `RecordingRecovery.test.tsx` 的 AC-REC-26 驗證 [after: 2.3]
 
 ## 3. 畫面
 

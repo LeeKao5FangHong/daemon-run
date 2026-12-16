@@ -133,6 +133,12 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             <h2 className="text-title">{activity.title}</h2>
             <div className="flex flex-wrap items-center gap-2 text-small text-muted">
               <ActivityTag type={activity.type} />
+              {/* 已隱藏的紀錄在「已編輯」左邊標示 */}
+              {activity.isHidden && (
+                <span className="rounded-full bg-line px-2 text-caption">
+                  {zhTW.history.hidden}
+                </span>
+              )}
               {activity.edits.length > 0 && (
                 <span className="rounded-full bg-line px-2 text-caption">{zhTW.detail.edited}</span>
               )}
@@ -201,7 +207,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           <button
             type="button"
             onClick={() => setIsEditing(true)}
-            className={`${ACTION_CLASS} flex-1 border-primary bg-primary text-surface`}
+            className={`${ACTION_CLASS} flex-1 border-primary bg-primary text-surface night:border-white night:bg-surface night:text-white`}
           >
             {zhTW.detail.edit}
           </button>
