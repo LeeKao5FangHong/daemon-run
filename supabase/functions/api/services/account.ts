@@ -19,7 +19,7 @@ import { toEpochMsOrNull } from './convert.ts';
 export const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 
 const PROFILE_COLUMNS =
-  'id, nickname, gender, height_cm, weight_kg, timezone, unit_system, default_activity_type, weekly_goal_count, deletion_requested_at';
+  'id, nickname, gender, height_cm, weight_kg, timezone, unit_system, default_activity_type, daily_goal_minutes, deletion_requested_at';
 
 interface ProfileRow {
   id: string;
@@ -30,7 +30,7 @@ interface ProfileRow {
   timezone: string;
   unit_system: Profile['unitSystem'];
   default_activity_type: Profile['defaultActivityType'];
-  weekly_goal_count: number;
+  daily_goal_minutes: number | null;
   deletion_requested_at: string | null;
 }
 
@@ -45,7 +45,7 @@ function toProfile(row: ProfileRow, email: string): Profile {
     timezone: row.timezone,
     unitSystem: row.unit_system,
     defaultActivityType: row.default_activity_type,
-    weeklyGoalCount: row.weekly_goal_count,
+    dailyGoalMinutes: row.daily_goal_minutes,
     deletionRequestedAt: toEpochMsOrNull(row.deletion_requested_at),
   };
 }
@@ -120,11 +120,13 @@ const PROFILE_FIELD_COLUMNS: Record<keyof UpdateProfileRequest, string> = {
   unitSystem: 'unit_system',
   defaultActivityType: 'default_activity_type',
   weeklyGoalCount: 'weekly_goal_count',
+  dailyGoalMinutes: 'daily_goal_minutes',
 };
 
 /**
  * 修改個人資料（FR-PROF-01、03..06）。改體重不會改舊紀錄的熱量：快照保留當時的體重（FR-PROF-02）。
- * 改每週目標時，資料庫的 trigger 會記一筆 WeeklyGoalChange（FR-PROF-06）。
+ * 每日目標傳 null 表示取消（FR-PROF-06）。保留的每週目標仍可修改，資料庫的 trigger 會記一筆
+ * WeeklyGoalChange；回應不再回傳每週目標（113-daily-goal-minutes）。
  */
 export async function updateProfile(
   session: SessionInfo,

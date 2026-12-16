@@ -18,7 +18,7 @@ const PROFILE = {
   timezone: 'Asia/Taipei',
   unitSystem: 'metric',
   defaultActivityType: 'run',
-  weeklyGoalCount: 3,
+  dailyGoalMinutes: null,
   deletionRequestedAt: null,
 } as const;
 

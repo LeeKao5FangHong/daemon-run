@@ -249,7 +249,7 @@ describe('character creation', () => {
         weightKg: 60,
         timezone: 'Asia/Taipei',
         defaultActivityType: 'walk',
-        weeklyGoalCount: 3,
+        dailyGoalMinutes: null,
       },
     });
     const session = await callApi('GET /auth/session', { headers: { Cookie: cookie } });
