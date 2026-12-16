@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
+import { userApi, type Profile } from '@/features/user/api';
 import { zhTW } from '@/locales/zh-TW';
 
 import { HomePage } from './HomePage';
@@ -65,6 +66,27 @@ describe('首頁（#68）', () => {
     ).toBeInTheDocument();
   }, 10000);
 
+  it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
+    renderPage(() => Promise.resolve(data()));
+
+    fireEvent.click(await screen.findByRole('button', { name: copy.links.settings }));
+
+    const dialog = screen.getByRole('dialog', { name: zhTW.menu.settings });
+    expect(dialog).toContainElement(screen.getByRole('button', { name: zhTW.user.profile.title }));
+    expect(dialog).toContainElement(screen.getByRole('button', { name: zhTW.notify.settings }));
+
+    fireEvent.click(screen.getByRole('button', { name: zhTW.menu.closeSettings }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('按「本週運動進度」在首頁上開運動心情日曆', async () => {
+    renderPage(() => Promise.resolve(data()));
+
+    fireEvent.click(await screen.findByRole('link', { name: new RegExp(copy.weekTitle) }));
+
+    expect(screen.getByRole('dialog', { name: zhTW.menu.mood })).toBeInTheDocument();
+  });
+
   it('有還沒看過的徽章時，徽章捷徑上色並帶 NEW', async () => {
     grantBadges(['run-first']);
     renderPage(() => Promise.resolve(data()));
@@ -119,9 +141,9 @@ describe('首頁（#68）', () => {
     // 開始運動只給手機與平板：電腦版（lg 以上）不顯示
     expect(screen.getByRole('link', { name: new RegExp(copy.start) })).toHaveClass('lg:hidden');
     expect(href(copy.links.records)).toBe('/history');
-    expect(href(copy.links.overview)).toBe('/overview');
+    expect(href(copy.links.overview)).toBe('/trends');
     expect(href(copy.links.badges)).toBe('/badges');
-    expect(href(copy.links.notificationSettings)).toBe('/notifications/settings');
+    expect(href(zhTW.nav.notifications)).toBe('/notifications');
     expect(href(copy.links.settings)).toBe('/profile');
   });
 
@@ -138,6 +160,13 @@ describe('首頁（#68）', () => {
     renderPage(load);
     fireEvent.click(await screen.findByRole('button', { name: zhTW.state.retry }));
     expect(await screen.findByRole('heading', { name: /嗨，小跑/ })).toBeInTheDocument();
+  });
+
+  it('招呼語跟著個人資料的暱稱', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({ nickname: '阿明' } as Profile);
+    renderPage(() => Promise.resolve(data()));
+
+    expect(await screen.findByRole('heading', { name: /嗨，阿明/ })).toBeInTheDocument();
   });
 
   it('載入中顯示狀態', () => {

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
+import { prefersStillness } from '@/lib/motion';
 import { BackIcon } from '@/components/icons/BackIcon';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
@@ -82,7 +83,7 @@ export function SearchOverlay({
     const origin = originRef.current?.getBoundingClientRect();
     // 不支援動畫或使用者要求減少動態時直接切換
     if (!bar?.animate || !origin) return undefined;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (prefersStillness()) return undefined;
     const target = bar.parentElement!.getBoundingClientRect();
     const options = { ...MOVE, direction };
     backgroundRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], options);

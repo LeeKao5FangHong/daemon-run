@@ -23,6 +23,20 @@ export function useRecordTimer() {
   );
   const elapsedMs = startedAt === null ? 0 : (openPause?.from ?? now) - startedAt - pausedMs;
 
+  // 從手機暫存恢復 GPS 紀錄（NFR-REC-04）：沿用原本的開始時間與暫停時段
+  const restore = (saved: {
+    startedAt: number;
+    pauses: { from: number; to: number }[];
+    pausedAt: number | null;
+  }) => {
+    setNow(Date.now());
+    setStartedAt(saved.startedAt);
+    setPauses([
+      ...saved.pauses,
+      ...(saved.pausedAt === null ? [] : [{ from: saved.pausedAt, to: null }]),
+    ]);
+  };
+
   const start = () => {
     const at = Date.now();
     setNow(at);
@@ -46,6 +60,11 @@ export function useRecordTimer() {
 
   return {
     status: openPause ? ('paused' as const) : ('recording' as const),
+    // 已結束的暫停時段與進行中暫停的開始時間（上傳與暫存用，FR-REC-17）
+    pauses: pauses.flatMap((item) => (item.to === null ? [] : [{ from: item.from, to: item.to }])),
+    pausedAt: openPause?.from ?? null,
+    now,
+    restore,
     elapsedSec: Math.max(0, Math.floor(elapsedMs / 1000)),
     startedAt,
     start,

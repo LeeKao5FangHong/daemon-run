@@ -1,5 +1,263 @@
 <!-- 註冊驗證信（FR-AUTH-03、AC-AUTH-06）：連結回到送出註冊或重寄時的前端（RedirectTo，由 api 函式依請求的 Origin 帶入；不在 additional_redirect_urls 內時 Supabase Auth 改用 site_url），信中不出現 Supabase 的網域；前端把 token_hash 送到 POST /api/v1/auth/email/verify -->
-<h2>驗證你的 daemon run 信箱</h2>
-<p>請在 30 分鐘內點擊下面的連結完成驗證，接著就能建立角色。連結只能使用一次。</p>
-<p><a href="{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}">驗證信箱</a></p>
-<p>連結過期時，可以回到註冊頁按「重寄驗證信」。如果不是你申請的，可以忽略這封信。</p>
+<!-- 外觀依 Penpot「#27 通知」27-04a／27-D04a。信件只能用表格排版與寫在標籤上的樣式；網路字體在多數信箱不會載入，字型要寫備用字 -->
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <!-- 深色模式（Penpot 設計規格 D1）：只有支援 prefers-color-scheme 的信箱（Apple 郵件等）會套用；Gmail 等會自己反轉顏色，不受這裡控制 -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        supported-color-schemes: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        .dm-page {
+          background-color: #0b1a2e !important;
+        }
+        .dm-card {
+          background-color: #142a45 !important;
+        }
+        .dm-header {
+          background-color: #0f213a !important;
+        }
+        .dm-light,
+        .dm-light a {
+          color: #f2f6fb !important;
+        }
+        .dm-muted {
+          color: #9fb3cc !important;
+        }
+        .dm-footer {
+          background-color: #0b1a2e !important;
+          color: #9fb3cc !important;
+        }
+        .dm-footer a {
+          color: #a7dffa !important;
+        }
+        .dm-btn {
+          background-color: #a7dffa !important;
+          border-color: #a7dffa !important;
+        }
+        .dm-btn-text {
+          color: #0a3f77 !important;
+        }
+        .dm-box {
+          background-color: #0b1a2e !important;
+          border-color: #2e4f78 !important;
+        }
+      }
+    </style>
+    <title>驗證你的 daemon run 信箱</title>
+  </head>
+  <body class="dm-page" style="margin: 0; padding: 0; background-color: #faf8ef">
+    <!-- 信箱列表的預覽文字，信件本身看不到 -->
+    <div
+      style="
+        display: none;
+        max-height: 0;
+        overflow: hidden;
+        font-size: 1px;
+        line-height: 1px;
+        color: #faf8ef;
+      "
+    >
+      按下按鈕完成信箱驗證，就可以繼續建立你的角色。
+    </div>
+    <table
+      role="presentation"
+      class="dm-page"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="background-color: #faf8ef"
+    >
+      <tr>
+        <td align="center" style="padding: 0">
+          <table
+            role="presentation"
+            class="dm-card"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="
+              max-width: 600px;
+              background-color: #ffffff;
+              font-family:
+                'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', sans-serif;
+              color: #0a3f77;
+            "
+          >
+            <tr>
+              <td class="dm-header" style="background-color: #0a3f77; padding: 14px 24px">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <!-- 圖片要用完整的公開網址（不能用 SiteURL：dev 專案的 SiteURL 是 localhost，也不能是 Supabase 網域）。圖被擋掉時旁邊的文字還在，所以 alt 留空 -->
+                    <td style="padding: 0 12px 0 0; vertical-align: top">
+                      <img
+                        src="https://daemon-run.vercel.app/email/app-icon.png"
+                        width="48"
+                        height="48"
+                        alt=""
+                        style="display: block; width: 48px; height: 48px; border: 0"
+                      />
+                    </td>
+                    <td style="vertical-align: top">
+                      <div
+                        class="dm-light"
+                        style="font-size: 26px; line-height: 30px; font-weight: 700; color: #faf8ef"
+                      >
+                        daemon run
+                      </div>
+                      <div
+                        style="
+                          padding-left: 1px;
+                          font-size: 11px;
+                          line-height: 18px;
+                          font-weight: 700;
+                          letter-spacing: 2px;
+                          color: #a7dffa;
+                        "
+                      >
+                        MOVE. PLAY. LEVEL UP
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-light"
+                style="
+                  padding: 32px 24px 0 24px;
+                  font-size: 22px;
+                  line-height: 30px;
+                  font-weight: 700;
+                  color: #0a3f77;
+                "
+              >
+                請驗證你的信箱
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-light"
+                style="
+                  padding: 16px 24px 0 24px;
+                  font-size: 15px;
+                  line-height: 26px;
+                  color: #0a3f77;
+                "
+              >
+                感謝你註冊 daemon run！<br />
+                按下方按鈕完成信箱驗證，就可以繼續建立你的角色。
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 24px 0 24px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      align="center"
+                      class="dm-btn"
+                      bgcolor="#ebff76"
+                      style="
+                        background-color: #ebff76;
+                        border: 2px solid #0a3f77;
+                        border-radius: 28px;
+                      "
+                    >
+                      <a
+                        href="{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}"
+                        class="dm-btn-text"
+                        style="
+                          display: block;
+                          padding: 15px 24px;
+                          font-size: 16px;
+                          line-height: 24px;
+                          font-weight: 700;
+                          color: #0a3f77;
+                          text-decoration: none;
+                        "
+                        >驗證信箱</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-muted"
+                style="
+                  padding: 24px 24px 0 24px;
+                  font-size: 13px;
+                  line-height: 21px;
+                  color: #5b748e;
+                "
+              >
+                如果按鈕無法點擊，請複製下面的連結到瀏覽器開啟：
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-light"
+                style="
+                  padding: 8px 24px 0 24px;
+                  font-size: 13px;
+                  line-height: 20px;
+                  word-break: break-all;
+                "
+              >
+                <a
+                  href="{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}"
+                  style="color: #0a3f77"
+                  >{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}</a
+                >
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-muted"
+                style="
+                  padding: 16px 24px 32px 24px;
+                  font-size: 13px;
+                  line-height: 21px;
+                  color: #5b748e;
+                "
+              >
+                連結 30
+                分鐘內有效、只能使用一次，過期時可以回到註冊頁按「重寄驗證信」。如果你沒有註冊
+                daemon run，請忽略這封信。<br />為了帳號安全，請不要把這封信或連結轉給別人，daemon
+                run 也不會向你索取密碼。
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="dm-footer"
+                style="
+                  background-color: #faf8ef;
+                  padding: 20px 24px;
+                  font-size: 12px;
+                  line-height: 20px;
+                  color: #5b748e;
+                "
+              >
+                這封信由 daemon run 自動寄出，請勿直接回覆。<br />
+                有任何問題，請寄信到
+                <a href="mailto:support@daemon-run.app" style="color: #0a3f77"
+                  >support@daemon-run.app</a
+                >。<!-- TODO: 客服信箱尚未確認，上線前請換成真正的信箱 -->
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

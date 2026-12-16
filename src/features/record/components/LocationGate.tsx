@@ -10,6 +10,8 @@ const SHEET_BUTTON =
 type LocationGateProps = {
   // stable：定位完成，等使用者按「繼續」
   step: 'locating' | 'stable' | 'weak';
+  // 最近一個定位點的水平精度（公尺）；還沒有時為 null
+  accuracyM: number | null;
   isNight: boolean;
   onCancel: () => void;
   onWait: () => void;
@@ -17,9 +19,10 @@ type LocationGateProps = {
   onContinue: () => void;
 };
 
-// 開始前的定位畫面（Penpot 34 搜尋中、35 精度不足，另加訊號穩定）。目前沒有 GPS，只做示意
+// 開始前的定位畫面（Penpot 34 搜尋中、35 精度不足，另加訊號穩定）
 export function LocationGate({
   step,
+  accuracyM,
   isNight,
   onCancel,
   onWait,
@@ -85,9 +88,9 @@ export function LocationGate({
       </span>
       <div className="mt-auto flex w-full max-w-120 shrink-0 animate-[sheet-up_300ms_ease-out] flex-col items-center gap-4 rounded-t-[28px] motion-reduce:animate-none border-2 border-b-0 border-primary bg-surface px-6 pt-8 pb-14 text-center text-primary">
         <h1 className="text-title">{copy.weakTitle}</h1>
-        <p className="text-body whitespace-pre-line">{copy.weakText}</p>
+        <p className="text-body whitespace-pre-line">{copy.weakAccuracy(accuracyM)}</p>
         <p className="rounded-full bg-error-soft px-10 py-2 text-body font-bold text-error">
-          {copy.weakChip}
+          {copy.weakChipValue(accuracyM)}
         </p>
         <button type="button" onClick={onWait} className={`${SHEET_BUTTON} bg-lime`}>
           {copy.wait}

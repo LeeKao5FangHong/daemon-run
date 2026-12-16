@@ -5,11 +5,15 @@ export const zhTW = {
   app: {
     // 產品名稱未定（P-3），先用 repo 名稱
     name: 'daemon-run',
+    // 歡迎到註冊完成前的左上角品牌區塊，同信件頁首（設計規格 1. 品牌）
+    brandName: 'daemon run',
+    tagline: 'MOVE. PLAY. LEVEL UP',
     placeholder: '專案骨架已建立，功能開發中。',
   },
   menu: {
     mood: '運動心情日曆',
     settings: '設定',
+    closeSettings: '關閉設定',
     logout: '登出',
     version: 'daemon run v1.0',
   },
@@ -22,7 +26,7 @@ export const zhTW = {
     menu: '選單',
     home: '首頁',
     history: '運動紀錄',
-    trends: '趨勢',
+    trends: '紀錄總覽',
     badges: '徽章',
     notifications: '通知',
     profile: '個人資料與設定',
@@ -127,6 +131,10 @@ export const zhTW = {
     noUnread: '沒有未讀通知',
     markAllRead: '全部標為已讀',
     allReadDone: '已全部標為已讀',
+    closePopup: '關閉通知',
+    endOfNew: '沒有通知啦！快去運動吧(>< ; )～',
+    markAllReadPopup: '全部標示為已讀',
+    viewHistory: '查看歷史通知',
     actionFailed: '操作失敗，請再試一次',
     loadMore: '載入更多',
     settings: '通知設定',
@@ -169,6 +177,26 @@ export const zhTW = {
     deleted: '刪除成功',
     created: '建立成功',
     saved: '已成功儲存',
+  },
+  moodCalendar: {
+    close: '關閉運動心情日曆',
+    // 月份與星期照 Penpot 用英文縮寫
+    monthNames: [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ],
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    dayLabel: (date: string, mood: string) => `${date}，${mood}`,
   },
   calendar: {
     previousMonth: '上個月',
@@ -289,20 +317,18 @@ export const zhTW = {
     descriptions: { run: '用速度突破自己', ride: '騎往下一個目的地', walk: '一步一步探索世界' },
     selectFooter: '每次運動都能解鎖新的徽章',
     ready: '準備好開始\n運動了嗎？',
-    // 定位（Penpot 34、35）：目前沒有 GPS，只做示意畫面
+    // 定位（Penpot 34、35）
     searching: '正在搜尋 GPS 訊號⋯',
     searchingHint: '請移動到空曠處，避開高樓與樹蔭',
     signal: '訊號強度',
     cancel: '取消',
     weakTitle: '定位精度不足',
-    weakText: '目前誤差約 — 公尺\n現在開始，距離與配速可能不準確',
-    weakChip: 'GPS 誤差 — m',
     wait: '繼續等待',
     noGpsTitle: '不使用 GPS 直接開始？',
     noGpsText: '只會記錄時間\n不會記錄距離與配速',
     startWithoutGps: '直接開始',
     startAnyway: '仍要開始',
-    // 定位權限（Penpot 32、33）：目前沒有 GPS，只做示意畫面
+    // 定位權限（Penpot 32、33）
     permissionTitle: '需要你的定位權限',
     permissionText: '用來記錄距離、配速與路線\n只有在運動時才會使用',
     permissionRoute: '記錄運動路線與距離',
@@ -311,9 +337,8 @@ export const zhTW = {
     allow: '允許定位',
     later: '稍後再說',
     deniedTitle: '無法使用 GPS 紀錄',
-    deniedText: '你尚未開啟定位權限\n可以到設定中開啟，或改用手動補登紀錄',
-    openSettings: '前往設定',
-    manualEntry: '手動補登紀錄',
+    deniedText:
+      '你尚未開啟定位權限\n請到瀏覽器設定允許「位置」\n再重新整理頁面\n也可以只計時，或改用手動輸入',
     stableTitle: 'GPS 訊號穩定',
     stableHint: '定位完成，可以開始運動了',
     proceed: '繼續',
@@ -370,6 +395,24 @@ export const zhTW = {
     speed: '速度',
     ascent: '爬升',
     leaveConfirm: '離開後這次的計時不會保存，確定要離開嗎？',
+    // GPS 即時紀錄（#82）
+    idleTitle: '還在運動嗎？',
+    idleText: '已經停留 30 分鐘\n停留滿 60 分鐘會自動結束紀錄',
+    stillMoving: '還在運動',
+    uploading: '正在上傳紀錄⋯',
+    uploadFailedTitle: '上傳失敗，紀錄已保留',
+    uploadFailedText: '請檢查網路後重試\n下次開啟 App 也會自動重新上傳',
+    autoDiscarded: '紀錄未滿 10 分鐘，已捨棄',
+    uploadRejected: '這筆紀錄無法上傳，已從手機移除',
+    pendingUploads: (count: number) => `有 ${count} 筆紀錄尚未上傳`,
+    pendingRetrying: '正在重新上傳⋯',
+    pendingUploaded: '紀錄已上傳',
+    weakAccuracy: (meters: number | null) =>
+      `目前誤差約 ${meters === null ? '—' : Math.round(meters)} 公尺\n現在開始，距離與配速可能不準確`,
+    weakChipValue: (meters: number | null) =>
+      `GPS 誤差 ${meters === null ? '—' : Math.round(meters)} m`,
+    timerOnly: '只計時',
+    manualInput: '改用手動輸入',
   },
   // 建立紀錄（#31，外觀先做）
   record: {
@@ -571,6 +614,8 @@ export const zhTW = {
       failed: '儲存失敗',
     },
     state: {
+      play: '播放',
+      stop: '停止',
       emptyTitle: '還沒有運動紀錄',
       emptyDescription: '新增第一筆，就能在這裡看到',
       emptyAction: '新增紀錄',
@@ -583,6 +628,9 @@ export const zhTW = {
     },
   },
   trends: {
+    typeLabel: '運動類型',
+    weekLabel: '週次',
+    typeAll: '全部',
     periodLabel: '時間範圍',
     all: '全部運動',
     countLine: (count: number) => `運動 ${count} 次`,
@@ -602,6 +650,7 @@ export const zhTW = {
     weekTotal: (kcal: number) => `合計 ${kcal} kcal`,
     streak: '目前持續運動',
     weeks: (count: number) => `${count} 週`,
+    streakShort: (count: number) => `持續 ${count} 週`,
     records: '個人紀錄',
     recordNames: {
       distance: '最長距離',
@@ -637,6 +686,17 @@ export const zhTW = {
   },
   // 個人資料與偏好（01-member/profile.md）
   user: {
+    personal: {
+      title: '個人偏好設定',
+      motion: '播放動畫',
+      motionHint: '關閉後停用所有動畫',
+    },
+    account: {
+      title: '帳號設定',
+      email: '信箱',
+      google: 'Google',
+      notConnected: '未連接',
+    },
     fields: {
       nickname: '暱稱',
       gender: '性別',
@@ -660,6 +720,7 @@ export const zhTW = {
     saveFailed: '儲存失敗，請稍後再試',
     profile: {
       title: '個人資料',
+      edit: '編輯個人資料',
       save: '儲存',
     },
     preferences: {
@@ -723,6 +784,7 @@ export const zhTW = {
       emailTaken: '此信箱已註冊',
       // 依設計稿 29_Register_Duplicate
       emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
+      haveAccount: '已有帳號？',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -773,8 +835,13 @@ export const zhTW = {
       // AC-AUTH-05
       message: '請到信箱驗證',
       // 暫定
-      resend: '重寄驗證信',
+      resend: '沒收到驗證信？',
       resent: '驗證信已重寄',
+      // 註冊送出後，表單收起、只留重寄按鈕與這句
+      sent: '已寄送驗證碼，請查看信箱',
+      closeHint: '若已驗證成功，可關閉此頁面',
+      // 回到欄位都在的畫面，例如信箱打錯要重填
+      back: '上一步',
       // 登入時信箱未驗證（規格缺漏，2026-12-09 與使用者確認）
       notVerified: '請先到信箱完成驗證',
     },
@@ -797,6 +864,8 @@ export const zhTW = {
       // 暫定
       label: '登出',
       failed: '登出失敗，請稍後再試',
+      confirmTitle: '確定要登出嗎？',
+      cancel: '取消',
     },
     stepper: {
       label: '註冊步驟',

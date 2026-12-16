@@ -44,9 +44,6 @@ export function ForgotPasswordForm({
       onSubmit={handleSubmit((values) => onSubmit(values))}
       className="flex w-full flex-col items-center gap-4"
     >
-      <div role="alert" className="w-full max-w-80 empty:hidden">
-        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
-      </div>
       <TextField
         floatingLabel
         label={text.fields.email}
@@ -56,6 +53,11 @@ export function ForgotPasswordForm({
         error={errors.email?.message}
         {...register('email')}
       />
+      {/* 整張表單的錯誤放在最後一個輸入框下方；role="alert" 讓螢幕閱讀器讀出 */}
+      {/* -mt-4 抵掉表單的間距，訊息距離輸入框 8px */}
+      <div role="alert" className="-mt-4 w-full max-w-80 empty:hidden">
+        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
+      </div>
       <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
         {text.forgotPassword.submit}
       </SubmitButton>

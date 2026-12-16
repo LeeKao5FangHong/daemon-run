@@ -3,3 +3,4 @@ export { GpsGatePage } from './components/GpsGatePage';
 export { LiveRecordPage } from './components/LiveRecordPage';
 export { CreateRecordPage } from './components/CreateRecordPage';
 export { EditRecordForm } from './components/EditRecordForm';
+export { RecordingRecovery } from './components/RecordingRecovery';

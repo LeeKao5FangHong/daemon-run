@@ -84,6 +84,15 @@ describe('通知中心', () => {
     renderAt('/notifications');
 
     expect(await screen.findByText('新的個人紀錄 a')).toBeInTheDocument();
+    expect(screen.getByText(text.unreadCount(1))).toBeInTheDocument();
+    // 通知頁本身不放鈴鐺
+    expect(screen.queryByRole('link', { name: zhTW.nav.unread(1) })).not.toBeInTheDocument();
+  });
+
+  it('AC-NOTI-01 其他頁面的鈴鐺顯示未讀數', async () => {
+    items = [record('a')];
+    renderAt('/activities/1');
+
     expect(await bell(1)).toBeInTheDocument();
   });
 
@@ -97,17 +106,15 @@ describe('通知中心', () => {
     expect(notifyApi.markRead).toHaveBeenCalledWith('a');
   });
 
-  it('AC-NOTI-03 全部標為已讀後鈴鐺歸零', async () => {
+  it('AC-NOTI-03 全部標為已讀後未讀歸零', async () => {
     items = [record('a'), record('b'), record('c')];
     renderAt('/notifications');
-    expect(await bell(3)).toBeInTheDocument();
+    expect(await screen.findByText(text.unreadCount(3))).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: text.markAllRead }));
 
     expect(await screen.findByText(text.allReadDone)).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getAllByRole('link', { name: zhTW.nav.notifications })).toHaveLength(2),
-    );
+    await waitFor(() => expect(screen.getByText(text.noUnread)).toBeInTheDocument());
   });
 
   it('沒有通知時顯示空狀態', async () => {

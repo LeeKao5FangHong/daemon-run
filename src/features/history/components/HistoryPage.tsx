@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 
+import { prefersStillness } from '@/lib/motion';
 import { Switch } from '@/components/Switch';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
@@ -76,9 +77,7 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
   }, [isConfirming]);
 
   function scrollToTop() {
-    const reduceMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = prefersStillness();
     const scroller = scrollerRef.current;
     if (!scroller) return;
     if (typeof scroller.scrollTo === 'function') {

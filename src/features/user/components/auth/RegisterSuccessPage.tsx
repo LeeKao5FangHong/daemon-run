@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import mascot from '@/assets/mascot/mascot-avatar.png';
+import mascot from '@/assets/mascot/mascot-avatar.svg';
 import { Button } from '@/components/Button';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';

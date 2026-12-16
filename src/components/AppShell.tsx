@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 
-import mascotAvatar from '@/assets/mascot/mascot-avatar.png';
+import mascotAvatar from '@/assets/mascot/mascot-avatar.svg';
 import { zhTW } from '@/locales/zh-TW';
 
+import { BrandMark } from './BrandMark';
 import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
 import { MenuDrawer, type MenuProfile } from './MenuDrawer';
@@ -15,7 +16,14 @@ import { SettingsIcon } from './icons/SettingsIcon';
 import { MenuIcon } from './icons/MenuIcon';
 
 // menuLast：側邊選單中排在通知與個人資料之後（桌機導覽列照原順序）
-type NavItem = { to: string; label: string; icon?: ReactNode; menuLast?: boolean };
+type NavItem = {
+  // 選單裡的這一項改開視窗，不換頁
+  onSelect?: () => void;
+  to: string;
+  label: string;
+  icon?: ReactNode;
+  menuLast?: boolean;
+};
 
 type AppShellProps = {
   title: string;
@@ -26,6 +34,11 @@ type AppShellProps = {
   // 只出現在側邊選單最下方的項目（上面有分隔線）
   extraMenuItems?: readonly NavItem[];
   notificationsTo: string;
+  // 有給時鈴鐺改開視窗；側邊選單的「通知」照舊換頁
+  onOpenNotifications?: () => void;
+  onLogout?: () => void;
+  // 有給時頭像改開視窗
+  onOpenProfile?: () => void;
   profileTo: string;
   unreadCount?: number;
   // 頁面自己畫頁首時，手機版不顯示通知與選單；桌機版只在右上角放通知、個人資料與選單。
@@ -35,7 +48,7 @@ type AppShellProps = {
   hasMobileActions?: boolean;
   // 首頁：不畫頁首列與桌機導覽，只在右上角留通知與選單
   isBare?: boolean;
-  // 頁首是否放通知鈕（計時頁拿掉；選單裡仍有通知）
+  // 頁首是否放通知鈕（計時頁、通知頁拿掉；選單裡仍有通知）
   hasNotificationButton?: boolean;
   // 側邊選單的項目與個人資訊；沒給就用導覽項目加通知、個人資料
   drawerItems?: readonly NavItem[];
@@ -49,6 +62,9 @@ export function AppShell({
   navItems,
   extraMenuItems = [],
   notificationsTo,
+  onOpenNotifications,
+  onLogout,
+  onOpenProfile,
   profileTo,
   unreadCount = 0,
   hasPageHeader = false,
@@ -71,6 +87,12 @@ export function AppShell({
     <Link
       to={profileTo}
       aria-label={zhTW.nav.profile}
+      aria-haspopup={onOpenProfile ? 'dialog' : undefined}
+      onClick={(event) => {
+        if (!onOpenProfile) return;
+        event.preventDefault();
+        onOpenProfile();
+      }}
       className={`focus-ring size-11 items-center justify-center rounded-full border-2 border-primary bg-sky hover:shadow-hover ${display}`}
     >
       <img src={mascotAvatar} alt="" className="size-12 max-w-none object-contain" />
@@ -97,6 +119,12 @@ export function AppShell({
           className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-18 items-center justify-end gap-3 px-4 *:pointer-events-auto print:hidden lg:px-6 ${hasPageHeader && !hasMobileActions ? 'hidden lg:flex' : 'flex'}`}
         >
           {isBare && <h1 className="sr-only">{title}</h1>}
+          {/* 首頁電腦版左上角的品牌區塊，同登入前的畫面 */}
+          {isBare && (
+            <div className="mr-auto hidden lg:block">
+              <BrandMark />
+            </div>
+          )}
           {onBack && (
             // 手機版的返回鈕由頁面自己的標題列提供
             <IconButton
@@ -107,22 +135,27 @@ export function AppShell({
               <BackIcon />
             </IconButton>
           )}
-          {profileLink('mr-auto hidden lg:inline-flex')}
+          {/* 首頁的頭像緊貼在通知左邊；其他頁面仍在最左 */}
+          {profileLink(isBare ? 'hidden lg:inline-flex' : 'mr-auto hidden lg:inline-flex')}
           {hasNotificationButton && (
-            <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+            <NotificationLink
+              to={notificationsTo}
+              unreadCount={unreadCount}
+              onOpen={onOpenNotifications}
+            />
           )}
           {menuButton()}
         </header>
       ) : (
-        // 鈴鐺與選單位置比照首頁：pt-0.5 抵銷下框線，垂直中心相同；頭像放在鈴鐺左邊
-        <header className="flex h-18 shrink-0 items-center gap-3 border-b-2 border-primary bg-surface px-4 pt-0.5 lg:px-6">
+        // 鈴鐺與選單位置比照首頁：pt-0.5 抵銷下框線，垂直中心相同。電腦版大標和其他頁面一樣在頭像右邊
+        <header className="flex h-18 shrink-0 items-center gap-3 border-b-2 border-primary bg-surface px-4 pt-0.5 lg:sticky lg:top-0 lg:z-20 lg:px-6">
           {onBack && (
             <IconButton aria-label={zhTW.nav.back} onClick={onBack}>
               <BackIcon />
             </IconButton>
           )}
-          <h1 className="min-w-0 flex-1 truncate text-title lg:sr-only">{title}</h1>
-          <p className="hidden text-title lg:block">{zhTW.app.name}</p>
+          {profileLink('hidden lg:inline-flex')}
+          <h1 className="min-w-0 flex-1 truncate text-title lg:flex-none">{title}</h1>
           <nav aria-label={zhTW.nav.main} className="hidden flex-1 justify-center gap-2 lg:flex">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navLinkClass}>
@@ -130,8 +163,13 @@ export function AppShell({
               </NavLink>
             ))}
           </nav>
-          {profileLink('hidden lg:inline-flex')}
-          <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+          {hasNotificationButton && (
+            <NotificationLink
+              to={notificationsTo}
+              unreadCount={unreadCount}
+              onOpen={onOpenNotifications}
+            />
+          )}
           {menuButton()}
         </header>
       )}
@@ -145,7 +183,13 @@ export function AppShell({
         <HeaderActionsContext
           value={
             <div className="flex gap-3 lg:hidden">
-              <NotificationLink to={notificationsTo} unreadCount={unreadCount} />
+              {hasNotificationButton && (
+                <NotificationLink
+                  to={notificationsTo}
+                  unreadCount={unreadCount}
+                  onOpen={onOpenNotifications}
+                />
+              )}
               <IconButton
                 aria-label={zhTW.nav.openMenu}
                 aria-haspopup="dialog"
@@ -165,6 +209,7 @@ export function AppShell({
         profile={menuProfile}
         footerItems={extraMenuItems}
         onClose={() => setIsMenuOpen(false)}
+        onLogout={onLogout}
       />
     </div>
   );

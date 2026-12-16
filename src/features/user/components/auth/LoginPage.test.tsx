@@ -90,7 +90,7 @@ it('FR-AUTH-03 信箱未驗證時提示到信箱驗證，並可重寄驗證信',
   // 不是帳密錯誤：欄位不標紅、不顯示帳密錯誤
   expect(screen.queryByText('信箱或密碼錯誤，請再試一次')).not.toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('button', { name: '重寄驗證信' }));
+  await userEvent.click(screen.getByRole('button', { name: '沒收到驗證信？' }));
 
   expect(resend).toHaveBeenCalledWith(USER.email);
   expect(await screen.findByText('驗證信已重寄')).toBeInTheDocument();

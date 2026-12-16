@@ -23,6 +23,7 @@ function activity(id: string, start: string, overrides: Partial<DayActivity> = {
     distanceM: 5000,
     ascentM: 0,
     hasTrack: true,
+    pauses: [],
     weightKgUsed: 60,
     paramsVersion: '2026-12-03.1',
     effortFinal: 7,
@@ -96,6 +97,33 @@ describe('recomputeDay', () => {
     ]);
     // 重算沿用紀錄當下的體重（FR-KCAL-05），不用個人資料目前的 70 kg
     expect(calls.every((c) => c.input.weightKg === 60)).toBe(true);
+  });
+
+  it('AC-REC-19 passes the stored pauses of each record to the computation', async () => {
+    const { compute, calls } = fakeCompute();
+    const startedAt = Date.parse('2026-12-01T02:00:00Z');
+    const pauses = [
+      { from: startedAt + 10 * 60_000, to: startedAt + 15 * 60_000 },
+      { from: startedAt + 20 * 60_000, to: startedAt + 25 * 60_000 },
+    ];
+    const paused = activity('paused', '2026-12-01T02:00:00Z', { source: 'web_gps', pauses });
+    const plain = activity('plain', '2026-12-01T04:00:00Z');
+
+    await recomputeDay({
+      paramSet,
+      paramSets,
+      weightKg: 70,
+      activities: [plain, paused],
+      fromStartedAt: paused.startedAt,
+      primary: { activityId: 'paused', reason: 'edit' },
+      loadTrack,
+      compute,
+    });
+
+    expect(calls.map((c) => [c.id, c.input.pauses])).toEqual([
+      ['paused', pauses],
+      ['plain', []],
+    ]);
   });
 
   it('uses the profile weight for a record without a snapshot', async () => {

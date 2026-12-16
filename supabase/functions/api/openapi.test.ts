@@ -33,6 +33,7 @@ const designRoutes = [
   'post /activities/batch-restore',
   'get /activities/{id}',
   'post /activities/manual',
+  'post /activities/gps',
   'post /activities/import-gpx',
   'patch /activities/{id}',
   'post /activities/{id}/{action}',

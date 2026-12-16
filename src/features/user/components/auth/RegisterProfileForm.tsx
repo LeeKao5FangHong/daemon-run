@@ -37,46 +37,54 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
     <form
       noValidate
       onSubmit={handleSubmit((values) => onSubmit({ ...values, timezone: getBrowserTimeZone() }))}
-      className="flex w-full flex-col items-center gap-4"
+      // 手機版讓按鈕和欄位都直接參與外層排版，欄位以上整組置中、按鈕固定在下方
+      className="flex w-full flex-col items-center gap-4 max-md:contents"
     >
-      <Controller
-        control={control}
-        name="gender"
-        render={({ field }) => (
-          // 設計稿 05_CharacterSetup：性別用下拉選單
-          <SelectField
-            floatingLabel
-            label={zhTW.user.fields.gender}
-            options={GENDER_OPTIONS}
-            value={field.value ?? ''}
-            onChange={field.onChange}
-            error={errors.gender?.message}
-          />
-        )}
-      />
-      <TextField
-        floatingLabel
-        label={zhTW.user.fields.heightCm}
-        type="number"
-        inputMode="decimal"
-        error={errors.heightCm?.message}
-        {...register('heightCm', { valueAsNumber: true })}
-      />
-      <Controller
-        control={control}
-        name="weightKg"
-        render={({ field }) => (
-          <WeightInput
-            floatingLabel
-            unitSystem="metric"
-            valueKg={field.value}
-            onChangeKg={field.onChange}
-            onBlur={field.onBlur}
-            error={errors.weightKg?.message}
-          />
-        )}
-      />
-      <SubmitButton size="xl" disabled={!isValid} isSubmitting={isSubmitting}>
+      <div className="flex w-full flex-col items-center gap-[clamp(0.5rem,1.8dvh,1rem)]">
+        <Controller
+          control={control}
+          name="gender"
+          render={({ field }) => (
+            // 設計稿 05_CharacterSetup：性別用下拉選單
+            <SelectField
+              floatingLabel
+              label={zhTW.user.fields.gender}
+              options={GENDER_OPTIONS}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              error={errors.gender?.message}
+            />
+          )}
+        />
+        <TextField
+          floatingLabel
+          label={zhTW.user.fields.heightCm}
+          type="number"
+          inputMode="decimal"
+          error={errors.heightCm?.message}
+          {...register('heightCm', { valueAsNumber: true })}
+        />
+        <Controller
+          control={control}
+          name="weightKg"
+          render={({ field }) => (
+            <WeightInput
+              floatingLabel
+              unitSystem="metric"
+              valueKg={field.value}
+              onChangeKg={field.onChange}
+              onBlur={field.onBlur}
+              error={errors.weightKg?.message}
+            />
+          )}
+        />
+      </div>
+      <SubmitButton
+        size="xl"
+        className="shrink-0 max-md:mt-auto"
+        disabled={!isValid}
+        isSubmitting={isSubmitting}
+      >
         {zhTW.auth.profile.submit}
       </SubmitButton>
     </form>

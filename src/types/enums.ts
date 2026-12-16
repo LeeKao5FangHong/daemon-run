@@ -15,8 +15,8 @@ export type ActivitySource = z.infer<typeof activitySourceSchema>;
 export const activityStatusSchema = z.enum(['recording', 'ended', 'computed']);
 export type ActivityStatus = z.infer<typeof activityStatusSchema>;
 
-/** 02-activity/README.md Activity.endReason */
-export const endReasonSchema = z.enum(['manual', 'idle_auto']);
+/** 02-activity/README.md Activity.endReason；max_duration 為到達單筆最長時長（FR-REC-22） */
+export const endReasonSchema = z.enum(['manual', 'idle_auto', 'max_duration']);
 export type EndReason = z.infer<typeof endReasonSchema>;
 
 /** 01-member/README.md User.unitSystem */

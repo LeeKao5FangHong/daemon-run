@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
@@ -67,11 +67,17 @@ it('FR-AUTH-01 欄位都正確時送出暱稱、信箱與密碼', async () => {
   });
 });
 
-it('AC-AUTH-03 信箱已註冊時顯示兩個按鈕，按「前往登入」呼叫 onGoToLogin', async () => {
+it('AC-AUTH-03 信箱已註冊時，紅字與格式錯誤同位置顯示在信箱欄，並跳出提示窗', () => {
+  renderForm({ isEmailTaken: true });
+
+  expect(screen.getByLabelText('信箱')).toHaveAccessibleDescription('此信箱已註冊');
+  expect(screen.getByRole('dialog')).toHaveTextContent('這個信箱已經建立過帳號，要直接登入嗎？');
+});
+
+it('AC-AUTH-03 提示窗按「前往登入」呼叫 onGoToLogin', async () => {
   const user = userEvent.setup();
   const { onGoToLogin } = renderForm({ isEmailTaken: true });
 
-  expect(screen.getByRole('alert')).toHaveTextContent('此信箱已註冊');
   await user.click(screen.getByRole('button', { name: '前往登入' }));
 
   expect(onGoToLogin).toHaveBeenCalledOnce();
@@ -85,6 +91,22 @@ it('AC-AUTH-03 按「換一個信箱」後游標回到信箱欄位', async () =>
 
   expect(onChangeEmail).toHaveBeenCalledOnce();
   expect(screen.getByLabelText('信箱')).toHaveFocus();
+});
+
+it('AC-AUTH-03 按 Esc 關掉提示窗後，紅字還在，改了信箱才通知頁面清除', async () => {
+  const user = userEvent.setup();
+  const { onChangeEmail } = renderForm({ isEmailTaken: true });
+
+  // jsdom 不會把 Esc 變成 cancel 事件，直接送出
+  fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('信箱')).toHaveAccessibleDescription('此信箱已註冊');
+  expect(onChangeEmail).not.toHaveBeenCalled();
+
+  await user.type(screen.getByLabelText('信箱'), 'x');
+
+  expect(onChangeEmail).toHaveBeenCalled();
 });
 
 it('NFR-COM-08 送出中時按鈕停用', async () => {

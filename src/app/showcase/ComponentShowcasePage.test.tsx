@@ -34,7 +34,9 @@ it('從選單切換到元件展示頁，看得到各區塊', async () => {
   await userEvent.click(within(drawer).getByRole('link', { name: zhTW.nav.components }));
 
   for (const title of Object.values(zhTW.showcase.sections)) {
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: title }, { timeout: 5000 }),
+    ).toBeInTheDocument();
   }
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

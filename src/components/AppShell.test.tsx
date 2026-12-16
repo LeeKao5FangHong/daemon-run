@@ -92,7 +92,8 @@ it('首頁模式只留通知與選單，沒有導覽列', () => {
   expect(screen.getByRole('link', { name: zhTW.nav.notifications })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: zhTW.nav.openMenu })).toBeInTheDocument();
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  // 個人資料只在桌機版顯示
+  // 品牌區塊與個人資料只在桌機版顯示
+  expect(screen.getByText(zhTW.app.tagline).closest('.lg\\:block')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: zhTW.nav.profile })).toHaveClass(
     'hidden',
     'lg:inline-flex',
