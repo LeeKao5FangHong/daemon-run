@@ -8,7 +8,7 @@
   - `GET /activities/{id}`、`POST /activities/manual`、`POST /activities/import-gpx`、`PATCH /activities/{id}`、`POST /activities/{id}/{hide|unhide|delete|restore}`（單筆，需帶 `version`）
   - `GET /tags`、`POST /tags`（同名回傳既有標籤 200，新建 201）、`DELETE /tags/{id}`
 - `PATCH /activities/{id}` 對非手動紀錄只要 `changes` 含 `startedAt`、`elapsedSec`、`distanceM`、`ascentM` 任一鍵就回傳 `field_read_only`，即使值沒變（`activityWrites.ts` 的 `updateActivity`）。
-- #79 會新增：列表的 `keyword`、`types`、`moods`、`minDistanceM`／`maxDistanceM`、`fromDay`／`toDay`、`sort`；「最近刪除」的同樣條件與分頁；最長距離；批次刪除與批次還原（不帶版本號，批次還原任一筆不可還原則整批 404）。端點路徑與 schema 以 #79 合併後的 `src/types/api/` 與 OpenAPI 為準。
+- #79 會新增：列表的 `keyword`、`types`、`moods`、`minDistanceM`／`maxDistanceM`、`fromDate`／`toDate`、`sort`；「最近刪除」的同樣條件與分頁；最長距離；批次刪除與批次還原（不帶版本號，批次還原任一筆不可還原則整批 404）。端點路徑與 schema 以 #79 合併後的 `src/types/api/` 與 OpenAPI 為準。
 - 前端型別（`src/features/history/types.ts`）與 API 回應（`src/types/api/activities.ts`）欄位不同：`hidden`↔`isHidden`、`endedAt` 可為 null、`elapsedSec`、`tags`↔`tagNames`、`snapshot.weightKgUsed`↔`weightKg`、`segments[].startT/endT`↔`startAt/endAt`、`snapshot.kcalByMet`↔`kcalBreakdown`。
 - 有 72 處 `vi.spyOn(activityApi, …)`，其中部分測試不給 mock 值、直接呼叫範例實作（例如 `CreateRecordPage.test.tsx` 建立成功的測試）。
 

@@ -12,7 +12,7 @@ export function WelcomePage() {
   const navigate = useNavigate();
 
   return (
-    <main className="flex h-dvh flex-col items-center overflow-y-auto px-4 pb-16 text-center text-primary">
+    <main className="flex h-dvh flex-col items-center overflow-y-auto px-4 pb-16 text-center text-primary night:text-white">
       {/* 標題上方的空白：畫面夠高時 21% 高度，不夠高時先縮它，「開始」才能一直停在離底 64 px */}
       <div aria-hidden="true" className="min-h-3 shrink basis-[clamp(3rem,21dvh,11rem)]" />
       <hgroup className="flex flex-col items-center gap-5 tracking-[0.1em]">

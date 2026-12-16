@@ -1,4 +1,4 @@
-<!-- 註冊驗證信（FR-AUTH-03、AC-AUTH-06）：連結到前端的註冊成功頁，信中不出現 Supabase 的網域；前端把 token_hash 送到 POST /api/v1/auth/email/verify -->
+<!-- 註冊驗證信（FR-AUTH-03、AC-AUTH-06）：連結回到送出註冊或重寄時的前端（RedirectTo，由 api 函式依請求的 Origin 帶入；不在 additional_redirect_urls 內時 Supabase Auth 改用 site_url），信中不出現 Supabase 的網域；前端把 token_hash 送到 POST /api/v1/auth/email/verify -->
 <!-- 外觀依 Penpot「#27 通知」27-04a／27-D04a。信件只能用表格排版與寫在標籤上的樣式；網路字體在多數信箱不會載入，字型要寫備用字 -->
 <!doctype html>
 <html lang="zh-Hant">
@@ -173,7 +173,7 @@
                       "
                     >
                       <a
-                        href="{{ .SiteURL }}/register/verified?token_hash={{ .TokenHash }}"
+                        href="{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}"
                         class="dm-btn-text"
                         style="
                           display: block;
@@ -215,9 +215,9 @@
                 "
               >
                 <a
-                  href="{{ .SiteURL }}/register/verified?token_hash={{ .TokenHash }}"
+                  href="{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}"
                   style="color: #0a3f77"
-                  >{{ .SiteURL }}/register/verified?token_hash={{ .TokenHash }}</a
+                  >{{ .RedirectTo }}/register/verified?token_hash={{ .TokenHash }}</a
                 >
               </td>
             </tr>

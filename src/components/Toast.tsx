@@ -74,10 +74,10 @@ export function Toast({
     >
       {shown && (
         <p
-          className={`flex h-13 items-center gap-2 rounded-full px-6 text-body font-bold text-surface shadow-chip transition-[opacity,translate] ease-out motion-reduce:transition-none ${isDropIn && !isVisible ? '-translate-y-20' : ''} ${isVisible ? 'opacity-100 duration-200' : 'opacity-0 duration-700'} ${shown.tone === 'error' ? 'bg-error' : 'bg-primary'}`}
+          className={`flex h-13 items-center gap-2 rounded-full px-6 text-body font-bold shadow-chip transition-[opacity,translate] ease-out motion-reduce:transition-none ${isDropIn && !isVisible ? '-translate-y-20' : ''} ${isVisible ? 'opacity-100 duration-200' : 'opacity-0 duration-700'} ${shown.tone === 'error' ? 'bg-error text-white' : 'bg-primary text-surface'}`}
         >
           {shown.tone === 'error' ? (
-            <AlertIcon className="size-5 text-surface" />
+            <AlertIcon className="size-5 text-white" />
           ) : (
             <CheckIcon className="size-6 text-surface" />
           )}

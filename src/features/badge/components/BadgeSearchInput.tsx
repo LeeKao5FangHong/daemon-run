@@ -19,7 +19,7 @@ export function BadgeSearchInput({
   onOpenFilter,
 }: BadgeSearchInputProps) {
   return (
-    <div className="pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-transparent bg-surface pr-1.5 pl-3 shadow-chip focus-within:border-green-deep focus-within:bg-surface-hover">
+    <div className="pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-transparent bg-surface pr-1.5 pl-3 shadow-chip focus-within:border-green-deep night:focus-within:border-sky focus-within:bg-surface-hover">
       <SearchIcon />
       <input
         type="search"

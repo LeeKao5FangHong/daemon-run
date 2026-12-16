@@ -98,7 +98,7 @@ export function HistoryHeader({
             {/* 搜尋畫面開著時由那邊的搜尋列接手，這裡先隱形 */}
             <div
               ref={searchBarRef}
-              className={`flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-transparent bg-surface pr-1.5 pl-2 shadow-chip focus-within:border-green-deep focus-within:bg-surface-hover ${isSearching ? 'opacity-0' : ''}`}
+              className={`flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-transparent bg-surface pr-1.5 pl-2 shadow-chip focus-within:border-green-deep night:focus-within:border-sky focus-within:bg-surface-hover ${isSearching ? 'opacity-0' : ''}`}
             >
               {/* 放大鏡與搜尋欄都開啟搜尋畫面；這裡顯示輸入中的文字，送出後才過濾 */}
               <button
@@ -163,7 +163,7 @@ export function HistoryHeader({
               disabled={!canSelect}
               onClick={onToggleSelect}
               // 選取模式下改為淺藍底的「取消」，按了離開選取模式
-              className={`${PILL_CLASS} w-16 shrink-0 ${isSelecting ? 'enabled:bg-sky' : ''}`}
+              className={`${PILL_CLASS} w-16 shrink-0 ${isSelecting ? 'enabled:bg-sky night:enabled:text-ink' : ''}`}
             >
               {isSelecting ? zhTW.history.cancel : zhTW.history.select}
             </button>

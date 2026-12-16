@@ -1,9 +1,16 @@
+import nightBlades from '@/assets/scenery/grass-blades-night.svg';
+import nightBush from '@/assets/scenery/flower-bush-night.svg';
+import nightGrass from '@/assets/scenery/ground-grass-night.svg';
+import nightMountain from '@/assets/scenery/mountain-night.svg';
+import nightSand from '@/assets/scenery/ground-walk-night.svg';
 import morningBlades from '@/assets/scenery/grass-blades-morning.svg';
 import morningBush from '@/assets/scenery/flower-bush-morning.svg';
 import morningGrass from '@/assets/scenery/ground-grass-morning.svg';
 import grassFlowers from '@/assets/scenery/grass-flowers.svg';
 import morningMountain from '@/assets/scenery/mountain-morning.svg';
 import morningSand from '@/assets/scenery/ground-walk-morning.svg';
+
+import { useDark } from '@/lib/theme';
 
 import { FLOWER_SPRITE_WIDTH, FLOWERS, scatterMeadow, type MeadowItem } from './meadowScatter';
 
@@ -33,6 +40,14 @@ const MORNING: SceneryAssets = {
   sand: morningSand,
   grass: morningGrass,
   blades: morningBlades,
+};
+
+const NIGHT: SceneryAssets = {
+  mountain: nightMountain,
+  bush: nightBush,
+  sand: nightSand,
+  grass: nightGrass,
+  blades: nightBlades,
 };
 
 type Layout = {
@@ -116,9 +131,9 @@ const renderItem = ({ src, style }: Item) => (
   <img key={style.left} src={src} alt="" style={style} className="absolute max-w-none" />
 );
 
-// 滿版地景，首頁、選擇運動與計時頁共用（雲由外層的 HeaderScenery 提供）。預設用早晨版素材
+// 滿版地景，首頁、選擇運動與計時頁共用（雲由外層的 HeaderScenery 提供）。預設用早晨版素材，深色模式用夜晚版
 export function LandscapeScenery({
-  assets = MORNING,
+  assets: givenAssets,
   lift = 0,
   mountainRaise = 0,
   mobileMountainScale = 1,
@@ -152,6 +167,10 @@ export function LandscapeScenery({
   /** 花叢、草葉與小花停在原地 */
   isBushStill?: boolean;
 }) {
+  // 深色模式（系統設定）的背景全部換成夜晚版；外層指定素材時（計時頁依時段）照外層的
+  const isDark = useDark();
+  const assets = givenAssets ?? (isDark ? NIGHT : MORNING);
+
   // 步道與草地（前兩項）要和花叢一起放大，小花與草葉另外畫
   const renderGround = (layout: Layout, from: number, to?: number) =>
     layout.ground

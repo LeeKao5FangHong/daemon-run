@@ -124,7 +124,8 @@ export const gpsTrackSchema = z
     altM: nullableColumn(z.number()),
     hAccM: nullableColumn(z.number().nonnegative().lt(1000)),
     vAccM: nullableColumn(z.number().nonnegative().lt(1000)),
-    speedMps: nullableColumn(z.number().nonnegative().lt(1000)),
+    // 四捨五入到 2 位後寫入 max_speed_mps numeric(6,3)，上限取 999.99 才不會進位成 1000
+    speedMps: nullableColumn(z.number().nonnegative().max(999.99)),
   })
   .refine(
     (track) =>

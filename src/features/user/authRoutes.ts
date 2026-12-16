@@ -51,6 +51,22 @@ export function readLoginNotice(state: unknown): LoginNotice | undefined {
   return undefined;
 }
 
+// 清除登入狀態時要在登入頁顯示的提示（刪除帳號，AC-ACC-03）。
+// 清除後由 AuthGuard 導向登入頁，location.state 帶不過去，先放這裡；登入頁讀過就清掉
+let pendingLoginNotice: LoginNotice | undefined;
+
+export function setPendingLoginNotice(notice: LoginNotice) {
+  pendingLoginNotice = notice;
+}
+
+export function peekPendingLoginNotice(): LoginNotice | undefined {
+  return pendingLoginNotice;
+}
+
+export function clearPendingLoginNotice() {
+  pendingLoginNotice = undefined;
+}
+
 /** 遮罩信箱，畫面只顯示前兩個字與網域，例如 es***@mail.com（AC-AUTH-11） */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');

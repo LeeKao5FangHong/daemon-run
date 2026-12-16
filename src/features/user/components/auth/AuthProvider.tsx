@@ -3,6 +3,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/features/user/authContext';
 import { authKeys } from '@/features/user/queryKeys';
+import { clearSignedInData } from '@/features/user/session';
 import { authService } from '@/lib/auth';
 import type { LoginRequest } from '@/types/api/auth';
 
@@ -31,9 +32,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback(async () => {
     await authService.logout();
-    queryClient.setQueryData(authKeys.session(), null);
-    // 清掉其他所有快取，登出後按上一頁也看不到紀錄（AC-AUTH-10）
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authKeys.all[0] });
+    clearSignedInData(queryClient);
   }, [queryClient]);
 
   const user = data ?? null;

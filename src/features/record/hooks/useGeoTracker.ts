@@ -11,7 +11,7 @@ type UseGeoTrackerOptions = {
   initialPoints?: GeoFix[];
 };
 
-// 定位追蹤（FR-REC-07、17）：訂閱定位來源，累計軌跡與即時數據；暫停期間送來的點直接丟掉
+// 定位追蹤（FR-REC-07、17）：訂閱定位來源，累計軌跡與即時數據；暫停期間送來的點不記進軌跡
 export function useGeoTracker({
   source,
   isActive,
@@ -38,9 +38,10 @@ export function useGeoTracker({
     if (!isActive) return undefined;
     return source.watch(
       (fix) => {
-        if (isPausedRef.current) return;
+        // 暫停中仍記下收到定位的時間，避免暫停超過 30 秒就顯示訊號中斷
         setLastFixAt(Date.now());
         setError(null);
+        if (isPausedRef.current) return;
         setTrack((current) => addFix(current, fix));
       },
       (next) => setError(next),

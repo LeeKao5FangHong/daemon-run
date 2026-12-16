@@ -231,6 +231,31 @@ describe('email verification', () => {
   });
 });
 
+describe('verification link origin', () => {
+  // 允許清單由 Supabase Auth 依 additional_redirect_urls 判斷（design.md「驗證連結依請求來源回到前端」），
+  // test:db 不寄真的信，這裡只確認 API 把請求的 origin 傳給寄信；連結實際開到哪裡在雲端手動驗證
+  it.each([
+    ['https://daemon-run.vercel.app', 'https://daemon-run.vercel.app'],
+    ['http://localhost:5173', 'http://localhost:5173'],
+    [undefined, undefined],
+  ])(
+    'AC-AUTH-06 the verification link returns to the frontend where sign-up was submitted：%s',
+    async (origin, expected) => {
+      const body = signupBody();
+      signedUpEmails.push(body.email);
+      const headers = { ...csrf, ...(origin ? { Origin: origin } : {}) };
+
+      expect((await callApi('POST /auth/signup', { body, headers })).status).toBe(202);
+      expect(
+        (await callApi('POST /auth/signup/resend', { body: { email: body.email }, headers }))
+          .status,
+      ).toBe(204);
+
+      expect(sentMail.verifications.map((mail) => mail.redirectTo)).toEqual([expected, expected]);
+    },
+  );
+});
+
 describe('character creation', () => {
   it('AC-AUTH-14 completing character creation creates the profile', async () => {
     const { cookie } = await signUpAndVerify();
