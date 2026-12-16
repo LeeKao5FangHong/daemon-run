@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
+import { prefersStillness } from '@/lib/motion';
+
 // 往下拖超過這個距離（px）放開，就收起
 const DISMISS_DRAG_PX = 80;
 // 位移小於這個距離（px）當成點一下，不算拖曳
@@ -12,7 +14,7 @@ const SLIDE_OUT_MS = 250;
 function slideOut(dialog: HTMLDialogElement) {
   // 瀏覽器不支援（含測試環境），或使用者要求減少動態效果時，直接消失
   if (typeof dialog.animate !== 'function' || typeof dialog.showPopover !== 'function') return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (prefersStillness()) return;
   // 重新放回畫面會讓捲動位置歸零（時間滾輪），先記下來
   const scrolled = [...dialog.querySelectorAll('*')]
     .filter((node) => node.scrollTop > 0)

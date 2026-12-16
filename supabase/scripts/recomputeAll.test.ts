@@ -24,6 +24,7 @@ function manualRun(id: string, start: string, effortFinal: number): DayActivity 
     distanceM: 4000,
     ascentM: null,
     hasTrack: false,
+    pauses: [],
     weightKgUsed: 60,
     // 暫時實作留下的快照：版本為初版
     paramsVersion: PARAMS_2026_12_03.version,

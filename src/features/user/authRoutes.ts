@@ -10,8 +10,6 @@ export const ENTRY_PATH = '/welcome/entry';
 export const REGISTER_PATH = '/register';
 /** 註冊第二步「建立角色」 */
 export const REGISTER_PROFILE_PATH = '/register/profile';
-export const PROFILE_PATH = '/profile';
-export const PREFERENCES_PATH = '/preferences';
 export const FORGOT_PASSWORD_PATH = '/forgot-password';
 export const VERIFY_CODE_PATH = '/forgot-password/verify';
 export const RESET_PASSWORD_PATH = '/forgot-password/reset';

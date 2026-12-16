@@ -31,7 +31,7 @@ status: draft
 | 檔案                                                 | 涵蓋內容                                                                                               | 編號範圍                                        | 相依                                           | 何時讀                 |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------- | ---------------------- |
 | [02-activity/README.md](02-activity/README.md)       | Activity、TrackPoint、Segment、EffortSnapshot、Tag、ActivityTag、參數、預設標題、MVP、待討論           | —                                               | shared/data-conventions、shared/import-mapping | 做任何紀錄、計算功能前 |
-| [02-activity/recording.md](02-activity/recording.md) | 手動輸入、GPX 匯入、標題、心情、標籤、GPS 即時紀錄、暫停、訊號中斷、閒置偵測、上傳與手機暫存、結果畫面 | FR-REC-01..23、NFR-REC-01..06、AC-REC-01..27    | 02-activity/README、calories、effort           | 做紀錄流程或匯入       |
+| [02-activity/recording.md](02-activity/recording.md) | 手動輸入、GPX 匯入、標題、心情、標籤、GPS 即時紀錄、暫停、訊號中斷、閒置偵測、上傳與手機暫存、結果畫面 | FR-REC-01..24、NFR-REC-01..06、AC-REC-01..28    | 02-activity/README、calories、effort           | 做紀錄流程或匯入       |
 | [02-activity/calories.md](02-activity/calories.md)   | 熱量計算、MET 表、訊號中斷區段                                                                         | FR-KCAL-01..08、NFR-KCAL-01..03、AC-KCAL-01..09 | 02-activity/README                             | 做熱量計算或顯示       |
 | [02-activity/effort.md](02-activity/effort.md)       | 努力值（只在後台）、係數、每日軟上限                                                                   | FR-EFF-01..07、NFR-EFF-01..03、AC-EFF-01..07    | 02-activity/README                             | 做後台計算             |
 
@@ -41,13 +41,13 @@ status: draft
 | ------------------------------------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------- |
 | [03-record-view/README.md](03-record-view/README.md)   | 模組概述、DailySummary、參數、MVP                                          | —                                                                             | 02-activity/README                                          | 做任何查閱功能前 |
 | [03-record-view/history.md](03-record-view/history.md) | 歷史列表、搜尋、篩選（類型、標籤、心情、距離、日期）、排序、月曆、紀錄詳情 | FR-HIST-01..17、FR-DTL-01..06、NFR-HIST-01..02、AC-HIST-01..17、AC-DTL-01..05 | 03-record-view/README、02-activity/calories、04-record-edit | 做列表或詳情頁   |
-| [03-record-view/trends.md](03-record-view/trends.md)   | 週、月、年趨勢、個人紀錄                                                   | FR-TRD-01..08、NFR-TRD-01..03、AC-TRD-01..09                                  | 03-record-view/README                                       | 做趨勢圖表       |
+| [03-record-view/trends.md](03-record-view/trends.md)   | 週、月、年趨勢、個人紀錄                                                   | FR-TRD-01..08、NFR-TRD-01..03、AC-TRD-01..09、AC-TRD-11                                  | 03-record-view/README                                       | 做趨勢圖表       |
 
 ## 04 紀錄編修
 
 | 檔案                                                           | 涵蓋內容                                                                                                                     | 編號範圍                                        | 相依                                           | 何時讀       |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------- | ------------ |
-| [04-record-edit/record-edit.md](04-record-edit/record-edit.md) | 編輯欄位、重算、標題心情標籤、刪除標籤、隱藏、最近刪除（搜尋、篩選、排序）與還原、批次刪除與還原、裁切（後續）、ActivityEdit | FR-EDIT-01..14、NFR-EDIT-01..04、AC-EDIT-01..18 | 02-activity/README、calories、effort、06-badge | 做編修、重算 |
+| [04-record-edit/record-edit.md](04-record-edit/record-edit.md) | 編輯欄位、重算、標題心情標籤、刪除標籤、隱藏、最近刪除（搜尋、篩選、排序）與還原、批次刪除與還原、裁切（後續）、入口引導（後續）、ActivityEdit | FR-EDIT-01..18、NFR-EDIT-01..04、AC-EDIT-01..24 | 02-activity/README、calories、effort、06-badge | 做編修、重算 |
 
 ## 05 通知
 

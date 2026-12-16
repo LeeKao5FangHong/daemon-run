@@ -5,7 +5,47 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
 
+import { recordingApi } from '../api';
+import type { GeoFix } from '../geo/locationSource';
 import { LiveRecordPage } from './LiveRecordPage';
+
+// 目前登入者（暫存只處理自己的紀錄）
+const USER_ID = 'user-1';
+vi.mock('@/features/user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAuth: () => ({ user: { id: USER_ID } }),
+}));
+
+// GPS 模式用測試用的假定位來源（#82）
+const geo = vi.hoisted(() => ({
+  emit: (_fix: GeoFix) => undefined as void,
+}));
+vi.mock('../geo/getLocationSource', async () => {
+  const { fakeLocationSource } = await import('../geo/fakeLocationSource');
+  const fake = fakeLocationSource();
+  geo.emit = fake.emit;
+  return { getLocationSource: () => fake.source };
+});
+const fixAt = (t: number, lat: number): GeoFix => ({
+  t,
+  lat,
+  lon: 121.5,
+  altM: null,
+  hAccM: 5,
+  vAccM: null,
+  speedMps: null,
+});
+const CREATED = { activityId: 'x', version: 1, kcal: 250, brokenRecords: [], badges: [] };
+// 等手機暫存建立完成（非同步）
+const settleAsync = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+// 結算前送兩個定位點，GPS 紀錄才能上傳
+async function walkTwoPoints() {
+  await settleAsync();
+  act(() => {
+    geo.emit(fixAt(Date.now(), 25));
+    geo.emit(fixAt(Date.now() + 1000, 25.001));
+  });
+}
 
 const START = new Date(2026, 11, 10, 10, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -19,7 +59,6 @@ function renderEntry(type = 'run', gps?: 'off' | 'stable') {
       { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
       { path: '/', element: <p>首頁內容</p> },
       { path: '/record/new', element: <p>建立紀錄頁</p> },
-      { path: '/badges', element: <p>徽章頁</p> },
     ],
     {
       initialEntries: [
@@ -102,7 +141,7 @@ describe('計時中頁面', () => {
   it('開始運動就顯示 GPS 提示，暫停後仍在', () => {
     renderPage();
 
-    expect(screen.getByRole('alert')).toHaveTextContent(copy.lostTitle);
+    expect(screen.getByRole('alert')).toHaveTextContent(copy.activeTitle);
     advance(MINUTE);
     click(copy.pause);
     expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -110,14 +149,14 @@ describe('計時中頁面', () => {
 
   it('GPS 提示可以收起，只留標題，再按一下展開', () => {
     renderPage();
-    const toggle = screen.getByRole('button', { name: new RegExp(copy.lostTitle) });
+    const toggle = screen.getByRole('button', { name: new RegExp(copy.activeTitle) });
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(toggle).toHaveAccessibleName(copy.lostTitle);
-    expect(toggle).toHaveTextContent(copy.lostTitle);
+    expect(toggle).toHaveAccessibleName(copy.activeTitle);
+    expect(toggle).toHaveTextContent(copy.activeTitle);
     fireEvent.click(toggle);
-    expect(toggle).toHaveAccessibleName(new RegExp(copy.lostText));
+    expect(toggle).toHaveAccessibleName(new RegExp(copy.activeText));
   });
 
   it('換時段時舊背景留著、新背景淡入，淡完只留新的', () => {
@@ -135,7 +174,7 @@ describe('計時中頁面', () => {
 
   it('GPS 提示 10 秒後自己收起；自己展開後就不再收', () => {
     renderPage();
-    const toggle = screen.getByRole('button', { name: new RegExp(copy.lostTitle) });
+    const toggle = screen.getByRole('button', { name: new RegExp(copy.activeTitle) });
 
     advance(10_000);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -205,19 +244,22 @@ describe('計時中頁面', () => {
     expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
   });
 
-  it('訊號穩定時提示 GPS 使用中，不提示訊號中斷', () => {
+  it('訊號穩定時提示 GPS 使用中，不提示訊號中斷', async () => {
     renderEntry('run', 'stable');
     click(zhTW.home.start);
     countDown();
+    await walkTwoPoints();
 
     expect(screen.getByRole('alert')).toHaveTextContent(copy.activeTitle);
     expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
   });
 
-  it('精度不足仍選擇開始：提示 GPS 訊號中斷，不提示使用中', () => {
+  it('FR-REC-11 精度不足仍選擇開始，30 秒收不到定位點：提示 GPS 訊號中斷並持續計時', () => {
     renderEntry('run');
     click(zhTW.home.start);
     countDown();
+    advance(30_000);
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:30');
 
     expect(screen.getByRole('alert')).toHaveTextContent(copy.lostTitle);
     expect(screen.queryByText(copy.activeTitle)).not.toBeInTheDocument();
@@ -315,13 +357,18 @@ describe('計時中頁面', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('滿 10 分鐘直接結算，顯示時間，回首頁不再提醒', async () => {
+  it('滿 10 分鐘直接結算，上傳後顯示時間，回首頁不再提醒', async () => {
     const confirm = vi.spyOn(window, 'confirm');
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     const router = renderPage();
+    await walkTwoPoints();
 
     advance(25 * MINUTE);
     click(copy.finish);
-    pressDialog(copy.settle);
+    await act(async () => {
+      pressDialog(copy.settle);
+      await vi.advanceTimersByTimeAsync(0);
+    });
     expect(screen.getByText('25:00')).toBeInTheDocument();
     expect(document.querySelectorAll('.badge-confetti').length).toBeGreaterThan(0);
     expect(unload()).toBe(false);
@@ -330,40 +377,20 @@ describe('計時中頁面', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('從結算頁看徽章再返回：回到同一張結算頁，不重播獲得動畫', async () => {
-    const router = renderPage();
+  it('上傳回應沒有取得徽章時，結算頁沒有新徽章', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    renderPage();
+    await walkTwoPoints();
     advance(25 * MINUTE);
     click(copy.finish);
-    pressDialog(copy.settle);
-    // 等範例徽章載入、獲得動畫可以關閉
-    await act(() => vi.advanceTimersByTimeAsync(5000));
-    expect(
-      screen.getByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
-    ).toBeInTheDocument();
-    // 多枚徽章時一次只換下一批，按到動畫關掉為止
-    for (
-      let i = 0;
-      i < 5 &&
-      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) });
-      i += 1
-    ) {
-      fireEvent.keyDown(document, { key: 'Escape' });
-      await act(() => vi.advanceTimersByTimeAsync(5000));
-    }
-    expect(
-      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
-    ).not.toBeInTheDocument();
-
-    await act(async () => fireEvent.click(screen.getByRole('link', { name: copy.viewBadge })));
-    expect(screen.getByText('徽章頁')).toBeInTheDocument();
-    await goBack(router);
+    await act(async () => {
+      pressDialog(copy.settle);
+      await vi.advanceTimersByTimeAsync(0);
+    });
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
     expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
-    expect(screen.getByText('25:00')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.newBadge)).not.toBeInTheDocument();
   });
 
   it('超過 10 分鐘放棄也直接回首頁，不進結算頁', async () => {
@@ -378,34 +405,21 @@ describe('計時中頁面', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('結算頁的新徽章顯示這次取得的數量與名稱', async () => {
-    renderPage('walk');
-
-    advance(10 * MINUTE);
-    click(copy.finish);
-    pressDialog(copy.settle);
-    // 範例徽章資料是非同步取得的
-    await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
-
-    // 有新徽章：先跳獲得徽章動畫（開場字樣）
-    expect(
-      screen.getByRole('dialog', { name: zhTW.badge.earnedOverlay.intro }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(copy.badgeCount(3))).toBeInTheDocument();
-    expect(screen.getByText(/第一次紀錄、第一次健走、/)).toBeInTheDocument();
-  });
-
   it.each(['off', 'stable'] as const)(
-    '定位結果 %s：結算先帶著時間到建立紀錄頁，不跳離開提示',
+    '定位結果 %s 且沒收到定位點：結算先帶著時間到建立紀錄頁，不跳離開提示',
     async (gps) => {
       const confirm = vi.spyOn(window, 'confirm');
       const router = renderEntry('run', gps);
       click(zhTW.home.start);
       for (let i = 0; i < 4; i += 1) advance(1000);
+      await settleAsync();
 
       advance(11 * MINUTE);
       click(copy.finish);
-      await act(async () => pressDialog(copy.settle));
+      await act(async () => {
+        pressDialog(copy.settle);
+        await vi.advanceTimersByTimeAsync(0);
+      });
 
       expect(screen.getByText('建立紀錄頁')).toBeInTheDocument();
       expect(router.state.location.state).toMatchObject({ activityType: 'run', durationSec: 660 });
@@ -413,8 +427,10 @@ describe('計時中頁面', () => {
     },
   );
 
-  it('開發用的「＋10 分鐘」鈕讓經過時間多 10 分鐘', () => {
-    renderPage();
+  it('開發用的「＋10 分鐘」鈕讓經過時間多 10 分鐘（只計時）', () => {
+    renderEntry('run', 'off');
+    click(zhTW.home.start);
+    countDown();
 
     click('測試：＋10 分鐘');
     advance(1000);

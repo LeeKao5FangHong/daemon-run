@@ -42,6 +42,7 @@ export function ForgotPasswordPage() {
       title={text.title}
       subtitle={text.description}
       onBack={() => void navigate(LOGIN_PATH)}
+      isCentered
     >
       <ForgotPasswordForm
         onSubmit={(values) => void handleSubmit(values)}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ComputeContext, DayActivity } from './activityStore.ts';
 import { PARAMS_2026_12_03, PARAMS_2026_12_10 } from '../../tests/helpers/params.ts';
 import type { ComputeActivity, ComputeInput, DayContext, ParamSet } from './compute.ts';
-import { recomputeAffectedDays, recomputeDay } from './recompute.ts';
+import { recomputeAffectedDays, recomputeBatch, recomputeDay } from './recompute.ts';
 
 const paramSet = { version: '2026-12-03.1', params: {} } as ParamSet;
 const paramSets = { [paramSet.version]: paramSet.params };
@@ -23,6 +23,7 @@ function activity(id: string, start: string, overrides: Partial<DayActivity> = {
     distanceM: 5000,
     ascentM: 0,
     hasTrack: true,
+    pauses: [],
     weightKgUsed: 60,
     paramsVersion: '2026-12-03.1',
     effortFinal: 7,
@@ -96,6 +97,33 @@ describe('recomputeDay', () => {
     ]);
     // 重算沿用紀錄當下的體重（FR-KCAL-05），不用個人資料目前的 70 kg
     expect(calls.every((c) => c.input.weightKg === 60)).toBe(true);
+  });
+
+  it('AC-REC-19 passes the stored pauses of each record to the computation', async () => {
+    const { compute, calls } = fakeCompute();
+    const startedAt = Date.parse('2026-12-01T02:00:00Z');
+    const pauses = [
+      { from: startedAt + 10 * 60_000, to: startedAt + 15 * 60_000 },
+      { from: startedAt + 20 * 60_000, to: startedAt + 25 * 60_000 },
+    ];
+    const paused = activity('paused', '2026-12-01T02:00:00Z', { source: 'web_gps', pauses });
+    const plain = activity('plain', '2026-12-01T04:00:00Z');
+
+    await recomputeDay({
+      paramSet,
+      paramSets,
+      weightKg: 70,
+      activities: [plain, paused],
+      fromStartedAt: paused.startedAt,
+      primary: { activityId: 'paused', reason: 'edit' },
+      loadTrack,
+      compute,
+    });
+
+    expect(calls.map((c) => [c.id, c.input.pauses])).toEqual([
+      ['paused', pauses],
+      ['plain', []],
+    ]);
   });
 
   it('uses the profile weight for a record without a snapshot', async () => {
@@ -202,6 +230,63 @@ describe('recomputeAffectedDays', () => {
     expect(refreshDates).toEqual(['2026-12-01']);
     expect(results.map((r) => [r.activityId, r.reason])).toEqual([['later', 'recompute']]);
     expect(calls[0].dayContext.dailyEffortBefore).toBe(0);
+  });
+});
+
+describe('recomputeBatch（79-history-filter-api「批次重算以 recomputeAffectedDays 的多筆版本計算」）', () => {
+  it('removes two records of the same day together and recomputes the day once', async () => {
+    const { compute, calls } = fakeCompute();
+    const first = activity('first', '2026-12-01T02:00:00Z');
+    const second = activity('second', '2026-12-01T03:00:00Z');
+    const later = activity('later', '2026-12-01T04:00:00Z');
+    const loadContext = vi.fn(async () => contextFor([first, second, later]));
+
+    const { results, refreshDates } = await recomputeBatch({
+      changes: [first, second].map((item) => ({
+        activityId: item.id,
+        before: { localDate: item.localDate, startedAt: item.startedAt },
+        after: null,
+        reason: 'recompute' as const,
+      })),
+      loadContext,
+      loadTrack,
+      compute,
+    });
+
+    expect(loadContext).toHaveBeenCalledTimes(1);
+    expect(refreshDates).toEqual(['2026-12-01']);
+    expect(results.map((r) => [r.activityId, r.reason, r.expectedVersion])).toEqual([
+      ['later', 'recompute', 3],
+    ]);
+    expect(calls[0].dayContext.dailyEffortBefore).toBe(0);
+  });
+
+  it('adds restored records back as primaries without a version check', async () => {
+    const { compute, calls } = fakeCompute();
+    const kept = activity('kept', '2026-12-01T01:00:00Z');
+    const restoredA = activity('a', '2026-12-01T02:00:00Z');
+    const restoredB = activity('b', '2026-12-02T02:00:00Z');
+    const days: Record<string, DayActivity[]> = { '2026-12-01': [kept], '2026-12-02': [] };
+
+    const { results, refreshDates } = await recomputeBatch({
+      changes: [restoredA, restoredB].map((item) => ({
+        activityId: item.id,
+        before: null,
+        after: item,
+        reason: 'recompute' as const,
+      })),
+      loadContext: async (localDate) => contextFor(days[localDate]),
+      loadTrack,
+      compute,
+    });
+
+    expect(refreshDates).toEqual(['2026-12-01', '2026-12-02']);
+    expect(results.map((r) => [r.activityId, r.expectedVersion])).toEqual([
+      ['a', null],
+      ['b', null],
+    ]);
+    // kept 較早，不重算，努力值沿用 7
+    expect(calls[0].dayContext.dailyEffortBefore).toBe(7);
   });
 });
 

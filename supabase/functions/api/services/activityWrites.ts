@@ -1,24 +1,37 @@
-// 紀錄的寫入：新增手動紀錄、匯入 GPX、編修、隱藏／取消隱藏／刪除／還原。
+// 紀錄的寫入：新增手動紀錄、匯入 GPX、編修、隱藏／取消隱藏／刪除／還原、批次刪除與還原。
 // 2026-12-05 從原本 5 支 Edge Function 的 handler.ts 搬來，行為與錯誤代碼不變；請求已由路由的 schema 驗證。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   assertOwnTags,
+  getActivities,
   getActivity,
   getComputeContext,
   getProfile,
+  saveActivityBatch,
+  trackLoader,
   type ActivityWrite,
   type FieldChange,
+  type SavePayload,
 } from '../../_shared/activityStore.ts';
-import { saveActivityChange, type ChangedActivity } from '../../_shared/changeActivity.ts';
+import {
+  isCounted,
+  saveActivityChange,
+  toDayActivity,
+  type ChangedActivity,
+} from '../../_shared/changeActivity.ts';
 import { saveNewActivity, type CreatedActivity } from '../../_shared/createActivity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
+import { roundGpsTrack, summarizeGpsTrack, validateGpsUpload } from '../../_shared/gpsUpload.ts';
 import { MAX_GPX_BYTES, parseGpx, summarizeTrack } from '../../_shared/gpx.ts';
+import { recomputeBatch, type ActivityChange } from '../../_shared/recompute.ts';
 import { localDateOf } from '../../_shared/time.ts';
 import {
   defaultActivityTitle,
   MIN_DURATION_SEC,
   type ActivityStateAction,
+  type BatchActivitiesResponse,
+  type CreateGpsActivityRequest,
   type CreateManualActivityRequest,
   type UpdateActivityRequest,
 } from '../../../../src/types/api/activities.ts';
@@ -69,6 +82,8 @@ export async function createManualActivity(
           : Math.round((input.distanceM / input.elapsedSec) * 1000) / 1000,
       maxSpeedMps: null,
       hasTrack: false,
+      endReason: null,
+      pauses: [],
       note: input.note ?? null,
       title: input.title ?? defaultActivityTitle(input.type, input.startedAt, profile.timezone),
       mood: input.mood ?? null,
@@ -137,6 +152,8 @@ export async function importGpxActivity(
       timezone: profile.timezone,
       localDate,
       hasTrack: true,
+      endReason: null,
+      pauses: [],
       note: null,
       title: title ?? defaultActivityTitle(type, summary.startedAt, profile.timezone),
       mood: mood ?? null,
@@ -147,6 +164,102 @@ export async function importGpxActivity(
     },
     track,
   );
+}
+
+/**
+ * 上傳一筆已結束的 GPS 即時紀錄（FR-REC-16..19、21、22，NFR-REC-06）。id 由前端產生：
+ * 本人已上傳過同一個 id 時回傳那一筆，不建第二筆、不檢查時間重疊（不回 possible_duplicate）；
+ * id 屬於其他使用者時回傳 not_found（NFR-COM-02）。沒帶標題時存預設標題。
+ */
+export async function uploadGpsActivity(
+  admin: SupabaseClient,
+  userId: string,
+  input: CreateGpsActivityRequest,
+): Promise<CreatedActivity> {
+  const existing = await findUploadedGpsActivity(admin, userId, input.id);
+  if (existing) return existing;
+
+  const profile = await getProfile(admin, userId);
+  if (input.tagIds) await assertOwnTags(admin, userId, input.tagIds);
+  const localDate = localDateOf(input.startedAt, profile.timezone);
+  const { paramSet } = await getComputeContext(admin, userId, localDate);
+  const upload = {
+    type: input.type,
+    startedAt: input.startedAt,
+    endedAt: input.endedAt,
+    endReason: input.endReason,
+    pauses: input.pauses.toSorted((a, b) => a.from - b.from),
+    // 前端已依 NFR-REC-06 四捨五入；後端再做一次，儲存與計算不依賴前端版本
+    track: roundGpsTrack(input.track),
+  };
+  validateGpsUpload(upload, paramSet.params);
+  const summary = summarizeGpsTrack(upload, paramSet.params);
+
+  try {
+    return await saveNewActivity(
+      admin,
+      userId,
+      {
+        id: input.id,
+        expectedVersion: null,
+        type: input.type,
+        source: 'web_gps',
+        startedAt: input.startedAt,
+        endedAt: input.endedAt,
+        rawStartedAt: input.startedAt,
+        rawEndedAt: input.endedAt,
+        timezone: profile.timezone,
+        localDate,
+        ...summary,
+        hasTrack: true,
+        endReason: input.endReason,
+        pauses: upload.pauses,
+        note: input.note ?? null,
+        title: input.title ?? defaultActivityTitle(input.type, input.startedAt, profile.timezone),
+        mood: input.mood ?? null,
+        tagIds: input.tagIds ? [...new Set(input.tagIds)] : undefined,
+        hidden: false,
+        deletedAt: null,
+        editedAt: null,
+      },
+      upload.track,
+    );
+  } catch (error) {
+    // 同一個 id 的另一個請求先寫入（主鍵重複）：回傳那一筆
+    if ((error as { code?: unknown } | null)?.code === '23505') {
+      const created = await findUploadedGpsActivity(admin, userId, input.id);
+      if (created) return created;
+    }
+    throw error;
+  }
+}
+
+/**
+ * 已上傳過的 GPS 紀錄（FR-REC-21）。沒有這個 id 時回傳 null；屬於其他使用者、不是 GPS 紀錄或已刪除時
+ * 回傳 not_found。重送時無法再判斷打破了哪些個人紀錄，brokenRecords 與 badges 為空陣列。
+ */
+async function findUploadedGpsActivity(
+  admin: SupabaseClient,
+  userId: string,
+  activityId: string,
+): Promise<CreatedActivity | null> {
+  const { data, error } = await admin
+    .from('activities')
+    .select('user_id, source, deleted_at, version, kcal')
+    .eq('id', activityId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  if (data.user_id !== userId || data.source !== 'web_gps' || data.deleted_at !== null) {
+    throw new EndpointError('not_found');
+  }
+  return {
+    activityId,
+    version: data.version,
+    kcal: Number(data.kcal),
+    brokenRecords: [],
+    badges: [],
+  };
 }
 
 /**
@@ -275,4 +388,79 @@ export async function setActivityState(
     reason: 'recompute',
     changes: [{ field, before: current[field], after: next[field] }],
   });
+}
+
+export type BatchAction = 'delete' | 'restore';
+
+/**
+ * 批次刪除與還原（FR-EDIT-08、FR-EDIT-10、NFR-EDIT-02）：不檢查版本號，整批在同一個交易寫入
+ * （design.md「批次寫入用 save_activity_batch 在單一交易中依序呼叫 save_activity_results」）。
+ * 任一 id 不存在或不屬於本人（還原時另含已刪除滿 30 天）→ not_found，全部不變；
+ * 刪除時略過已刪除的、還原時略過未刪除的（design.md「批次的版本號與錯誤處理」）。
+ */
+export async function batchSetDeleted(
+  admin: SupabaseClient,
+  userId: string,
+  ids: string[],
+  action: BatchAction,
+): Promise<BatchActivitiesResponse> {
+  const uniqueIds = [...new Set(ids)];
+  const stored = await getActivities(admin, userId, uniqueIds);
+  if (stored.size !== uniqueIds.length) throw new EndpointError('not_found');
+  const now = Date.now();
+  const currents = uniqueIds.map((id) => stored.get(id)!);
+  if (
+    action === 'restore' &&
+    currents.some(({ deletedAt }) => deletedAt !== null && now - deletedAt >= RESTORE_WINDOW_MS)
+  ) {
+    throw new EndpointError('not_found');
+  }
+
+  const targets = currents
+    .filter(({ deletedAt }) => (action === 'delete' ? deletedAt === null : deletedAt !== null))
+    .map((current) => ({
+      current,
+      next: { ...current, deletedAt: action === 'delete' ? now : null } as ActivityWrite,
+    }));
+  if (targets.length === 0) return { activityIds: [] };
+
+  // 隱藏中的紀錄刪除或還原都不影響當日累計，不需要重算
+  const changes: ActivityChange[] = targets
+    .filter(({ current, next }) => isCounted(current) !== isCounted(next))
+    .map(({ current, next }) => ({
+      activityId: current.id,
+      before: isCounted(current)
+        ? { localDate: current.localDate, startedAt: current.startedAt }
+        : null,
+      after: isCounted(next) ? toDayActivity(current, next) : null,
+      reason: 'recompute',
+    }));
+  const { results, refreshDates } =
+    changes.length > 0
+      ? await recomputeBatch({
+          changes,
+          loadContext: (localDate) => getComputeContext(admin, userId, localDate),
+          loadTrack: trackLoader(admin, userId),
+        })
+      : { results: [], refreshDates: [] };
+
+  const targetIds = new Set(targets.map(({ current }) => current.id));
+  const payloads: SavePayload[] = targets.map(({ current, next }) => ({
+    userId,
+    activity: { ...next, expectedVersion: current.expectedVersion },
+    // 還原的紀錄自己的重算結果和它放在一起，編修紀錄才會連到新快照
+    results: results.filter((result) => result.activityId === current.id),
+    edit: {
+      activityId: current.id,
+      changes: [{ field: 'deletedAt', before: current.deletedAt, after: next.deletedAt }],
+    },
+  }));
+  payloads.push({
+    userId,
+    results: results.filter((result) => !targetIds.has(result.activityId)),
+    refreshDates,
+  });
+
+  await saveActivityBatch(admin, payloads);
+  return { activityIds: targets.map(({ current }) => current.id) };
 }

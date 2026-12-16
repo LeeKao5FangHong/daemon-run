@@ -3,10 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { userApi } from '@/features/user/api';
 import { authService, type CurrentUser } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
-import type { Profile } from '@/types/api/account';
 
 import { Providers } from './providers';
 import { routes } from './router';
@@ -21,20 +19,6 @@ const USER: CurrentUser = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
-};
-
-const PROFILE: Profile = {
-  id: USER.id,
-  email: USER.email,
-  nickname: '阿明',
-  gender: 'male',
-  heightCm: 172,
-  weightKg: 65,
-  timezone: 'Asia/Taipei',
-  unitSystem: 'metric',
-  defaultActivityType: 'run',
-  weeklyGoalCount: 3,
-  deletionRequestedAt: null,
 };
 
 afterEach(() => {
@@ -132,41 +116,4 @@ it('元件展示頁不需要登入', async () => {
     await screen.findByRole('heading', { name: '按鈕' }, { timeout: SLOW_RENDER_MS }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/components');
-});
-
-it('登入後開啟個人資料頁，可以從其他設定進入偏好設定', async () => {
-  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
-  const user = userEvent.setup();
-  const router = renderAt('/profile', USER);
-
-  expect(
-    await screen.findByRole(
-      'heading',
-      { level: 1, name: zhTW.user.profile.title },
-      { timeout: SLOW_RENDER_MS },
-    ),
-  ).toBeInTheDocument();
-  await user.click(screen.getByRole('link', { name: zhTW.user.preferences.title }));
-
-  expect(
-    await screen.findByRole(
-      'heading',
-      { level: 1, name: zhTW.user.preferences.title },
-      { timeout: SLOW_RENDER_MS },
-    ),
-  ).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe('/preferences');
-});
-
-it('未登入開啟偏好設定頁時導向登入頁', async () => {
-  const router = renderAt('/preferences', null);
-
-  expect(
-    await screen.findByRole(
-      'heading',
-      { name: zhTW.auth.login.title },
-      { timeout: SLOW_RENDER_MS },
-    ),
-  ).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe('/login');
 });

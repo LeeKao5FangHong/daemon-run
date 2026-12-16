@@ -63,7 +63,7 @@ status: draft
 
 | 元件                  | 類型 | 用途                             |
 | --------------------- | ---- | -------------------------------- |
-| AccountSettingsPage   | 頁面 | 帳號設定入口                     |
+| AccountSettings       | 區塊 | 設定裡的帳號設定區塊             |
 | ChangePasswordForm    | 區塊 | 修改密碼                         |
 | DeleteAccountDialog   | 區塊 | 說明待刪除期並確認刪除           |
 | ConfirmPasswordDialog | 共用 | 敏感操作前重新輸入密碼           |

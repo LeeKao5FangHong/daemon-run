@@ -13,7 +13,7 @@ const EDIT_ID = '44444444-4444-4444-8444-444444444444';
 const SNAPSHOT_ID = '55555555-5555-4555-8555-555555555555';
 const STARTED_AT = Date.parse('2026-12-09T10:00:00Z');
 
-type Call = { method: string; url: string; body: unknown };
+type Call = { method: string; url: string; body: unknown; form?: FormData };
 type Reply = { status?: number; body?: unknown };
 type Handler = (call: Call) => Reply;
 
@@ -27,6 +27,7 @@ function serve(routes: Record<string, Reply | Handler>) {
         method: init.method ?? 'GET',
         url,
         body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+        form: init.body instanceof FormData ? init.body : undefined,
       };
       calls.push(call);
       const path = url.replace('/api/v1', '').split('?')[0];
@@ -175,6 +176,25 @@ describe('httpActivityApi 建立紀錄', () => {
       title: '黃昏的跑步',
       tagIds: [],
     });
+  });
+
+  it('AC-REC-03 GPX 匯入以 multipart 上傳原檔與運動類型', async () => {
+    const calls = serve({
+      'POST /activities/import-gpx': {
+        body: { activityId: ID, version: 1, kcal: 200, brokenRecords: [], badges: [] },
+      },
+    });
+    const file = new File(['<gpx/>'], 'run.gpx');
+
+    const created = await api.createActivity(
+      newActivity({ source: 'gpx', file, confirmDuplicate: true }),
+    );
+
+    expect(created.activityId).toBe(ID);
+    const form = calls[0].form;
+    expect(form?.get('file')).toBeInstanceOf(File);
+    expect(form?.get('type')).toBe('run');
+    expect(form?.get('confirmDuplicate')).toBe('true');
   });
 
   it('AC-REC-02 未滿 10 分鐘時丟出 duration_too_short', async () => {
@@ -392,7 +412,10 @@ describe('httpActivityApi 列表與標籤', () => {
   it('最近刪除的項目帶剩餘天數', async () => {
     serve({
       'GET /activities/deleted': {
-        body: { items: [{ ...summary(), deletedAt: STARTED_AT, remainingDays: 12 }] },
+        body: {
+          items: [{ ...summary(), deletedAt: STARTED_AT, remainingDays: 12 }],
+          nextCursor: null,
+        },
       },
     });
 

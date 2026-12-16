@@ -1,0 +1,17 @@
+import { Switch } from '@/components/Switch';
+import { zhTW } from '@/locales/zh-TW';
+import { setMotion, useMotionOff } from '@/lib/motion';
+
+const text = zhTW.user.personal;
+
+// 個人偏好設定：只存在這台裝置
+export function PersonalSettings() {
+  const isMotionOff = useMotionOff();
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Switch label={text.motion} isChecked={!isMotionOff} onChange={setMotion} />
+      <p className="text-small text-muted">{text.motionHint}</p>
+    </div>
+  );
+}

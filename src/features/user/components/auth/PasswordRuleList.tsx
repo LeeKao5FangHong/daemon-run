@@ -10,6 +10,9 @@ type PasswordRuleListProps = {
 
 const text = zhTW.auth.passwordRules;
 
+// 畫面變矮時字級從 16 px 慢慢縮到 14 px
+const RULE_FONT_SIZE = 'min(1rem, calc(0.875rem + var(--squeeze) * 0.00833))';
+
 const RULES: { key: keyof PasswordRuleChecks; label: string }[] = [
   { key: 'minLength', label: text.minLength },
   { key: 'letterAndDigit', label: text.letterAndDigit },
@@ -33,21 +36,25 @@ export function PasswordRuleList({ password, confirmPassword }: PasswordRuleList
 
   return (
     <div
-      className={`w-full max-w-80 rounded-card border-2 bg-surface px-4 py-3 ${hasUnmet ? 'border-error' : 'border-primary'}`}
+      className={`w-full max-w-80 rounded-card border-2 bg-surface px-4 py-[min(0.75rem,calc(0.375rem+var(--squeeze)*0.025))] ${hasUnmet ? 'border-error' : 'border-primary'}`}
     >
-      <p className={`mb-1 text-body font-bold ${hasUnmet ? 'text-error' : 'text-primary'}`}>
+      <p
+        className={`mb-[min(0.25rem,calc(var(--squeeze)*0.0167))] text-body font-bold ${hasUnmet ? 'text-error' : 'text-primary'}`}
+        style={{ fontSize: RULE_FONT_SIZE }}
+      >
         {hasUnmet ? text.invalidTitle : text.title}
       </p>
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-[min(0.25rem,calc(var(--squeeze)*0.0167))]">
         {RULES.map(({ key, label }) => {
           const state: RuleState = !hasInput ? 'pending' : checks[key] ? 'met' : 'unmet';
           return (
             <li
               key={key}
+              style={{ fontSize: RULE_FONT_SIZE }}
               className={`flex items-center gap-2 text-body ${state === 'pending' ? 'text-muted' : state === 'met' ? 'text-primary' : 'text-error'}`}
             >
               <span
-                className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${ICON_CLASS[state]}`}
+                className={`inline-flex size-[min(1.25rem,calc(1rem+var(--squeeze)*0.0167))] shrink-0 items-center justify-center rounded-full border-2 ${ICON_CLASS[state]}`}
               >
                 {state === 'unmet' ? (
                   <CloseIcon className="size-3" />

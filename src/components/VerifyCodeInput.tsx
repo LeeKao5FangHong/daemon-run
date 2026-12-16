@@ -142,11 +142,11 @@ export function VerifyCodeInput({
               onKeyDown={(event) => handleKeyDown(index, event)}
               onPaste={(event) => handlePaste(index, event)}
               onFocus={(event) => event.target.select()}
-              className={`h-13 w-11 rounded-input border-2 text-center text-input text-input-text focus:outline-hidden enabled:focus:border-green-deep disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft ${errorMessage ? 'border-error bg-error-soft' : 'border-primary bg-surface'}`}
+              className={`-m-1 h-15 w-13 rounded-input border-2 text-center text-h1 text-input-text focus:outline-hidden enabled:focus:border-green-deep enabled:focus:bg-green-soft disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft ${errorMessage ? 'border-error bg-error-soft' : 'border-primary bg-surface'}`}
             />
           ))}
         </div>
-        {errorMessage && <FieldError id={errorId} message={errorMessage} />}
+        {errorMessage && <FieldError id={errorId} message={errorMessage} className="mt-3" />}
       </fieldset>
       {/* 設計稿是文字連結：倒數中為灰字且不可按，倒數結束後可按（AC-AUTH-16） */}
       <button

@@ -8,14 +8,40 @@ import {
   saveActivityResults,
   trackLoader,
   type ActivityWrite,
+  type DayActivity,
   type FieldChange,
   type StoredActivity,
 } from './activityStore.ts';
-import { evaluateBadges, type BadgeGrant } from './compute.ts';
+import { evaluateBadges, type BadgeGrant } from './badges.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
 /** 未隱藏、未刪除的紀錄才計入當日累計與彙總 */
-const isCounted = (activity: ActivityWrite) => !activity.hidden && activity.deletedAt === null;
+export const isCounted = (activity: ActivityWrite) =>
+  !activity.hidden && activity.deletedAt === null;
+
+/** 變更後計入當日的狀態；沿用紀錄當下的體重與參數版本（FR-KCAL-05、06） */
+export function toDayActivity(current: StoredActivity, next: ActivityWrite): DayActivity {
+  return {
+    id: next.id,
+    version: current.expectedVersion,
+    type: next.type,
+    source: next.source,
+    localDate: next.localDate,
+    startedAt: next.startedAt,
+    endedAt: next.endedAt,
+    elapsedSec: next.elapsedSec,
+    movingSec: next.movingSec,
+    distanceM: next.distanceM,
+    ascentM: next.ascentM,
+    hasTrack: next.hasTrack,
+    // 暫停時段不能編修，沿用儲存的值（FR-REC-17）
+    pauses: next.pauses,
+    weightKgUsed: current.weightKgUsed,
+    // 沿用快照的參數版本（FR-KCAL-06）
+    paramsVersion: current.paramsVersion,
+    effortFinal: 0,
+  };
+}
 
 export interface ChangedActivity {
   activityId: string;
@@ -65,6 +91,8 @@ export async function saveActivityChange(
               distanceM: next.distanceM,
               ascentM: next.ascentM,
               hasTrack: next.hasTrack,
+              // 暫停時段不能編修，沿用儲存的值（FR-REC-17）
+              pauses: next.pauses,
               // 沿用紀錄當下的體重（FR-KCAL-05）
               weightKgUsed: current.weightKgUsed,
               // 沿用快照的參數版本（FR-KCAL-06）
@@ -93,6 +121,6 @@ export async function saveActivityChange(
     activityId: current.id,
     version: saved.versions[current.id],
     kcal: own?.computation.kcal ?? null,
-    badges: await evaluateBadges(userId, current.id),
+    badges: await evaluateBadges(admin, userId, current.id),
   };
 }

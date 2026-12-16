@@ -6,11 +6,18 @@ import { MAX_GPX_BYTES } from '../../_shared/gpx.ts';
 import {
   activityDetailResponseSchema,
   activityListQuerySchema,
+  batchActivitiesRequestSchema,
+  batchActivitiesResponseSchema,
+  maxDistanceResponseSchema,
+  parseMoodsParam,
+  parseTypesParam,
+  type ParsedActivityListQuery,
   activityListResponseSchema,
   activityStateActionSchema,
   activityStateRequestSchema,
   changedActivityResponseSchema,
   createdActivityResponseSchema,
+  createGpsActivityRequestSchema,
   createManualActivityRequestSchema,
   deletedActivityListResponseSchema,
   importGpxRequestSchema,
@@ -30,14 +37,18 @@ import {
 } from '../openapi.ts';
 import {
   getActivityDetail,
+  getMaxDistance,
   listActivities,
   listDeletedActivities,
+  type ListOptions,
 } from '../services/activityReads.ts';
 import {
+  batchSetDeleted,
   createManualActivity,
   importGpxActivity,
   setActivityState,
   updateActivity,
+  uploadGpsActivity,
 } from '../services/activityWrites.ts';
 import { requireSession } from '../session.ts';
 
@@ -56,7 +67,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       tags,
       summary: '紀錄列表',
       description:
-        '新到舊、每頁預設 20 筆，不含已刪除；預設不含已隱藏（FR-HIST-01..04）。tagIds 篩選有任一標籤的紀錄（FR-HIST-08）；項目含標題與心情，不含標籤（FR-HIST-09）。',
+        '未刪除的紀錄，每頁預設 20 筆；預設不含已隱藏（FR-HIST-01..04）。可同時使用關鍵字、類型、心情、標籤、距離、日期與排序，結果須符合全部條件（FR-HIST-03、06、08、12～16）。項目含標題與心情，不含標籤（FR-HIST-09）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { query: activityListQuerySchema },
@@ -66,15 +77,8 @@ export function registerActivityRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      const query = c.req.valid('query');
-      const result = await listActivities(c.get('session').db, {
-        type: query.type,
-        tagIds: parseTagIds(query.tagIds),
-        includeHidden: query.includeHidden === 'true',
-        cursor: query.cursor,
-        limit: query.limit,
-      });
-      return c.json(result, 200);
+      const options = toListOptions(c.req.valid('query'));
+      return c.json(await listActivities(c.get('session').db, options), 200);
     },
   );
 
@@ -84,16 +88,66 @@ export function registerActivityRoutes(deps: ApiDeps) {
       path: '/activities/deleted',
       tags,
       summary: '最近刪除',
-      description: '刪除未滿 30 天、還能還原的紀錄（FR-EDIT-08）。',
+      description:
+        '刪除未滿 30 天、還能還原的紀錄與剩餘天數；條件、排序與分頁同紀錄列表（FR-EDIT-08、FR-EDIT-13）。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { query: activityListQuerySchema },
+      responses: {
+        200: jsonResponse(deletedActivityListResponseSchema, '最近刪除的紀錄'),
+        ...errorResponses('unauthorized', 'invalid_request'),
+      },
+    }),
+    async (c) => {
+      const options = toListOptions(c.req.valid('query'));
+      return c.json(await listDeletedActivities(c.get('session').db, options), 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/activities/max-distance',
+      tags,
+      summary: '最長距離',
+      description:
+        '未刪除（含已隱藏）紀錄中最長的距離（公尺），沒有時為 0；距離篩選的上限用（FR-HIST-14）。',
       security: signedIn,
       middleware: [auth] as const,
       responses: {
-        200: jsonResponse(deletedActivityListResponseSchema, '最近刪除的紀錄'),
+        200: jsonResponse(maxDistanceResponseSchema, '最長距離'),
         ...errorResponses('unauthorized'),
       },
     }),
-    async (c) => c.json(await listDeletedActivities(c.get('session').db), 200),
+    async (c) => c.json(await getMaxDistance(c.get('session').db), 200),
   );
+
+  for (const action of ['delete', 'restore'] as const) {
+    router.openapi(
+      createRoute({
+        method: 'post',
+        path: `/activities/batch-${action}`,
+        tags,
+        summary: action === 'delete' ? '批次刪除' : '批次還原',
+        description:
+          action === 'delete'
+            ? '移到「最近刪除」，不檢查版本號，整批在同一個交易完成；含不存在或不屬於自己的紀錄時整批不刪除並回傳 not_found，已刪除的略過（FR-EDIT-08、10）。'
+            : '還原「最近刪除」的紀錄，不檢查版本號，整批在同一個交易完成；任一筆已滿 30 天、不存在或不屬於自己時整批不還原並回傳 not_found，未刪除的略過（FR-EDIT-08、10）。',
+        security: signedIn,
+        middleware: [auth] as const,
+        request: { body: jsonBody(batchActivitiesRequestSchema) },
+        responses: {
+          200: jsonResponse(batchActivitiesResponseSchema, '已處理'),
+          ...errorResponses('unauthorized', 'invalid_request', 'not_found', 'conflict'),
+        },
+      }),
+      async (c) => {
+        const { userId } = c.get('session');
+        const result = await batchSetDeleted(deps.admin, userId, c.req.valid('json').ids, action);
+        return c.json(result, 200);
+      },
+    );
+  }
 
   router.openapi(
     createRoute({
@@ -138,6 +192,37 @@ export function registerActivityRoutes(deps: ApiDeps) {
     async (c) => {
       const { userId } = c.get('session');
       return c.json(await createManualActivity(deps.admin, userId, c.req.valid('json')), 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/activities/gps',
+      tags,
+      summary: '上傳 GPS 即時紀錄',
+      description:
+        '結束 GPS 即時紀錄時一次上傳整段軌跡、暫停時段與結束原因（FR-REC-16..19、22）。id 由前端在開始紀錄時產生；' +
+        '同一個 id 重送時回傳已建立的那一筆（brokenRecords、badges 為空陣列），不建第二筆、不回 possible_duplicate（FR-REC-21）。' +
+        '扣掉暫停後未滿 10 分鐘回傳 duration_too_short；超過 12 小時、暫停重疊或超出範圍、idle_auto 的 endedAt 晚於最後一點回傳 invalid_request。' +
+        'id 屬於其他使用者時回傳 not_found。1 小時約 3,600 點、190 KB。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(createGpsActivityRequestSchema) },
+      responses: {
+        200: jsonResponse(createdActivityResponseSchema, '已建立並計算，或重送時已建立的那一筆'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'duration_too_short',
+          'not_found',
+          'profile_required',
+        ),
+      },
+    }),
+    async (c) => {
+      const { userId } = c.get('session');
+      return c.json(await uploadGpsActivity(deps.admin, userId, c.req.valid('json')), 200);
     },
   );
 
@@ -255,6 +340,24 @@ export function registerActivityRoutes(deps: ApiDeps) {
   );
 
   return router;
+}
+
+/** 列表與「最近刪除」的查詢參數轉成查詢條件；格式錯誤時回傳 invalid_request（ZodError） */
+function toListOptions(parsed: ParsedActivityListQuery): ListOptions {
+  return {
+    keyword: parsed.keyword,
+    types: parseTypesParam(parsed.types, parsed.type),
+    moods: parseMoodsParam(parsed.moods),
+    tagIds: parseTagIds(parsed.tagIds),
+    includeHidden: parsed.includeHidden === 'true',
+    minDistanceM: parsed.minDistanceM,
+    maxDistanceM: parsed.maxDistanceM,
+    fromDate: parsed.fromDate,
+    toDate: parsed.toDate,
+    sort: parsed.sort,
+    cursor: parsed.cursor,
+    limit: parsed.limit,
+  };
 }
 
 /** 以逗號分隔的標籤 id；有任何一個不是 UUID 時回傳 invalid_request（ZodError） */

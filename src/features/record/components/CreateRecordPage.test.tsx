@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { activityApi } from '@/features/history';
+import { ApiError } from '@/lib/apiError';
 import { getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -724,6 +725,91 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     );
   });
 
+  async function submitGpx() {
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    await userEvent.upload(screen.getByTestId('source-file'), trackFile);
+    await screen.findByText('2026.12.05 07:00');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+  }
+
+  it('AC-REC-06 匯入可能重複時提示，選「仍要匯入」帶 confirmDuplicate 重送', async () => {
+    const create = vi
+      .spyOn(activityApi, 'createActivity')
+      .mockRejectedValueOnce(new ApiError(409, 'possible_duplicate'))
+      .mockResolvedValue({ activityId: 'a1', kcal: 100, brokenRecords: [], badges: [] });
+    await submitGpx();
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(zhTW.record.duplicateDescription)).toBeInTheDocument();
+    expect(create.mock.calls[0][0].confirmDuplicate).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.importAnyway }));
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0]).toMatchObject({ source: 'gpx', confirmDuplicate: true });
+    expect(create.mock.calls[1][0].file).toBeInstanceOf(File);
+  });
+
+  it('AC-REC-06 匯入可能重複時選「取消」不再送出', async () => {
+    const create = vi
+      .spyOn(activityApi, 'createActivity')
+      .mockRejectedValue(new ApiError(409, 'possible_duplicate'));
+    await submitGpx();
+
+    const dialog = await screen.findByRole('dialog');
+    await screen.findByText(zhTW.record.duplicateDescription);
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.cancel }));
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-REC-04 後端回報檔案毀損或過大時顯示原因', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockRejectedValue(new ApiError(422, 'invalid_gpx'));
+    await submitGpx();
+
+    expect(await screen.findByText(zhTW.record.importFailed.invalid_gpx)).toBeInTheDocument();
+  });
+
+  it('大檔上傳中提示要等約 30 秒', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    const big = new File([trackFile], 'big.gpx');
+    Object.defineProperty(big, 'size', { value: 16 * 1024 * 1024 });
+    // 讀檔前會先檢查大小，所以用假的 size 只騙過大檔提示，內容仍是有效的 GPX
+    await userEvent.upload(screen.getByTestId('source-file'), big);
+    await screen.findByText('2026.12.05 07:00');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.record.largeFileWait)).toBeInTheDocument();
+    // 送出後無法中斷，取消鈕停用，避免使用者關掉視窗又重送
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.cancel }),
+    ).toBeDisabled();
+  });
+
+  it('FR-REC-24 未超過 15 MB 的檔案上傳中不顯示等待提示', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
+    const medium = new File([trackFile], 'medium.gpx');
+    Object.defineProperty(medium, 'size', { value: 14 * 1024 * 1024 });
+    await userEvent.upload(screen.getByTestId('source-file'), medium);
+    await screen.findByText('2026.12.05 07:00');
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(screen.queryByText(zhTW.record.largeFileWait)).not.toBeInTheDocument();
+  });
+
   it('換回手動輸入時解除鎖定', async () => {
     renderPage();
     await pickSource(zhTW.detail.source.manual, zhTW.detail.source.gpx);
@@ -752,6 +838,31 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(screen.getByText(fields.type)).toBeInTheDocument();
     expect(screen.getByText(zhTW.activityType.run)).toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('計時帶入後建立：結算頁顯示回應裡取得的徽章', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [
+        { badgeId: 'run-100km', action: 'grant' },
+        { badgeId: 'calories-300', action: 'revoke' },
+      ],
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: zhTW.badge.earnedOverlay.intro }),
+    ).toBeInTheDocument();
+    // 撤銷的不算新徽章
+    expect(screen.getByText('跑步 100 公里')).toBeInTheDocument();
+    expect(screen.queryByText('累計 300 大卡')).not.toBeInTheDocument();
   });
 
   it('計時帶入後按取消，回到選擇運動頁', async () => {

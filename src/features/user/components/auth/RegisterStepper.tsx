@@ -24,7 +24,7 @@ export function RegisterStepper({ currentStep }: RegisterStepperProps) {
             >
               <span
                 aria-hidden="true"
-                className={`flex size-8 items-center justify-center rounded-full border-2 border-primary font-bold ${isCurrent || isDone ? 'bg-lime' : 'bg-surface'}`}
+                className={`flex size-[min(2rem,calc(1.75rem+var(--squeeze)*0.0167))] items-center justify-center rounded-full border-2 border-primary font-bold ${isCurrent || isDone ? 'bg-lime' : 'bg-surface'}`}
               >
                 {stepNumber}
               </span>

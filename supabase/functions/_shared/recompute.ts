@@ -24,8 +24,8 @@ export interface RecomputeDayInput {
   activities: DayActivity[];
   /** 開始時間不早於此時間的紀錄都要重算 */
   fromStartedAt: number;
-  /** 觸發重算的紀錄；它的快照原因用 initial 或 edit，其他為 recompute */
-  primary?: { activityId: string; reason: SnapshotReason };
+  /** 觸發重算的紀錄（批次時為多筆）；它的快照原因用 initial 或 edit，其他為 recompute */
+  primary?: PrimaryActivity | PrimaryActivity[];
   loadTrack: LoadTrack;
   /** 預設為 computeActivity，測試時可替換 */
   compute?: ComputeActivity;
@@ -46,8 +46,19 @@ function paramSetFor(activity: DayActivity, input: RecomputeDayInput): ParamSet 
 const byStart = (a: DayActivity, b: DayActivity) =>
   a.startedAt - b.startedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+export interface PrimaryActivity {
+  activityId: string;
+  reason: SnapshotReason;
+}
+
 export async function recomputeDay(input: RecomputeDayInput): Promise<ResultWrite[]> {
   const compute = input.compute ?? computeActivity;
+  const primaries = new Map(
+    (input.primary === undefined ? [] : [input.primary].flat()).map((p) => [
+      p.activityId,
+      p.reason,
+    ]),
+  );
   const ordered = input.activities.toSorted(byStart);
   const results: ResultWrite[] = [];
   let dailyEffortBefore = 0;
@@ -59,7 +70,8 @@ export async function recomputeDay(input: RecomputeDayInput): Promise<ResultWrit
       continue;
     }
 
-    const isPrimary = activity.id === input.primary?.activityId;
+    const primaryReason = primaries.get(activity.id);
+    const isPrimary = primaryReason !== undefined;
     const track = activity.hasTrack
       ? input.tracks?.has(activity.id)
         ? (input.tracks.get(activity.id) ?? null)
@@ -79,8 +91,8 @@ export async function recomputeDay(input: RecomputeDayInput): Promise<ResultWrit
         // 沿用快照的體重（FR-KCAL-05、AC-KCAL-06）
         weightKg: activity.weightKgUsed ?? input.weightKg,
         track,
-        // 暫停時段的儲存在 #81 加入，之前一律沒有暫停
-        pauses: [],
+        // 儲存的暫停時段（FR-REC-17）；重算也扣掉暫停（NFR-COM-12）
+        pauses: activity.pauses,
       },
       paramSetFor(activity, input),
       { dailyEffortBefore },
@@ -90,7 +102,7 @@ export async function recomputeDay(input: RecomputeDayInput): Promise<ResultWrit
       activityId: activity.id,
       // 觸發的紀錄在同一次寫入中更新，不另外檢查版本
       expectedVersion: isPrimary ? null : activity.version,
-      reason: isPrimary ? input.primary!.reason : 'recompute',
+      reason: primaryReason ?? 'recompute',
       computation,
     });
   }
@@ -117,34 +129,63 @@ export interface RecomputeAffectedDaysInput {
   compute?: ComputeActivity;
 }
 
+export interface RecomputeResult {
+  results: ResultWrite[];
+  refreshDates: string[];
+  contexts: Map<string, ComputeContext>;
+}
+
 /**
  * 找出受影響的日期（開始時間跨日時為兩天），以變更前的資料庫狀態加上這次變更，
  * 逐日重算。回傳要寫入的結果與要重新彙總的日期。
  */
-export async function recomputeAffectedDays(input: RecomputeAffectedDaysInput): Promise<{
-  results: ResultWrite[];
-  refreshDates: string[];
-  contexts: Map<string, ComputeContext>;
-}> {
-  const { change } = input;
-  const dates = [change.before?.localDate, change.after?.localDate]
-    .filter((date): date is string => date !== undefined)
-    .filter((date, index, all) => all.indexOf(date) === index)
-    .toSorted();
+export async function recomputeAffectedDays({
+  change,
+  ...rest
+}: RecomputeAffectedDaysInput): Promise<RecomputeResult> {
+  return recomputeBatch({ ...rest, changes: [change] });
+}
+
+export interface RecomputeBatchInput extends Omit<RecomputeAffectedDaysInput, 'change'> {
+  changes: ActivityChange[];
+}
+
+/**
+ * 多筆變更一起重算（批次刪除與還原，FR-EDIT-10）：受影響日期為所有變更前後日期的聯集；
+ * 每一天去掉所有變更中的紀錄、加入變更後仍計入的紀錄，從當天最早的變更開始時間重算。
+ */
+export async function recomputeBatch(input: RecomputeBatchInput): Promise<RecomputeResult> {
+  const { changes } = input;
+  const changedIds = new Set(changes.map((change) => change.activityId));
+  const dates = [
+    ...new Set(
+      changes.flatMap((change) =>
+        [change.before?.localDate, change.after?.localDate].filter(
+          (date): date is string => date !== undefined,
+        ),
+      ),
+    ),
+  ].toSorted();
   const tracks = new Map<string, TrackPoints | null>();
-  if (change.track !== undefined) tracks.set(change.activityId, change.track);
+  for (const change of changes) {
+    if (change.track !== undefined) tracks.set(change.activityId, change.track);
+  }
 
   const results: ResultWrite[] = [];
   const contexts = new Map<string, ComputeContext>();
   for (const localDate of dates) {
     const context = await input.loadContext(localDate);
     contexts.set(localDate, context);
-    const activities = context.activities.filter((a) => a.id !== change.activityId);
+    const activities = context.activities.filter((a) => !changedIds.has(a.id));
     const starts: number[] = [];
-    if (change.before?.localDate === localDate) starts.push(change.before.startedAt);
-    if (change.after?.localDate === localDate) {
-      activities.push(change.after);
-      starts.push(change.after.startedAt);
+    const primaries: PrimaryActivity[] = [];
+    for (const change of changes) {
+      if (change.before?.localDate === localDate) starts.push(change.before.startedAt);
+      if (change.after?.localDate === localDate) {
+        activities.push(change.after);
+        starts.push(change.after.startedAt);
+        primaries.push({ activityId: change.activityId, reason: change.reason });
+      }
     }
 
     results.push(
@@ -154,10 +195,7 @@ export async function recomputeAffectedDays(input: RecomputeAffectedDaysInput): 
         weightKg: context.weightKg,
         activities,
         fromStartedAt: Math.min(...starts),
-        primary:
-          change.after?.localDate === localDate
-            ? { activityId: change.activityId, reason: change.reason }
-            : undefined,
+        primary: primaries,
         loadTrack: input.loadTrack,
         compute: input.compute,
         tracks,

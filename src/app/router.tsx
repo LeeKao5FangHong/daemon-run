@@ -14,6 +14,7 @@ import {
   EntryPage,
   ForgotPasswordPage,
   LoginPage,
+  ProfilePage,
   RegisterPage,
   RegisterProfilePage,
   ResetPasswordPage,
@@ -27,11 +28,9 @@ import { AppLayout } from './AppLayout';
 import { AuthBackground } from './AuthBackground';
 import { HistoryShell } from './HistoryShell';
 import { HomePage } from './home/HomePage';
-import { PlaceholderPage } from './PlaceholderPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
-import { PreferencesRoute, ProfileRoute } from './UserSettingsRoutes';
 
-// 所有路由集中在這裡；第一個功能頁面完成後移除 PlaceholderPage。
+// 所有路由集中在這裡。
 // 登入相關的網址與守門見 28-email-auth design.md「第 5 組依 #70 的 API 串接」
 export const routes: RouteObject[] = [
   {
@@ -58,15 +57,14 @@ export const routes: RouteObject[] = [
           { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
           // 以下頁面尚未開發，先顯示暫時頁面
           { path: '/trends', element: <TrendsPage /> },
-          { path: '/overview', element: <PlaceholderPage /> },
           { path: '/badges', element: <BadgeListPage /> },
-          { path: '/mood-calendar', element: <PlaceholderPage /> },
+          { path: '/mood-calendar', element: null },
           // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
           { path: '/history/deleted', element: <HistoryPage isDeletedView /> },
           { path: '/notifications', element: <NotificationCenterPage /> },
           { path: '/notifications/settings', element: <NotificationSettingsPage /> },
-          { path: '/profile', element: <ProfileRoute /> },
-          { path: '/preferences', element: <PreferencesRoute /> },
+          // 「設定」：較窄的畫面是一頁，電腦版由 AppLayout 改開視窗
+          { path: '/profile', element: <ProfilePage /> },
         ],
       },
       // 元件展示是開發用，不需要帳號

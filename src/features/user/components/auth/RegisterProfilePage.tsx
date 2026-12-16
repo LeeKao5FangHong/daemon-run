@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import mascot from '@/assets/mascot/mascot-char.svg';
+import mascot from '@/assets/mascot/mascot-char.svg?raw';
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import type { JustRegisteredState } from '@/features/user/authRoutes';
@@ -42,7 +42,17 @@ export function RegisterProfilePage() {
     <AuthLayout
       title={zhTW.auth.profile.title}
       // 設計稿 05_CharacterSetup：標題下方的吉祥物
-      illustration={<img src={mascot} alt="" className="-mt-4 mb-6 h-30" />}
+      // 直接放進 SVG，身體和臉才能做呼吸動畫（樣式在 index.css 的 .breathing-mascot）
+      illustration={
+        <div
+          aria-hidden="true"
+          className="breathing-mascot h-[min(7.5rem,15dvh)] shrink-0 [&>svg]:h-full [&>svg]:w-auto"
+          // 內容是專案裡的素材檔，沒有外部輸入
+          dangerouslySetInnerHTML={{ __html: mascot }}
+        />
+      }
+      isButtonPinned
+      isGroupCentered
     >
       <RegisterStepper currentStep={2} />
       <RegisterProfileForm

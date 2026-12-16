@@ -5,15 +5,23 @@ import { z } from 'zod';
 import {
   activitySourceSchema,
   activityTypeSchema,
+  endReasonSchema,
   moodSchema,
   segmentStatusSchema,
   snapshotReasonSchema,
   type ActivityType,
+  type Mood,
 } from '../enums.ts';
 import { epochMsSchema, localDateSchema, pageQuerySchema, uuidSchema } from './common.ts';
 
 /** FR-REC-04：未滿 10 分鐘的紀錄不能儲存（ParamSet 的 minDurationSec） */
 export const MIN_DURATION_SEC = 600;
+
+/** FR-REC-22：GPS 即時紀錄單筆最長 12 小時（開始到結束，含暫停） */
+export const MAX_RECORDING_SEC = 12 * 60 * 60;
+
+/** GPS 上傳的軌跡點數上限：12 小時每秒一點為 43,200 點，留兩倍以上空間 */
+export const MAX_TRACK_POINTS = 100_000;
 
 /** FR-REC-13：標題上限 120 字（以 Unicode 字元計算，與資料庫的 char_length 相同） */
 export const MAX_TITLE_LENGTH = 120;
@@ -101,6 +109,60 @@ export const importGpxRequestSchema = z.object({
   tagIds: z.string().optional().describe('以逗號分隔的本人標籤 id'),
 });
 
+/** 暫停時段（FR-REC-17），epoch 毫秒 */
+export const pauseSchema = z.object({ from: epochMsSchema, to: epochMsSchema });
+export type Pause = z.infer<typeof pauseSchema>;
+
+const nullableColumn = (schema: z.ZodNumber) => z.array(schema.nullable()).max(MAX_TRACK_POINTS);
+
+/** 欄式軌跡：7 個陣列等長，t 不遞減（02-activity/README.md TrackPoint、shared/import-mapping.md） */
+export const gpsTrackSchema = z
+  .object({
+    t: z.array(epochMsSchema).min(2).max(MAX_TRACK_POINTS),
+    lat: z.array(z.number().min(-90).max(90)),
+    lon: z.array(z.number().min(-180).max(180)),
+    altM: nullableColumn(z.number()),
+    hAccM: nullableColumn(z.number().nonnegative().lt(1000)),
+    vAccM: nullableColumn(z.number().nonnegative().lt(1000)),
+    speedMps: nullableColumn(z.number().nonnegative().lt(1000)),
+  })
+  .refine(
+    (track) =>
+      [track.lat, track.lon, track.altM, track.hAccM, track.vAccM, track.speedMps].every(
+        (column) => column.length === track.t.length,
+      ),
+    { message: '每一欄的長度要與 t 相同' },
+  )
+  .refine((track) => track.t.every((t, i) => i === 0 || t >= track.t[i - 1]), {
+    message: 't 不可遞減',
+  })
+  .describe(
+    '欄式軌跡，每個陣列一欄、索引相同為同一點。經緯度 7 位小數，高度、精度 1 位，速度 2 位（NFR-REC-06）；沒有值時為 null',
+  );
+
+/** POST /activities/gps：結束 GPS 即時紀錄時一次上傳（FR-REC-16） */
+export const createGpsActivityRequestSchema = z.object({
+  id: uuidSchema.describe(
+    '開始紀錄時以 crypto.randomUUID() 產生；重送同一個 id 回傳已建立的紀錄（FR-REC-21）',
+  ),
+  type: activityTypeSchema,
+  startedAt: epochMsSchema,
+  endedAt: epochMsSchema.describe('晚於 startedAt，最多 12 小時（FR-REC-22）'),
+  endReason: endReasonSchema.describe(
+    'idle_auto 時 endedAt 為閒置開始時間，不可晚於最後一個定位點（FR-REC-19）',
+  ),
+  pauses: z
+    .array(pauseSchema)
+    .max(1000)
+    .describe('暫停時段；沒有暫停為空陣列。不可重疊、須在紀錄範圍內（FR-REC-17）'),
+  track: gpsTrackSchema,
+  note: z.string().nullable().optional(),
+  title: titleSchema.optional().describe('沒帶時存預設標題（FR-REC-13）'),
+  mood: moodSchema.nullable().optional(),
+  tagIds: tagIdsSchema.optional(),
+});
+export type CreateGpsActivityRequest = z.infer<typeof createGpsActivityRequestSchema>;
+
 export const updateActivityRequestSchema = z.object({
   version: z.number().int().positive().describe('讀到的紀錄版本；已被改過時回傳 conflict'),
   changes: z
@@ -164,12 +226,80 @@ export type ChangedActivityResponse = z.infer<typeof changedActivityResponseSche
 
 // ---------- 讀取 ----------
 
+/** 排序（FR-HIST-15）：default 為日期由新到舊 */
+export const activitySortSchema = z.enum([
+  'default',
+  'startAsc',
+  'distanceDesc',
+  'distanceAsc',
+  'kcalDesc',
+  'kcalAsc',
+]);
+export type ActivitySort = z.infer<typeof activitySortSchema>;
+
+const ACTIVITY_TYPE_LIST = /^(walk|run|ride)(,(walk|run|ride))*$/;
+const MOOD_LIST = /^(happy|neutral|sad)(,(happy|neutral|sad))*$/;
+
+/** 逗號分隔的字串拆成陣列；沒帶或空字串時為 undefined */
+function splitList(value: string | undefined): string[] | undefined {
+  if (value === undefined || value === '') return undefined;
+  return value.split(',');
+}
+
+/** types 與舊參數 type 合併、去除重複（FR-HIST-03）；兩者都沒帶時不篩選 */
+export function parseTypesParam(
+  types: string | undefined,
+  type: ActivityType | undefined,
+): ActivityType[] | undefined {
+  const list = [...(splitList(types) ?? []), ...(type ? [type] : [])];
+  if (list.length === 0) return undefined;
+  return [...new Set(list.map((item) => activityTypeSchema.parse(item)))];
+}
+
+/** 逗號分隔的心情（FR-HIST-13）；沒帶時不篩選 */
+export function parseMoodsParam(moods: string | undefined): Mood[] | undefined {
+  const list = splitList(moods);
+  return list && [...new Set(list.map((item) => moodSchema.parse(item)))];
+}
+
+const distanceQuerySchema = z.coerce.number().nonnegative().optional();
+
+/** 列表與「最近刪除」共用的條件（FR-HIST-03、04、06、08、12～16、FR-EDIT-13） */
 export const activityListQuerySchema = pageQuerySchema.extend({
-  type: activityTypeSchema.optional(),
+  keyword: z
+    .string()
+    .max(200)
+    .optional()
+    .describe('比對標題與標籤名稱，不分大小寫、部分符合；# 開頭只比對標籤名稱（FR-HIST-12）'),
+  types: z
+    .string()
+    .regex(ACTIVITY_TYPE_LIST)
+    .optional()
+    .describe('以逗號分隔的活動類型（walk,run,ride），符合任一（FR-HIST-03）'),
+  type: activityTypeSchema.optional().describe('舊參數：單一活動類型，與 types 合併'),
+  moods: z
+    .string()
+    .regex(MOOD_LIST)
+    .optional()
+    .describe(
+      '以逗號分隔的心情（happy,neutral,sad），符合任一；沒有心情的紀錄不列入（FR-HIST-13）',
+    ),
   includeHidden: z.enum(['true', 'false']).optional().describe('"true" 時包含已隱藏的紀錄'),
   tagIds: z.string().optional().describe('以逗號分隔的標籤 id；回傳有任一標籤的紀錄（FR-HIST-08）'),
+  minDistanceM: distanceQuerySchema.describe(
+    '距離下限（公尺），含；有距離條件時沒有距離的紀錄不列入（FR-HIST-14）',
+  ),
+  maxDistanceM: distanceQuerySchema.describe('距離上限（公尺），含（FR-HIST-14）'),
+  fromDate: localDateSchema.optional().describe('開始日期（使用者時區），含（FR-HIST-06）'),
+  toDate: localDateSchema.optional().describe('結束日期（使用者時區），含（FR-HIST-06）'),
+  sort: activitySortSchema
+    .default('default')
+    .describe(
+      '排序；沒有排序用數值的紀錄排最後，同值依開始時間新到舊。cursor 只能用在產生它的排序（FR-HIST-15）',
+    ),
 });
 export type ActivityListQuery = z.input<typeof activityListQuerySchema>;
+export type ParsedActivityListQuery = z.output<typeof activityListQuerySchema>;
 
 export const activitySummarySchema = z.object({
   id: uuidSchema,
@@ -208,7 +338,35 @@ export type DeletedActivity = z.infer<typeof deletedActivitySchema>;
 
 export const deletedActivityListResponseSchema = z.object({
   items: z.array(deletedActivitySchema),
+  nextCursor: z.string().nullable(),
 });
+export type DeletedActivityListResponse = z.infer<typeof deletedActivityListResponseSchema>;
+
+/** 最長距離（FR-HIST-14）：未刪除（含已隱藏）的紀錄中最長的距離，沒有時為 0 */
+export const maxDistanceResponseSchema = z.object({
+  maxDistanceM: z.number().nonnegative().describe('公尺'),
+});
+export type MaxDistanceResponse = z.infer<typeof maxDistanceResponseSchema>;
+
+/** FR-EDIT-10：一次最多處理的紀錄數 */
+export const MAX_BATCH_IDS = 100;
+
+/** 批次刪除與還原：不帶版本號（FR-EDIT-08、10） */
+export const batchActivitiesRequestSchema = z.object({
+  ids: z
+    .array(uuidSchema)
+    .min(1)
+    .max(MAX_BATCH_IDS)
+    .describe('紀錄 id，1–100 個；重複的只處理一次'),
+});
+export type BatchActivitiesRequest = z.infer<typeof batchActivitiesRequestSchema>;
+
+export const batchActivitiesResponseSchema = z.object({
+  activityIds: z
+    .array(uuidSchema)
+    .describe('實際變更的紀錄 id；批次刪除略過已刪除的、批次還原略過未刪除的'),
+});
+export type BatchActivitiesResponse = z.infer<typeof batchActivitiesResponseSchema>;
 
 export const kcalBreakdownRowSchema = z.object({
   minKmh: z.number().describe('速度區間下限（含）'),

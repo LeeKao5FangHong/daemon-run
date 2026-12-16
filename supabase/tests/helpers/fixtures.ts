@@ -167,6 +167,8 @@ export function recordWrite(options: RecordOptions): ActivityWrite {
     avgSpeedMps: null,
     maxSpeedMps: null,
     hasTrack: (options.source ?? 'manual') !== 'manual',
+    endReason: null,
+    pauses: [],
     note: null,
     title: '測試紀錄',
     mood: null,

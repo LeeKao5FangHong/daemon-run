@@ -1,0 +1,129 @@
+import type { GeoFix } from './geo/locationSource';
+
+// 紀錄中的軌跡與即時數據（#82）。後端會重算距離與區段（FR-REC-18），這裡只供紀錄中顯示與閒置偵測
+export type LiveTrack = {
+  // 四捨五入後、要上傳的所有定位點
+  points: GeoFix[];
+  distanceM: number;
+  // 裝置從未提供高度時為 null（FR-REC-08 顯示「—」）
+  ascentM: number | null;
+  // 計算距離的上一個點；null 代表下一點不和前面相連（暫停後、精度差之後）
+  legEnd: GeoFix | null;
+  // 爬升的參考高度
+  altRef: number | null;
+  // 閒置開始的時間（定位點的 t）；移動中為 null
+  idleSince: number | null;
+};
+
+export type LimitResult =
+  | { kind: 'ask' }
+  | { kind: 'idle_auto'; endedAt: number }
+  | { kind: 'max_duration'; endedAt: number };
+
+// 02-activity/README.md「參數」
+const IDLE_SPEED_MPS = 1.5 / 3.6;
+const IDLE_ASK_MS = 30 * 60_000;
+const IDLE_END_MS = 60 * 60_000;
+export const MAX_DURATION_MS = 12 * 60 * 60_000;
+export const POOR_ACCURACY_M = 50;
+// 爬升門檻：高度變化小於這個值當作雜訊
+const ASCENT_STEP_M = 3;
+const EARTH_RADIUS_M = 6_371_008.8;
+
+const round = (value: number | null, digits: number) =>
+  value === null ? null : Number(value.toFixed(digits));
+// 上傳 API 只收小於 1000 的精度與速度（#81 的 gpsTrackSchema）；基地台定位的誤差可能超過，
+// 封頂在 999.9，這些點本來就精度不足（> 50 m）
+const MAX_ACCURACY_M = 999.9;
+const capped = (value: number | null) => (value === null ? null : Math.min(value, MAX_ACCURACY_M));
+
+// NFR-REC-06：經緯度 7 位小數，高度、精度 1 位，速度 2 位
+export function roundFix(fix: GeoFix): GeoFix {
+  return {
+    t: fix.t,
+    lat: Number(fix.lat.toFixed(7)),
+    lon: Number(fix.lon.toFixed(7)),
+    altM: round(fix.altM, 1),
+    hAccM: round(capped(fix.hAccM), 1),
+    vAccM: round(capped(fix.vAccM), 1),
+    speedMps: round(capped(fix.speedMps), 2),
+  };
+}
+
+export function distanceBetween(a: GeoFix, b: GeoFix): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLon = (b.lon - a.lon) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
+}
+
+export function emptyTrack(): LiveTrack {
+  return { points: [], distanceM: 0, ascentM: null, legEnd: null, altRef: null, idleSince: null };
+}
+
+const isPoor = (fix: GeoFix) => fix.hAccM !== null && fix.hAccM > POOR_ACCURACY_M;
+
+export function addFix(track: LiveTrack, raw: GeoFix): LiveTrack {
+  const fix = roundFix(raw);
+  const previous = track.points.at(-1) ?? null;
+  const points = [...track.points, fix];
+
+  if (isPoor(fix)) return { ...track, points, legEnd: null };
+
+  const leg = track.legEnd;
+  const step = leg ? distanceBetween(leg, fix) : 0;
+
+  // 速度：裝置提供的優先，否則由上一點推算
+  let speed = fix.speedMps;
+  if (speed === null && leg && fix.t > leg.t) speed = step / ((fix.t - leg.t) / 1000);
+  let idleSince = track.idleSince;
+  if (speed !== null) {
+    if (speed >= IDLE_SPEED_MPS) idleSince = null;
+    else idleSince ??= previous?.t ?? fix.t;
+  }
+
+  let { ascentM, altRef } = track;
+  if (fix.altM !== null) {
+    ascentM ??= 0;
+    if (altRef === null || fix.altM < altRef) altRef = fix.altM;
+    else if (fix.altM - altRef >= ASCENT_STEP_M) {
+      ascentM += fix.altM - altRef;
+      altRef = fix.altM;
+    }
+  }
+
+  return { points, distanceM: track.distanceM + step, ascentM, altRef, legEnd: fix, idleSince };
+}
+
+// 暫停時呼叫：下一點不和前面相連（FR-REC-17），閒置重新計算
+export function startNewLeg(track: LiveTrack): LiveTrack {
+  return { ...track, legEnd: null, idleSince: null };
+}
+
+// nowT 用 max(最後一點的 t, 現在時間)：重播加速時以 t 為準，收不到定位時也會到上限
+export function checkLimits(track: LiveTrack, startedAt: number, nowT: number): LimitResult | null {
+  if (nowT - startedAt >= MAX_DURATION_MS) {
+    return { kind: 'max_duration', endedAt: startedAt + MAX_DURATION_MS };
+  }
+  if (track.idleSince === null) return null;
+  const idleMs = nowT - track.idleSince;
+  if (idleMs >= IDLE_END_MS) return { kind: 'idle_auto', endedAt: track.idleSince };
+  if (idleMs >= IDLE_ASK_MS) return { kind: 'ask' };
+  return null;
+}
+
+// 上傳用的欄式軌跡（shared/import-mapping.md）
+export function toUploadTrack(points: GeoFix[]) {
+  return {
+    t: points.map((point) => point.t),
+    lat: points.map((point) => point.lat),
+    lon: points.map((point) => point.lon),
+    altM: points.map((point) => point.altM),
+    hAccM: points.map((point) => point.hAccM),
+    vAccM: points.map((point) => point.vAccM),
+    speedMps: points.map((point) => point.speedMps),
+  };
+}

@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 
+import { FieldError } from '@/components/FieldError';
 import { ActivityIcon } from '@/components/ActivityIcon';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
@@ -68,7 +69,13 @@ type RecordFormCardProps = {
   hasError: boolean;
   // 有值代表紀錄已在別處被改過（NFR-EDIT-02）
   onReload?: () => void;
+  // 後端回傳的錯誤代碼；GPX 匯入依它顯示重複提示與檔案錯誤（FR-REC-03）
+  errorCode?: string;
 };
+
+// 超過這個大小的 GPX 匯入要等比較久（FR-REC-24；#21 實測 16 MB 約 29 秒、20 MB 約 31 秒）
+const LARGE_FILE_BYTES = 15 * 1024 * 1024;
+const IMPORT_FAILED: Record<string, string> = zhTW.record.importFailed;
 
 // 建立與編輯紀錄的表單（Penpot「建立」「建立-更多資訊」）：米白圓角卡片、白色膠囊欄位。
 // 建立時時間預設結束＝現在、開始＝昨天同一時間，最晚只能選到開啟表單的當下。
@@ -81,6 +88,7 @@ export function RecordFormCard({
   isSaving,
   hasError,
   onReload,
+  errorCode,
 }: RecordFormCardProps) {
   const isEdit = activity !== undefined;
   // GPS 與匯入紀錄的時間、距離由軌跡計算，不能改（FR-EDIT-02）
@@ -113,6 +121,8 @@ export function RecordFormCard({
   // 從檔案讀到的時間與距離：有值時蓋過手動欄位並鎖住，換回手動輸入時原本填的還在
   const [imported, setImported] = useState<ImportedActivity | null>(null);
   const [importError, setImportError] = useState<ImportErrorReason | null>(null);
+  // GPX 匯入要上傳原檔，後端自己解析軌跡
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
   // 讀檔期間又換了檔案或來源時，丟掉舊的結果
   const latestImport = useRef(0);
   const startedAt = imported?.startedAt ?? manualStartedAt;
@@ -124,6 +134,7 @@ export function RecordFormCard({
 
   function clearImport() {
     latestImport.current += 1;
+    setSourceFile(null);
     setImported(null);
     setImportError(null);
   }
@@ -134,6 +145,7 @@ export function RecordFormCard({
     try {
       const result = await parseActivityFile(file, from);
       if (request !== latestImport.current) return;
+      setSourceFile(file);
       // 表單以分鐘為單位
       setImported({
         ...result,
@@ -191,6 +203,10 @@ export function RecordFormCard({
     startedAt === activity.startedAt &&
     endedAt === activity.endedAt;
   const submitLabel = isEdit ? zhTW.record.save : zhTW.record.create;
+  const isDuplicate = errorCode === 'possible_duplicate';
+  const importFailure = errorCode ? IMPORT_FAILED[errorCode] : undefined;
+  const isImporting = isSaving && sourceFile !== null;
+  const isLargeUpload = isImporting && sourceFile.size > LARGE_FILE_BYTES;
   // 收起時，有輸入內容的選項仍然顯示，只收起沒輸入的
   const showNote = isMoreOpen || note.trim() !== '';
   const showTags = isMoreOpen || tags.trim() !== '';
@@ -213,9 +229,12 @@ export function RecordFormCard({
           className={INPUT_CLASS}
         />
         {isTitleMissing && (
-          <p id={`${id}-title-error`} role="alert" className="pl-5 text-small text-error">
-            {zhTW.record.titleRequired}
-          </p>
+          <FieldError
+            id={`${id}-title-error`}
+            role="alert"
+            message={zhTW.record.titleRequired}
+            className=""
+          />
         )}
       </DetailField>
 
@@ -258,11 +277,7 @@ export function RecordFormCard({
               {isMeasured ? (
                 <DetailField label={fields.end}>
                   <p className={PILL_CLASS}>{formatDateTime(endedAt)}</p>
-                  {endError && (
-                    <p role="alert" className="pl-5 text-small text-error">
-                      {endError}
-                    </p>
-                  )}
+                  {endError && <FieldError role="alert" message={endError} className="" />}
                 </DetailField>
               ) : (
                 <DateTimeField
@@ -462,30 +477,54 @@ export function RecordFormCard({
       </div>
       <Dialog
         isOpen={isConfirming}
-        tone="success"
+        tone={
+          isImporting ? 'pending' : isDuplicate ? 'warning' : importFailure ? 'error' : 'success'
+        }
         title={
-          isEdit
-            ? zhTW.record.confirmSaveTitle
-            : isUntitled
-              ? zhTW.record.confirmUntitledTitle
-              : zhTW.record.confirmTitle
+          isImporting
+            ? zhTW.record.importingTitle
+            : isDuplicate
+              ? zhTW.record.duplicateTitle
+              : importFailure
+                ? zhTW.record.importFailedTitle
+                : isEdit
+                  ? zhTW.record.confirmSaveTitle
+                  : isUntitled
+                    ? zhTW.record.confirmUntitledTitle
+                    : zhTW.record.confirmTitle
         }
         description={
           onReload
             ? zhTW.record.conflict
-            : hasError
-              ? isEdit
-                ? zhTW.record.saveError
-                : zhTW.record.createError
-              : isUntitled
-                ? zhTW.record.confirmUntitledDescription(defaultTitle)
-                : isEdit
-                  ? zhTW.record.confirmSaveDescription
-                  : zhTW.record.confirmDescription
+            : isImporting
+              ? isLargeUpload
+                ? zhTW.record.largeFileWait
+                : zhTW.record.importingDescription
+              : isDuplicate
+                ? zhTW.record.duplicateDescription
+                : importFailure
+                  ? importFailure
+                  : hasError
+                    ? isEdit
+                      ? zhTW.record.saveError
+                      : zhTW.record.createError
+                    : isUntitled
+                      ? zhTW.record.confirmUntitledDescription(defaultTitle)
+                      : isEdit
+                        ? zhTW.record.confirmSaveDescription
+                        : zhTW.record.confirmDescription
         }
-        onClose={() => setIsConfirming(false)}
+        onClose={() => {
+          if (!isLargeUpload) setIsConfirming(false);
+        }}
       >
-        <Button size="dialog" variant="white" onClick={() => setIsConfirming(false)}>
+        {/* 大檔上傳送出後無法中斷，關掉視窗會讓使用者重送而重複匯入 */}
+        <Button
+          size="dialog"
+          variant="white"
+          disabled={isLargeUpload}
+          onClick={() => setIsConfirming(false)}
+        >
           {zhTW.record.cancel}
         </Button>
         <Button
@@ -509,10 +548,19 @@ export function RecordFormCard({
               tagNames: [...new Set(tags.split(/[\s,，、#]+/).filter(Boolean))],
               mood,
               ...(isEdit ? { ascentM } : {}),
+              ...(source === 'gpx' && sourceFile
+                ? { file: sourceFile, confirmDuplicate: isDuplicate }
+                : {}),
             });
           }}
         >
-          {onReload ? zhTW.record.reload : isEdit ? zhTW.record.confirm : zhTW.record.create}
+          {onReload
+            ? zhTW.record.reload
+            : isDuplicate
+              ? zhTW.record.importAnyway
+              : isEdit
+                ? zhTW.record.confirm
+                : zhTW.record.create}
         </Button>
       </Dialog>
     </section>

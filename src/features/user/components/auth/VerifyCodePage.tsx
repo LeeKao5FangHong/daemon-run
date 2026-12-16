@@ -90,6 +90,7 @@ function VerifyCodeForm({ email }: { email: string }) {
       title={text.title}
       subtitle={text.sentTo(maskEmail(email))}
       onBack={() => void navigate(FORGOT_PASSWORD_PATH)}
+      isCentered
     >
       <form
         noValidate

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { z } from 'zod';
 
+import { ApiError } from '@/lib/apiError';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
 import { useCreateActivity } from '@/features/history';
@@ -26,13 +28,23 @@ function toInitial(state: unknown) {
   };
 }
 
+// 建立完成後記在路由 state 的內容
+const createdSchema = z.object({
+  createdId: z.string(),
+  badgeIds: z.array(z.string()).optional(),
+});
+
 // 建立紀錄頁（由「紀錄列表 > 建立」進入），外觀依 Penpot：手機為早晨漸層與山。
 // 頁首由本頁自己畫（AppShell 的 hasPageHeader），只有下面的內容捲動
 export function CreateRecordPage() {
   const { state } = useLocation();
   // 建立完成的編號記在路由 state，重新整理不會又出現表單而重複建立
-  const createdId = (state as { createdId?: unknown } | null)?.createdId;
-  return typeof createdId === 'string' ? <CreatedResult id={createdId} /> : <CreateRecordForm />;
+  const created = createdSchema.safeParse(state).data;
+  return created ? (
+    <CreatedResult id={created.createdId} badgeIds={created.badgeIds} />
+  ) : (
+    <CreateRecordForm />
+  );
 }
 
 function CreateRecordForm() {
@@ -66,13 +78,16 @@ function CreateRecordForm() {
             onCancel={goBack}
             isSaving={create.isPending}
             hasError={create.isError}
+            errorCode={create.error instanceof ApiError ? create.error.code : undefined}
             onSubmit={(activity) =>
               create.mutate(activity, {
-                onSuccess: ({ activityId }) => {
+                onSuccess: ({ activityId, badges }) => {
                   showToast(zhTW.toast.created);
-                  if (initial)
-                    void navigate('.', { replace: true, state: { createdId: activityId } });
-                  else goBack();
+                  if (!initial) return goBack();
+                  const badgeIds = badges
+                    .filter((badge) => badge.action === 'grant')
+                    .map((badge) => badge.badgeId);
+                  void navigate('.', { replace: true, state: { createdId: activityId, badgeIds } });
                 },
               })
             }

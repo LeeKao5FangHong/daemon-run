@@ -1,11 +1,12 @@
 import { PageFrame } from '@/components/PageFrame';
-import { useCallback, useState, type ReactNode } from 'react';
+import { use, useCallback, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { LoadingState } from '@/components/LoadingState';
+import { NotificationSettingsContext } from '@/components/settingsActions';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 import type { Notification } from '@/types/api/notifications';
@@ -18,6 +19,8 @@ const text = zhTW.notify;
 
 export function NotificationCenterPage() {
   const navigate = useNavigate();
+  // 版面有給時由版面決定開視窗或進設定頁
+  const openSettings = use(NotificationSettingsContext);
   const { list, markRead, markAllRead } = useNotifications();
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' }>();
   const dismiss = useCallback(() => setToast(undefined), []);
@@ -44,6 +47,11 @@ export function NotificationCenterPage() {
       <Link
         to="/notifications/settings"
         aria-label={text.settings}
+        onClick={(event) => {
+          if (!openSettings) return;
+          event.preventDefault();
+          openSettings();
+        }}
         className="focus-ring press-bounce inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface shadow-chip hover:shadow-hover"
       >
         <SettingsIcon />
@@ -70,7 +78,9 @@ export function NotificationCenterPage() {
 
   return frame(
     <div className="flex flex-col gap-4">
-      <p className="text-body">{unreadCount > 0 ? text.unreadCount(unreadCount) : text.noUnread}</p>
+      <p className="text-right text-body text-muted">
+        {unreadCount > 0 ? text.unreadCount(unreadCount) : text.noUnread}
+      </p>
 
       {notifications.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">

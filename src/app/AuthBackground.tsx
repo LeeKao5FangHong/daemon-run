@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router';
 
+import { BrandMark } from '@/components/BrandMark';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
 
@@ -15,6 +16,10 @@ export function AuthBackground() {
         </div>
         {/* 模糊遮罩，讓欄位與文字在背景上看得清楚 */}
         <div className="absolute inset-0 backdrop-blur-[3px]" />
+      </div>
+      {/* 左上角的品牌區塊，只在電腦版顯示；不佔版面，也不擋點擊 */}
+      <div className="fixed top-3 left-6 z-10 hidden lg:block">
+        <BrandMark />
       </div>
       <Outlet />
     </>

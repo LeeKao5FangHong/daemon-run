@@ -1,0 +1,383 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '@/lib/apiError';
+import { zhTW } from '@/locales/zh-TW';
+
+import { recordingApi } from '../api';
+import type { GeoFix } from '../geo/locationSource';
+import { recordingStore } from '../store';
+import { LiveRecordPage } from './LiveRecordPage';
+
+const geo = vi.hoisted(() => ({ emit: (_fix: GeoFix) => undefined as void }));
+vi.mock('../geo/getLocationSource', async () => {
+  const { fakeLocationSource } = await import('../geo/fakeLocationSource');
+  const fake = fakeLocationSource();
+  geo.emit = fake.emit;
+  return { getLocationSource: () => fake.source };
+});
+
+// 目前登入者（暫存只處理自己的紀錄）
+const USER_ID = 'user-1';
+vi.mock('@/features/user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAuth: () => ({ user: { id: USER_ID } }),
+}));
+
+const START = new Date(2026, 11, 13, 8, 0, 0).getTime();
+const MIN = 60_000;
+const copy = zhTW.workout;
+const CREATED = { activityId: 'x', version: 1, kcal: 321, brokenRecords: [], badges: [] };
+
+let lat = 25;
+const fixNow = (extra: Partial<GeoFix> = {}): GeoFix => ({
+  t: Date.now(),
+  lat,
+  lon: 121.5,
+  altM: null,
+  hAccM: 5,
+  vAccM: null,
+  speedMps: null,
+  ...extra,
+});
+
+const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const pressDialog = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+const emit = (fix: GeoFix) => act(() => geo.emit(fix));
+
+// 每分鐘往北移動 stepDeg 並送出一點（0.0005 度約 55.6 m）。
+// 時間直接跳到下一分鐘前 1 秒再前進 1 秒，計時器只更新一次，測試才不會太慢
+async function moveMinutes(minutes: number, stepDeg = 0.0005, extra: Partial<GeoFix> = {}) {
+  for (let i = 0; i < minutes; i += 1) {
+    vi.setSystemTime(Date.now() + MIN - 1000);
+    advance(1000);
+    lat += stepDeg;
+    emit(fixNow(extra));
+  }
+  await flush();
+}
+
+function renderRoutes(state: unknown) {
+  const router = createMemoryRouter(
+    [
+      { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
+      { path: '/', element: <p>首頁內容</p> },
+      { path: '/record/new', element: <p>建立紀錄頁</p> },
+    ],
+    { initialEntries: [{ pathname: '/workout/live/run', state }] },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+// 定位穩定、按開始運動並倒數完，送出第一個定位點
+async function startGps(type = 'run') {
+  const router = createMemoryRouter(
+    [
+      { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
+      { path: '/', element: <p>首頁內容</p> },
+      { path: '/record/new', element: <p>建立紀錄頁</p> },
+    ],
+    { initialEntries: [{ pathname: `/workout/live/${type}`, state: { gps: 'stable' } }] },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  click(zhTW.home.start);
+  for (let i = 0; i < 4; i += 1) advance(1000);
+  await flush();
+  emit(fixNow());
+  return router;
+}
+
+async function finishAndSettle() {
+  click(copy.finish);
+  await act(async () => {
+    pressDialog(copy.settle);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await flush();
+}
+
+const stored = async () => recordingStore.list();
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(START);
+  lat = 25;
+  for (const meta of await recordingStore.list()) await recordingStore.remove(meta.id);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
+  it('AC-REC-15 跑步沒有高度：顯示時間、距離、配速，爬升顯示「—」，沒有熱量', async () => {
+    await startGps('run');
+    await moveMinutes(10);
+
+    const panel = screen.getByText(`${copy.distance} km`).closest('dl') as HTMLElement;
+    expect(panel).toHaveTextContent('0.56');
+    expect(panel).toHaveTextContent(`${copy.pace} /km`);
+    expect(panel).toHaveTextContent(/\d+'\d{2}"/);
+    expect(screen.getByText(`${copy.ascent} m`).nextElementSibling).toHaveTextContent('—');
+    expect(screen.getByRole('timer')).toHaveTextContent('00:10:00');
+    for (const text of ['熱量', '大卡', 'kcal']) {
+      expect(screen.queryByText(new RegExp(text))).not.toBeInTheDocument();
+    }
+  });
+
+  it('AC-REC-18 紀錄中不送出任何請求，按結束後只上傳一次並顯示結果畫面', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    await startGps();
+    await moveMinutes(20);
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await finishAndSettle();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+    expect(screen.getByText('321')).toBeInTheDocument();
+    // 伺服器回傳成功後才刪除暫存
+    expect(await stored()).toEqual([]);
+  });
+
+  it('結算頁顯示上傳回應中這次獲得的徽章，收回的不算', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue({
+      ...CREATED,
+      badges: [
+        { badgeId: 'run-100km', action: 'grant' },
+        { badgeId: 'calories-300', action: 'revoke' },
+      ],
+    });
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+    // 徽章資料載入、開場 2 秒、徽章停到中間
+    for (const ms of [100, 2000, 1300]) {
+      await act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    }
+
+    expect(
+      screen.getByRole('dialog', { name: new RegExp(`^${zhTW.badge.earnedOverlay.label}`) }),
+    ).toHaveAccessibleName(/跑步 100 公里/);
+    expect(screen.queryByText(/累計 300 大卡/)).not.toBeInTheDocument();
+  });
+
+  it('AC-REC-19 暫停兩次各 5 分鐘：pauses 兩段、暫停中沒有定位點、距離不含暫停時走的路', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps('walk');
+    await moveMinutes(10);
+    for (let round = 0; round < 2; round += 1) {
+      click(copy.pause);
+      // 暫停中走了約 100 m，送來的點都不記錄
+      await moveMinutes(5, 0.0002);
+      click(copy.resume);
+      await moveMinutes(10);
+    }
+    await finishAndSettle();
+
+    const input = upload.mock.calls[0][0];
+    expect(input.pauses).toHaveLength(2);
+    for (const pause of input.pauses) {
+      expect(input.track.t.some((t) => t > pause.from && t < pause.to)).toBe(false);
+    }
+    // 每分鐘 55.6 m：暫停時走的 200 m 不算，暫停前最後一點與繼續後第一點之間也不算（10 + 9 + 9 段）
+    expect(screen.getByText('1.56')).toBeInTheDocument();
+    const moving =
+      input.endedAt - input.startedAt - input.pauses.reduce((s, p) => s + p.to - p.from, 0);
+    expect(input.endedAt - input.startedAt - moving).toBe(10 * MIN);
+  });
+
+  it('上傳的定位點四捨五入（NFR-REC-06）', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    emit(fixNow({ lat: 25.12345678912, altM: 12.345, hAccM: 4.06, speedMps: 2.3456 }));
+    await moveMinutes(11);
+    await finishAndSettle();
+
+    const { track } = upload.mock.calls[0][0];
+    expect(track.lat[1]).toBe(25.1234568);
+    expect(track.altM[1]).toBe(12.3);
+    expect(track.hAccM[1]).toBe(4.1);
+    expect(track.speedMps[1]).toBe(2.35);
+  });
+
+  it('AC-REC-16 停在原地 30 分鐘：跳出對話框詢問是否還在運動，紀錄繼續', async () => {
+    await startGps();
+    await moveMinutes(5);
+    await moveMinutes(29, 0);
+    expect(screen.queryByRole('dialog', { name: copy.idleTitle })).not.toBeInTheDocument();
+    await moveMinutes(2, 0);
+
+    expect(screen.getByRole('dialog', { name: copy.idleTitle })).toBeInTheDocument();
+    pressDialog(copy.stillMoving);
+    advance(MIN);
+    expect(screen.getByRole('timer')).toHaveTextContent('00:37:00');
+  });
+
+  it('AC-REC-08 停在原地 60 分鐘：自動結束，結束時間為開始閒置的時間點，endReason 為 idle_auto', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    await moveMinutes(15);
+    const idleStart = Date.now();
+    await moveMinutes(61, 0);
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0][0]).toMatchObject({ endReason: 'idle_auto', endedAt: idleStart });
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+  });
+
+  it('AC-REC-25 持續移動到 12 小時：自動結束，結束時間為開始後 12 小時，endReason 為 max_duration', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    const startedAt = Date.now();
+    // 每小時送一點（持續移動），用跳時間代替逐秒前進
+    for (let hour = 1; hour <= 12; hour += 1) {
+      vi.setSystemTime(startedAt + hour * 60 * MIN);
+      lat += 0.1;
+      emit(fixNow({ speedMps: 3 }));
+      advance(1000);
+      await flush();
+    }
+    await flush();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    const input = upload.mock.calls[0][0];
+    expect(input.endReason).toBe('max_duration');
+    expect(input.endedAt - input.startedAt).toBe(12 * 60 * MIN);
+    expect(input.startedAt).toBe(startedAt);
+  });
+
+  it('AC-REC-07 按放棄並確認：手機暫存刪除，沒有送出任何請求，回到首頁', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const router = await startGps();
+    await moveMinutes(15);
+    expect(await stored()).toHaveLength(1);
+
+    click(copy.finish);
+    pressDialog(copy.giveUpLink);
+    await act(async () => pressDialog(copy.giveUp));
+    await flush();
+
+    expect(await stored()).toEqual([]);
+    expect(upload).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('AC-REC-17 紀錄 8 分鐘按結束：先提示「繼續紀錄」或「捨棄」，捨棄後暫存刪除、沒有上傳', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+    await startGps();
+    await moveMinutes(8);
+
+    click(copy.finish);
+    expect(
+      screen.getByRole('button', { name: copy.keepRecording, hidden: true }),
+    ).toBeInTheDocument();
+    pressDialog(copy.discard);
+    await act(async () => pressDialog(copy.giveUp));
+    await flush();
+
+    expect(await stored()).toEqual([]);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('上傳失敗時保留暫存並可重試，重試用同一個 id', async () => {
+    const upload = vi
+      .spyOn(recordingApi, 'uploadGpsActivity')
+      .mockRejectedValueOnce(new ApiError(0, 'network'))
+      .mockResolvedValueOnce(CREATED);
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(screen.getByRole('heading', { name: copy.uploadFailedTitle })).toBeInTheDocument();
+    expect(await stored()).toHaveLength(1);
+    await act(async () => click(zhTW.state.retry));
+    await flush();
+
+    expect(upload.mock.calls[1][0].id).toBe(upload.mock.calls[0][0].id);
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+    expect(await stored()).toEqual([]);
+  });
+
+  it('伺服器回 not_found（id 屬於別人）時刪除暫存，不再重送', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockRejectedValue(new ApiError(404, 'not_found'));
+    const router = await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(await stored()).toEqual([]);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('暫存記錄開始紀錄的使用者', async () => {
+    await startGps();
+    await moveMinutes(1);
+    expect((await stored())[0].userId).toBe(USER_ID);
+  });
+
+  it('別人的紀錄中暫存不恢復，回到首頁', async () => {
+    const id = 'other-1';
+    await recordingStore.save({
+      id,
+      userId: 'someone-else',
+      type: 'run',
+      startedAt: START - 20 * MIN,
+      pauses: [],
+      pausedAt: null,
+      status: 'recording',
+      endedAt: null,
+      endReason: null,
+    });
+
+    const router = renderRoutes({ gps: 'stable', resumeId: id });
+    await flush();
+
+    expect(router.state.location.pathname).toBe('/');
+    expect(await stored()).toHaveLength(1);
+  });
+
+  it('AC-REC-27 重新開啟 App 後恢復紀錄：沿用開始時間與暫存的定位點', async () => {
+    const id = 'resume-1';
+    await recordingStore.save({
+      id,
+      userId: USER_ID,
+      type: 'run',
+      startedAt: START - 20 * MIN,
+      pauses: [],
+      pausedAt: null,
+      status: 'recording',
+      endedAt: null,
+      endReason: null,
+    });
+    await recordingStore.appendChunk(id, 0, [
+      { ...fixNow(), t: START - 20 * MIN },
+      { ...fixNow(), t: START - 30_000, lat: 25.01 },
+    ]);
+
+    renderRoutes({ gps: 'stable', resumeId: id });
+    await flush();
+
+    expect(screen.queryByText(zhTW.home.start)).not.toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('00:20:00');
+    expect(screen.getByText(`${copy.distance} km`).nextElementSibling).toHaveTextContent('1.11');
+  });
+});
