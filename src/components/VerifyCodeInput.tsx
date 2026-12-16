@@ -142,7 +142,7 @@ export function VerifyCodeInput({
               onKeyDown={(event) => handleKeyDown(index, event)}
               onPaste={(event) => handlePaste(index, event)}
               onFocus={(event) => event.target.select()}
-              className={`-m-1 h-15 w-13 rounded-input border-2 text-center text-h1 text-input-text focus:outline-hidden enabled:focus:border-green-deep enabled:focus:bg-green-soft disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft ${errorMessage ? 'border-error bg-error-soft' : 'border-primary bg-surface'}`}
+              className={`-m-1 h-15 w-13 rounded-input border-2 text-center text-h1 text-input-text focus:outline-hidden enabled:focus:border-green-deep night:enabled:focus:border-sky enabled:focus:bg-green-soft enabled:focus:text-ink autofill:text-ink disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft ${errorMessage ? 'border-error bg-error-soft' : 'border-primary bg-surface'}`}
             />
           ))}
         </div>

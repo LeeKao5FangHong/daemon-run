@@ -17,6 +17,13 @@ export const zhTW = {
     logout: '登出',
     version: 'daemon run v1.0',
   },
+  // 找不到頁面（404）：網址不存在時顯示
+  notFound: {
+    code: '404',
+    title: '找不到這個頁面',
+    description: '網址可能打錯了，或這個頁面已經不存在',
+    backHome: '回首頁',
+  },
   nav: {
     main: '主要導覽',
     back: '返回',
@@ -704,6 +711,8 @@ export const zhTW = {
       title: '個人偏好設定',
       motion: '播放動畫',
       motionHint: '關閉後停用所有動畫',
+      night: '深色模式',
+      nightHint: '開啟後變更為深色模式，預設跟隨瀏覽器',
     },
     account: {
       title: '帳號設定',

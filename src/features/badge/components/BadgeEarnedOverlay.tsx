@@ -35,7 +35,7 @@ const SETTLE_MS = 1750;
 const CENTER_MS = 1200;
 const FADE_MS = 400;
 const CAPTION_CLASS =
-  'badge-earned-caption text-center text-surface drop-shadow-[0_1px_3px_rgb(0_0_0/0.35)]';
+  'badge-earned-caption text-center text-white drop-shadow-[0_1px_3px_rgb(0_0_0/0.35)]';
 
 // 系統要求減少動態效果，或設定裡關掉了動畫
 function useReducedMotion() {
@@ -156,7 +156,7 @@ function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
           type="button"
           aria-label={copy.skipToLast}
           onClick={skipToLast}
-          className="focus-ring absolute top-4 right-17 flex size-11 cursor-pointer items-center justify-center rounded-full text-surface"
+          className="focus-ring absolute top-4 right-17 flex size-11 cursor-pointer items-center justify-center rounded-full text-white"
         >
           <SkipToLastIcon className="size-8" />
         </button>
@@ -166,7 +166,7 @@ function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
         type="button"
         aria-label={hasNext ? copy.next : copy.close}
         onClick={dismiss}
-        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-surface"
+        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-white"
       >
         <CloseIcon className="size-8" />
       </button>
