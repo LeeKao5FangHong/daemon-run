@@ -23,11 +23,7 @@ export function WelcomePage() {
       </hgroup>
       <WelcomeMascot className="mt-4 mb-4 w-[min(21rem,92vw,40dvh)] shrink-0" />
       {/* shrink-0：畫面再矮也不壓縮按鈕高度，放不下就捲動 */}
-      <Button
-        size="xl"
-        className="mt-auto shrink-0 night:bg-ink night:text-white"
-        onClick={() => navigate(ENTRY_PATH)}
-      >
+      <Button size="xl" className="mt-auto shrink-0" onClick={() => navigate(ENTRY_PATH)}>
         {text.start}
       </Button>
     </main>

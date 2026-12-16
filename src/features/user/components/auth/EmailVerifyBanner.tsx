@@ -22,7 +22,13 @@ export function EmailVerifyBanner({
     <output className="flex w-full max-w-85.5 items-center gap-3 rounded-card border-2 border-primary bg-sky px-4 py-3 text-primary">
       <InfoIcon className="size-5" />
       <p className="flex-1 text-body">{message}</p>
-      <Button size="pill" variant="white" disabled={isResending} onClick={onResend}>
+      <Button
+        size="pill"
+        variant="white"
+        className="night:text-white"
+        disabled={isResending}
+        onClick={onResend}
+      >
         {text.resend}
       </Button>
     </output>

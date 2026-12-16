@@ -269,6 +269,8 @@ html[data-theme='dark'] {
   --color-disabled-line: #3e5c80;
   --color-disabled-text: #b4c9e2;
   --color-error-soft: #4a2230;
+  /* 圖表座標軸的數字 */
+  --chart-axis-text: #d6e4f3;
 }
 html[data-theme='dark']
   :is(

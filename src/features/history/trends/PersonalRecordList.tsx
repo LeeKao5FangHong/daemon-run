@@ -43,7 +43,7 @@ export function PersonalRecordList({ records, unitSystem }: PersonalRecordListPr
   // 窄畫面是一張卡片；放得下兩張手機寬（393 px 螢幕的卡片寬 345 px）的卡片時分成左 3 項、右 2 項
   const renderCard = (cardRows: readonly (typeof rows)[number][], className: string) => (
     <dl
-      className={`px-4 @min-[702px]:rounded-card @min-[702px]:bg-surface @min-[702px]:py-2 @min-[702px]:shadow-card ${className}`}
+      className={`px-4 @min-[702px]:rounded-card @min-[702px]:bg-surface night:@min-[702px]:bg-surface-hover @min-[702px]:py-2 @min-[702px]:shadow-card ${className}`}
     >
       {cardRows.map(([name, value]) => (
         <div
@@ -63,7 +63,7 @@ export function PersonalRecordList({ records, unitSystem }: PersonalRecordListPr
         <TrophyIcon />
         {text.records}
       </h2>
-      <div className="rounded-card bg-surface shadow-card @min-[702px]:grid @min-[702px]:grid-cols-2 @min-[702px]:items-start @min-[702px]:gap-3 @min-[702px]:bg-transparent @min-[702px]:shadow-none">
+      <div className="rounded-card bg-surface shadow-card night:bg-surface-hover @min-[702px]:grid @min-[702px]:grid-cols-2 @min-[702px]:items-start @min-[702px]:gap-3 @min-[702px]:bg-transparent @min-[702px]:shadow-none">
         {renderCard(
           rows.slice(0, 3),
           'pt-2 [&>div:last-child]:border-b-2 @min-[702px]:[&>div:last-child]:border-b-0',

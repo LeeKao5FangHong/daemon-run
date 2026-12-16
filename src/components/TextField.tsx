@@ -58,7 +58,7 @@ export function TextField({
           id={inputId}
           aria-invalid={hasError ? true : undefined}
           aria-describedby={[describedBy, error && errorId].filter(Boolean).join(' ') || undefined}
-          className={`peer h-13 w-full rounded-input border-2 focus:outline-hidden enabled:focus:border-green-deep px-4 text-input text-input-text ${startIcon ? 'pl-11' : ''} placeholder:text-placeholder disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${hasError ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'} ${hasEnd ? 'pr-12' : ''}`}
+          className={`peer h-13 w-full rounded-input border-2 focus:outline-hidden enabled:focus:border-green-deep night:enabled:focus:border-sky px-4 text-input text-input-text autofill:text-ink ${startIcon ? 'pl-11' : ''} placeholder:text-placeholder disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-soft disabled:text-disabled-text ${hasError ? 'border-error bg-error-soft' : 'border-primary bg-surface enabled:hover:bg-surface-hover enabled:focus:bg-surface-hover'} ${hasEnd ? 'pr-12' : ''}`}
           {...props}
           // 浮動標籤靠 :placeholder-shown 判斷有沒有值，所以要有一個空白的 placeholder
           placeholder={floatingLabel ? ' ' : props.placeholder}
@@ -72,12 +72,12 @@ export function TextField({
           </label>
         )}
         {startIcon !== undefined && (
-          <span className="pointer-events-none absolute top-1/2 left-4 flex -translate-y-1/2 text-primary">
+          <span className="pointer-events-none absolute top-1/2 left-4 flex -translate-y-1/2 text-primary peer-autofill:text-ink">
             {startIcon}
           </span>
         )}
         {isValid && (
-          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-primary">
+          <span className="absolute top-1/2 right-4 -translate-y-1/2 text-primary peer-autofill:text-ink">
             <CheckIcon className="size-5" />
             <span className="sr-only">{validLabel}</span>
           </span>

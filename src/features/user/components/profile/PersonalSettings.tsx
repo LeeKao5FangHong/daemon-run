@@ -14,6 +14,7 @@ export function PersonalSettings() {
     <div className="flex flex-col gap-1">
       <Switch label={text.motion} isChecked={!isMotionOff} onChange={setMotion} />
       <p className="text-small text-muted">{text.motionHint}</p>
+      <hr className="my-2 border-t-2 border-primary/10" />
       <Switch label={text.night} isChecked={isDark} onChange={setDark} />
       <p className="text-small text-muted">{text.nightHint}</p>
     </div>

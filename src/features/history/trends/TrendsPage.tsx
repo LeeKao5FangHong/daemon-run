@@ -107,7 +107,7 @@ export function TrendsPage() {
         {/* 寬螢幕：左邊總量卡，右邊三種運動；窄螢幕上下排列 */}
         <div className={`grid gap-3 ${onlyType ? '' : 'md:grid-cols-2'}`}>
           {!onlyType && (
-            <div className="grid grid-cols-2 content-center gap-y-2 rounded-card bg-surface py-2 shadow-card">
+            <div className="grid grid-cols-2 content-center gap-y-2 rounded-card bg-surface py-2 shadow-card night:bg-surface-hover">
               {metric(text.metrics.kcal, current.kcal, previous.kcal, 0, 'kcal')}
               {metric(
                 text.metrics.time,
@@ -161,7 +161,10 @@ export function TrendsPage() {
             })}
           </ul>
         </div>
-        <section aria-label={text.weeklyKcal} className="rounded-card bg-surface p-4 shadow-card">
+        <section
+          aria-label={text.weeklyKcal}
+          className="rounded-card bg-surface p-4 shadow-card night:bg-surface-hover"
+        >
           <h2 className="mb-3 text-body font-bold">{text.weeklyKcal}</h2>
           <Suspense
             fallback={

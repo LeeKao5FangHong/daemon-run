@@ -7,10 +7,10 @@ type StatusIconProps = {
 };
 
 const STATUS = {
-  warning: { className: 'bg-error text-surface', Glyph: AlertIcon },
-  delete: { className: 'bg-rose text-surface', Glyph: TrashIcon },
+  warning: { className: 'bg-error text-white', Glyph: AlertIcon },
+  delete: { className: 'bg-rose text-white', Glyph: TrashIcon },
   success: { className: 'bg-lime text-primary', Glyph: CheckIcon },
-  error: { className: 'bg-error text-surface', Glyph: AlertIcon },
+  error: { className: 'bg-error text-white', Glyph: AlertIcon },
 };
 
 // 純裝飾，意思由旁邊的標題文字表達

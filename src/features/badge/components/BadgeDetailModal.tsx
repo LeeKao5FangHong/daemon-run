@@ -68,7 +68,7 @@ export function BadgeDetailModal({ badge, onClose }: BadgeDetailModalProps) {
           )}
         </dl>
         {isEarned && (
-          <p className="w-full border-t-2 border-primary/10 pt-3 text-xs text-primary/35">
+          <p className="w-full border-t-2 border-primary/10 pt-3 text-xs text-primary/35 night:text-primary/70">
             {copy.earnedAt(formatDate(badge.earnedAt!))}
           </p>
         )}
