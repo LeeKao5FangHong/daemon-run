@@ -616,6 +616,28 @@ describe('隱藏與編修紀錄（#36）', () => {
     expect(await screen.findByText(zhTW.detail.noEdits)).toBeInTheDocument();
   });
 
+  it('已隱藏的紀錄在「已編輯」左邊顯示「已隱藏」，沒隱藏就不顯示', async () => {
+    const edit = {
+      id: 'e1',
+      editedAt: START,
+      changes: [{ field: 'type', before: 'walk', after: 'run' }],
+    };
+    const get = vi
+      .spyOn(activityApi, 'getActivity')
+      .mockResolvedValue(run({ isHidden: true, edits: [edit] }));
+    const { unmount } = renderPage();
+
+    const hidden = await screen.findByText(zhTW.history.hidden);
+    const edited = screen.getByText(zhTW.detail.edited);
+    expect(hidden.compareDocumentPosition(edited) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+
+    get.mockResolvedValue(run({ edits: [edit] }));
+    renderPage();
+    await screen.findByText(zhTW.detail.edited);
+    expect(screen.queryByText(zhTW.history.hidden)).not.toBeInTheDocument();
+  });
+
   it('沒編修過不顯示「已編輯」', async () => {
     vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
     renderPage();

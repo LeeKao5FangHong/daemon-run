@@ -48,7 +48,10 @@ export function EditHistorySheet({
       ) : (
         <ol className="mt-2 flex flex-col gap-3">
           {edits.map((edit) => (
-            <li key={edit.id} className="rounded-card bg-surface px-4 py-3 text-small shadow-card">
+            <li
+              key={edit.id}
+              className="rounded-card bg-surface px-4 py-3 text-small shadow-card night:bg-surface-hover"
+            >
               <p className="font-bold">{formatDateTime(edit.editedAt)}</p>
               <ul className="mt-1">
                 {edit.changes.map((change) => (

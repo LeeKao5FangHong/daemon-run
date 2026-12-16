@@ -272,27 +272,29 @@ html[data-theme='dark'] {
   /* 圖表座標軸的數字 */
   --chart-axis-text: #d6e4f3;
 }
-html[data-theme='dark']
-  :is(
-    .bg-lime,
-    .bg-green,
-    .bg-green-soft,
-    .bg-yellow,
-    .bg-pink,
-    .bg-sky,
-    .bg-rose,
-    .bg-lime\!,
-    .bg-green\!,
-    .bg-yellow\!,
-    .bg-pink\!,
-    .bg-sky\!,
-    [class*='bg-activity-']
-  ) {
-  --color-primary: #0a3f77;
-  --color-primary-hover: #1c5a9c;
-  --color-muted: #5b748e;
-  --color-disabled-text: #8aa2c0;
-  color: var(--color-primary);
+/* 放在 @layer base：元件自己的 text-* 工具類別（例如停用時的 night:disabled:text-white）才蓋得過去 */
+@layer base {
+  html[data-theme='dark']
+    :is(
+      .bg-lime,
+      .bg-green,
+      .bg-green-soft,
+      .bg-yellow,
+      .bg-pink,
+      .bg-sky,
+      .bg-rose,
+      .bg-lime\!,
+      .bg-green\!,
+      .bg-yellow\!,
+      .bg-pink\!,
+      .bg-sky\!,
+      [class*='bg-activity-']
+    ) {
+    --color-primary: #0a3f77;
+    --color-primary-hover: #1c5a9c;
+    --color-muted: #5b748e;
+    color: var(--color-primary);
+  }
 }
 
 /* 背景／計時 黃昏（Penpot 75）：上方色調蓋在早晨漸層上，往下淡出 */

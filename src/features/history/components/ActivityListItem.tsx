@@ -20,7 +20,7 @@ export function ActivityListItem({ activity, selection }: ActivityListItemProps)
     <ActivityFrame
       activity={activity}
       selection={selection}
-      className={`grid h-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-card bg-surface px-3.5 py-3 text-primary shadow-card night:bg-surface-hover ${isHidden && !selection ? 'opacity-50 night:opacity-30' : ''}`}
+      className={`grid h-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-card bg-surface px-3.5 py-3 text-primary shadow-card night:bg-surface-hover ${isHidden && !selection ? 'opacity-50 night:opacity-70' : ''}`}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
