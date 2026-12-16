@@ -100,6 +100,26 @@ interface ListCursor {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// 游標裡的值是資料庫 numeric::text 與 timestamptz::text 的輸出；格式不符的在送進資料庫前擋下，回 400 而不是轉型失敗的 500
+const NUMERIC_TEXT_PATTERN = /^-?\d+(\.\d+)?$/;
+const TIMESTAMPTZ_TEXT_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?([+-]\d{2}(:\d{2}){0,2}|Z)$/;
+
+/** 日期與時間都要真的存在（例如沒有 2 月 30 日），資料庫才轉得成 timestamptz */
+function isTimestamptzText(value: string): boolean {
+  const match = TIMESTAMPTZ_TEXT_PATTERN.exec(value);
+  if (!match) return false;
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    hour < 24 &&
+    minute < 60 &&
+    second < 60
+  );
+}
 
 /** 游標對前端是不透明字串：base64url 的 { sort, v, at, id }（design.md「排序游標帶排序值與開始時間字串」） */
 export function encodeListCursor(sort: ActivitySort, cursor: ListCursor): string {
@@ -119,10 +139,10 @@ export function decodeListCursor(value: string, sort: ActivitySort): ListCursor 
     if (typeof parsed !== 'object' || parsed === null) throw new Error('bad cursor');
     const { sort: cursorSort, v, at, id } = parsed as Record<string, unknown>;
     if (cursorSort !== sort) throw new Error('sort mismatch');
-    if (v !== null && (typeof v !== 'string' || !Number.isFinite(Number(v)))) {
+    if (v !== null && (typeof v !== 'string' || !NUMERIC_TEXT_PATTERN.test(v))) {
       throw new Error('bad value');
     }
-    if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) throw new Error('bad time');
+    if (typeof at !== 'string' || !isTimestamptzText(at)) throw new Error('bad time');
     if (typeof id !== 'string' || !UUID_PATTERN.test(id)) throw new Error('bad id');
     return { v, at, id };
   } catch {

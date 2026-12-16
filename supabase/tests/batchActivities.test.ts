@@ -206,6 +206,21 @@ describe('POST /activities/batch-delete and batch-restore', () => {
     expect((await batch(user, 'delete', [])).status).toBe(400);
   });
 
+  it('accepts ids in uppercase and treats both cases as the same record', async () => {
+    const user = await newUser();
+    const id = await insertRecord(user.id, { localDate: '2026-11-01' });
+
+    const deleted = await batch(user, 'delete', [id.toUpperCase(), id]);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.activityIds).toEqual([id]);
+    expect(await deletedAt(id)).not.toBeNull();
+
+    const restored = await batch(user, 'restore', [id.toUpperCase()]);
+    expect(restored.status).toBe(200);
+    expect(restored.body.activityIds).toEqual([id]);
+    expect(await deletedAt(id)).toBeNull();
+  });
+
   it('save_activity_batch is not executable with frontend credentials and rolls back on failure', async () => {
     const user = await newUser();
     const id = await insertRecord(user.id, { localDate: '2026-11-01' });
