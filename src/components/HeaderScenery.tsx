@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
-import mountain from '@/assets/scenery/mountain-morning.svg';
+import mountainDay from '@/assets/scenery/mountain-morning.svg';
+import mountainNight from '@/assets/scenery/mountain-night.svg';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 // 山頭露出的高度固定為手機寬（390 px）時的 58.5 px；視窗變寬時山放大，但最高的位置不變
 // 雲：白色 30%，線寬 60 px（以山圖寬 2804 為基準，縮到 390 寬約 8 px，實際加粗為兩倍）
@@ -26,6 +28,8 @@ const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 // 手機版頁首漸層裡的山與雲：雲隨機出現，緩慢由左飄到右後消失
 export function HeaderScenery() {
+  // 深色模式（系統設定）的山換成夜晚版
+  const mountain = useMediaQuery('(prefers-color-scheme: dark)') ? mountainNight : mountainDay;
   const [clouds, setClouds] = useState<Cloud[]>([]);
   const nextId = useRef(0);
 

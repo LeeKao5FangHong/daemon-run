@@ -32,6 +32,8 @@
   --color-sky: #a7dffa;
   /* bg-sky-morning 最上緣的顏色，頂端彈跳時墊在後面 */
   --color-sky-top: #75c4e9;
+  /* 深色模式的夜晚天空最上緣的顏色（同 bg-sky-morning 的用途） */
+  --color-sky-top-night: #724c92;
   --color-green: #a6d94a;
   --color-green-hover: #95c93a;
   /* 淺綠（同吉祥物底色）：選到的輸入格 */
@@ -230,6 +232,19 @@
     #d9e354 82%,
     #fcee21 100%
   );
+
+  /* 深色模式（系統設定為深色）：改成夜晚漸層，色票同 sky-night.svg（上紫下藍） */
+  @media (prefers-color-scheme: dark) {
+    background-image: linear-gradient(
+      to bottom,
+      #724c92 0%,
+      #5e5fa7 13%,
+      #4677c1 33%,
+      #3688d3 54%,
+      #2c92de 76%,
+      #2996e2 100%
+    );
+  }
 }
 
 /* 背景／計時 黃昏（Penpot 75）：上方色調蓋在早晨漸層上，往下淡出 */
@@ -280,6 +295,11 @@
 @media screen {
   body:has(.bg-sky-morning) {
     background-color: var(--color-sky-top);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  body:has(.bg-sky-morning) {
+    background-color: var(--color-sky-top-night);
   }
 }
 
