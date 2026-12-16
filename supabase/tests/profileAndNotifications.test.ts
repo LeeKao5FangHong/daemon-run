@@ -49,6 +49,15 @@ async function storedProfile() {
   return data;
 }
 
+/** 每週目標已不能經由 API 修改；以 service role 直接改保留的欄位，驗證 trigger */
+async function setWeeklyGoal(count: number) {
+  const { error } = await admin
+    .from('profiles')
+    .update({ weekly_goal_count: count })
+    .eq('id', user.id);
+  if (error) throw error;
+}
+
 async function goalChanges() {
   const { data, error } = await admin
     .from('weekly_goal_changes')
@@ -252,22 +261,26 @@ describe('profile', () => {
     }
   });
 
+  it('the weekly goal count is no longer accepted', async () => {
+    const before = (await storedProfile()).weekly_goal_count;
+
+    const response = await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
+
+    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+    expect((await storedProfile()).weekly_goal_count).toBe(before);
+  });
+
   it('changing the retained weekly goal records the change for this week', async () => {
-    // 前一週的目標 3（模擬上週就已設定）
+    // 前一週的目標 3（模擬上週就已設定）；API 不再能改每週目標，直接改欄位驗證 trigger
+    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
     const lastWeek = taipeiMonday(1);
     const { error } = await admin
       .from('weekly_goal_changes')
       .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: lastWeek });
     if (error) throw error;
 
-    const updated = await callApi<Profile>('PATCH /me/profile', {
-      user,
-      body: { weeklyGoalCount: 4 },
-    });
+    await setWeeklyGoal(4);
 
-    expect(updated.status).toBe(200);
-    expect(updated.body).not.toHaveProperty('weeklyGoalCount');
-    expect((await storedProfile()).weekly_goal_count).toBe(4);
     expect(await goalChanges()).toEqual([
       { weekly_goal_count: 3, effective_week_start: lastWeek },
       { weekly_goal_count: 4, effective_week_start: taipeiMonday() },
@@ -297,15 +310,15 @@ describe('profile', () => {
     // 規格範例「two changes in one week」：上週一生效的目標 3，本週改為 4 再改為 5。
     // trigger 以 now() 決定生效週，所以用「上週一」「本週一」代替範例的 2026-11-30、2026-12-07
     await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
-    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 3 } });
+    await setWeeklyGoal(3);
     await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
     const { error } = await admin
       .from('weekly_goal_changes')
       .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: taipeiMonday(1) });
     if (error) throw error;
 
-    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
-    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 5 } });
+    await setWeeklyGoal(4);
+    await setWeeklyGoal(5);
 
     expect(await goalChanges()).toEqual([
       { weekly_goal_count: 3, effective_week_start: taipeiMonday(1) },

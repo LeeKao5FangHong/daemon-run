@@ -14,7 +14,7 @@
 
 **Non-Goals:**
 
-- 刪除 `weekly_goal_count`、`weekly_goal_changes`、觸發器與 PATCH 的 `weeklyGoalCount`（另外討論）。
+- 刪除 `weekly_goal_count` 欄位、`weekly_goal_changes` 與觸發器（另外討論）。
 - 趨勢持續運動週數改算法（#105）、每日目標獎勵（徽章，獎勵內容待討論）、前端畫面（#30／#124）。
 
 ## Decisions
@@ -26,6 +26,16 @@
 ### 回應移除 weeklyGoalCount，請求保留
 
 照 issue #113，`profileSchema` 移除 `weeklyGoalCount`、加上必填的 `dailyGoalMinutes: number | null`（後端一律回傳）。`updateProfileRequestSchema` 保留 `weeklyGoalCount`（1–7），讓每週目標變更紀錄的測試與趨勢在保留期間照常運作；這是向下相容的做法，等刪除每週目標的討論時一起移除。
+
+### PATCH 也移除 weeklyGoalCount
+
+**Supersedes**: 113-daily-goal-minutes / 回應移除 weeklyGoalCount，請求保留
+
+使用者決定（2026-12-16）：`updateProfileRequestSchema` 與 `services/account.ts` 的 `PROFILE_FIELD_COLUMNS` 都移除 `weeklyGoalCount`。
+
+- 送出 `weeklyGoalCount` 時回 400 `invalid_request`，不是忽略：`updateProfileRequestSchema` 用 `.strict()`，多餘欄位一律拒絕，與已移除的 `birthYear` 相同（既有測試「returns and updates gender and height without avatar or birth year」）。
+- 後果：使用者無法再透過 API 改每週目標。`weekly_goal_count` 欄位、`weekly_goal_changes` 與觸發器照 proposal 不刪；每個人的每週目標停在目前的值（新使用者為預設 3），趨勢的連續運動週數（FR-TRD-06）與「連續 4 週達成每週目標」徽章沿用這個值，直到 #105 與徽章負責人調整。觸發器仍會在欄位被直接改動時（例如資料庫維護）記錄變更。
+- 呼叫端檢查（`git grep weeklyGoalCount`，dev 與 PR #126 的 `feat/124-daily-goal-section`、`feat/30-daily-goal-and-routes`）：前端沒有任何畫面或 API 呼叫送出 `weeklyGoalCount`。`src/features/user/schemas.ts` 的 `preferencesFormSchema` 還有 `weeklyGoalCount`，但沒有元件使用，只有 `schemas.test.ts` 測它，不會壞；清理屬前端，不在本 change。會壞的只有 `supabase/tests/profileAndNotifications.test.ts` 裡透過 PATCH 改每週目標的兩個測試，改為直接以 service role 更新欄位來驗證觸發器。PR #126 的測試 fixture 仍帶 `weeklyGoalCount`，與本 change 合併時要跟著改（衝突處理由使用者確認後再做）。
 
 ### 與前端 PR #126 的共用型別
 
@@ -40,13 +50,13 @@ PR #126 把回應的 `dailyGoalMinutes` 先寫成 `.optional()`、保留 `weekly
 
 **資料形狀**
 
-- `src/types/api/account.ts`：`dailyGoalMinutesSchema = z.number().int().min(5).max(180).multipleOf(5)`；`profileSchema.dailyGoalMinutes: dailyGoalMinutesSchema.nullable()`；`updateProfileRequestSchema.dailyGoalMinutes: dailyGoalMinutesSchema.nullable()`（partial、strict）。
-- `supabase/functions/api/services/account.ts`：`PROFILE_COLUMNS` 加 `daily_goal_minutes`、移除 `weekly_goal_count`；`ProfileRow`、`toProfile` 對應；`PROFILE_FIELD_COLUMNS.dailyGoalMinutes = 'daily_goal_minutes'`。
+- `src/types/api/account.ts`：`dailyGoalMinutesSchema = z.number().int().min(5).max(180).multipleOf(5)`；`profileSchema.dailyGoalMinutes: dailyGoalMinutesSchema.nullable()`；`updateProfileRequestSchema.dailyGoalMinutes: dailyGoalMinutesSchema.nullable()`（partial、strict），不含 `weeklyGoalCount`。
+- `supabase/functions/api/services/account.ts`：`PROFILE_COLUMNS` 加 `daily_goal_minutes`、移除 `weekly_goal_count`；`ProfileRow`、`toProfile` 對應；`PROFILE_FIELD_COLUMNS.dailyGoalMinutes = 'daily_goal_minutes'`，移除 `weeklyGoalCount`。
 - 新 migration：加欄位、check、`grant update (daily_goal_minutes) on public.profiles to authenticated`。
 
 **失敗模式**
 
-- 驗證失敗一律 400 `invalid_request`（Zod 或 23514）。
+- 驗證失敗一律 400 `invalid_request`（Zod 或 23514），包含送出 `weeklyGoalCount`。
 
 **驗收**
 
@@ -57,9 +67,10 @@ PR #126 把回應的 `dailyGoalMinutes` 先寫成 `.optional()`、保留 `weekly
 **範圍**
 
 - In：migration、共用型別、`services/account.ts`、受型別影響的前端測試 fixture、資料庫與 API 測試。
-- Out：前端畫面、每週目標的刪除、趨勢與徽章規則。
+- Out：前端畫面與 `preferencesFormSchema` 的清理、每週目標欄位與觸發器的刪除、趨勢與徽章規則。
 
 ## Risks / Trade-offs
 
 - [移除回應的 weeklyGoalCount 不向下相容] → 前端與 E2E 目前沒有讀這個欄位（已搜尋 `src`），在 PR 說明；若團隊要維持 v1 相容，加回回應欄位即可。
+- [每週目標無法再修改] → 趨勢與徽章沿用目前的值；由 #105 與徽章負責人決定改用什麼。
 - [與 PR #126 衝突] → 後合併的一方解衝突，PR 說明中註明。

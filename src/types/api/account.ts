@@ -51,12 +51,6 @@ export const updateProfileRequestSchema = z
     timezone: z.string().min(1),
     unitSystem: unitSystemSchema,
     defaultActivityType: activityTypeSchema,
-    weeklyGoalCount: z
-      .number()
-      .int()
-      .min(1)
-      .max(7)
-      .describe('保留的每週目標，回應不再回傳；之後與每週目標一起移除'),
     dailyGoalMinutes: dailyGoalMinutesSchema.nullable().describe('null 表示取消目標'),
   })
   .partial()

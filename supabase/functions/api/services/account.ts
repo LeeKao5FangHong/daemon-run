@@ -119,14 +119,13 @@ const PROFILE_FIELD_COLUMNS: Record<keyof UpdateProfileRequest, string> = {
   timezone: 'timezone',
   unitSystem: 'unit_system',
   defaultActivityType: 'default_activity_type',
-  weeklyGoalCount: 'weekly_goal_count',
   dailyGoalMinutes: 'daily_goal_minutes',
 };
 
 /**
  * 修改個人資料（FR-PROF-01、03..06）。改體重不會改舊紀錄的熱量：快照保留當時的體重（FR-PROF-02）。
- * 每日目標傳 null 表示取消（FR-PROF-06）。保留的每週目標仍可修改，資料庫的 trigger 會記一筆
- * WeeklyGoalChange；回應不再回傳每週目標（113-daily-goal-minutes）。
+ * 每日目標傳 null 表示取消（FR-PROF-06）。每週目標不再能修改也不回傳；資料庫的欄位與 trigger
+ * 先保留（113-daily-goal-minutes design.md「PATCH 也移除 weeklyGoalCount」）。
  */
 export async function updateProfile(
   session: SessionInfo,

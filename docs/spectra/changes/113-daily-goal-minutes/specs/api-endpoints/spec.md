@@ -2,7 +2,7 @@
 
 ### Requirement: Profile endpoints read and update the signed-in user's profile
 
-The profile endpoints SHALL return and update nickname, gender, height, weight, timezone, unit system, default activity type and the optional daily goal minutes `dailyGoalMinutes` (FR-PROF-01, FR-PROF-03..06), SHALL reject a weight outside 20–200 kg or a height outside 100–250 cm with error code invalid_request and leave the profile unchanged, and SHALL leave existing records' kcal unchanged when the weight changes (FR-PROF-02). The daily goal SHALL be null until the user sets it, SHALL accept only whole minutes from 5 to 180 that are multiples of 5, SHALL be cleared by an update with null, and any other value SHALL be rejected with error code invalid_request leaving the profile unchanged (FR-PROF-06). The profile response SHALL NOT contain the weekly goal count. The profile SHALL NOT contain an avatar or a birth year, and the avatar endpoints SHALL NOT exist. Until the weekly goal is removed in a later change, an update SHALL still accept the retained weekly goal count, and every time the weekly goal is set, at character creation or by an update, the system SHALL record a weekly goal change whose effective week starts on the Monday of the current week in the user's timezone; several changes within one week SHALL leave only the last one for that week (FR-TRD-06).
+The profile endpoints SHALL return and update nickname, gender, height, weight, timezone, unit system, default activity type and the optional daily goal minutes `dailyGoalMinutes` (FR-PROF-01, FR-PROF-03..06), SHALL reject a weight outside 20–200 kg or a height outside 100–250 cm with error code invalid_request and leave the profile unchanged, and SHALL leave existing records' kcal unchanged when the weight changes (FR-PROF-02). The daily goal SHALL be null until the user sets it, SHALL accept only whole minutes from 5 to 180 that are multiples of 5, SHALL be cleared by an update with null, and any other value SHALL be rejected with error code invalid_request leaving the profile unchanged (FR-PROF-06). The profile response SHALL NOT contain the weekly goal count. The profile SHALL NOT contain an avatar or a birth year, and the avatar endpoints SHALL NOT exist. An update SHALL reject the weekly goal count with error code invalid_request, so the retained weekly goal can no longer be changed through the API and keeps its current value. Until the retained weekly goal is removed in a later change, every time it is set, at character creation or by a direct change in the database, the system SHALL record a weekly goal change whose effective week starts on the Monday of the current week in the user's timezone; several changes within one week SHALL leave only the last one for that week (FR-TRD-06).
 
 #### Scenario: AC-PROF-01 a new nickname is returned at once
 
@@ -45,9 +45,14 @@ The profile endpoints SHALL return and update nickname, gender, height, weight, 
 | 180 | saved as 180 |
 | null | goal cleared, returned as null |
 
+#### Scenario: the weekly goal count is no longer accepted
+
+- **WHEN** a profile update sends weeklyGoalCount 4
+- **THEN** it returns error code invalid_request and the stored weekly goal is unchanged
+
 #### Scenario: Changing the retained weekly goal records the change for this week
 
-- **WHEN** a user whose weekly goal is 3 changes it to 4
+- **WHEN** the retained weekly goal of a user is changed from 3 to 4 in the database
 - **THEN** a weekly goal change with count 4 and this week's Monday as its effective week is recorded, and the change recorded for earlier weeks still says 3
 
 ##### Example: two changes in one week

@@ -16,6 +16,10 @@ describe('dailyGoalMinutes（FR-PROF-06）', () => {
     expect(updateProfileRequestSchema.safeParse({ dailyGoalMinutes: value }).success).toBe(ok);
   });
 
+  it('rejects the removed weeklyGoalCount instead of ignoring it', () => {
+    expect(updateProfileRequestSchema.safeParse({ weeklyGoalCount: 4 }).success).toBe(false);
+  });
+
   it('AC-PROF-06 profile response has dailyGoalMinutes and no weeklyGoalCount', () => {
     expect(profileSchema.shape).toHaveProperty('dailyGoalMinutes');
     expect(profileSchema.shape).not.toHaveProperty('weeklyGoalCount');
