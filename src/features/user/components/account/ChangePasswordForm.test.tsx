@@ -56,11 +56,13 @@ it('AC-ACC-01 目前密碼錯誤時顯示在目前密碼欄下方', () => {
   expect(screen.getByLabelText('輸入目前密碼')).toHaveAccessibleDescription(/目前密碼錯誤/);
 });
 
-it('沒按筆之前欄位停用，標題是「密碼」，沒有更新按鈕', () => {
+it('沒按筆之前只顯示停用的「密碼」欄，不顯示修改密碼區域', () => {
   render(<ChangePasswordForm isEditing={false} onEditToggle={vi.fn()} onSubmit={vi.fn()} />);
 
   expect(screen.getByLabelText('密碼')).toBeDisabled();
-  expect(screen.getByLabelText('新密碼')).toBeDisabled();
-  expect(screen.getByLabelText('確認新密碼')).toBeDisabled();
+  expect(screen.queryByRole('heading', { name: '修改密碼' })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('新密碼')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('確認新密碼')).not.toBeInTheDocument();
+  expect(screen.queryByText('密碼規則')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '更新密碼' })).not.toBeInTheDocument();
 });

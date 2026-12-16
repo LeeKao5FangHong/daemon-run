@@ -12,11 +12,10 @@ import { zhTW } from '@/locales/zh-TW';
 import type { ChangePasswordRequest } from '@/types/api/auth';
 
 type ChangePasswordFormProps = {
-  // 按筆之前欄位停用、不顯示送出按鈕（同個人資料）
+  // 按筆之前只顯示停用的「密碼」欄；按了才展開修改密碼區域
   isEditing: boolean;
   // 密碼那一列右邊的筆：按下開始編輯，再按一次取消
   onEditToggle: () => void;
-  headingId?: string;
   onSubmit: (values: ChangePasswordRequest) => void;
   isSubmitting?: boolean;
   // 後端回目前密碼錯誤時顯示在「目前密碼」欄下方（AC-ACC-01）
@@ -30,7 +29,6 @@ const text = zhTW.user.account;
 export function ChangePasswordForm({
   isEditing,
   onEditToggle,
-  headingId,
   onSubmit,
   isSubmitting = false,
   currentPasswordError,
@@ -86,35 +84,34 @@ export function ChangePasswordForm({
           {...register('currentPassword')}
         />
       </div>
-      <h3 id={headingId} className="text-body font-bold">
-        {text.changePassword}
-      </h3>
-      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
-        <div className="flex flex-col gap-4">
-          <PasswordInput
-            label={text.newPassword}
-            autoComplete="new-password"
-            disabled={!isEditing}
-            error={errors.newPassword?.message}
-            {...register('newPassword')}
-          />
-          <PasswordInput
-            label={text.confirmNewPassword}
-            autoComplete="new-password"
-            disabled={!isEditing}
-            error={errors.confirmPassword?.message}
-            {...register('confirmPassword')}
-          />
-        </div>
-        {/* 電腦版比確認新密碼的底部高 6px（使用者指定） */}
-        <div className="@xl:mb-1.5">
-          <PasswordRuleList password={newPassword} confirmPassword={confirmPassword} />
-        </div>
-      </div>
+      {/* 按筆之後才展開修改密碼區域（#122 review） */}
       {isEditing && (
-        <SubmitButton className="self-center" disabled={!isValid} isSubmitting={isSubmitting}>
-          {text.submitPassword}
-        </SubmitButton>
+        <>
+          <h3 className="text-body font-bold">{text.changePassword}</h3>
+          <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
+            <div className="flex flex-col gap-4">
+              <PasswordInput
+                label={text.newPassword}
+                autoComplete="new-password"
+                error={errors.newPassword?.message}
+                {...register('newPassword')}
+              />
+              <PasswordInput
+                label={text.confirmNewPassword}
+                autoComplete="new-password"
+                error={errors.confirmPassword?.message}
+                {...register('confirmPassword')}
+              />
+            </div>
+            {/* 電腦版比確認新密碼的底部高 6px（使用者指定） */}
+            <div className="@xl:mb-1.5">
+              <PasswordRuleList password={newPassword} confirmPassword={confirmPassword} />
+            </div>
+          </div>
+          <SubmitButton className="self-center" disabled={!isValid} isSubmitting={isSubmitting}>
+            {text.submitPassword}
+          </SubmitButton>
+        </>
       )}
     </form>
   );

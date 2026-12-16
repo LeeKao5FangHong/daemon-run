@@ -82,7 +82,6 @@ export function AccountSettings() {
 // 修改密碼（FR-ACC-01）：預設鎖定，按密碼那一列的筆才能改；改好後鎖回去（同個人資料）
 function PasswordSection({ onError }: { onError: (message: string) => void }) {
   const [isEditing, setIsEditing] = useState(false);
-  const headingId = useId();
   const { changePassword } = useAccount();
   // 成功後換一個 key，表單清空重來
   const [formKey, setFormKey] = useState(0);
@@ -106,7 +105,7 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
 
   return (
     <section
-      aria-labelledby={headingId}
+      aria-label={text.changePassword}
       className="flex flex-col gap-4 border-t border-line pt-4 @xl:col-span-2"
     >
       <ChangePasswordForm
@@ -114,7 +113,6 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
         key={`${formKey}${isEditing}`}
         isEditing={isEditing}
         onEditToggle={() => setIsEditing(!isEditing)}
-        headingId={headingId}
         onSubmit={submit}
         isSubmitting={changePassword.isPending}
         currentPasswordError={currentPasswordError}

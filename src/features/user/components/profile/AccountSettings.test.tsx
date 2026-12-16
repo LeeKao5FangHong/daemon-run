@@ -128,7 +128,7 @@ it('FR-ACC-01 修改成功後清空表單', async () => {
   await fillPasswords(user);
 
   await waitFor(() => expect(screen.getByLabelText('密碼')).toHaveValue(''));
-  expect(screen.getByLabelText('新密碼')).toHaveValue('');
+  expect(screen.queryByLabelText('新密碼')).not.toBeInTheDocument();
 });
 
 it('AC-ACC-03 輸入密碼並確認刪除後自動登出，顯示帳號將於某月某日刪除', async () => {
@@ -226,10 +226,12 @@ it('沒按筆之前不能改密碼；改好後自動鎖回去', async () => {
   await openAccount(user);
 
   expect(screen.getByLabelText('密碼')).toBeDisabled();
+  expect(screen.queryByLabelText('新密碼')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '更新密碼' })).not.toBeInTheDocument();
 
   await fillPasswords(user);
 
   await waitFor(() => expect(screen.getByLabelText('密碼')).toBeDisabled());
+  expect(screen.queryByLabelText('新密碼')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '編輯密碼' })).toHaveAttribute('aria-pressed', 'false');
 });
