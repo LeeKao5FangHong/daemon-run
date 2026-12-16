@@ -26,7 +26,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { loadSampleHome, type HomeData } from './api';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
-import { getTodayProgress, getWeekProgress, type AchievedDay } from './progress';
+import { getTodayProgress, getWeekProgress, type AchievedDay, type DailyGoal } from './progress';
 
 const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, ok: MoodOkIcon, sad: MoodSadIcon };
@@ -60,9 +60,14 @@ function HomeContent({ data }: { data: HomeData }) {
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
-  const { dailyGoal, weeklyGoalCount, activities } = data;
+  const { weeklyGoalCount, activities } = data;
+  const { profile } = useProfile();
   // 招呼語跟著個人資料的暱稱；還沒載到時用首頁資料裡的
-  const nickname = useProfile().profile?.nickname ?? data.nickname;
+  const nickname = profile?.nickname ?? data.nickname;
+  // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
+  const dailyGoal: DailyGoal = profile?.dailyGoalMinutes
+    ? { type: 'minutes', target: profile.dailyGoalMinutes }
+    : data.dailyGoal;
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);

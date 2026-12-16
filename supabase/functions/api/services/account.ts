@@ -120,6 +120,8 @@ const PROFILE_FIELD_COLUMNS: Record<keyof UpdateProfileRequest, string> = {
   unitSystem: 'unit_system',
   defaultActivityType: 'default_activity_type',
   weeklyGoalCount: 'weekly_goal_count',
+  // 資料表的欄位由 #113 新增；在那之前存這個欄位會失敗
+  dailyGoalMinutes: 'daily_goal_minutes',
 };
 
 /**

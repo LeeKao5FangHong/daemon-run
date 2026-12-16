@@ -726,6 +726,24 @@ export const zhTW = {
     preferences: {
       title: '偏好設定',
     },
+    // 設定目標區域沒有設計稿，文字暫定（規格：設計稿 70_Daily_Goal）
+    goal: {
+      title: '設定目標',
+      label: '每日運動目標',
+      unset: '未設定',
+      unit: '分鐘',
+      hint: '選填，當天運動時間合計達到目標就算達成',
+      decrease: '減少 5 分鐘',
+      increase: '增加 5 分鐘',
+      presets: '快選',
+      preset: (minutes: number) => `${minutes} 分鐘`,
+      clear: '取消目標',
+      edit: '編輯每日運動目標',
+      dialogTitle: '每日運動目標',
+      close: '關閉',
+      cancel: '取消',
+      save: '儲存',
+    },
   },
   // 註冊、登入與忘記密碼（auth.md）；標「暫定」者規格沒有定，見 28-email-auth design.md
   auth: {

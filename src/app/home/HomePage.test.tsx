@@ -118,6 +118,16 @@ describe('首頁（#68）', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  it('設定裡有每日運動分鐘數時，今日目標改用它', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+      nickname: '小跑',
+      dailyGoalMinutes: 60,
+    } as Profile);
+    renderPage(() => Promise.resolve(data()));
+    expect(await screen.findByText('21 / 60 分鐘')).toBeInTheDocument();
+    expect(screen.getByText('35%')).toBeInTheDocument();
+  });
+
   it('達成日有心情顯示心情，沒有心情顯示打勾', async () => {
     const done = { movingSec: 40 * 60, distanceM: 4000, kcal: 300 };
     renderPage(() =>
