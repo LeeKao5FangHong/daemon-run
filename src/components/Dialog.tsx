@@ -6,7 +6,7 @@ type DialogProps = {
   isOpen: boolean;
   title: string;
   description?: ReactNode;
-  tone?: 'warning' | 'delete' | 'success' | 'error';
+  tone?: 'warning' | 'delete' | 'success' | 'error' | 'pending';
   // 自訂的提示圖示，取代 tone
   icon?: ReactNode;
   // 三顆按鈕時改直排

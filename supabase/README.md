@@ -49,11 +49,7 @@
 
    要確認能從頭建立時，重設驗證用專案（會清空資料）：`npx supabase db reset --remote --yes`
 
-3. PR 合併進 `dev` 後，由一位組員推到 dev 專案，並在 PR 留言說明已推送：
-
-   ```bash
-   npx supabase db push --remote=xxvzvihyaqmjwamtwdwa
-   ```
+3. PR 合併進 `dev` 後，workflow 會自動推到 dev 專案；合併的人確認 workflow 成功（見「更新雲端專案」）。
 
 已推到 dev 專案的 migration 不要再修改，要改就新增一個 migration。
 
@@ -74,12 +70,70 @@
 - verify 只有一個：重設前先確認上面多出來的 migration 都已合併或所屬 PR 已關閉；重設了別人還在用的 verify 時，到對方 PR 留言。
 - 本機 Supabase：`npx supabase start -x studio,logflare,vector,imgproxy,realtime,supavisor`，再 `npx supabase functions serve api`。第一次要下載數 GB 的 image；`supabase/.temp/rest-version` 等檔案指定的版本找不到 image 時，移走該檔案改用 CLI 內建版本。不用時 `npx supabase stop`。
 
-## 部署 Edge Function
+## 更新雲端專案
 
-只有一支 `api` 函式，提供全部 `/api/v1` 路由：
+PR 合併進 `dev` 後，GitHub Actions 的 **Deploy dev**（`.github/workflows/deploy-dev.yml`）自動把 dev 專案更新成和 `dev` 一致。不要從自己的工作資料夾手動推送。
+
+- **什麼時候跑**：push 到 `dev`，而且改到 `supabase/migrations`、`supabase/functions`、`supabase/templates`、`supabase/config.toml` 或 `src/types`。同一時間只跑一次，後來的會排隊。
+- **做什麼**：先做完只讀的檢查（`config diff`、寄信金鑰、要套用的 migration），全部通過才依序 `db push`、`config push`（有差異時才推）、`functions deploy api --use-api`。任何一步失敗就停，後面的步驟不執行。
+- **合併後**：到 GitHub 的 **Actions → Deploy dev** 確認這次合併的 run 成功。有改到函式時，可以再跑 `npm run smoke:api` 確認。
+
+### 還沒合併的 PR 不推到 dev 專案
+
+dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration、函式或 Auth 設定時，推到驗證用專案（見「在本機測試 PR」）。有人先把設定推到 dev 專案時，雲端就比 `dev` 新，照 `dev` 推送會把它拿掉（例如寄信設定被清掉）。
+
+所以 workflow 推送 Auth 設定前會檢查：`config diff` 的每一項差異，如果雲端的值和**上一次成功部署的** `config.toml` 也不一樣，代表有人在 workflow 以外改過雲端，workflow 停下來、什麼都不推。只有這次合併改到的設定項目才會推送。沒有成功部署過的紀錄時，任何差異都會停。
+
+### 寄信金鑰
+
+`config.toml` 的 SMTP 密碼寫成 `env(RESEND_API_KEY)` 時，`config push` 要有這個值，否則會把雲端的寄信密碼清空，而且 `config diff` 看不出密碼的差異（API 會遮蔽憑證）。workflow 在 `config.toml` 用到它、卻沒有設定 secret 時會停下來。
+
+### 需要的 GitHub secrets
+
+在 **Settings → Secrets and variables → Actions → Repository secrets** 設定，不進版控、不貼在 issue 或 PR：
+
+| Secret                  | 內容                                                | 什麼時候需要                                |
+| ----------------------- | --------------------------------------------------- | ------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN` | Supabase 帳號的 access token（能管理 dev 專案）     | 一開始                                      |
+| `RESEND_API_KEY`        | Resend 的 API key（`re_` 開頭），與雲端寄信用同一把 | `config.toml` 用到 `env(RESEND_API_KEY)` 前 |
+
+### workflow 失敗時
+
+1. 在 Actions 打開失敗的 run，看停在哪一步、錯誤訊息是什麼。`config diff` 會列出預期外的項目和雲端、設定兩邊的值。
+2. 依原因處理：
+   - 預期外的設定差異：找出是誰為了什麼推上去的。那是還沒合併的 PR，就等它合併，或請對方把 dev 專案改回來；是該保留的設定，就改進 `config.toml` 走 PR。
+   - 缺 secret：照上表設定。
+   - migration 或部署錯誤：修正後走 PR。已推到 dev 專案的 migration 不要修改，新增一個 migration。
+3. 修好後在 **Actions → Deploy dev → Run workflow** 重跑（分支選 `dev`）。要指定比對基準時填 `baseline`（提交 SHA）。
+4. 需要手動推送時（例如 workflow 不能用），用 skill 處理（Claude Code：`/cloud-update`；Codex：`$cloud-update`）：它從乾淨的 `origin/dev` 比對差異、經確認後再推送，並處理寄信金鑰。
+
+失敗的 run 有一部分已經推上去時（例如 `db push` 成功、函式部署失敗），雲端會暫時不一致，要盡快處理。
+
+### 手動推送
+
+不用 skill、自己下指令時，先從乾淨的 `origin/dev` 建立暫存 checkout 並看差異，再在 repo 根目錄執行推送指令，加上 `--workdir <暫存資料夾>`，不要從自己的工作資料夾推：
 
 ```bash
-npx supabase functions deploy api --use-api --project-ref xxvzvihyaqmjwamtwdwa
+git fetch origin dev
+git worktree add --detach <暫存資料夾> origin/dev
+node .claude/skills/cloud-update/scripts/cloud-status.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
+```
+
+```bash
+npx supabase db push --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+npx supabase functions deploy api --use-api --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa --workdir <暫存資料夾>
+node .claude/skills/cloud-update/scripts/push-config.mjs xxvzvihyaqmjwamtwdwa <暫存資料夾>
+```
+
+Auth 設定一律用 `push-config.mjs` 推送，不要直接 `config push`：`config.toml` 的寄信密碼寫成 `env(RESEND_API_KEY)`，推送時沒有這個環境變數就會把密碼清空，而且 `config diff` 看不出來。腳本會從 repo 根目錄的 `.env.cloud.local` 讀金鑰（複製 `.env.cloud.example` 後填入；worktree 裡沒有時讀主要 checkout 的），找不到就不推送。金鑰只放進子程序的環境變數，不會出現在指令列或輸出。
+
+## 部署 Edge Function
+
+只有一支 `api` 函式，提供全部 `/api/v1` 路由。部署到 dev 專案見「更新雲端專案」；部署到驗證用專案時：
+
+```bash
+npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes
 ```
 
 部署後執行 `npm run smoke:api` 確認。`supabase/config.toml` 的 `[functions.api] verify_jwt = false`：登入前的請求沒有 JWT，登入檢查由函式自己做。
@@ -88,14 +142,14 @@ npx supabase functions deploy api --use-api --project-ref xxvzvihyaqmjwamtwdwa
 
 ## Auth 設定
 
-`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，再推到雲端。推送前一定先看差異，只應該出現這次要改的項目：
+`supabase/config.toml` 是雲端 Auth 設定的唯一來源：要改設定時改這個檔案、走 PR，合併後由 workflow 推到 dev 專案（見「更新雲端專案」）。在驗證用專案測試時，推送前一定先看差異，只應該出現這次要改的項目：
 
 ```bash
-npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
-npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
+npx supabase config diff --remote
+npx supabase config push --remote
 ```
 
-不加 `--remote=` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`。
+不加 `=<ref>` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`。
 
 註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
 
@@ -107,15 +161,10 @@ npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
 
 寄信網域 `daemon-run.app` 在 Resend 驗證，DNS 設有 SPF、DKIM，DMARC 在 `_dmarc.daemon-run.app`。Resend 免費方案每日 100 封、每月 3,000 封；`[auth.rate_limit] email_sent = 30` 限制每小時 30 封。
 
-**Resend 金鑰**：`config.toml` 只寫 `pass = "env(RESEND_API_KEY)"`。執行 `config push` 前先在 shell 設定，不要寫進檔案（`.gitignore` 只忽略 `*.local`，`supabase/.env` 這類檔案會被 commit）：
+**Resend 金鑰**：`config.toml` 只寫 `pass = "env(RESEND_API_KEY)"`，金鑰不寫進任何會 commit 的檔案。推送時沒有這個值，雲端的寄信密碼會被清空、信寄不出去，而且 `config diff` 看不出來（密碼欄位不比對）。
 
-```bash
-export RESEND_API_KEY=re_...   # PowerShell：$env:RESEND_API_KEY = 're_...'
-npx supabase config diff --remote=xxvzvihyaqmjwamtwdwa
-npx supabase config push --remote=xxvzvihyaqmjwamtwdwa
-```
-
-沒有設定 `RESEND_API_KEY` 時 `config diff` 照常運作（密碼欄位不比對），但**不要在沒設定時 `config push`**：雲端的 SMTP 密碼可能被改成空值，信會寄不出去。
+- dev 專案：合併進 `dev` 後由 workflow 推送，金鑰放在 GitHub secret `RESEND_API_KEY`（見「更新雲端專案」）。
+- 驗證用專案或手動推送：用 `push-config.mjs`，金鑰從 `.env.cloud.local` 讀（見「手動推送」），不要直接 `config push`。推到驗證用專案時，在 repo 根目錄執行 `node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .`。
 
 **信件範本**：`supabase/templates/confirmation.html`（驗證信）與 `recovery.html`（顯示 6 位數驗證碼）。驗證連結是 `{{ .RedirectTo }}/register/verified?token_hash=...`：`api` 函式把註冊或重寄請求的 `Origin` 標頭當作 `emailRedirectTo` 傳給 Supabase Auth，所以在測試站 `https://beta.daemon-run.app` 註冊就回到測試站，在本機 `npm run dev` 註冊就回到本機。允許的網址有本機、正式站 `https://daemon-run.app`、測試站與過渡期的 `https://daemon-run.vercel.app`。`Origin` 不在 `additional_redirect_urls` 內時，Supabase Auth 改用 `site_url`；Vercel 預覽部署的網址要用時，加進 `additional_redirect_urls`。
 

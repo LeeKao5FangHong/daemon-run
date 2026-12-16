@@ -10,10 +10,9 @@ type ShareMenuProps = {
 const ITEM_CLASS =
   'focus-ring press-bounce flex h-11 w-full cursor-pointer items-center justify-center rounded-full px-4 text-body whitespace-nowrap hover:bg-surface-hover';
 
-// 分享按鈕與選單：樣式同排序選單，同一張白色圓角卡向下展開；寬度與高度跟著選項內容變化
+// 分享按鈕與選單（暫不提供「複製連結」）：樣式同排序選單，同一張白色圓角卡向下展開；寬度與高度跟著選項內容變化
 export function ShareMenu({ title }: ShareMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -56,15 +55,6 @@ export function ShareMenu({ title }: ShareMenuProps) {
     window.print();
   }
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-    } catch {
-      // 沒有複製權限：維持原樣
-    }
-  }
-
   return (
     // 外層固定佔一顆按鈕的大小，展開時蓋在內容上、不推動版面
     <div ref={ref} className="relative size-11 shrink-0 print:hidden">
@@ -78,7 +68,6 @@ export function ShareMenu({ title }: ShareMenuProps) {
           aria-label={zhTW.detail.share}
           aria-expanded={isOpen}
           onClick={() => {
-            setCopied(false);
             setIsOpen((open) => !open);
           }}
           className="focus-ring ml-auto flex size-10 cursor-pointer items-center justify-center rounded-full"
@@ -98,11 +87,6 @@ export function ShareMenu({ title }: ShareMenuProps) {
             <li>
               <button type="button" onClick={downloadPdf} className={ITEM_CLASS}>
                 {zhTW.detail.downloadPdf}
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => void copyLink()} className={ITEM_CLASS}>
-                {copied ? zhTW.detail.linkCopied : zhTW.detail.copyLink}
               </button>
             </li>
           </ul>

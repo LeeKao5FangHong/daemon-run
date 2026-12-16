@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CreateGpsActivityRequest } from '@/types/api/activities';
 
 import { httpRecordingApi } from './api.http';
-import type { GpsUploadRequest } from './types';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -17,7 +17,7 @@ describe('httpRecordingApi', () => {
         ),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const input: GpsUploadRequest = {
+    const input: CreateGpsActivityRequest = {
       id: ID,
       type: 'run',
       startedAt: 1,

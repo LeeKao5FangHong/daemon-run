@@ -66,7 +66,7 @@ export function CollapsibleCard({
   return (
     <div
       ref={cardRef}
-      className="relative w-full scroll-mt-1 rounded-card border-2 border-primary bg-surface shadow-card"
+      className="relative w-full scroll-mt-1 rounded-card border-2 border-primary bg-surface shadow-card night:bg-surface-hover"
     >
       <h2 className="text-body font-bold">
         <button

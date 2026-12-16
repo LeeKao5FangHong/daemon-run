@@ -104,16 +104,16 @@ describe('距離與爬升', () => {
   });
 });
 
-describe('閒置與上限（以定位點時間判斷）', () => {
-  // 先移動 2 分鐘，之後每 10 秒一點停在原地
-  function idleFor(minutes: number) {
-    let track = feed(emptyTrack(), [fix(T0, 25), fix(T0 + MIN, 25.001), fix(T0 + 2 * MIN, 25.002)]);
-    for (let s = 10; s <= minutes * 60; s += 10) {
-      track = addFix(track, fix(T0 + 2 * MIN + s * 1000, 25.002));
-    }
-    return track;
+// 先移動 2 分鐘，之後每 10 秒一點停在原地
+function idleFor(minutes: number) {
+  let track = feed(emptyTrack(), [fix(T0, 25), fix(T0 + MIN, 25.001), fix(T0 + 2 * MIN, 25.002)]);
+  for (let s = 10; s <= minutes * 60; s += 10) {
+    track = addFix(track, fix(T0 + 2 * MIN + s * 1000, 25.002));
   }
+  return track;
+}
 
+describe('閒置與上限（以定位點時間判斷）', () => {
   it('移動中不算閒置', () => {
     const track = idleFor(0);
     expect(track.idleSince).toBeNull();

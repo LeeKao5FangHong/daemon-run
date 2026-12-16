@@ -5,7 +5,7 @@ import { shortDate, type Period } from './dates';
 
 const text = zhTW.trends;
 const ARROW_CLASS =
-  'focus-ring press-bounce flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip disabled:cursor-not-allowed disabled:text-disabled-text';
+  'focus-ring press-bounce flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip night:bg-surface-hover disabled:cursor-not-allowed disabled:text-disabled-text';
 
 type PeriodSwitcherProps = {
   period: Period;
@@ -33,7 +33,7 @@ export function PeriodSwitcher({
       >
         <BackIcon />
       </button>
-      <p className="flex h-11 flex-1 items-center justify-center rounded-full bg-surface text-title shadow-chip">
+      <p className="flex h-11 flex-1 items-center justify-center rounded-full bg-surface text-title shadow-chip night:bg-surface-hover">
         {range && `${shortDate(range.from)} – ${shortDate(range.to)}`}
       </p>
       <button

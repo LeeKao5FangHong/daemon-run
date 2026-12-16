@@ -36,7 +36,7 @@ export function StreakRing({ currentWeeks, longestWeeks }: StreakProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="hidden items-center justify-center gap-6 px-4 pt-1.25 pb-4.75 text-surface [filter:drop-shadow(0_2px_8px_color-mix(in_srgb,var(--color-primary)_55%,transparent))_drop-shadow(0_4px_20px_color-mix(in_srgb,var(--color-primary)_55%,transparent))] md:flex"
+      className="hidden items-center justify-center gap-6 px-4 pt-1.25 pb-4.75 text-white [filter:drop-shadow(0_2px_8px_color-mix(in_srgb,var(--color-ink)_55%,transparent))_drop-shadow(0_4px_20px_color-mix(in_srgb,var(--color-ink)_55%,transparent))] md:flex"
     >
       <h2 id={titleId} className="text-title font-bold">
         {zhTW.trends.streak}

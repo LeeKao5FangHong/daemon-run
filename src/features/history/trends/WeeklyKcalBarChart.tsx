@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
 import { SelectField } from '@/components/SelectField';
@@ -11,6 +11,8 @@ import { shortDate } from './dates';
 
 const text = zhTW.trends;
 const ALL_TYPES = activityTypeSchema.options;
+// 座標軸的數字：淺色模式維持 recharts 預設的灰，深色模式由 index.css 的 --chart-axis-text 改淺
+const AXIS_TEXT_COLOR = 'var(--chart-axis-text, #666)';
 
 type WeeklyKcalBarChartProps = {
   weeks: WeeklyKcalResponse['weeks'];
@@ -34,8 +36,19 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
       <div aria-hidden="true" className="h-48">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} accessibilityLayer={false}>
-            <XAxis dataKey="label" tickLine={false} fontSize={12} />
-            <YAxis width={40} tickLine={false} axisLine={false} fontSize={12} />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              fontSize={12}
+              tick={{ fill: AXIS_TEXT_COLOR }}
+            />
+            <YAxis
+              width={40}
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              tick={{ fill: AXIS_TEXT_COLOR }}
+            />
             {types.map((type) => (
               <Bar
                 key={type}
@@ -87,8 +100,13 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
             <span key={type} className="inline-flex items-center gap-1">
               <span
                 aria-hidden="true"
-                className="size-3 rounded-full border-thin border-primary"
-                style={{ background: `var(--color-activity-${type})` }}
+                className="size-3 rounded-full border-thin border-primary night:border-(--dot)"
+                style={
+                  {
+                    background: `var(--color-activity-${type})`,
+                    '--dot': `var(--color-activity-${type})`,
+                  } as CSSProperties
+                }
               />
               {`${zhTW.activityType[type]} ${Math.round(week.kcalByType[type] ?? 0)} kcal`}
             </span>

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { authService, type CurrentUser } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
@@ -116,4 +116,29 @@ it('元件展示頁不需要登入', async () => {
     await screen.findByRole('heading', { name: '按鈕' }, { timeout: SLOW_RENDER_MS }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/components');
+});
+
+describe('找不到頁面（404）', () => {
+  it('網址不存在時顯示 404，登入前不會被導去別的頁面', async () => {
+    const router = renderAt('/not-exist', null);
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: zhTW.notFound.title },
+        { timeout: SLOW_RENDER_MS },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(zhTW.notFound.description)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/not-exist');
+  });
+
+  it('登入後也看得到 404，按「回首頁」回到首頁', async () => {
+    const click = userEvent.setup();
+    const router = renderAt('/history/not/exist/at/all', USER);
+
+    await screen.findByRole('heading', { name: zhTW.notFound.title }, { timeout: SLOW_RENDER_MS });
+    await click.click(screen.getByRole('button', { name: zhTW.notFound.backHome }));
+    expect(router.state.location.pathname).toBe('/');
+  });
 });
