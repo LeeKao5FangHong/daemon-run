@@ -40,17 +40,17 @@
 
 ### RecordingStore 介面
 
-`RecordingMeta = { id, type, startedAt, pauses, pausedAt, status: 'recording' | 'ended', endedAt, endReason }`。介面：`save(meta)`（meta 很小，整筆覆寫）、`appendChunk(id, seq, points)`（只新增）、`load(id)`、`list()`、`remove(id)`。`indexedDbRecordingStore`（資料庫 `daemon-run-recording`，store `recordings` 與 `chunks`，key `[id, seq]`）與 `memoryRecordingStore`。目前使用的實作由 `recordingStore.ts` export，測試以 `vi.spyOn` 或注入記憶體版替換。
+`RecordingMeta = { id, userId, type, startedAt, pauses, pausedAt, status: 'recording' | 'ended', endedAt, endReason }`；`userId` 為開始紀錄的使用者，同一台裝置換帳號時，重送與恢復只處理自己的紀錄（NFR-COM-02）。介面：`save(meta)`（meta 很小，整筆覆寫）、`appendChunk(id, seq, points)`（只新增）、`load(id)`、`list()`、`remove(id)`。`indexedDbRecordingStore`（資料庫 `daemon-run-recording`，store `recordings` 與 `chunks`，key `[id, seq]`）與 `memoryRecordingStore`。目前使用的實作由 `store/index.ts` export，外層包一層 `switchableRecordingStore`：沒有 IndexedDB 時直接用記憶體版；有但寫不進去時，`createDraft` 與 `useRecordingDraft` 呼叫 `fallBack()` 改用記憶體版，並把 meta 與目前所有定位點從第一個點整筆重寫（原本暫存裡的段讀不到）。測試以 `vi.spyOn` 替換。
 
 ### useGeoTracker 與 useRecordingDraft
 
-- `useGeoTracker({ source, isPaused, onFix })`：訂閱定位來源，暫停時丟掉送來的點，回傳 `{ error, lastFixAt }`。
+- `useGeoTracker({ source, isActive, isPaused, initialPoints })`：訂閱定位來源，回傳 `{ track, error, lastFixAt }`。暫停時送來的點不記進軌跡，但仍更新 `lastFixAt`，暫停超過 30 秒不會誤判為訊號中斷；`initialPoints` 為從暫存恢復的定位點。
 - `useRecordingDraft`：開始（產生 id、persist、save meta）、每 30 秒與暫停／切到背景／結束時 `appendChunk`、結束（meta 標 ended）、放棄（remove）、上傳（成功 remove）。
 - `usePendingUploads`：App 啟動時列出 ended 的紀錄並逐筆重送，回傳尚未上傳筆數；status 為 recording 的紀錄回傳給 AppLayout，導向計時頁恢復。
 
 ### 上傳介面
 
-`features/record/api.ts` 定義 `RecordingApi = { uploadGpsActivity(input: GpsUploadRequest): Promise<CreatedActivityResponse> }`，`api.http.ts` 以 `apiClient.post('/activities/gps')` 實作。`GpsUploadRequest` 暫時在 `types.ts` 依 #81 分支的 `createGpsActivityRequestSchema` 定義，`EndReason` 補 `max_duration`；#81 合併後改用共用 schema（`TODO(#81)`）。
+`features/record/api.ts` 定義 `RecordingApi = { uploadGpsActivity(input: CreateGpsActivityRequest): Promise<CreatedActivityResponse> }`，`api.http.ts` 以 `apiClient.post('/activities/gps')` 實作。請求型別 `CreateGpsActivityRequest`、`Pause` 與 `EndReason`（含 `max_duration`）沿用 #81 合併後的 `src/types/api/activities.ts` 與 `src/types/enums.ts`。
 
 ### 沿用 #99 的元件
 
@@ -63,14 +63,14 @@
 ## Implementation Contract
 
 - Behavior：GPS 模式（定位穩定或精度不足仍開始）開始後每秒更新時間、距離、配速或速度、爬升；暫停不收點；30 秒無點或精度差顯示訊號中斷；閒置 30 分鐘詢問、60 分鐘與 12 小時自動結束並上傳；按結束上傳一次，成功顯示結算頁並刪除暫存；失敗保留並可重試，App 啟動自動重送並提示筆數；放棄只刪暫存；重新開啟 App 自動回到計時頁恢復。只計時模式維持 #99 的行為。
-- Interface：`GeoFix`、`LocationSource`、`getLocationSource(search)`、`gpxReplaySource(text, speed)`、`fakeLocationSource()`；`LiveTrack`、`addFix`、`startNewLeg`、`checkLimits`、`toUploadTrack`；`RecordingStore`、`RecordingMeta`；`useGeoTracker`、`useRecordingDraft`、`usePendingUploads`；`RecordingApi.uploadGpsActivity`、`GpsUploadRequest`。
-- Failure modes：定位被拒 → 權限說明與「只計時」「改用手動輸入」；定位錯誤 unavailable → 視同訊號中斷、持續計時；IndexedDB 不能用 → 改用記憶體 store 並照常紀錄（重新整理會遺失，不擋紀錄）；上傳失敗 → 保留並顯示「上傳失敗，紀錄已保留」與重試；伺服器回 `duration_too_short` → 刪除並提示未滿 10 分鐘。
-- Acceptance：`liveTrack.test.ts`、`gpxReplaySource.test.ts`、`memoryRecordingStore.test.ts`、`useRecordingDraft.test.tsx`、`LiveRecordPage.gps.test.tsx`、`GpsGatePage.test.tsx`、`PendingUploadBanner.test.tsx` 的 AC 測試；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過；360 px 截圖。
+- Interface：`GeoFix`、`LocationSource`、`getLocationSource(search)`、`gpxReplaySource(text, speed)`、`fakeLocationSource()`；`LiveTrack`、`addFix`、`startNewLeg`、`checkLimits`、`toUploadTrack`；`RecordingStore`、`RecordingMeta`；`useGeoTracker`、`useRecordingDraft`、`usePendingUploads`；`RecordingApi.uploadGpsActivity`、`CreateGpsActivityRequest`。
+- Failure modes：定位被拒 → 權限說明與「只計時」「改用手動輸入」；定位錯誤 unavailable → 視同訊號中斷、持續計時；IndexedDB 不能用或寫不進去 → 改用記憶體 store 並照常紀錄（重新整理會遺失，不擋紀錄）；暫存還沒建立好就按結束 → 等建立完成再結束，拿不到使用者時改到建立紀錄頁；暫停中到 12 小時 → 照樣以 `max_duration` 自動結束（暫停中不判斷閒置）；上傳失敗 → 保留並顯示「上傳失敗，紀錄已保留」與重試；伺服器回 `duration_too_short` → 刪除並提示未滿 10 分鐘。
+- Acceptance：`liveTrack.test.ts`、`gpxReplaySource.test.ts`、`memoryRecordingStore.test.ts`、`useRecordingDraft.test.tsx`、`LiveRecordPage.gps.test.tsx`、`GpsGatePage.test.tsx`、`RecordingRecovery.test.tsx` 的 AC 測試；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過；360 px 截圖。
 - Scope：只動 `src/features/record/`、`src/app/AppLayout.tsx`、`src/locales/zh-TW.ts`、`.env.example`；不動 `docs/specs/`、`src/types/api/`、後端。
 
 ## Risks / Trade-offs
 
-- #81 的請求格式可能在 PR 審查時改變：型別集中在 `types.ts` 一處，改動範圍小。
+- #81 已合併，請求型別直接用共用 schema，格式改變時由 typecheck 找出不一致。
 - IndexedDB 在 Vitest 不測（不加 fake-indexeddb），由 #87 E2E 與實機驗證；介面以記憶體版測試。
 - 前端距離與後端計算可能不同（後端會標 signal_lost、over_speed），結算頁以前端距離顯示是暫時的，#31 再以 API 結果為準。
 - 背景分頁的 `watchPosition` 會停，iOS 螢幕關閉就收不到定位，屬已知限制（規格已說明由後端標 signal_lost）。
