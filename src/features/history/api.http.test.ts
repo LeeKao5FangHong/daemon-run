@@ -385,49 +385,210 @@ describe('httpActivityApi 編修', () => {
   });
 });
 
+const ID_2 = '66666666-6666-4666-8666-666666666666';
+
+/** 請求網址的查詢參數 */
+function queryOf({ url }: Call) {
+  return Object.fromEntries(new URL(url, 'http://localhost').searchParams);
+}
+
 describe('httpActivityApi 列表與標籤', () => {
-  it('AC-HIST-02、AC-HIST-03、AC-HIST-05 只送 API 已支援的類型、顯示已隱藏、標籤與游標', async () => {
+  it('AC-HIST-01 第一頁 20 筆帶 nextCursor，第二頁以游標取得其餘 5 筆', async () => {
+    const items = Array.from({ length: 25 }, (_, i) =>
+      summary({ id: `${String(i).padStart(8, '0')}-1111-4111-8111-111111111111` }),
+    );
     const calls = serve({
-      'GET /activities': { body: { items: [summary({ hidden: true })], nextCursor: 'next' } },
+      'GET /activities': (call) =>
+        queryOf(call).cursor === 'c20'
+          ? { body: { items: items.slice(20), nextCursor: null } }
+          : { body: { items: items.slice(0, 20), nextCursor: 'c20' } },
     });
 
-    const page = await api.getActivities({
-      ...LIST_PARAMS,
-      types: ['run'],
-      includeHidden: true,
-      tagIds: [TAG_MORNING, TAG_INTERVAL],
-      cursor: 'abc',
-    });
+    const first = await api.getActivities(LIST_PARAMS);
+    const second = await api.getActivities({ ...LIST_PARAMS, cursor: first.nextCursor });
 
-    const query = new URL(calls[0].url, 'http://localhost').searchParams;
-    expect(Object.fromEntries(query)).toEqual({
-      type: 'run',
-      includeHidden: 'true',
-      tagIds: `${TAG_MORNING},${TAG_INTERVAL}`,
-      cursor: 'abc',
-    });
-    expect(page).toMatchObject({ items: [{ id: ID, isHidden: true }], nextCursor: 'next' });
+    expect(first.items).toHaveLength(20);
+    expect(first.nextCursor).toBe('c20');
+    expect(second.items).toHaveLength(5);
+    expect(second.nextCursor).toBeNull();
+    expect(queryOf(calls[0])).toEqual({});
+    expect(queryOf(calls[1])).toEqual({ cursor: 'c20' });
   });
 
-  it('最近刪除的項目帶剩餘天數', async () => {
-    serve({
-      'GET /activities/deleted': {
-        body: {
-          items: [{ ...summary(), deletedAt: STARTED_AT, remainingDays: 12 }],
-          nextCursor: null,
-        },
-      },
+  it('AC-HIST-02 篩選跑步時送出 types=run', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, types: ['run'] });
+
+    expect(queryOf(calls[0])).toEqual({ types: 'run' });
+  });
+
+  it('AC-HIST-09 多選類型以逗號送出 types', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, types: ['run', 'walk'] });
+
+    expect(queryOf(calls[0])).toEqual({ types: 'run,walk' });
+  });
+
+  it('AC-HIST-03 打開顯示已隱藏時送出 includeHidden=true，項目標示為隱藏', async () => {
+    const calls = serve({
+      'GET /activities': { body: { items: [summary({ hidden: true })], nextCursor: null } },
     });
 
-    const page = await api.getActivities({ ...LIST_PARAMS, deleted: true });
+    const page = await api.getActivities({ ...LIST_PARAMS, includeHidden: true });
 
-    expect(page).toMatchObject({ items: [{ id: ID, remainingDays: 12 }], nextCursor: null });
+    expect(queryOf(calls[0])).toEqual({ includeHidden: 'true' });
+    expect(page.items).toMatchObject([{ id: ID, isHidden: true }]);
+  });
+
+  it('AC-HIST-05 多選標籤以逗號送出 tagIds', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, tagIds: [TAG_MORNING, TAG_INTERVAL] });
+
+    expect(queryOf(calls[0])).toEqual({ tagIds: `${TAG_MORNING},${TAG_INTERVAL}` });
+  });
+
+  it('AC-HIST-10 日期區間以台灣時間的日期送出 fromDate、toDate', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({
+      ...LIST_PARAMS,
+      fromDay: Date.parse('2026-12-02T00:00:00+08:00'),
+      toDay: Date.parse('2026-12-03T00:00:00+08:00'),
+    });
+
+    expect(queryOf(calls[0])).toEqual({ fromDate: '2026-12-02', toDate: '2026-12-03' });
+  });
+
+  it('AC-HIST-11 關鍵字去掉前後空白後送出，# 開頭照原樣交給 API', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, keyword: ' 晨 ' });
+    await api.getActivities({ ...LIST_PARAMS, keyword: '#晨' });
+    await api.getActivities({ ...LIST_PARAMS, keyword: '   ' });
+
+    expect(calls.map(queryOf)).toEqual([{ keyword: '晨' }, { keyword: '#晨' }, {}]);
+  });
+
+  it('AC-HIST-12 多選心情以逗號送出 moods', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, moods: ['happy', 'sad'] });
+
+    expect(queryOf(calls[0])).toEqual({ moods: 'happy,sad' });
+  });
+
+  it('AC-HIST-13 距離區間以公尺送出 minDistanceM、maxDistanceM，不限時不送', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, minDistanceM: 3000, maxDistanceM: 5000 });
+    await api.getActivities(LIST_PARAMS);
+
+    expect(calls.map(queryOf)).toEqual([{ minDistanceM: '3000', maxDistanceM: '5000' }, {}]);
+  });
+
+  it('AC-HIST-15 依距離升序時送出 sort，下一頁沿用同一個排序與游標', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, sort: 'distanceAsc' });
+    await api.getActivities({ ...LIST_PARAMS, sort: 'distanceAsc', cursor: 'c20' });
+
+    expect(calls.map(queryOf)).toEqual([
+      { sort: 'distanceAsc' },
+      { sort: 'distanceAsc', cursor: 'c20' },
+    ]);
+  });
+
+  it('AC-HIST-16 類型、心情與排序同時送出', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, types: ['run'], moods: ['happy'], sort: 'kcalDesc' });
+
+    expect(queryOf(calls[0])).toEqual({ types: 'run', moods: 'happy', sort: 'kcalDesc' });
+  });
+
+  it('AC-HIST-14 最長距離取自 GET /activities/max-distance，沒有紀錄時為 0', async () => {
+    let maxDistanceM = 12_340;
+    serve({ 'GET /activities/max-distance': () => ({ body: { maxDistanceM } }) });
+
+    expect(await api.getMaxDistanceM()).toBe(12_340);
+    maxDistanceM = 0;
+    expect(await api.getMaxDistanceM()).toBe(0);
   });
 
   it('標籤清單取自 GET /tags', async () => {
     serve({ 'GET /tags': { body: { items: [{ id: TAG_MORNING, name: '晨跑' }] } } });
 
     expect(await api.getTags()).toEqual([{ id: TAG_MORNING, name: '晨跑' }]);
+  });
+});
+
+describe('httpActivityApi 刪除與還原', () => {
+  const DELETED = { ...summary(), deletedAt: STARTED_AT, remainingDays: 12 };
+
+  it('AC-EDIT-06 刪除與還原送到批次端點、不帶版本號，最近刪除帶剩餘天數', async () => {
+    const calls = serve({
+      'POST /activities/batch-delete': { body: { activityIds: [ID] } },
+      'GET /activities/deleted': { body: { items: [DELETED], nextCursor: null } },
+      'POST /activities/batch-restore': { body: { activityIds: [ID] } },
+    });
+
+    await api.deleteActivities([ID]);
+    const page = await api.getActivities({ ...LIST_PARAMS, deleted: true });
+    await api.restoreActivities([ID]);
+
+    expect(calls.map(({ method, url, body }) => [method, url, body])).toEqual([
+      ['POST', '/api/v1/activities/batch-delete', { ids: [ID] }],
+      ['GET', '/api/v1/activities/deleted', undefined],
+      ['POST', '/api/v1/activities/batch-restore', { ids: [ID] }],
+    ]);
+    expect(page.items).toMatchObject([{ id: ID, remainingDays: 12 }]);
+  });
+
+  it('AC-EDIT-07 滿 30 天的紀錄還原時丟出 404 not_found', async () => {
+    serve({
+      'POST /activities/batch-restore': { status: 404, body: { error: { code: 'not_found' } } },
+    });
+
+    await expect(api.restoreActivities([ID])).rejects.toMatchObject({
+      status: 404,
+      code: 'not_found',
+    });
+  });
+
+  it('AC-EDIT-13 選取 2 筆刪除時一次送出兩個 id', async () => {
+    const calls = serve({ 'POST /activities/batch-delete': { body: { activityIds: [ID, ID_2] } } });
+
+    await api.deleteActivities([ID, ID_2]);
+
+    expect(calls.map(({ body }) => body)).toEqual([{ ids: [ID, ID_2] }]);
+  });
+
+  it('AC-EDIT-14 批次還原任一筆失敗時整批丟出 not_found', async () => {
+    serve({
+      'POST /activities/batch-restore': { status: 404, body: { error: { code: 'not_found' } } },
+    });
+
+    await expect(api.restoreActivities([ID, ID_2])).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('最近刪除帶同樣的條件、排序與游標，並傳回下一頁游標', async () => {
+    const calls = serve({
+      'GET /activities/deleted': { body: { items: [DELETED], nextCursor: 'd20' } },
+    });
+
+    const page = await api.getActivities({
+      ...LIST_PARAMS,
+      deleted: true,
+      types: ['run'],
+      sort: 'kcalAsc',
+      cursor: 'd0',
+    });
+
+    expect(queryOf(calls[0])).toEqual({ types: 'run', sort: 'kcalAsc', cursor: 'd0' });
+    expect(page.nextCursor).toBe('d20');
   });
 });
 
