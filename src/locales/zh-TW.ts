@@ -717,6 +717,9 @@ export const zhTW = {
       motionHint: '關閉後停用所有動畫',
       night: '深色模式',
       nightHint: '開啟後變更為深色模式，預設跟隨瀏覽器',
+      // 單位與預設活動類型沒有設計稿，說明文字暫定
+      unitHint: '距離、配速與體重的顯示單位',
+      activityHint: '開始紀錄時先幫你選好的運動',
     },
     fields: {
       nickname: '暱稱',
@@ -743,9 +746,6 @@ export const zhTW = {
       title: '個人資料',
       edit: '編輯個人資料',
       save: '儲存',
-    },
-    preferences: {
-      title: '偏好設定',
     },
     // 設定目標區域沒有設計稿，文字暫定（規格：設計稿 70_Daily_Goal）
     goal: {

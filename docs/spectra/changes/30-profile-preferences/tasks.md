@@ -27,9 +27,9 @@
 - [x] 4.2 依「頁首不顯示暱稱，路由接上 #28 的版面」，不修改 `AppShell`；依 AC-PROF-01（PR #61 修改後）實作：儲存暱稱後個人資料頁立即顯示新暱稱，重新整理（重新讀取 profile）後仍為新暱稱。驗證：`ProfilePage.test.tsx` 的 `AC-PROF-01 暱稱改為「小明」並儲存後個人資料頁立即顯示，重新讀取後仍為「小明」`。（AC-PROF-01）
 - [x] 4.3 滿足 Weight change applies only to later records (FR-PROF-02)：儲存體重只呼叫 `updateProfile({ weightKg })`，不呼叫任何紀錄重算 API，也不讓紀錄相關的 Query 失效。驗證：`ProfilePage.test.tsx` 的 `AC-PROF-02 體重改為 65 kg 只更新個人資料，不重算舊紀錄`；後端的熱量快照由 #21 的資料庫測試涵蓋，在 PR 說明。（AC-PROF-02）
 - [x] 4.4 滿足 Timezone defaults to the browser and can be changed (FR-PROF-03)：個人資料頁選擇其他時區並儲存後，送出的是選取的 IANA 名稱。驗證：`ProfilePage.test.tsx` 的 `FR-PROF-03 選擇 America/New_York 並儲存後送出該時區`。（FR-PROF-03）
-- [ ] 4.5 實作 `WeeklyGoalInput` 與 `PreferencesPage`，滿足 Unit system switch applies site-wide (FR-PROF-04)、Default activity type preference (FR-PROF-05)、Weekly goal count (FR-PROF-06)：切換單位只送出 `unitSystem`，儲存後使用 `useUnits` 的畫面立即改用新單位。驗證：`PreferencesPage.test.tsx` 的 `AC-PROF-04 切換為英制後只更新 unitSystem，距離改顯示 mi`、`FR-PROF-05 預設活動類型改為跑步並儲存`、`AC-PROF-05 每週目標由 3 改為 4 後儲存值為 4`。「上週仍算達成」由後端記錄（#70），在 PR 說明。（AC-PROF-04、AC-PROF-05、FR-PROF-05）
+- [x] 4.5 單位與預設活動類型放進設定頁的「個人偏好設定」區塊（`PersonalSettings`，#114 把設定改成可展開的區塊後，獨立的 `PreferencesPage` 沒有入口而移除），用分隔線和動畫、深色模式隔開；選項沿用紀錄總覽的 `SegmentedControl`（移到 `src/components/`），預設活動選中時底塊用該運動的顏色；選了就儲存，只送出改的那一項。滿足 Unit system switch applies site-wide (FR-PROF-04)、Default activity type preference (FR-PROF-05)。每日目標（FR-PROF-06）改由 #124／PR #126 的「設定目標」區塊完成。驗證：`PersonalSettings.test.tsx` 的 `AC-PROF-04 切換為英制後只更新 unitSystem，距離改顯示 mi`、`FR-PROF-05 預設活動類型改為跑步並儲存`、兩個 `NFR-COM-08` 測試。（AC-PROF-04、FR-PROF-05）
 - [x] 4.6 兩個頁面處理載入與錯誤：超過 300 ms 顯示載入中，失敗以一般用語說明並提供重試，不顯示錯誤碼；儲存失敗時保留輸入值。驗證：`ProfilePage.test.tsx` 的 `NFR-COM-08 載入失敗顯示重試按鈕，按下後重新讀取`。（NFR-COM-08）
-- [ ] 4.7 在 `src/app/router.tsx` 新增 `/profile`、`/preferences`，掛在 #28 的受保護路由下；頁面用 `React.lazy` 載入。驗證：手動執行 `npm run dev`，登入後兩個網址都能開啟，未登入時被導向登入頁。
+- [x] 4.7 設定入口由 #114 的 `/profile` 設定頁與電腦版設定視窗提供，不另開 `/preferences` 路由；「個人偏好設定」區塊改為展開時才載入（`isLazy`），和「設定目標」一樣。驗證：`SettingsSections`、`ProfilePage.test.tsx` 通過。
 
 ## 5. 收尾檢查
 
