@@ -16,7 +16,7 @@ import { PersonalSettings } from './PersonalSettings';
 import { GoalSettings } from './GoalSettings';
 import { ProfileForm } from './ProfileForm';
 
-// 設定的內容：帳號、個人資料（FR-PROF-01..03）、設定目標（FR-PROF-06）、通知設定和個人偏好可展開的區塊。設定頁和首頁的設定視窗共用
+// 設定的內容：帳號、個人資料（FR-PROF-01..03）、設定目標（FR-PROF-06）、通知設定和個人偏好（含單位、預設活動類型，FR-PROF-04、05）可展開的區塊。設定頁和首頁的設定視窗共用
 export type SettingsSection = 'profile' | 'goal' | 'notify';
 
 export function SettingsSections({ openSection }: { openSection?: SettingsSection }) {
@@ -51,7 +51,7 @@ export function SettingsSections({ openSection }: { openSection?: SettingsSectio
       <CollapsibleCard title={zhTW.notify.settings} isLazy defaultOpen={openSection === 'notify'}>
         <NotificationSettingsContent />
       </CollapsibleCard>
-      <CollapsibleCard title={zhTW.user.personal.title}>
+      <CollapsibleCard title={zhTW.user.personal.title} isLazy>
         <PersonalSettings />
       </CollapsibleCard>
     </div>
