@@ -186,6 +186,18 @@ describe('profile', () => {
     }
     expect((await storedProfile()).daily_goal_minutes).toBe(30);
 
+    // 範圍兩端可以儲存
+    for (const value of [5, 180]) {
+      const saved = await callApi<Profile>('PATCH /me/profile', {
+        user,
+        body: { dailyGoalMinutes: value },
+      });
+      expect(saved, String(value)).toMatchObject({
+        status: 200,
+        body: { dailyGoalMinutes: value },
+      });
+    }
+
     const cleared = await callApi<Profile>('PATCH /me/profile', {
       user,
       body: { dailyGoalMinutes: null },

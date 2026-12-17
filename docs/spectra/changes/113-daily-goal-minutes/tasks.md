@@ -11,4 +11,4 @@
 
 ## 3. 收尾
 
-- [ ] 3.1 依 `supabase/README.md` 先 dry-run 再推 migration 到驗證用專案，`npm run test:db -- --mode verify` 全部通過；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過。NFR-COM-02 以 1.1 的更新權限測試確認；本 change 沒有畫面，NFR-COM-06、08、10 不適用。[after: 2.3]
+- [x] 3.1 依 `supabase/README.md` 先 dry-run 再推 migration 到驗證用專案，`npm run test:db -- --mode verify` 全部通過；`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test` 通過。NFR-COM-02 以 1.1 的更新權限測試確認；本 change 沒有畫面，NFR-COM-06、08、10 不適用。[after: 2.3]
