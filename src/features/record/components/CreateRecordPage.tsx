@@ -10,6 +10,7 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { floorToMinute } from '@/lib/taipeiTime';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
+import { brokenRecordSchema } from '@/types/api/activities';
 
 import { timedRecordSchema } from '../timedRecord';
 import { CreatedResult } from './CreatedResult';
@@ -32,6 +33,7 @@ function toInitial(state: unknown) {
 const createdSchema = z.object({
   createdId: z.string(),
   badgeIds: z.array(z.string()).optional(),
+  brokenRecords: z.array(brokenRecordSchema).optional(),
 });
 
 // 建立紀錄頁（由「紀錄列表 > 建立」進入），外觀依 Penpot：手機為早晨漸層與山。
@@ -41,7 +43,11 @@ export function CreateRecordPage() {
   // 建立完成的編號記在路由 state，重新整理不會又出現表單而重複建立
   const created = createdSchema.safeParse(state).data;
   return created ? (
-    <CreatedResult id={created.createdId} badgeIds={created.badgeIds} />
+    <CreatedResult
+      id={created.createdId}
+      badgeIds={created.badgeIds}
+      brokenRecords={created.brokenRecords}
+    />
   ) : (
     <CreateRecordForm />
   );
@@ -81,13 +87,16 @@ function CreateRecordForm() {
             errorCode={create.error instanceof ApiError ? create.error.code : undefined}
             onSubmit={(activity) =>
               create.mutate(activity, {
-                onSuccess: ({ activityId, badges }) => {
+                onSuccess: ({ activityId, badges, brokenRecords }) => {
                   showToast(zhTW.toast.created);
                   if (!initial) return goBack();
                   const badgeIds = badges
                     .filter((badge) => badge.action === 'grant')
                     .map((badge) => badge.badgeId);
-                  void navigate('.', { replace: true, state: { createdId: activityId, badgeIds } });
+                  void navigate('.', {
+                    replace: true,
+                    state: { createdId: activityId, badgeIds, brokenRecords },
+                  });
                 },
               })
             }

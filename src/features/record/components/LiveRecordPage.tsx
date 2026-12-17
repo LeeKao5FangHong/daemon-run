@@ -13,6 +13,7 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
+import { brokenRecordSchema } from '@/types/api/activities';
 import { activityTypeSchema, type EndReason } from '@/types/enums';
 
 import { dayPeriod, type DayPeriod } from '../dayPeriod';
@@ -269,6 +270,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
         earnedBadgeIds: created.badges
           .filter((badge) => badge.action === 'grant')
           .map((badge) => badge.badgeId),
+        brokenRecords: created.brokenRecords,
       });
     } catch (error) {
       if (isPermanentUploadError(error)) {
@@ -557,6 +559,7 @@ const outcomeSchema = z.object({
     distanceM: z.number().nullable().optional(),
     kcal: z.number().nullable().optional(),
     earnedBadgeIds: z.array(z.string()).optional(),
+    brokenRecords: z.array(brokenRecordSchema).optional(),
   }),
 });
 type WorkoutOutcome = z.infer<typeof outcomeSchema>['result'];
