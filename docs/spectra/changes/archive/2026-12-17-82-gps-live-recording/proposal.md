@@ -38,11 +38,11 @@
 ## Impact
 
 - Affected code: src/features/record/（定位來源、軌跡計算、RecordingStore、hooks、LiveRecordPage、GpsGatePage、新元件、api.ts、api.http.ts、types.ts）、src/app/AppLayout.tsx、src/locales/zh-TW.ts、.env.example
-- 依賴：PR #99（#78，本分支基底，含 #85）、#81（`POST /activities/gps`，分支 `feat/81-gps-upload-api` 尚未開 PR）
+- 依賴：PR #99（#78，本分支基底，含 #85）、#81（`POST /activities/gps`，PR #103 已合併）
 - 跨模組影響：運動紀錄（新增上傳）；紀錄查閱（上傳後的紀錄出現在列表，但列表目前仍用範例資料，見 Open questions）；會員、紀錄編修、通知、徽章：無
 
 ## Open Questions
 
-- #81 尚未開 PR：前端依 #81 分支的 `createGpsActivityRequestSchema` 與規格定義型別，#81 合併後改用共用 schema
+- #81 已由 PR #103 合併：前端請求型別改用共用的 `CreateGpsActivityRequest`（`src/types/api/activities.ts`）
 - 紀錄列表（`activityApi`）目前仍是範例資料，上傳成功的紀錄要等列表改用 HTTP 實作後才看得到
 - `docs/conventions/design-system.md` 註明「手機 GPS 即時紀錄列為後續，本節（版型 B／C）在該功能排入前不實作」，與 #80 決定不一致；本張沿用 #99 的數據列，不做地圖版型 C
