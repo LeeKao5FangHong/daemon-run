@@ -16,7 +16,7 @@ export const weightKgSchema = z.number().min(20).max(200).describe('體重（kg�
 /** FR-AUTH-05、AC-PROF-03：身高 100–250 cm */
 export const heightCmSchema = z.number().min(100).max(250).describe('身高（cm），100–250');
 
-/** FR-PROF-06：每日運動目標 5–180 分鐘、5 的倍數；null 表示沒有設定 */
+/** FR-PROF-06：每日運動目標 5–180 分鐘、5 的倍數 */
 export const dailyGoalMinutesSchema = z
   .number()
   .int()
@@ -35,11 +35,9 @@ export const profileSchema = z.object({
   timezone: z.string().describe('IANA 時區名稱，例如 Asia/Taipei'),
   unitSystem: unitSystemSchema,
   defaultActivityType: activityTypeSchema,
-  weeklyGoalCount: z.number().int(),
   dailyGoalMinutes: dailyGoalMinutesSchema
     .nullable()
-    .optional()
-    .describe('選填；null 表示沒有設定。後端還沒回傳（#113）時前端視為 null'),
+    .describe('每日運動目標（分鐘）；null 表示沒有設定，新使用者為 null'),
   deletionRequestedAt: epochMsSchema.nullable().describe('不為 null 表示在 30 天待刪除期間'),
 });
 export type Profile = z.infer<typeof profileSchema>;
@@ -53,8 +51,7 @@ export const updateProfileRequestSchema = z
     timezone: z.string().min(1),
     unitSystem: unitSystemSchema,
     defaultActivityType: activityTypeSchema,
-    weeklyGoalCount: z.number().int().min(1).max(7),
-    dailyGoalMinutes: dailyGoalMinutesSchema.nullable(),
+    dailyGoalMinutes: dailyGoalMinutesSchema.nullable().describe('null 表示取消目標'),
   })
   .partial()
   .strict();

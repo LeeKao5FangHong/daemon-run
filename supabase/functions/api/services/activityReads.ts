@@ -103,13 +103,19 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // 游標裡的值是資料庫 numeric::text 與 timestamptz::text 的輸出；格式不符的在送進資料庫前擋下，回 400 而不是轉型失敗的 500
 const NUMERIC_TEXT_PATTERN = /^-?\d+(\.\d+)?$/;
 const TIMESTAMPTZ_TEXT_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?([+-]\d{2}(:\d{2}){0,2}|Z)$/;
+  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-](\d{2})(?::(\d{2}))?(?::(\d{2}))?)$/;
+// PostgreSQL 接受的時區位移上限是 ±15:59:59，超過時轉型失敗
+const MAX_OFFSET_HOURS = 15;
 
-/** 日期與時間都要真的存在（例如沒有 2 月 30 日），資料庫才轉得成 timestamptz */
+/** 日期、時間與時區位移都要在範圍內（例如沒有 2 月 30 日、沒有 +16 時區），資料庫才轉得成 timestamptz */
 function isTimestamptzText(value: string): boolean {
   const match = TIMESTAMPTZ_TEXT_PATTERN.exec(value);
   if (!match) return false;
   const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
+  // 沒有位移（Z）或省略的分、秒視為 0
+  const [offsetHour, offsetMinute, offsetSecond] = match
+    .slice(7, 10)
+    .map((part) => Number(part ?? 0));
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
     date.getUTCFullYear() === year &&
@@ -117,7 +123,10 @@ function isTimestamptzText(value: string): boolean {
     date.getUTCDate() === day &&
     hour < 24 &&
     minute < 60 &&
-    second < 60
+    second < 60 &&
+    offsetHour <= MAX_OFFSET_HOURS &&
+    offsetMinute < 60 &&
+    offsetSecond < 60
   );
 }
 

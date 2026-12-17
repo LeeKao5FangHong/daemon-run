@@ -583,7 +583,7 @@ export const zhTW = {
       signalLost: 'GPS 訊號中斷',
     },
     notFoundTitle: '找不到這筆紀錄',
-    notFoundDescription: '這筆紀錄不存在，或已經被刪除',
+    notFoundDescription: '這筆紀錄不存在',
     backToHistory: '回到運動紀錄',
   },
   // 元件展示頁的標題與範例文字

@@ -68,7 +68,6 @@ const isPoor = (fix: GeoFix) => fix.hAccM !== null && fix.hAccM > POOR_ACCURACY_
 
 export function addFix(track: LiveTrack, raw: GeoFix): LiveTrack {
   const fix = roundFix(raw);
-  const previous = track.points.at(-1) ?? null;
   const points = [...track.points, fix];
 
   if (isPoor(fix)) return { ...track, points, legEnd: null };
@@ -82,7 +81,9 @@ export function addFix(track: LiveTrack, raw: GeoFix): LiveTrack {
   let idleSince = track.idleSince;
   if (speed !== null) {
     if (speed >= IDLE_SPEED_MPS) idleSince = null;
-    else idleSince ??= previous?.t ?? fix.t;
+    // 閒置從同一段的前一點算起；暫停或精度不足後的第一點沒有前一點，從這一點算起，
+    // 暫停的時間不算閒置
+    else idleSince ??= leg?.t ?? fix.t;
   }
 
   let { ascentM, altRef } = track;

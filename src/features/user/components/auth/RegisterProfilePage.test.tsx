@@ -29,7 +29,7 @@ const PROFILE = {
   timezone: 'Asia/Taipei',
   unitSystem: 'metric',
   defaultActivityType: 'walk',
-  weeklyGoalCount: 3,
+  dailyGoalMinutes: null,
   deletionRequestedAt: null,
 } as const;
 

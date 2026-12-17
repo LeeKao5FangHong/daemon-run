@@ -341,6 +341,32 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
   });
 
+  it('FR-REC-11 紀錄中最新定位點精度差於 50 m：顯示 GPS 訊號中斷，計時照常', async () => {
+    await startGps();
+    await moveMinutes(2);
+    await moveMinutes(1, 0.0005, { hAccM: 80 });
+
+    expect(screen.getByText(copy.lostTitle)).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('00:03:00');
+  });
+
+  it('AC-REC-08 暫停 65 分鐘後繼續、站著不動：不跳閒置詢問、不自動結束', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    await moveMinutes(20);
+    click(copy.pause);
+    await flush();
+    vi.setSystemTime(Date.now() + 65 * MIN);
+    advance(1000);
+    click(copy.resume);
+    emit(fixNow({ speedMps: 0 }));
+    advance(1000);
+    await flush();
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: copy.idleTitle })).not.toBeInTheDocument();
+  });
+
   it('FR-REC-11 紀錄中定位回報無法取得：顯示 GPS 訊號中斷，計時照常', async () => {
     await startGps();
     await moveMinutes(2);

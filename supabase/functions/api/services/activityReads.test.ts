@@ -15,6 +15,8 @@ describe('decodeListCursor', () => {
       { v: '7680.0000', at: '2026-12-04 23:30:00+00', id: ID },
       { v: null, at: '2026-12-04 23:30:00.123456+00', id: ID },
       { v: '-1', at: '2026-12-04T23:30:00+08:00', id: ID },
+      { v: '1', at: '2026-12-04 23:30:00-15:59:59', id: ID },
+      { v: '1', at: '2026-12-04 23:30:00Z', id: ID },
     ];
     for (const cursor of cursors) {
       expect(decodeListCursor(encodeListCursor('distanceAsc', cursor), 'distanceAsc')).toEqual(
@@ -31,6 +33,8 @@ describe('decodeListCursor', () => {
     ['missing time zone', { v: '1', at: '2026-12-04 23:30:00' }],
     ['day that does not exist', { v: '1', at: '2026-02-30 00:00:00+00' }],
     ['hour out of range', { v: '1', at: '2026-12-04 24:00:00+00' }],
+    ['time zone offset beyond 15 hours', { v: '1', at: '2026-12-04 08:00:00+16' }],
+    ['time zone offset minutes out of range', { v: '1', at: '2026-12-04 08:00:00+05:99' }],
   ])('rejects a cursor with a %s as invalid_request', (_name, values) => {
     const cursor = rawCursor({ sort: 'kcalDesc', ...values, id: ID });
     expect(() => decodeListCursor(cursor, 'kcalDesc')).toThrow(
