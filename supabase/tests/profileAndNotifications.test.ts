@@ -1,4 +1,4 @@
-// 個人資料（含每週目標變更紀錄）、通知、通知設定、徽章列表（spec api-endpoints）
+// 個人資料（含每日目標與保留的每週目標變更紀錄）、通知、通知設定、徽章列表（spec api-endpoints）
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,7 +27,7 @@ interface Profile {
   heightCm: number | null;
   weightKg: number;
   timezone: string;
-  weeklyGoalCount: number;
+  dailyGoalMinutes: number | null;
 }
 
 /** 台北時區本週的週一（YYYY-MM-DD），與 days 週前的週一 */
@@ -37,6 +37,25 @@ function taipeiMonday(weeksAgo = 0): string {
   const sinceMonday = (date.getUTCDay() + 6) % 7;
   date.setUTCDate(date.getUTCDate() - sinceMonday - weeksAgo * 7);
   return date.toISOString().slice(0, 10);
+}
+
+async function storedProfile() {
+  const { data, error } = await admin
+    .from('profiles')
+    .select('weekly_goal_count, daily_goal_minutes')
+    .eq('id', user.id)
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+/** 每週目標已不能經由 API 修改；以 service role 直接改保留的欄位，驗證 trigger */
+async function setWeeklyGoal(count: number) {
+  const { error } = await admin
+    .from('profiles')
+    .update({ weekly_goal_count: count })
+    .eq('id', user.id);
+  if (error) throw error;
 }
 
 async function goalChanges() {
@@ -118,27 +137,169 @@ describe('profile', () => {
     expect(after.heightCm).toBe(170);
   });
 
-  it('AC-PROF-05 changing the weekly goal records the change for this week', async () => {
-    // 前一週的目標 3（模擬上週就已設定）
+  it('AC-PROF-06 a new user has no daily goal until one is set', async () => {
+    const other = await createTestUser();
+    try {
+      await insertProfile(other.id);
+      const before = await callApi<Profile>('GET /me/profile', { user: other });
+      expect(before.body.dailyGoalMinutes).toBeNull();
+      expect(before.body).not.toHaveProperty('weeklyGoalCount');
+
+      const updated = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { dailyGoalMinutes: 30 },
+      });
+      const after = await callApi<Profile>('GET /me/profile', { user: other });
+
+      expect(updated).toMatchObject({ status: 200, body: { dailyGoalMinutes: 30 } });
+      expect(after.body.dailyGoalMinutes).toBe(30);
+    } finally {
+      await other.cleanup();
+    }
+  });
+
+  it('AC-PROF-05 changing the daily goal from 30 to 45 minutes is kept', async () => {
+    await callApi('PATCH /me/profile', { user, body: { dailyGoalMinutes: 30 } });
+
+    const updated = await callApi<Profile>('PATCH /me/profile', {
+      user,
+      body: { dailyGoalMinutes: 45 },
+    });
+    const read = await callApi<Profile>('GET /me/profile', { user });
+
+    expect(updated).toMatchObject({ status: 200, body: { dailyGoalMinutes: 45 } });
+    expect(read.body.dailyGoalMinutes).toBe(45);
+  });
+
+  it('AC-PROF-06 an out-of-range daily goal is rejected and null clears it', async () => {
+    await callApi('PATCH /me/profile', { user, body: { dailyGoalMinutes: 30 } });
+
+    for (const value of [0, 32, 185]) {
+      const response = await callApi('PATCH /me/profile', {
+        user,
+        body: { dailyGoalMinutes: value },
+      });
+      expect(response, String(value)).toMatchObject({
+        status: 400,
+        body: { error: { code: 'invalid_request' } },
+      });
+    }
+    expect((await storedProfile()).daily_goal_minutes).toBe(30);
+
+    // 範圍兩端可以儲存
+    for (const value of [5, 180]) {
+      const saved = await callApi<Profile>('PATCH /me/profile', {
+        user,
+        body: { dailyGoalMinutes: value },
+      });
+      expect(saved, String(value)).toMatchObject({
+        status: 200,
+        body: { dailyGoalMinutes: value },
+      });
+    }
+
+    const cleared = await callApi<Profile>('PATCH /me/profile', {
+      user,
+      body: { dailyGoalMinutes: null },
+    });
+    expect(cleared).toMatchObject({ status: 200, body: { dailyGoalMinutes: null } });
+    expect((await storedProfile()).daily_goal_minutes).toBeNull();
+  });
+
+  it('AC-PROF-06 a new profile starts without a daily goal', async () => {
+    const other = await createTestUser();
+    try {
+      // 新增時不指定每日目標
+      await insertProfile(other.id);
+      const { data, error } = await admin
+        .from('profiles')
+        .select('daily_goal_minutes')
+        .eq('id', other.id)
+        .single();
+
+      expect(error).toBeNull();
+      expect(data).toEqual({ daily_goal_minutes: null });
+    } finally {
+      await other.cleanup();
+    }
+  });
+
+  it('AC-PROF-06 the database rejects a daily goal outside 5–180 or not a multiple of 5', async () => {
+    await admin.from('profiles').update({ daily_goal_minutes: 30 }).eq('id', user.id);
+
+    for (const value of [0, 32, 185]) {
+      const { error } = await admin
+        .from('profiles')
+        .update({ daily_goal_minutes: value })
+        .eq('id', user.id);
+      expect(error?.code, String(value)).toBe('23514');
+    }
+    expect((await storedProfile()).daily_goal_minutes).toBe(30);
+
+    for (const value of [5, 180, null]) {
+      const { error } = await admin
+        .from('profiles')
+        .update({ daily_goal_minutes: value })
+        .eq('id', user.id);
+      expect(error, String(value)).toBeNull();
+    }
+  });
+
+  it('the daily goal can be updated with frontend credentials only on the own row', async () => {
+    const other = await createTestUser();
+    try {
+      await insertProfile(other.id);
+      const own = await user.client
+        .from('profiles')
+        .update({ daily_goal_minutes: 60 })
+        .eq('id', user.id)
+        .select('daily_goal_minutes');
+      expect(own.error).toBeNull();
+      expect(own.data).toEqual([{ daily_goal_minutes: 60 }]);
+
+      const others = await user.client
+        .from('profiles')
+        .update({ daily_goal_minutes: 60 })
+        .eq('id', other.id)
+        .select('daily_goal_minutes');
+      expect(others.error).toBeNull();
+      expect(others.data).toHaveLength(0);
+      expect(
+        (await admin.from('profiles').select('daily_goal_minutes').eq('id', other.id).single())
+          .data,
+      ).toEqual({ daily_goal_minutes: null });
+    } finally {
+      await other.cleanup();
+    }
+  });
+
+  it('the weekly goal count is no longer accepted', async () => {
+    const before = (await storedProfile()).weekly_goal_count;
+
+    const response = await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
+
+    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+    expect((await storedProfile()).weekly_goal_count).toBe(before);
+  });
+
+  it('changing the retained weekly goal records the change for this week', async () => {
+    // 前一週的目標 3（模擬上週就已設定）；API 不再能改每週目標，直接改欄位驗證 trigger
+    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
     const lastWeek = taipeiMonday(1);
     const { error } = await admin
       .from('weekly_goal_changes')
       .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: lastWeek });
     if (error) throw error;
 
-    const updated = await callApi<Profile>('PATCH /me/profile', {
-      user,
-      body: { weeklyGoalCount: 4 },
-    });
+    await setWeeklyGoal(4);
 
-    expect(updated.body.weeklyGoalCount).toBe(4);
     expect(await goalChanges()).toEqual([
       { weekly_goal_count: 3, effective_week_start: lastWeek },
       { weekly_goal_count: 4, effective_week_start: taipeiMonday() },
     ]);
   });
 
-  it('AC-PROF-05 the effective week starts on the Monday in the user time zone', async () => {
+  it('the retained weekly goal week starts on the Monday in the user time zone', async () => {
     // 規格範例的日期：2026-12-08 在本週一 2026-12-07 之後；2026-11-30 那週的週一是 2026-11-30
     const cases: [string, string, string][] = [
       ['2026-12-08T10:00:00+08:00', 'Asia/Taipei', '2026-12-07'],
@@ -157,19 +318,19 @@ describe('profile', () => {
     }
   });
 
-  it('AC-PROF-05 two changes in one week leave only the last one', async () => {
+  it('two retained weekly goal changes in one week leave only the last one', async () => {
     // 規格範例「two changes in one week」：上週一生效的目標 3，本週改為 4 再改為 5。
     // trigger 以 now() 決定生效週，所以用「上週一」「本週一」代替範例的 2026-11-30、2026-12-07
     await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
-    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 3 } });
+    await setWeeklyGoal(3);
     await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
     const { error } = await admin
       .from('weekly_goal_changes')
       .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: taipeiMonday(1) });
     if (error) throw error;
 
-    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
-    await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 5 } });
+    await setWeeklyGoal(4);
+    await setWeeklyGoal(5);
 
     expect(await goalChanges()).toEqual([
       { weekly_goal_count: 3, effective_week_start: taipeiMonday(1) },
