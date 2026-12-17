@@ -9,7 +9,8 @@ import { SettingsSections } from './SettingsSections';
 export function ProfilePage() {
   // ?section=：進頁後展開並捲到該區塊（通知頁的設定鈕）
   const section = useSearchParams()[0].get('section');
-  const openSection = section === 'profile' || section === 'notify' ? section : undefined;
+  const openSection =
+    section === 'profile' || section === 'goal' || section === 'notify' ? section : undefined;
 
   return (
     <SceneryPageFrame title={zhTW.menu.settings} isCard>

@@ -1030,17 +1030,44 @@ tests:
 ---
 ### Requirement: Trend endpoints return period totals, weekly kcal and personal records
 
-The trend read functions SHALL return, for a week or a month, total kcal, moving time, distance per activity type, activity count and active days, together with the previous period of the same length (FR-TRD-01, FR-TRD-02); kcal per week stacked by activity type (FR-TRD-03); and personal records including longest distance, longest duration, largest ascent, fastest 5 km run, and current and longest streak of weeks meeting the weekly goal (FR-TRD-04, FR-TRD-06). Hidden and deleted records SHALL be excluded. The create and import endpoints SHALL report which personal records the new record broke (FR-TRD-05).
+The trend read functions SHALL return, for a week, a month or a year, total kcal, moving time, distance per activity type, activity count and active days, together with the previous period (last week, last month, last year) (FR-TRD-01, FR-TRD-02); kcal per week stacked by activity type (FR-TRD-03); and personal records including longest distance, longest duration, largest ascent, fastest 5 km run, and current and longest streak of weeks meeting the weekly goal (FR-TRD-04, FR-TRD-06). Weeks SHALL start on Monday and a year SHALL run from 1 January to 31 December, both by `local_date` (NFR-TRD-02). When the requested period contains today in the user's time zone, the current totals SHALL cover the period start through today and the previous totals SHALL cover the previous period start through the same day of the previous period, or through the previous period's last day when that day does not exist; a period that has ended SHALL be compared whole against the whole previous period. The returned `from` and `to` SHALL be the dates actually summed. Hidden and deleted records SHALL be excluded. The create and import endpoints SHALL report which personal records the new record broke (FR-TRD-05).
 
-#### Scenario: AC-TRD-01 weekly totals compare with last week
+#### Scenario: AC-TRD-01 this week up to today compares with last week up to the same day
 
-- **WHEN** 3 records exist this week and 2 last week and the weekly trend is requested
-- **THEN** the response contains this week's totals and the change from last week
+- **WHEN** today is Wednesday, 3 records exist from this Monday to today, 2 records from last Monday to last Wednesday and 1 record from last Thursday to last Sunday, and the weekly trend is requested
+- **THEN** the response contains this Monday to today's totals (3 records) and last Monday to last Wednesday's totals (2 records); the record after last Wednesday is not compared
 
-#### Scenario: AC-TRD-02 monthly totals compare with last month
+##### Example: week ranges on a Wednesday
 
-- **WHEN** the trend is requested for the month period
-- **THEN** every metric is computed for this month and compared with last month
+- **GIVEN** today is 2026-12-09 (Wednesday)
+- **WHEN** the ranges for period week and anchorDate 2026-12-09 are computed
+- **THEN** current is 2026-12-07 to 2026-12-09 and previous is 2026-11-30 to 2026-12-02
+
+#### Scenario: AC-TRD-02 this month up to today compares with last month up to the same day
+
+- **WHEN** today is 12/13 and the trend is requested for the month period
+- **THEN** every metric is computed from 12/1 to 12/13 and compared with 11/1 to 11/13
+
+##### Example: period ranges by today
+
+| Period | anchorDate | today | current | previous | Notes |
+| ------ | ---------- | ----- | ------- | -------- | ----- |
+| month | 2026-12-13 | 2026-12-13 | 2026-12-01–2026-12-13 | 2026-11-01–2026-11-13 | in progress |
+| month | 2027-03-31 | 2027-03-31 | 2027-03-01–2027-03-31 | 2027-02-01–2027-02-28 | no 2/31, capped at 2/28 |
+| year | 2028-02-29 | 2028-02-29 | 2028-01-01–2028-02-29 | 2027-01-01–2027-02-28 | no 2027-02-29 |
+| month | 2026-11-18 | 2026-12-13 | 2026-11-01–2026-11-30 | 2026-10-01–2026-10-31 | ended, whole vs whole |
+| year | 2025-06-15 | 2026-12-13 | 2025-01-01–2025-12-31 | 2024-01-01–2024-12-31 | ended, whole vs whole |
+
+#### Scenario: AC-TRD-11 this year up to today compares with last year up to the same day
+
+- **WHEN** the trend is requested for the year period
+- **THEN** every metric is computed from 1 January this year to today and compared with 1 January last year to the same day last year
+
+##### Example: year ranges on 12/13
+
+- **GIVEN** today is 2026-12-13
+- **WHEN** the ranges for period year and anchorDate 2026-12-13 are computed
+- **THEN** current is 2026-01-01 to 2026-12-13 and previous is 2025-01-01 to 2025-12-13
 
 #### Scenario: AC-TRD-03 one week's kcal by type
 
@@ -1066,259 +1093,6 @@ The trend read functions SHALL return, for a week or a month, total kcal, moving
 
 - **WHEN** the weekly goal is 3, 4 consecutive weeks met it, and last week had only 2 records
 - **THEN** the current streak is 0 and the longest streak stays 4
-
-
-<!-- @trace
-source: 21-supabase-schema
-updated: 2026-12-07
-code:
-  - src/components/icons/EyeIcon.tsx
-  - supabase/functions/api/openapi.ts
-  - src/components/icons/CaloriesIcon.tsx
-  - src/assets/badges/badge-hours-10.svg
-  - src/types/activity.ts
-  - src/assets/badges/badge-first-run.svg
-  - supabase/functions/api/services/activityReads.ts
-  - .github/workflows/pr-check.yml
-  - src/components/ActivityIcon.tsx
-  - src/components/IconButton.tsx
-  - src/types/api/notifications.ts
-  - supabase/functions/api/index.ts
-  - supabase/functions/api/services/account.ts
-  - .env.test.example
-  - src/components/FieldError.tsx
-  - src/hooks/.gitkeep
-  - src/assets/badges/badge-christmas.svg
-  - src/assets/scenery/ground-grass-morning.svg
-  - src/app/showcase/FormShowcase.tsx
-  - supabase/functions/api/services/badges.ts
-  - src/assets/badges/badge-active-days-7.svg
-  - supabase/migrations/20261205010000_create_login_attempts.sql
-  - docs/specs/00-overview.md
-  - docs/specs/shared/nfr-common.md
-  - src/assets/badges/badge-calories-300.svg
-  - supabase/functions/api/routes/auth.ts
-  - docs/specs/INDEX.md
-  - supabase/functions/_shared/changeActivity.ts
-  - src/app/showcase/ButtonShowcase.tsx
-  - src/components/icons/Icon.tsx
-  - src/types/api/common.ts
-  - supabase/migrations/20261203120000_limit_deleted_activities.sql
-  - supabase/migrations/20261204010000_raise_service_role_timeout.sql
-  - docs/conventions/code-style.md
-  - supabase/functions/api/routes/activities.ts
-  - docs/conventions/react-patterns.md
-  - src/components/Skeleton.tsx
-  - supabase/functions/api/routes/notifications.ts
-  - src/features/history/.gitkeep
-  - src/app/PlaceholderPage.tsx
-  - src/assets/scenery/ground-walk-night.svg
-  - src/assets/mascot/mascot-home.svg
-  - src/lib/apiError.ts
-  - src/assets/scenery/grass-blades-afternoon.svg
-  - src/assets/scenery/sky-night.svg
-  - src/assets/scenery/ground-grass-afternoon.svg
-  - src/components/Toast.tsx
-  - src/assets/scenery/ground-walk-afternoon.svg
-  - src/components/icons/DistanceIcon.tsx
-  - src/components/icons/WalkIcon.tsx
-  - docs/conventions/design-system.md
-  - docs/specs/01-member/README.md
-  - src/app/showcase/StateShowcase.tsx
-  - src/app/showcase/ActivityShowcase.tsx
-  - src/assets/scenery/flower-bush-afternoon.svg
-  - supabase/functions/_shared/recompute.ts
-  - docs/specs/shared/glossary.md
-  - src/assets/badges/badge-collection-10.svg
-  - supabase/functions/_shared/createActivity.ts
-  - src/components/icons/BackIcon.tsx
-  - src/assets/scenery/ground-run-afternoon.svg
-  - public/favicon.svg
-  - src/components/icons/TrashIcon.tsx
-  - AGENTS.md
-  - supabase/functions/api/app.ts
-  - src/features/edit/.gitkeep
-  - src/assets/scenery/sky-morning.svg
-  - docs/HANDOFF.md
-  - src/app/showcase/IconShowcase.tsx
-  - src/app/router.tsx
-  - src/assets/scenery/ground-ride-morning.svg
-  - src/assets/scenery/ground-ride-night.svg
-  - src/components/icons/BellIcon.tsx
-  - src/components/icons/InfoIcon.tsx
-  - src/types/api/activities.ts
-  - supabase/migrations/20261203024805_create_notifications_and_badges.sql
-  - public/apple-touch-icon.png
-  - src/app/AppLayout.tsx
-  - docs/conventions/README.md
-  - supabase/functions/api/services/convert.ts
-  - src/assets/badges/badge-first-walk.svg
-  - public/api-docs/index.html
-  - src/components/NotificationLink.tsx
-  - src/assets/badges/badge-first-ride.svg
-  - src/components/StatValue.tsx
-  - src/components/icons/MenuIcon.tsx
-  - src/assets/mascot/mascot-char.svg
-  - src/components/icons/PaceIcon.tsx
-  - supabase/migrations/20261203110000_create_trend_functions.sql
-  - src/features/notify/.gitkeep
-  - src/assets/scenery/grass-blades-morning.svg
-  - src/components/icons/RunIcon.tsx
-  - src/assets/badges/badge-new-year-2027.svg
-  - supabase/functions/_shared/compute.ts
-  - supabase/functions/_shared/personalRecords.ts
-  - src/types/api/account.ts
-  - supabase/migrations/20261203024715_create_snapshots_and_effort.sql
-  - supabase/functions/_shared/activityStore.ts
-  - supabase/seed.sql
-  - src/components/icons/GiftIcon.tsx
-  - tsconfig.node.json
-  - supabase/functions/api/session.ts
-  - src/components/icons/CheckIcon.tsx
-  - src/types/api/auth.ts
-  - src/features/user/.gitkeep
-  - src/app/showcase/ComponentShowcasePage.tsx
-  - docs/conventions/naming-and-structure.md
-  - src/assets/scenery/ground-grass-night.svg
-  - src/components/packStats.ts
-  - src/app/showcase/ComponentShowcaseRoute.tsx
-  - vitest.db.config.ts
-  - supabase/functions/api/services/notifications.ts
-  - .env.example
-  - src/assets/scenery/grass-blades-night.svg
-  - src/components/icons/CloseIcon.tsx
-  - docs/specs/05-notification/notification.md
-  - src/components/icons/CalendarIcon.tsx
-  - docs/specs/01-member/profile.md
-  - src/components/icons/FilterIcon.tsx
-  - src/components/LoadingState.tsx
-  - src/components/StatusIcon.tsx
-  - supabase/functions/api/routes/trends.ts
-  - .husky/commit-msg
-  - docs/conventions/commit.md
-  - src/components/icons/TimeIcon.tsx
-  - package.json
-  - docs/specs/01-member/auth.md
-  - src/assets/scenery/ground-walk-morning.svg
-  - src/components/icons/MoodSadIcon.tsx
-  - src/lib/apiClient.ts
-  - src/components/AppShell.tsx
-  - src/assets/mascot/mascot-avatar.png
-  - src/components/Card.tsx
-  - src/components/SelectField.tsx
-  - src/components/icons/SearchIcon.tsx
-  - src/components/navLinkClass.ts
-  - src/app/showcase/ShowcaseSection.tsx
-  - src/app/showcase/CardShowcase.tsx
-  - supabase/migrations/20261203024620_create_activities.sql
-  - vite.config.ts
-  - src/main.tsx
-  - supabase/functions/_shared/errors.ts
-  - src/app/providers.tsx
-  - src/components/MenuDrawer.tsx
-  - src/components/Switch.tsx
-  - src/assets/badges/badge-collection-5.svg
-  - src/locales/zh-TW.ts
-  - supabase/functions/api/deps.ts
-  - src/components/icons/MoodHappyIcon.tsx
-  - src/app/App.tsx
-  - src/components/TextField.tsx
-  - supabase/migrations/20261203024849_add_rls_policies.sql
-  - supabase/functions/api/services/auth.ts
-  - src/components/StatGroup.tsx
-  - .oxlintrc.json
-  - docs/specs/01-member/account.md
-  - src/types/api/trends.ts
-  - src/styles/index.css
-  - src/assets/scenery/mountain.svg
-  - src/features/record/.gitkeep
-  - src/assets/badges/badge-unknown.svg
-  - index.html
-  - src/components/icons/ChevronDownIcon.tsx
-  - src/components/EmptyState.tsx
-  - supabase/functions/_shared/time.ts
-  - supabase/functions/api/deno.json
-  - src/assets/badges/badge-steps-10000.svg
-  - src/types/api/errors.ts
-  - supabase/functions/_shared/gpx.ts
-  - src/app/showcase/DialogShowcase.tsx
-  - tsconfig.app.json
-  - src/components/ActivityTag.tsx
-  - tsconfig.json
-  - src/components/icons/AlertIcon.tsx
-  - src/features/badge/.gitkeep
-  - supabase/functions/api/routes/account.ts
-  - src/assets/scenery/ground-run-night.svg
-  - src/assets/scenery/flower-bush-night.svg
-  - src/assets/scenery/sky-afternoon.svg
-  - src/components/Dialog.tsx
-  - src/lib/.gitkeep
-  - supabase/migrations/20261203100000_create_compute_functions.sql
-  - src/components/Checkbox.tsx
-  - supabase/migrations/20261203130000_create_cancel_account_deletion.sql
-  - src/assets/scenery/grass-flowers.svg
-  - .prettierignore
-  - src/components/ErrorState.tsx
-  - src/components/icons/MoodOkIcon.tsx
-  - supabase/functions/api/services/activityWrites.ts
-  - supabase/templates/recovery.html
-  - src/assets/badges/badge-first-record.svg
-  - src/assets/scenery/flower-bush-morning.svg
-  - src/assets/scenery/ground-ride-afternoon.svg
-  - supabase/migrations/20261205020000_create_avatars_bucket.sql
-  - src/components/icons/EyeOffIcon.tsx
-  - src/components/icons/RideIcon.tsx
-  - supabase/config.toml
-  - src/types/enums.ts
-  - src/components/Button.tsx
-  - supabase/README.md
-  - src/assets/scenery/ground-run-morning.svg
-  - src/components/icons/StopIcon.tsx
-  - supabase/migrations/20261203024425_create_profiles.sql
-tests:
-  - supabase/tests/createManual.test.ts
-  - supabase/tests/auth.test.ts
-  - src/components/Dialog.test.tsx
-  - supabase/tests/rls.test.ts
-  - supabase/tests/accountDeletion.test.ts
-  - supabase/tests/trends.test.ts
-  - supabase/functions/_shared/time.test.ts
-  - src/types/enums.test.ts
-  - supabase/functions/api/app.test.ts
-  - supabase/functions/_shared/gpx.test.ts
-  - src/lib/apiClient.test.ts
-  - supabase/tests/helpers/testUser.ts
-  - supabase/tests/smoke/smoke.ts
-  - src/app/showcase/ComponentShowcasePage.test.tsx
-  - supabase/tests/helpers/fixtures.ts
-  - src/components/AppShell.test.tsx
-  - src/components/Field.test.tsx
-  - supabase/functions/api/openapi.test.ts
-  - src/components/States.test.tsx
-  - supabase/tests/profileAndNotifications.test.ts
-  - supabase/functions/_shared/recompute.test.ts
-  - src/app/App.test.tsx
-  - src/components/Toggle.test.tsx
-  - src/components/packStats.test.ts
-  - supabase/tests/readActivities.test.ts
-  - supabase/tests/apiGateway.test.ts
-  - src/lib/apiError.test.ts
-  - supabase/functions/api/forwarding.test.ts
-  - src/components/Button.test.tsx
-  - supabase/tests/helpers/ip.ts
-  - supabase/functions/_shared/compute.test.ts
-  - supabase/tests/setState.test.ts
-  - supabase/tests/testUser.test.ts
-  - supabase/tests/computeFunctions.test.ts
-  - supabase/tests/helpers/api.ts
-  - supabase/tests/importGpx.test.ts
-  - supabase/tests/updateActivity.test.ts
-  - src/components/Activity.test.tsx
-  - src/components/icons/Icon.test.tsx
-  - src/components/Card.test.tsx
-  - src/test/setup.ts
-  - supabase/tests/helpers/endpoint.ts
--->
 
 ---
 ### Requirement: Account deletion endpoints verify the password and allow cancelling
