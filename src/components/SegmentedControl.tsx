@@ -11,6 +11,8 @@ type SegmentedControlProps<T extends string> = {
   // 底塊與選中文字的顏色
   activeClass?: string;
   activeTextClass?: string;
+  // 未選中的底色；放在卡片裡時可改成和卡片內小卡同色
+  trackClass?: string;
 };
 
 // 分段膠囊的單選切換，外觀依 Penpot「15_Records_Overview」
@@ -23,13 +25,12 @@ export function SegmentedControl<T extends string>({
   className = '',
   activeClass = 'bg-primary',
   activeTextClass = 'text-surface',
+  trackClass = 'bg-surface night:bg-surface-hover',
 }: SegmentedControlProps<T>) {
   const name = useId();
 
   return (
-    <fieldset
-      className={`relative flex rounded-full bg-surface p-1 shadow-chip night:bg-surface-hover ${className}`}
-    >
+    <fieldset className={`relative flex rounded-full p-1 shadow-chip ${trackClass} ${className}`}>
       <legend className="sr-only">{label}</legend>
       {/* 底塊在選項間滑動；系統開啟「減少動態」時直接切換 */}
       <span

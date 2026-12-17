@@ -22,6 +22,8 @@ const ACTIVITY_OPTIONS = activityTypeSchema.options.map((type) => ({
   value: type,
   label: zhTW.activityType[type],
 }));
+// 未選中的底色和通知設定裡的小卡相同（深色模式下比區塊底色深）
+const TRACK_CLASS = 'bg-surface';
 // 選中的底塊用該運動的顏色，和紀錄總覽一樣
 const ACTIVITY_BG = { walk: 'bg-activity-walk', run: 'bg-activity-run', ride: 'bg-activity-ride' };
 
@@ -70,6 +72,7 @@ function AccountPreferences() {
         onChange={(unitSystem) => save({ unitSystem })}
         isCompact
         className="my-1"
+        trackClass={TRACK_CLASS}
       />
       <p className="text-small text-muted">{text.unitHint}</p>
       <Divider />
@@ -81,6 +84,7 @@ function AccountPreferences() {
         onChange={(defaultActivityType) => save({ defaultActivityType })}
         isCompact
         className="my-1"
+        trackClass={TRACK_CLASS}
         activeClass={ACTIVITY_BG[activity]}
         activeTextClass="text-primary night:text-ink"
       />
