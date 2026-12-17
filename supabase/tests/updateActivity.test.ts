@@ -105,6 +105,37 @@ describe('activities-update', () => {
     expect(await activityRow(id)).toEqual(before);
   });
 
+  // #146：平均速度 = 距離 ÷ 移動時間（02-activity README），改距離或時長後要跟著更新
+  it.each([
+    { changes: { distanceM: 6000 }, expected: 3.333 },
+    { changes: { elapsedSec: 2400 }, expected: 2.167 },
+  ])(
+    'FR-EDIT-02 editing a manual record updates avg_speed_mps ($changes)',
+    async ({ changes, expected }) => {
+      const id = await insertRecord(user.id, {
+        localDate: '2026-11-03',
+        elapsedSec: 1800,
+        distanceM: 5200,
+      });
+      const { version } = await activityRow(id);
+
+      const response = await callEndpoint(updateActivity, user, {
+        activityId: id,
+        version,
+        changes,
+      });
+
+      expect(response.status).toBe(200);
+      const { data, error } = await admin
+        .from('activities')
+        .select('avg_speed_mps')
+        .eq('id', id)
+        .single();
+      if (error) throw error;
+      expect(Number(data.avg_speed_mps)).toBe(expected);
+    },
+  );
+
   it('AC-EDIT-04 editing the earlier record updates the same day', async () => {
     vi.mocked(evaluateBadges).mockClear();
     const earlier = await insertRecord(user.id, { localDate: '2026-11-04', elapsedSec: 1800 });
