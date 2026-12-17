@@ -27,7 +27,9 @@ export function SegmentedControl<T extends string>({
   const name = useId();
 
   return (
-    <fieldset className={`relative flex rounded-full bg-surface p-1 shadow-chip ${className}`}>
+    <fieldset
+      className={`relative flex rounded-full bg-surface p-1 shadow-chip night:bg-surface-hover ${className}`}
+    >
       <legend className="sr-only">{label}</legend>
       {/* 底塊在選項間滑動；系統開啟「減少動態」時直接切換 */}
       <span

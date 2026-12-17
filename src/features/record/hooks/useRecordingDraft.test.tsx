@@ -160,4 +160,23 @@ describe('useRecordingDraft', () => {
 
     expect((await recordingStore.load(meta.id))?.points).toHaveLength(2);
   });
+
+  it('NFR-REC-04 存檔失敗改用記憶體版時，從第一個點整筆重寫，上傳資料仍完整', async () => {
+    const meta = await createDraft('run', T0, 'user-1');
+    const points = [point(T0), point(T0 + 1000)];
+    const { rerender, result } = renderHook((props) => useRecordingDraft(props), {
+      initialProps: { meta, points: [...points] },
+    });
+    await act(() => result.current.flush());
+
+    // 前兩點已存在原本的暫存；下一次寫入失敗，改用記憶體版
+    vi.spyOn(recordingStore, 'appendChunk').mockRejectedValueOnce(new Error('QuotaExceededError'));
+    points.push(point(T0 + 2000));
+    rerender({ meta, points: [...points] });
+    await act(() => result.current.flush());
+
+    const stored = await recordingStore.load(meta.id);
+    expect(stored?.meta.id).toBe(meta.id);
+    expect(stored?.points.map((p) => p.t)).toEqual(points.map((p) => p.t));
+  });
 });

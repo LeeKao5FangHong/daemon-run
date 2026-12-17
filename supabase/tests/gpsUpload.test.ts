@@ -288,6 +288,42 @@ describe('activities-gps-upload re-upload', () => {
     expect(await countActivities(user.id)).toBe(mine);
     expect(await countActivities(other.id)).toBe(theirs);
   });
+
+  it('AC-REC-24 re-uploading the id of a deleted GPS record returns not_found', async () => {
+    const body = gpsBody('2026-11-17T00:00:00Z', [{ sec: 20 * 60, kmh: 5 }]);
+    const first = await upload(body);
+    expect(first.status).toBe(200);
+    const deleted = await callApi(`POST /activities/${body.id}/delete`, {
+      user,
+      body: { version: first.body.version },
+    });
+    expect(deleted.status).toBe(200);
+    const before = await countActivities(user.id);
+
+    const response = await upload(body);
+
+    expect(response).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } });
+    expect(await countActivities(user.id)).toBe(before);
+    expect((await stored(body.id)).source).toBe('web_gps');
+  });
+
+  it('AC-REC-24 uploading GPS with the id of a manual record returns not_found', async () => {
+    const manual = await callApi<Created>('POST /activities/manual', {
+      user,
+      body: { type: 'walk', startedAt: Date.parse('2026-11-18T00:00:00Z'), elapsedSec: 1800 },
+    });
+    expect(manual.status).toBe(200);
+    const body = gpsBody('2026-11-18T02:00:00Z', [{ sec: 20 * 60, kmh: 5 }], {
+      id: manual.body.activityId,
+    });
+    const before = await countActivities(user.id);
+
+    const response = await upload(body);
+
+    expect(response).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } });
+    expect(await countActivities(user.id)).toBe(before);
+    expect((await stored(manual.body.activityId)).source).toBe('manual');
+  });
 });
 
 async function expectRejected(body: Record<string, unknown>, status: number, code: string) {

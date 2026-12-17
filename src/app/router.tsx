@@ -28,6 +28,7 @@ import { AppLayout } from './AppLayout';
 import { AuthBackground } from './AuthBackground';
 import { HistoryShell } from './HistoryShell';
 import { HomePage } from './home/HomePage';
+import { NotFoundPage } from './NotFoundPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 
 // 所有路由集中在這裡。
@@ -88,6 +89,8 @@ export const routes: RouteObject[] = [
           { path: '/forgot-password/reset', element: <ResetPasswordPage /> },
         ],
       },
+      // 網址不存在：不守門，登入前後都看得到
+      { path: '*', element: <NotFoundPage /> },
       // 驗證信連結本身會登入，不守門
       { path: '/register/verified', element: <VerifyEmailPage /> },
       // 註冊第二步：已登入但還沒建立角色

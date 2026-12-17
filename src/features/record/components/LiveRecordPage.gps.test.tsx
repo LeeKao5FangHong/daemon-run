@@ -7,15 +7,19 @@ import { ApiError } from '@/lib/apiError';
 import { zhTW } from '@/locales/zh-TW';
 
 import { recordingApi } from '../api';
-import type { GeoFix } from '../geo/locationSource';
+import type { GeoFix, LocationError } from '../geo/locationSource';
 import { recordingStore } from '../store';
 import { LiveRecordPage } from './LiveRecordPage';
 
-const geo = vi.hoisted(() => ({ emit: (_fix: GeoFix) => undefined as void }));
+const geo = vi.hoisted(() => ({
+  emit: (_fix: GeoFix) => undefined as void,
+  fail: (_error: LocationError) => undefined as void,
+}));
 vi.mock('../geo/getLocationSource', async () => {
   const { fakeLocationSource } = await import('../geo/fakeLocationSource');
   const fake = fakeLocationSource();
   geo.emit = fake.emit;
+  geo.fail = fake.fail;
   return { getLocationSource: () => fake.source };
 });
 
@@ -326,6 +330,92 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
 
     expect(await stored()).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('FR-REC-11 暫停中仍收到定位點：超過 30 秒也不顯示 GPS 訊號中斷', async () => {
+    await startGps();
+    await moveMinutes(2);
+    click(copy.pause);
+    await moveMinutes(3, 0);
+
+    expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
+  });
+
+  it('FR-REC-11 紀錄中定位回報無法取得：顯示 GPS 訊號中斷，計時照常', async () => {
+    await startGps();
+    await moveMinutes(2);
+    act(() => geo.fail('unavailable'));
+    advance(1000);
+
+    expect(screen.getByText(copy.lostTitle)).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('00:02:01');
+  });
+
+  it('FR-REC-22 暫停中到 12 小時也自動結束，結束時間為開始後 12 小時，endReason 為 max_duration', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    const startedAt = Date.now();
+    await moveMinutes(15);
+    click(copy.pause);
+    await flush();
+    vi.setSystemTime(startedAt + 12 * 60 * MIN);
+    advance(1000);
+    await flush();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    const input = upload.mock.calls[0][0];
+    expect(input.endReason).toBe('max_duration');
+    expect(input.endedAt - input.startedAt).toBe(12 * 60 * MIN);
+  });
+
+  it('FR-REC-19 閒置自動結束後未滿 10 分鐘：不上傳，刪除暫存並回到首頁', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+    const router = await startGps();
+    await moveMinutes(3);
+    await moveMinutes(61, 0);
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(await stored()).toEqual([]);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('一直沒收到第二個定位點就結束：刪除暫存，帶著時間到建立紀錄頁', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+    const router = await startGps();
+    vi.setSystemTime(Date.now() + 12 * MIN - 1000);
+    advance(1000);
+    await flush();
+    await finishAndSettle();
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(await stored()).toEqual([]);
+    expect(router.state.location.pathname).toBe('/record/new');
+    expect(router.state.location.state).toMatchObject({ activityType: 'run', durationSec: 720 });
+  });
+
+  it('伺服器回 duration_too_short 時刪除暫存，不再重送，回到首頁', async () => {
+    const upload = vi
+      .spyOn(recordingApi, 'uploadGpsActivity')
+      .mockRejectedValue(new ApiError(422, 'duration_too_short'));
+    const router = await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(await stored()).toEqual([]);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('NFR-REC-04 暫存寫不進去時改用記憶體版，照常結束並上傳', async () => {
+    vi.spyOn(recordingStore, 'save').mockRejectedValueOnce(new Error('QuotaExceededError'));
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0][0].track.t).toHaveLength(13);
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
   });
 
   it('暫存記錄開始紀錄的使用者', async () => {

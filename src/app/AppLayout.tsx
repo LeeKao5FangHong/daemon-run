@@ -15,7 +15,12 @@ import { ToastHost } from '@/components/ToastHost';
 import { useUnreadCount, NotificationPopup } from '@/features/notify';
 import { MoodCalendarDialog } from '@/features/history';
 import { RecordingRecovery } from '@/features/record';
-import { AddToHomePrompt, LogoutDialog, SettingsDialog } from '@/features/user';
+import {
+  AddToHomePrompt,
+  LogoutDialog,
+  PendingDeletionNotice,
+  SettingsDialog,
+} from '@/features/user';
 import { NotificationSettingsContext } from '@/components/settingsActions';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
@@ -78,13 +83,14 @@ export function AppLayout() {
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   // 電腦版的「設定」一律開視窗，手機版進設定頁
   // 'profile'、'notify'：開啟時展開並捲到該區塊（選單的頭像、通知頁的設定鈕）
-  const [settings, setSettings] = useState<'all' | 'profile' | 'notify'>();
+  const [settings, setSettings] = useState<'all' | 'profile' | 'goal' | 'notify'>();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const openSettings = isDesktop ? () => setSettings('all') : undefined;
   // 「設定」在電腦版是視窗、較窄時是一頁：電腦版開到 /profile（含把視窗拉寬）就回首頁並開視窗
   const isProfileRoute = isDesktop && pathname === '/profile';
   const section = new URLSearchParams(search).get('section');
-  const routeSettings = section === 'profile' || section === 'notify' ? section : 'all';
+  const routeSettings =
+    section === 'profile' || section === 'goal' || section === 'notify' ? section : 'all';
   if (isProfileRoute && settings !== routeSettings) setSettings(routeSettings);
   useEffect(() => {
     if (isProfileRoute) void navigate('/', { replace: true });
@@ -174,6 +180,7 @@ export function AppLayout() {
       {/* 放在版面上，換頁後提示仍看得到 */}
       <ToastHost />
       <AddToHomePrompt />
+      <PendingDeletionNotice />
       {/* 未上傳的 GPS 紀錄自動重送、紀錄中的恢復（#82） */}
       <RecordingRecovery />
     </AppShell>

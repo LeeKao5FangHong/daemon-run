@@ -67,6 +67,7 @@ export async function signUp(deps: ApiDeps, input: SignupRequest): Promise<void>
   await deps.mail.signUp(
     { email, password: input.password, nickname: input.nickname.trim() },
     deps.clientIp,
+    deps.requestOrigin,
   );
 }
 
@@ -74,7 +75,7 @@ export async function signUp(deps: ApiDeps, input: SignupRequest): Promise<void>
 export async function resendSignup(deps: ApiDeps, email: string): Promise<void> {
   const current = await emailStatus(deps, email.trim());
   if (current.status !== 'unverified') return;
-  await deps.mail.resendSignup(email.trim(), deps.clientIp);
+  await deps.mail.resendSignup(email.trim(), deps.clientIp, deps.requestOrigin);
 }
 
 /**

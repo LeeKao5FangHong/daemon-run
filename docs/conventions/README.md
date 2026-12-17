@@ -40,6 +40,17 @@
 | `.github/ISSUE_TEMPLATE/`             | Issue 表單：新功能、錯誤修正、設計、其他工作、Epic    |
 | `.github/pull_request_template.md`    | PR 描述範本與檢查清單                                 |
 | `vercel.json`                         | Vercel 轉發 `/api/` 到 Supabase、前端路由回傳首頁     |
+| `.claude/settings.json`               | Claude Code 專案設定；掛上擋下機敏檔案的 hook         |
+
+### 機敏檔案
+
+`.env.test.local`、`.env.cloud.local` 等檔案內含金鑰，不進版控，也不能讓 AI 工具讀進對話。Claude Code 的 PreToolUse hook（`.claude/hooks/protect-secrets.mjs`）會擋下：
+
+- 機敏檔案：`.env`、`.env.*`、`.secret`、`.secrets`、`*.secret`、`secrets.*`。結尾是 `.example`、`.sample`、`.template` 的範例檔不算。
+- 擋下的操作：Read、Edit、Write 等工具讀寫這些檔案；Grep 指定這些檔案；Bash、PowerShell 指令中出現這些檔名。
+- 例外：只確認檔案在不在的單一指令（`ls`、`Test-Path`、`git check-ignore`）；把機敏檔案複製成同名機敏檔案的單一 `cp`／`Copy-Item`（`/pr-local-test` 把主要 checkout 的環境檔複製到 worktree）。
+
+被擋下時 Claude 會停下來請你處理，例如自己建立或填寫環境檔。hook 是防止誤讀的護欄，不是沙箱：程式在內部讀檔（例如 `/cloud-update` 推送設定時讀 `.env.cloud.local`，只交給子程序、不印出）不會被擋。Codex 沒有這個 hook，用 Codex 時一樣不要要求它讀這些檔案。要調整規則或例外時改 `protect-secrets.mjs`，並在新 session 中確認。
 
 ## 規則等級
 

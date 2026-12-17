@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useBlocker, useLocation, useParams, useNavigate } from 'react-router';
 import { z } from 'zod';
 
@@ -13,7 +13,7 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
-import { activityTypeSchema } from '@/types/enums';
+import { activityTypeSchema, type EndReason } from '@/types/enums';
 
 import { dayPeriod, type DayPeriod } from '../dayPeriod';
 import { getLocationSource } from '../geo/getLocationSource';
@@ -25,6 +25,7 @@ import { isWakeLockSupported, useWakeLock } from '../hooks/useWakeLock';
 import { checkLimits, POOR_ACCURACY_M } from '../liveTrack';
 import {
   createDraft,
+  newDraftMeta,
   discardDraft,
   endMeta,
   isPermanentUploadError,
@@ -33,7 +34,7 @@ import {
 } from '../recordingDraft';
 import { recordingStore } from '../store';
 import { timedRecordSchema, type TimedRecord } from '../timedRecord';
-import type { GpsEndReason, RecordingMeta, StoredRecording } from '../types';
+import type { RecordingMeta, StoredRecording } from '../types';
 import { EndDialogs, type EndStep } from './EndDialogs';
 import { GpsNotice } from './GpsNotice';
 import { GpsUploadPanel } from './GpsUploadPanel';
@@ -173,13 +174,29 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- recordTimer 每次 render 都是新物件
   }, [restored]);
 
-  // 開始計時就建立暫存（id 在這時產生，FR-REC-21）
-  const isCreating = useRef(false);
+  // 開始計時就建立暫存（id 在這時產生，FR-REC-21）。還在建立時按結束，等同一個建立結果，不另建一筆
+  const creating = useRef<Promise<RecordingMeta | null> | null>(null);
+  const ensureMeta = useCallback((): Promise<RecordingMeta | null> => {
+    if (creating.current) return creating.current;
+    if (startedAt === null || userId === null) return Promise.resolve(null);
+    const pending = createDraft(activityType, startedAt, userId).then(
+      (created) => {
+        setMeta(created);
+        return created;
+      },
+      () => {
+        // 記憶體版也寫不進去時，下次再試
+        creating.current = null;
+        return null;
+      },
+    );
+    creating.current = pending;
+    return pending;
+  }, [activityType, startedAt, userId]);
   useEffect(() => {
-    if (!isGps || startedAt === null || meta || isCreating.current || userId === null) return;
-    isCreating.current = true;
-    void createDraft(activityType, startedAt, userId).then(setMeta);
-  }, [isGps, startedAt, meta, activityType, userId]);
+    if (!isGps || meta || creating.current) return;
+    void ensureMeta();
+  }, [isGps, meta, ensureMeta]);
 
   // 暫停與繼續時立刻存一次
   useEffect(() => {
@@ -202,19 +219,26 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     track.distanceM > 0 && trackMovingSec > 0 ? track.distanceM / trackMovingSec : null;
 
   // 結束 GPS 紀錄：存好暫存後上傳；伺服器回傳成功才刪除（FR-REC-16、NFR-REC-04）
-  const endGps = async (endReason: GpsEndReason, endedAt: number) => {
-    if (!liveMeta || isEnding) return;
+  const endGps = async (endReason: EndReason, endedAt: number) => {
+    if (isEnding || startedAt === null) return;
     setEnding(true);
     setEndStep(null);
     setIdleAsking(false);
-    const ended = endMeta(liveMeta, endedAt, endReason);
-    await draft.flush(ended);
-    // 一直沒收到定位：改到建立紀錄頁補距離，和只計時一樣
-    if (track.points.length < 2) {
-      await discardDraft(ended.id);
+    // 暫存還沒建立好（或拿不到使用者）時不擋結束：等建立完成，或直接改到建立紀錄頁
+    const base = liveMeta ?? (await ensureMeta());
+    const timing = { pauses: recordTimer.pauses, pausedAt: recordTimer.pausedAt };
+    const ended = endMeta(
+      { ...(base ?? newDraftMeta(activityType, startedAt, '')), ...timing },
+      endedAt,
+      endReason,
+    );
+    if (base) await draft.flush(ended);
+    // 一直沒收到定位，或沒有暫存可上傳：改到建立紀錄頁補距離，和只計時一樣
+    if (!base || track.points.length < 2) {
+      if (base) await discardDraft(ended.id);
       const state: TimedRecord = {
         activityType,
-        startedAt: ended.startedAt,
+        startedAt,
         durationSec: Math.floor(movingMsOf(ended) / 1000),
       };
       void navigate('/record/new', { replace: true, state });
@@ -262,11 +286,12 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   };
 
   // 閒置與 12 小時上限以定位點的時間 t 判斷；收不到定位時以現在時間補上（FR-REC-10、19、22）
+  // 暫停中不判斷閒置，但 12 小時上限照樣檢查
   useEffect(() => {
-    if (!isGps || !liveMeta || isEnding || isPaused) return;
+    if (!isGps || !liveMeta || isEnding) return;
     const nowT = Math.max(lastPoint?.t ?? 0, recordTimer.now);
     const limit = checkLimits(track, liveMeta.startedAt, nowT);
-    if (limit === null) return;
+    if (limit === null || (isPaused && limit.kind !== 'max_duration')) return;
     if (limit.kind === 'ask') {
       if (askedIdleSince.current !== track.idleSince) {
         askedIdleSince.current = track.idleSince;

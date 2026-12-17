@@ -15,6 +15,11 @@ export const HEIGHT_CM_MIN = 100;
 export const HEIGHT_CM_MAX = 250;
 export const WEEKLY_GOAL_MIN = 1;
 export const WEEKLY_GOAL_MAX = 7;
+// 每日運動目標（FR-PROF-06）：5–180 分鐘，每次調整 5 分鐘
+export const DAILY_GOAL_MIN = 5;
+export const DAILY_GOAL_MAX = 180;
+export const DAILY_GOAL_STEP = 5;
+export const DAILY_GOAL_PRESETS = [15, 30, 45, 60] as const;
 
 export const genderSchema = z.enum(genderValuesSchema.options, { error: messages.genderRequired });
 
@@ -110,6 +115,25 @@ export const resetPasswordSchema = z
     message: authMessages.passwordMismatch,
   });
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+
+// 修改密碼（FR-ACC-01、NFR-ACC-01）：新密碼規則同註冊；不能和目前密碼相同（39-account-management Open question 1，暫定）
+const accountMessages = zhTW.user.account;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, accountMessages.currentPasswordRequired),
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: authMessages.passwordMismatch,
+  })
+  .refine((values) => values.newPassword !== values.currentPassword, {
+    path: ['newPassword'],
+    message: accountMessages.samePassword,
+  });
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 
 // 建立角色：與個人資料用同一組範圍（FR-AUTH-02、05，AC-AUTH-04）；時區由瀏覽器帶入，不在表單驗證
 export const registerProfileSchema = profileFormSchema.pick({

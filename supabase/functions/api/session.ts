@@ -74,9 +74,26 @@ export function clientIpOf(c: Context): string | undefined {
   return c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || undefined;
 }
 
-/** 帶上這個請求的使用者 IP，呼叫 Supabase Auth 時轉送 */
+/**
+ * 送出請求的前端 origin（瀏覽器的 Origin 標頭），驗證信的連結依它回到同一個前端
+ * （111-resend-auth-email design.md「驗證連結依請求來源回到前端」）。只接受 http、https 的 origin；
+ * 是否在允許清單內由 Supabase Auth 依 additional_redirect_urls 判斷。
+ */
+export function requestOriginOf(c: Context): string | undefined {
+  const origin = c.req.header('Origin');
+  if (!origin) return undefined;
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 帶上這個請求的使用者 IP 與前端 origin，呼叫 Supabase Auth 時轉送 */
 export function requestDeps(deps: ApiDeps, c: Context): ApiDeps {
-  return { ...deps, clientIp: clientIpOf(c) };
+  return { ...deps, clientIp: clientIpOf(c), requestOrigin: requestOriginOf(c) };
 }
 
 function bearerToken(c: Context): string | undefined {
