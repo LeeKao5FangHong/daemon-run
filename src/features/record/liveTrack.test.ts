@@ -146,6 +146,17 @@ describe('閒置與上限（以定位點時間判斷）', () => {
     expect(startNewLeg(idleFor(20)).idleSince).toBeNull();
   });
 
+  it('AC-REC-08 暫停 65 分鐘後繼續、第一點靜止：閒置從繼續後算起，不自動結束', () => {
+    let track = feed(emptyTrack(), [fix(T0, 25), fix(T0 + 20 * MIN, 25.02, { speedMps: 3 })]);
+    track = startNewLeg(track);
+    track = startNewLeg(track);
+    const resumedAt = T0 + 85 * MIN;
+    track = addFix(track, fix(resumedAt, 25.02, { speedMps: 0 }));
+
+    expect(track.idleSince).toBe(resumedAt);
+    expect(checkLimits(track, T0, resumedAt + 1000)).toBeNull();
+  });
+
   it('AC-REC-25 持續移動到開始後 12 小時自動結束，結束時間為開始後 12 小時', () => {
     const track = feed(emptyTrack(), [fix(T0 + 12 * 60 * MIN - 10_000, 25, { speedMps: 3 })]);
     expect(checkLimits(track, T0, T0 + 12 * 60 * MIN - 1)).toBeNull();

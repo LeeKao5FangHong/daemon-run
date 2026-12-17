@@ -1,6 +1,6 @@
 ## Context
 
-本分支以 PR #99（`feat/78-workout-timer`）為基底。#99 已有：`GpsGatePage`（權限、搜尋、穩定、精度不足、被拒，全為示意）、`ActivitySelectPage`、`LiveRecordPage`（準備、倒數、計時、`useRecordTimer`、`useWakeLock`、`LiveStatsPanel` 顯示「—」、`GpsNotice`、`EndDialogs` 的結束／未滿 10 分鐘／放棄三個對話框、`WorkoutResult` 結算頁）。定位結果以路由 state `{ gps: 'off' | 'stable' }` 傳到計時頁，沒帶代表訊號不穩。上傳 API 由 #81 在 `feat/81-gps-upload-api` 實作（尚未開 PR），請求格式為 `createGpsActivityRequestSchema`（id、type、startedAt、endedAt、endReason、pauses、欄式 track）。
+本分支以 PR #99（`feat/78-workout-timer`）為基底。#99 已有：`GpsGatePage`（權限、搜尋、穩定、精度不足、被拒，全為示意）、`ActivitySelectPage`、`LiveRecordPage`（準備、倒數、計時、`useRecordTimer`、`useWakeLock`、`LiveStatsPanel` 顯示「—」、`GpsNotice`、`EndDialogs` 的結束／未滿 10 分鐘／放棄三個對話框、`WorkoutResult` 結算頁）。定位結果以路由 state `{ gps: 'off' | 'stable' }` 傳到計時頁，沒帶代表訊號不穩。上傳 API 由 #81 實作（PR #103 已合併），請求格式為 `src/types/api/activities.ts` 的 `createGpsActivityRequestSchema`（id、type、startedAt、endedAt、endReason、pauses、欄式 track）。
 
 ## Goals / Non-Goals
 
@@ -32,7 +32,7 @@
 
 ### 軌跡計算用純函式
 
-`liveTrack.ts`：`addFix(track, fix)` 四捨五入（NFR-REC-06）後加入；距離以 haversine 累加，跳過暫停前後兩點（以 `startNewLeg()` 標記）與水平精度差於 50 m 的點；爬升以 3 m 門檻累加正向高度差，從未有高度時為 null；配速 = 移動時間 ÷ 距離。閒置：點的 `speedMps`（沒有時由前後點推算）低於 1.5 km/h 即為閒置，記錄閒置開始的 `t`；回到移動或繼續（resume）時清除。
+`liveTrack.ts`：`addFix(track, fix)` 四捨五入（NFR-REC-06）後加入；距離以 haversine 累加，跳過暫停前後兩點（以 `startNewLeg()` 標記）與水平精度差於 50 m 的點；爬升以 3 m 門檻累加正向高度差，從未有高度時為 null；配速 = 移動時間 ÷ 距離。閒置：點的 `speedMps`（沒有時由前後點推算）低於 1.5 km/h 即為閒置，記錄閒置開始的 `t`（同一段的前一點；暫停或精度不足後的第一點沒有前一點，從這一點算起，暫停時間不算閒置）；回到移動或繼續（resume）時清除。
 
 ### 閒置與上限以定位點時間判斷
 
@@ -54,7 +54,7 @@
 
 ### 沿用 #99 的元件
 
-`GpsNotice` 擔任元件表的 GpsSignalBanner、`EndDialogs` 的 giveUp 擔任 DiscardConfirmDialog、`GpsGatePage` 的 denied 畫面擔任 LocationPermissionGuide，不改名以免和 #99 衝突。新增 `IdlePrompt`、`PendingUploadBanner`。`LiveStatsPanel` 改為接收數值。
+`GpsNotice` 擔任元件表的 GpsSignalBanner、`EndDialogs` 的 giveUp 擔任 DiscardConfirmDialog、`GpsGatePage` 的 denied 畫面擔任 LocationPermissionGuide，不改名以免和 #99 衝突。新增 `IdlePrompt`、`PendingUploadBanner`。未滿 10 分鐘按結束時，沿用 #99 的流程：在未滿 10 分鐘對話框選「捨棄」後，再以放棄確認對話框確認一次才刪除暫存；結果與 AC-REC-17 相同（刪除暫存、不上傳），多一步確認以防誤觸。`LiveStatsPanel` 改為接收數值。
 
 ### 上傳成功與未滿 10 分鐘的自動結束
 
