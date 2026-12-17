@@ -29,5 +29,7 @@
 
 ## 4. 切換到 HTTP 版
 
-- [ ] 4.1 [after: 2.6, 3.3, 3.4] 測試預設使用範例實作：`src/test/setup.ts` 在每個測試前把 `activityApi` 的每個方法 `vi.spyOn(...).mockImplementation` 為 `sampleActivityApi` 的同名方法，測試後還原；不給 mock 值的既有測試照舊使用範例資料、不發出 `fetch`。驗證：在 setup 加上後、切換前後 `npm run test` 全部通過，且以 `vi.spyOn(globalThis, 'fetch')` 確認元件測試沒有呼叫 `fetch`。
-- [ ] 4.2 [after: 4.1] 全部方法完成後才切換 activityApi：`src/features/history/api.ts` 改為 `export const activityApi: ActivityApi = httpActivityApi`，更新檔內「後端完成前使用固定範例資料」的註解；`api.sample.ts` 保留給測試。驗證：`npm run test`、`npm run lint`、`npm run format:check`、`npm run typecheck` 通過；`npm run dev` 連開發用 API 手動確認：新增一筆後重新整理仍在列表、編輯後詳情更新、兩個分頁先後儲存出現「紀錄已被更新，請重新載入」、開啟不存在的紀錄網址顯示「找不到這筆紀錄」。
+- [x] 4.1 [after: 2.6, 3.3, 3.4] 測試預設使用範例實作：`src/test/setup.ts` 在每個測試前把 `activityApi` 的每個方法 `vi.spyOn(...).mockImplementation` 為 `sampleActivityApi` 的同名方法，測試後還原；不給 mock 值的既有測試照舊使用範例資料、不發出 `fetch`。驗證：在 setup 加上後、切換前後 `npm run test` 全部通過，且以 `vi.spyOn(globalThis, 'fetch')` 確認元件測試沒有呼叫 `fetch`。
+  - 完成（2026-12-17）：`setup.ts` 每個測試前把 `activityApi` 的方法換成範例實作的複本（避免切換前 spy 呼叫到自己）；沒有另外在測試後還原，而是每個測試前重新設定，前一個測試自訂的回應不會留到下一個。暫時在 setup 監看 `fetch` 跑全部測試：元件測試沒有呼叫 `/activities`、`/tags`；有出現的 `/auth/session`、`/me/profile`、`/me/notification-prefs`、`/notifications` 是先前已接後端的功能，不屬本變更。
+- [x] 4.2 [after: 4.1] 全部方法完成後才切換 activityApi：`src/features/history/api.ts` 改為 `export const activityApi: ActivityApi = httpActivityApi`，更新檔內「後端完成前使用固定範例資料」的註解；`api.sample.ts` 保留給測試。驗證：`npm run test`、`npm run lint`、`npm run format:check`、`npm run typecheck` 通過；`npm run dev` 連開發用 API 手動確認：新增一筆後重新整理仍在列表、編輯後詳情更新、兩個分頁先後儲存出現「紀錄已被更新，請重新載入」、開啟不存在的紀錄網址顯示「找不到這筆紀錄」。
+  - 完成（2026-12-17）：寫成 `activityApi = { ...httpActivityApi }`（複本）：若直接指向 `httpActivityApi`，setup 換掉 `activityApi` 的方法時會連帶換掉 `api.http.test.ts` 要測的物件。手動確認改用 verify 專案（API 與 dev 專案相同且已含本變更需要的端點；未部署、未動資料庫）：新增後重新整理仍在列表、計時轉手動建立後顯示完成畫面、編輯後詳情更新、刪除與從最近刪除還原、關鍵字查詢、先後儲存出現「紀錄已被更新，請重新載入」（409）、不存在的網址顯示「找不到這筆紀錄」，請求都送到 `/api/v1`。
