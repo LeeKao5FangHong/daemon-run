@@ -58,10 +58,10 @@ function toLocalDate(at: number) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** 本週（週一到週日）達成每日目標的日子，依日期先後 */
+/** 本週（週一到週日）達成每日目標的日子，依日期先後；沒有每日目標時，有紀錄的日子都算 */
 export function getWeekProgress(
   activities: HomeActivity[],
-  goal: DailyGoal,
+  goal: DailyGoal | null,
   now: number,
 ): AchievedDay[] {
   const today = toLocalDate(now);
@@ -72,7 +72,8 @@ export function getWeekProgress(
 
   return [...groupByDate(activities)]
     .filter(
-      ([date, list]) => date >= first && date <= last && total(list, goal.type) >= goal.target,
+      ([date, list]) =>
+        date >= first && date <= last && (!goal || total(list, goal.type) >= goal.target),
     )
     .map(([date, list]) => ({
       date,

@@ -19,7 +19,6 @@ function data(overrides: Partial<HomeData> = {}): HomeData {
   return {
     nickname: '小跑',
     dailyGoal: { type: 'minutes', target: 30 },
-    weeklyGoalCount: 5,
     activities: [{ startedAt: now, movingSec: 21 * 60, distanceM: 2000, kcal: 100 }],
     ...overrides,
   };
@@ -48,6 +47,7 @@ describe('首頁（#68）', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     resetNewBadges();
+    localStorage.removeItem('daemon-run:weekly-goal:v1:u1');
     cleanup();
   });
 
@@ -180,7 +180,7 @@ describe('首頁（#68）', () => {
   it('按「本週運動進度」在首頁上開運動心情日曆', async () => {
     renderPage(() => Promise.resolve(data()));
 
-    fireEvent.click(await screen.findByRole('link', { name: new RegExp(copy.weekTitle) }));
+    fireEvent.click(await screen.findByRole('link', { name: new RegExp(copy.weekTitleUnset) }));
 
     expect(screen.getByRole('dialog', { name: zhTW.menu.mood })).toBeInTheDocument();
   });
@@ -202,9 +202,11 @@ describe('首頁（#68）', () => {
 
   it('顯示暱稱、今日 21 / 30 分鐘與 70%', async () => {
     vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+      id: 'u1',
       nickname: '小跑',
       dailyGoalMinutes: 30,
     } as Profile);
+    localStorage.setItem('daemon-run:weekly-goal:v1:u1', '5');
     renderPage(() => Promise.resolve(data()));
     expect(await screen.findByRole('heading', { name: /嗨，小跑/ })).toBeInTheDocument();
     expect(screen.getByText('21 / 30 分鐘')).toBeInTheDocument();
@@ -280,7 +282,7 @@ describe('首頁（#68）', () => {
     vi.spyOn(userApi, 'getProfile').mockResolvedValue({ nickname: '小跑' } as Profile);
     renderPage(() => Promise.resolve(data()));
     await screen.findByRole('heading', { name: /嗨，小跑/ });
-    expect(href(new RegExp(copy.weekTitle))).toBe('/mood-calendar');
+    expect(href(new RegExp(copy.weekTitleUnset))).toBe('/mood-calendar');
     expect(href(copy.start)).toBe('/workout/gps');
     // 開始運動只給手機與平板：電腦版（lg 以上）不顯示
     expect(screen.getByRole('link', { name: new RegExp(copy.start) })).toHaveClass('lg:hidden');
@@ -292,6 +294,51 @@ describe('首頁（#68）', () => {
     expect(href(zhTW.character.homeButton)).toBe('/character');
     expect(href(zhTW.shop.title)).toBe('/shop');
     expect(screen.queryByRole('link', { name: copy.links.settings })).toBeNull();
+  });
+
+  const DONE = { movingSec: 40 * 60, distanceM: 4000, kcal: 300 };
+  const weekCard = () => screen.getByRole('link', { name: /本週運動/ });
+  const profileWith = (dailyGoalMinutes: number | null) =>
+    vi
+      .spyOn(userApi, 'getProfile')
+      .mockResolvedValue({ id: 'u1', nickname: '小跑', dailyGoalMinutes } as Profile);
+
+  it('沒設置每週次數：標題「本週運動天數」、七個圈，右上顯示運動幾日', async () => {
+    profileWith(30);
+    renderPage(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] })));
+    await screen.findByRole('heading', { name: /嗨，小跑/ });
+    expect(weekCard()).toHaveTextContent(copy.weekTitleUnset);
+    expect(weekCard()).toHaveTextContent(copy.weekDays(1));
+    expect(within(weekCard()).getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('有設置每週次數：圈數為目標次數，右上顯示達成／目標；今日未達每日目標不算', async () => {
+    profileWith(30);
+    localStorage.setItem('daemon-run:weekly-goal:v1:u1', '3');
+    renderPage(() => Promise.resolve(data()));
+    expect(await screen.findByText('0 / 3 次')).toBeInTheDocument();
+    expect(weekCard()).toHaveTextContent(copy.weekTitle);
+    expect(within(weekCard()).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText(copy.achieved)).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.weekDone)).not.toBeInTheDocument();
+  });
+
+  it('達到每週目標次數時，次數左方顯示「已完成」', async () => {
+    profileWith(30);
+    localStorage.setItem('daemon-run:weekly-goal:v1:u1', '1');
+    renderPage(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] })));
+    expect(await screen.findByText('1 / 1 次')).toBeInTheDocument();
+    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
+  });
+
+  it('沒設定每日目標時，即使有每週次數也維持未設置，有紀錄的日子就算', async () => {
+    profileWith(null);
+    localStorage.setItem('daemon-run:weekly-goal:v1:u1', '3');
+    renderPage(() => Promise.resolve(data()));
+    expect(await screen.findByText(copy.dailyTitleUnset)).toBeInTheDocument();
+    expect(weekCard()).toHaveTextContent(copy.weekTitleUnset);
+    expect(weekCard()).toHaveTextContent(copy.weekDays(1));
+    expect(within(weekCard()).getAllByRole('listitem')).toHaveLength(7);
   });
 
   it('尚無紀錄時顯示提示', async () => {

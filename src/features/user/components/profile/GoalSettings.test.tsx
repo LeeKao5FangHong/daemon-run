@@ -25,6 +25,7 @@ const PROFILE: Profile = {
 };
 
 afterEach(() => {
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -119,4 +120,26 @@ it('儲存失敗時顯示錯誤，視窗與調整的值留著', async () => {
   expect(await screen.findByText('儲存失敗，請稍後再試')).toBeInTheDocument();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(dialog().getByText('60', { selector: 'output' })).toBeInTheDocument();
+});
+
+it('每週運動次數預設「未設置」，加減鈕限 0–7，儲存後欄位顯示次數，減到 0 回到未設置', async () => {
+  renderGoal({ ...PROFILE, dailyGoalMinutes: 30 });
+  const weekly = () => screen.findByLabelText('每週運動次數', { selector: 'input' });
+  const open = () => userEvent.click(screen.getByRole('button', { name: '編輯每週運動次數' }));
+  const press = async (name: string, times: number) => {
+    for (let i = 0; i < times; i++) await userEvent.click(dialog().getByRole('button', { name }));
+  };
+  expect(await weekly()).toHaveValue('未設置');
+
+  await open();
+  expect(dialog().getByRole('button', { name: '減少 1 次' })).toBeDisabled();
+  await press('增加 1 次', 7);
+  expect(dialog().getByRole('button', { name: '增加 1 次' })).toBeDisabled();
+  await press('儲存目標', 1);
+  expect(await weekly()).toHaveValue('7 次');
+
+  await open();
+  await press('減少 1 次', 7);
+  await press('儲存目標', 1);
+  expect(await weekly()).toHaveValue('未設置');
 });

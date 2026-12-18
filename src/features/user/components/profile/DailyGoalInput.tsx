@@ -92,7 +92,7 @@ type StepButtonProps = {
   disabled: boolean;
 };
 
-function StepButton({ label, symbol, isLime = false, onClick, disabled }: StepButtonProps) {
+export function StepButton({ label, symbol, isLime = false, onClick, disabled }: StepButtonProps) {
   return (
     <button
       type="button"

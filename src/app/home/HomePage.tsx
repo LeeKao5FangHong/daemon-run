@@ -27,7 +27,7 @@ import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
-import { SettingsDialog, useProfile } from '@/features/user';
+import { SettingsDialog, useProfile, useWeeklyGoal } from '@/features/user';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -49,14 +49,16 @@ const LINKS = [
 ];
 
 function DayMark({ day }: { day?: AchievedDay }) {
-  if (!day) return <li className="size-11 rounded-full border-2 border-line bg-cream" />;
+  // 七個圈在窄畫面也要排成一列，放不下時等比縮小
+  const size = 'aspect-square w-11 min-w-0';
+  if (!day) return <li className={`${size} rounded-full border-2 border-line bg-cream`} />;
   const Mood = day.mood && MOOD_ICONS[day.mood];
   return (
-    <li>
+    <li className={size}>
       <span
-        className={`flex size-11 items-center justify-center rounded-full ${Mood ? '' : 'border-2 border-primary bg-green'}`}
+        className={`flex size-full items-center justify-center rounded-full ${Mood ? '' : 'border-2 border-primary bg-green'}`}
       >
-        {Mood ? <Mood className="size-11" /> : <CheckIcon />}
+        {Mood ? <Mood className="size-full" /> : <CheckIcon />}
         <span className="sr-only">{day.mood ? copy.mood[day.mood] : copy.achieved}</span>
       </span>
     </li>
@@ -72,8 +74,9 @@ function HomeContent({ data }: { data: HomeData }) {
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
-  const { weeklyGoalCount, activities } = data;
+  const { activities } = data;
   const { profile } = useProfile();
+  const weeklyGoal = useWeeklyGoal(profile?.id);
   // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
   const nickname = profile?.nickname ?? '';
   // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
@@ -85,7 +88,10 @@ function HomeContent({ data }: { data: HomeData }) {
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);
-  const days = getWeekProgress(activities, dailyGoal, now);
+  const days = getWeekProgress(activities, isGoalUnset ? null : dailyGoal, now);
+  // 沒設定每日目標時，本週進度一律當作未設置
+  const weekTarget = isGoalUnset ? 0 : weeklyGoal;
+  const weekTitle = weekTarget ? copy.weekTitle : copy.weekTitleUnset;
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
   const done =
     dailyGoal.type === 'distance' ? Math.floor(today.done * 10) / 10 : Math.floor(today.done);
@@ -210,12 +216,18 @@ function HomeContent({ data }: { data: HomeData }) {
             <span className="flex items-center gap-1.5">
               {/* 線寬加粗到和上面標靶的色環差不多（約 2.5px） */}
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
-              {copy.weekTitle}
+              {weekTitle}
             </span>
-            <span>{copy.weekCount(days.length, weeklyGoalCount)}</span>
+            <span className="flex items-center gap-2">
+              {weekTarget > 0 && days.length >= weekTarget && (
+                <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>
+              )}
+              {weekTarget ? copy.weekCount(days.length, weekTarget) : copy.weekDays(days.length)}
+            </span>
           </span>
-          <ul className="mt-3 flex flex-wrap justify-between gap-1">
-            {Array.from({ length: weeklyGoalCount }, (_, index) => (
+          {/* 不論幾個圈，間距都和七個圈時一樣（7 × 2.75rem = 19.25rem），整組置中 */}
+          <ul className="mt-3 flex justify-center gap-[max(0.25rem,calc((100%-19.25rem)/6))]">
+            {Array.from({ length: weekTarget || 7 }, (_, index) => (
               <DayMark key={index} day={days[index]} />
             ))}
           </ul>
