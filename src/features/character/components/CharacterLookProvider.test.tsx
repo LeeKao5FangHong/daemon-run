@@ -10,7 +10,7 @@ import { CharacterLookProvider } from './CharacterLookProvider';
 const auth = vi.hoisted(() => ({
   current: { status: 'signedIn', user: { hasProfile: true } } as {
     status: string;
-    user: { hasProfile: boolean } | null;
+    user: { id?: string; hasProfile: boolean } | null;
   },
 }));
 
@@ -64,5 +64,21 @@ describe('CharacterLookProvider', () => {
     expect(stand).toHaveAttribute('data-color', '#D4F4B0');
     expect(stand).toHaveAttribute('data-hat', '');
     expect(fall.innerHTML).not.toContain('mascot-bob');
+  });
+
+  it('AC-CHAR-09：造型跟著帳號，登出再登入一樣，別的帳號看不到', async () => {
+    const hat = () => screen.getAllByTestId('mascot')[0];
+    const signInAs = async (id: string, expected: string) => {
+      auth.current = { status: 'signedIn', user: { id, hasProfile: true } };
+      renderMascot();
+      await waitFor(() => expect(hat()).toHaveAttribute('data-hat', expected));
+      cleanup();
+    };
+
+    await signInAs('user-a', 'cap');
+    await signInAs('user-b', '');
+    await signInAs('user-a', 'cap');
+    auth.current = { status: 'signedOut', user: null };
+    renderMascot();
   });
 });

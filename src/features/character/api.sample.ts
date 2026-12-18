@@ -1,4 +1,5 @@
 import { CharacterError } from './errors';
+import { resetNewOutfits } from './newOutfitStore';
 import type { CharacterApi, ShopApi } from './api';
 import type {
   AccessoryEntry,
@@ -11,7 +12,7 @@ import type {
   Wallet,
 } from './types';
 
-// 範例資料：後端（#142）完成前，造型、擁有與餘額存在這台裝置的 localStorage。
+// 範例資料：後端（#142）完成前，造型、擁有與餘額按帳號存在這台裝置的 localStorage（換裝置不會帶過去）。
 // 價格、解鎖條件與進度都是設計階段的暫定值（docs/specs/07-character/README.md「初始物品」），不是正式規則
 type AccessorySeed = Omit<AccessoryEntry, 'isOwned' | 'progress'> & { current: number | null };
 
@@ -258,11 +259,31 @@ const initialState = (): SampleState => ({
   requestIds: [],
 });
 
+let ownerId: string | undefined;
+const storageKey = () => (ownerId ? `${STORAGE_KEY}:${ownerId}` : STORAGE_KEY);
 let state: SampleState = load();
+
+// 切換成這個帳號的資料；後端接上後由登入憑證決定，這支就不需要了
+export function setSampleOwner(userId: string | undefined) {
+  if (userId === ownerId) return;
+  ownerId = userId;
+  try {
+    // 分帳號之前存的資料，交給第一個登入的帳號
+    const legacy = localStorage.getItem(STORAGE_KEY);
+    if (userId && legacy && !localStorage.getItem(storageKey())) {
+      localStorage.setItem(storageKey(), legacy);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // 讀寫不到就用預設
+  }
+  state = load();
+  resetNewOutfits();
+}
 
 function load(): SampleState {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(storageKey());
     if (saved) return { ...initialState(), ...(JSON.parse(saved) as Partial<SampleState>) };
   } catch {
     // 讀不到（隱私模式、壞掉的內容）就從預設開始
@@ -272,7 +293,7 @@ function load(): SampleState {
 
 function persist() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(storageKey(), JSON.stringify(state));
   } catch {
     // 無法寫入時只在這次開啟期間有效
   }
