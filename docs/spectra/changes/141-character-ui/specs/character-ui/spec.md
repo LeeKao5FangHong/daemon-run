@@ -108,12 +108,17 @@ The shop SHALL show the coin and gem balances at the top (a "+" next to gems ope
 
 ### Requirement: Outfit cards and filter
 
-The outfit tab SHALL list items as cards with a category filter (all, face, hat, accessory); each card is one of purchasable (image, name, price with currency), owned ("已擁有") or locked (faded with a lock, condition and progress) (FR-SHOP-02, FR-SHOP-03, FR-SHOP-06, NFR-COM-05, NFR-COM-06).
+The outfit tab SHALL list accessories and colors as cards with an ownership filter (all, not owned), a category filter (color, face, hat, accessory; none selected means every category) and a "隱藏已擁有" switch; each card is one of purchasable (image, name, price with currency), owned ("已擁有") or locked (faded with a lock, condition and progress). Colors are never purchasable (暫定: docs/specs FR-SHOP-02 lists only all, face, hat, accessory) (FR-SHOP-02, FR-SHOP-03, FR-SHOP-06, NFR-COM-05, NFR-COM-06).
 
 #### Scenario: AC-SHOP-02 filter
 
-- **WHEN** the user picks the "帽子" filter and then "全部"
-- **THEN** only hats are shown, then all items are shown
+- **WHEN** the user picks the "帽子" filter and then picks it again
+- **THEN** only hats are shown, then items of every category are shown
+
+#### Scenario: AC-SHOP-02 hide owned
+
+- **WHEN** the user turns on "隱藏已擁有" or picks "未擁有"
+- **THEN** no owned item is listed
 
 #### Scenario: AC-SHOP-03 card states
 
