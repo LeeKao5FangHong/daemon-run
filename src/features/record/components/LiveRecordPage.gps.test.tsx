@@ -198,6 +198,27 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(screen.queryByText(/累計 300 大卡/)).not.toBeInTheDocument();
   });
 
+  it('AC-TRD-04 結算頁列出上傳回應中這筆打破的個人紀錄；沒有打破時不顯示', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+    upload.mockResolvedValue({ ...CREATED, brokenRecords: ['longestDuration'] });
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(screen.getByRole('heading', { name: copy.brokenRecordsTitle })).toBeInTheDocument();
+    expect(screen.getByText(zhTW.trends.recordNames.duration)).toBeInTheDocument();
+  });
+
+  it('AC-TRD-08 上傳回應沒有破紀錄（例如第一筆）時，結算頁不顯示破紀錄', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(copy.brokenRecordsTitle)).not.toBeInTheDocument();
+  });
+
   it('AC-REC-19 暫停兩次各 5 分鐘：pauses 兩段、暫停中沒有定位點、距離不含暫停時走的路', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     await startGps('walk');
@@ -374,6 +395,32 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     await moveMinutes(3, 0);
 
     expect(screen.queryByText(copy.lostTitle)).not.toBeInTheDocument();
+  });
+
+  it('FR-REC-11 紀錄中最新定位點精度差於 50 m：顯示 GPS 訊號中斷，計時照常', async () => {
+    await startGps();
+    await moveMinutes(2);
+    await moveMinutes(1, 0.0005, { hAccM: 80 });
+
+    expect(screen.getByText(copy.lostTitle)).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('00:03:00');
+  });
+
+  it('AC-REC-08 暫停 65 分鐘後繼續、站著不動：不跳閒置詢問、不自動結束', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    await moveMinutes(20);
+    click(copy.pause);
+    await flush();
+    vi.setSystemTime(Date.now() + 65 * MIN);
+    advance(1000);
+    click(copy.resume);
+    emit(fixNow({ speedMps: 0 }));
+    advance(1000);
+    await flush();
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: copy.idleTitle })).not.toBeInTheDocument();
   });
 
   it('FR-REC-11 紀錄中定位回報無法取得：顯示 GPS 訊號中斷，計時照常', async () => {

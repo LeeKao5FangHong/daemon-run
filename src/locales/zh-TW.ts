@@ -510,6 +510,8 @@ export const zhTW = {
     time: '時間',
     calories: '熱量',
     rewards: '獲得獎勵',
+    // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
+    brokenRecordsTitle: '破個人紀錄',
     vitality: '活力',
     stamina: '體力',
     shard: '碎片',
@@ -705,7 +707,7 @@ export const zhTW = {
       signalLost: 'GPS 訊號中斷',
     },
     notFoundTitle: '找不到這筆紀錄',
-    notFoundDescription: '這筆紀錄不存在，或已經被刪除',
+    notFoundDescription: '這筆紀錄不存在',
     backToHistory: '回到運動紀錄',
   },
   // 元件展示頁的標題與範例文字
@@ -850,6 +852,9 @@ export const zhTW = {
         '若要完全關閉 GPS 權限，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成不允許網站查看你的位置。',
       gpsDenied:
         '定位已被瀏覽器封鎖，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成允許網站查看你的位置。',
+      // 單位與預設活動類型沒有設計稿，說明文字暫定
+      unitHint: '距離、配速與體重的顯示單位',
+      activityHint: '開始紀錄時先幫你選好的運動',
     },
     fields: {
       nickname: '暱稱',
@@ -876,9 +881,6 @@ export const zhTW = {
       title: '個人資料',
       edit: '編輯個人資料',
       save: '儲存',
-    },
-    preferences: {
-      title: '偏好設定',
     },
     // 設定目標區域沒有設計稿，文字暫定（規格：設計稿 70_Daily_Goal）
     goal: {

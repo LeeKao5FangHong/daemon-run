@@ -15,13 +15,16 @@ import { BadgeEarnedOverlay, ConfettiRain, grantBadges, useBadges } from '@/feat
 import { formatDistanceKm, formatKcal } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
+import type { BrokenRecord } from '@/types/api/activities';
 
+import { BrokenRecords } from './BrokenRecords';
 import { EarnedBadges } from './EarnedBadges';
 
 const copy = zhTW.workout;
 // 「獲得獎勵」卡片先不顯示，程式保留（之後可能會用到）
 const SHOW_REWARDS: boolean = false;
 const NO_BADGES: string[] = [];
+const NO_RECORDS: BrokenRecord[] = [];
 const CARD = 'w-full rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -106,6 +109,8 @@ type WorkoutResultProps = {
   kcal?: number | null;
   // 建立紀錄的回應裡這次取得的徽章；沒有保存紀錄就沒有
   earnedBadgeIds?: string[];
+  // 這筆紀錄打破的個人紀錄（FR-TRD-05）
+  brokenRecords?: BrokenRecord[];
 };
 
 // 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是這筆紀錄取得的
@@ -117,6 +122,7 @@ export function WorkoutResult({
   distanceM = null,
   kcal = null,
   earnedBadgeIds = NO_BADGES,
+  brokenRecords = NO_RECORDS,
 }: WorkoutResultProps) {
   // 回應只有 id，名稱與圖示從徽章列表取得
   const { data } = useBadges({});
@@ -192,6 +198,8 @@ export function WorkoutResult({
               unit="kcal"
             />
           </section>
+
+          <BrokenRecords records={brokenRecords} className={CARD} />
 
           {SHOW_REWARDS && (
             <section className={CARD}>

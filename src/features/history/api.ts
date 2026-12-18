@@ -1,4 +1,4 @@
-import { sampleActivityApi } from './api.sample';
+import { httpActivityApi } from './api.http';
 import type {
   ActivityDetail,
   ActivityPage,
@@ -31,5 +31,6 @@ export type ActivityApi = {
   deleteActivities(ids: string[]): Promise<void>;
 };
 
-// 測試預設改用範例實作（任務 4.1）後，改為 api.http.ts 的 httpActivityApi（任務 4.2）
-export const activityApi: ActivityApi = sampleActivityApi;
+// 接 /api/v1；範例實作 api.sample.ts 只給測試用（src/test/setup.ts 預設替換成它）。
+// 用複本，測試替換 activityApi 的方法時，api.http.test.ts 測的 httpActivityApi 不受影響
+export const activityApi: ActivityApi = { ...httpActivityApi };

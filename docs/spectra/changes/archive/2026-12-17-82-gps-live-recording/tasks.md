@@ -14,7 +14,7 @@
 ## 3. 畫面
 
 - [x] 3.1 Live stats without calories：沿用 #99 的元件，LiveRecordPage 在 GPS 模式接上 useGeoTracker、useRecordingDraft，LiveStatsPanel 顯示距離、配速或速度、爬升，不顯示熱量；以 `LiveRecordPage.gps.test.tsx` 的 AC-REC-15、AC-REC-19、AC-REC-18 驗證 [after: 1.3, 2.3]
-- [x] 3.2 Signal lost notice：30 秒沒有定位點或精度差於 50 m 時 GpsNotice 顯示訊號中斷並持續計時；以 `LiveRecordPage.gps.test.tsx` 的 FR-REC-11 測試驗證 [after: 3.1]
+- [x] 3.2 Signal lost notice：30 秒沒有定位點或精度差於 50 m 時 GpsNotice 顯示訊號中斷並持續計時；以 `LiveRecordPage.test.tsx`（30 秒沒有定位點）與 `LiveRecordPage.gps.test.tsx`（精度差、暫停中、定位錯誤）的 FR-REC-11 測試驗證 [after: 3.1]
 - [x] 3.3 IdlePrompt 與自動結束接到畫面：閒置 30 分鐘跳出 IdlePrompt、60 分鐘與 12 小時自動結束並上傳，上傳成功與未滿 10 分鐘的自動結束依「上傳成功與未滿 10 分鐘的自動結束」處理；以 `LiveRecordPage.gps.test.tsx` 的 AC-REC-16、AC-REC-08、AC-REC-25 驗證 [after: 3.1]
 - [x] 3.4 Give up, short recordings and denied permission：放棄只刪暫存（AC-REC-07）、未滿 10 分鐘捨棄（AC-REC-17）、GpsGatePage 接上真的權限請求，被拒時顯示「只計時」「改用手動輸入」（AC-REC-09）；以 `LiveRecordPage.gps.test.tsx` 與 `GpsGatePage.test.tsx` 驗證 [after: 3.1]
 

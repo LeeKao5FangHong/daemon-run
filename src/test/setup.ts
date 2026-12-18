@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+
+import { activityApi, type ActivityApi } from '@/features/history/api';
+import { sampleActivityApi } from '@/features/history/api.sample';
 
 import { installIntersectionObserver, resetIntersectionObservers } from './intersection';
 
@@ -11,6 +14,17 @@ afterEach(() => {
 });
 
 installIntersectionObserver();
+
+// activityApi 接的是後端；元件測試預設改用範例實作，不發出 fetch。
+// 測試裡再 vi.spyOn 同一個方法即可改成自己的回應。先複製一份，避免 spy 呼叫到自己
+const sampleMethods: ActivityApi = { ...sampleActivityApi };
+beforeEach(() => {
+  for (const name of Object.keys(sampleMethods) as (keyof ActivityApi)[]) {
+    vi.spyOn(activityApi, name).mockImplementation(
+      sampleMethods[name] as (...args: unknown[]) => Promise<never>,
+    );
+  }
+});
 
 // jsdom 還沒有實作 <dialog> 的開關方法
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
