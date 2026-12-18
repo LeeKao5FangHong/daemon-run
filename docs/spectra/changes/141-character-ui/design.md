@@ -51,3 +51,78 @@
 
 - 假資料的價格與解鎖進度不是規格值（除 AC 用到的）；已在 proposal 標暫定
 - 配件座標以 Penpot 卡片反推，需在畫面上目視確認位置
+
+## 後端資料（交給 #142）
+
+前端目前用假資料，按帳號存在該台裝置的 localStorage。要做到換裝置登入後造型一樣，需存在 Supabase，資料模型照 `docs/specs/07-character/README.md`（PR #149）。
+
+| 類別 | 資料 |
+| --- | --- |
+| 使用者資料 | CharacterLook、UserColor、UserAccessory、Wallet |
+| 交易紀錄 | WalletLedger、GemOrder |
+| 商品目錄 | CharacterColor、Accessory |
+
+規格沒有、前端需要（暫定）：
+
+- `Accessory.key`（唯一字串）：配件圖檔放在前端，以 key 對應
+- `UserColor.seenAt`、`UserAccessory.seenAt`（epoch ms 或 null）：「NEW」與「!」標記，另需一支標記已看過的 API
+- 清單回應帶本人的 `isOwned` 與解鎖進度 `progress: { current, target } | null`
+- 購買請求帶 `requestId`，重送只處理一次（NFR-SHOP-02）
+
+不存資料庫：「運動時使用 GPS」、深色模式、播放動畫（各裝置自己記）。
+
+實作原則：
+
+- 結構用 `supabase/migrations/` 的 migration 建立並跟著 PR 走，不在 Supabase 後台手動建表；合併進 `dev` 後用 `cloud-update` 流程推到共用開發環境
+- 餘額、價格與擁有判定由後端決定；RLS 不讓使用者直接改自己的餘額與擁有清單
+
+
+## 前端實作紀錄
+
+本分支前端的完整內容。標「暫定」的項目規格沒有寫，或和規格不同，由使用者在開發中決定。
+
+### 頁面與入口
+
+- 路由 `/character`、`/character/wardrobe`、`/shop`；電腦版是蓋在首頁上的彈窗（首頁不重新掛載），較窄時是一頁
+- 首頁的「我的角色」「商店」入口、漢堡選單項目；首頁招呼語與選單暱稱在資料載入前留空
+- 我的角色：目前造型預覽；角色衣櫃：顏色／面飾／帽子／配件分頁、兩列橫向物品列、不佩戴、儲存與離開詢問
+- 商店：餘額列、資料夾樣式分頁、服飾搜尋框與類別篩選、已擁有排在最後、試穿面板（角色下方顯示試穿物品與取消鈕，試穿中不能儲存）、購買確認視窗與成功提示、儲值幣方案
+- 鎖定物品顯示取得方式與解鎖進度
+- 新獲得的物品顯示「NEW」與各層入口的「!」：點下一件、不佩戴、再點同一件、切換分類或離開衣櫃時清除
+
+### 吉祥物與素材
+
+- 分層 `Mascot`（`components/Mascot.tsx`、`mascotLook.ts`），造型由 `CharacterLookProvider` 提供；漸層與裁切 id 每隻各自唯一
+- 素材在 `src/assets/accessories/`：`item-`（單品圖）、`wear-`（站姿穿戴圖，`-back` 在身體後）、`motion-`（眼鏡在運動畫面用的向量圖）
+- 運動畫面角色戴目前配件，借用站姿素材；騎車時勳章本體移到左下方（暫定，與 FR-CHAR-10 不一致）
+- 404 頁固定預設外觀（暫定）
+- 獲得服裝時沿用徽章的獲得動畫（由下浮現）
+
+### 資料層
+
+- `api.ts` 定義 `CharacterApi`、`ShopApi`；目前由 `api.sample.ts` 實作，按帳號存 localStorage
+- Hooks：`useCharacterLook`、`useSaveCharacterLook`、`useShopItems`／`useColors`、`useWallet`、`usePurchaseItem`、`useBuyGems`、`useNewOutfitSeen`
+- 首頁「測試」鈕（暫時，後端完成後移除）：模擬獲得徽章或服裝（含顏色、隨機順序）、清除已擁有物品
+
+### GPS 與運動紀錄（暫定）
+
+- 個人偏好設定「運動時使用 GPS」開關，左側「一律不／詢問」（預設詢問，開關重新打開時回到詢問）；只存本機
+- 開關關閉＋詢問：開始運動顯示權限頁；關閉＋一律不：直接只計時。直接進計時頁也不讀定位
+- 瀏覽器已允許時略過權限頁；「選擇運動」上一頁回定位畫面
+- 被瀏覽器封鎖時，設定頁與定位頁說明瀏覽器設定路徑（以 Chrome 選單名稱撰寫）
+- 移除定位畫面的開發測試鈕
+- 計時中確認離開時刪除所有「紀錄中」暫存；重新整理或關分頁仍可恢復（NFR-REC-04）
+- 移動時間滿 10 秒才顯示配速／速度
+
+### 版面修正
+
+- 定位畫面矮視窗時訊號強度不壓扁、與取消鈕保留間距
+- 計時中角色固定站在地板上
+- 彈窗動畫跳兩次（StrictMode 關閉再開啟、首頁重新掛載）
+
+### 尚未完成
+
+- 後端 API 與資料表（#142）、真實付款
+- 購買後「立即穿戴」（AC-SHOP-05 目前只顯示成功提示）
+- 跌倒、哭臉、頭像姿勢的配件圖
+- `/spectra-verify`、PR 截圖、定位權限的手機實機確認
