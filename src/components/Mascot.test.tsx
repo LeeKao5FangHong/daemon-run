@@ -42,6 +42,17 @@ describe('Mascot', () => {
     expect(svg).not.toContain('part-front');
   });
 
+  it('AC-CHAR-09：大頭貼換色並戴上配件，前後層各在頭的前後', () => {
+    const svg = mascotMarkup('avatar', {
+      colorHex: '#BFE3FC',
+      hat: { id: 'x', art: { stand: art } },
+    });
+    expect(svg).toContain('#BFE3FC');
+    const head = svg.indexOf('<circle');
+    expect(svg.indexOf('part-back')).toBeLessThan(head);
+    expect(svg.indexOf('part-front')).toBeGreaterThan(head);
+  });
+
   it('AC-CHAR-09：元件把造型寫在資料屬性上', () => {
     render(<Mascot look={{ ...DEFAULT_MASCOT_LOOK, colorHex: '#FFEFA3' }} />);
     expect(screen.getByTestId('mascot')).toHaveAttribute('data-color', '#FFEFA3');

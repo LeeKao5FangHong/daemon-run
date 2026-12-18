@@ -81,7 +81,7 @@ The saved look SHALL be applied to every mascot shown after sign-in (home, menu 
 #### Scenario: AC-CHAR-09 look shown on home and live record
 
 - **WHEN** the saved look wears 棒球帽 and the user opens the home page and the live record page
-- **THEN** both the front-standing and the side-view mascot wear the cap in the saved color (the side view borrows the standing art)
+- **THEN** both the front-standing and the side-view mascot wear the cap in the saved color (the side view and the header avatar borrow the standing art, 暫定)
 
 #### Scenario: AC-CHAR-10 pose without art
 

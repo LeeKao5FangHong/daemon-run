@@ -95,6 +95,7 @@
 - 分層 `Mascot`（`components/Mascot.tsx`、`mascotLook.ts`），造型由 `CharacterLookProvider` 提供；漸層與裁切 id 每隻各自唯一
 - 素材在 `src/assets/accessories/`：`item-`（單品圖）、`wear-`（站姿穿戴圖，`-back` 在身體後）、`motion-`（眼鏡在運動畫面用的向量圖）
 - 運動畫面角色戴目前配件，借用站姿素材；騎車時勳章本體移到左下方（暫定，與 FR-CHAR-10 不一致）
+- 右上角大頭貼戴目前配件，借用站姿素材換算到頭像座標（暫定，與 FR-CHAR-10 不一致）
 - 404 頁固定預設外觀（暫定）
 - 獲得服裝時沿用徽章的獲得動畫（由下浮現）
 

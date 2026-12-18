@@ -29,11 +29,45 @@ const SIZE_CLASS: Record<MascotPose, string> = {
   fall: '[&>svg]:h-auto [&>svg]:w-full',
 };
 
+// 大頭貼沒有自己的配件圖，借用站姿的圖換算座標（暫定，和 FR-CHAR-10 不一致）。
+// 帽子、配件對齊頭的圓（站姿身體圓心 → 頭像圓心）；面飾對齊兩隻眼睛
+const AVATAR_HEAD = 'translate(163.5 158.5) scale(2.91) translate(-50.47 -50.42)';
+const AVATAR_EYES = 'translate(163.5 121.5) rotate(-2.5) scale(3.17) translate(-36.39 -34.64)';
+
+// 正臉置中後會蓋到眼睛的花，再往右上移（站姿素材座標）
+const AVATAR_NUDGE: Record<string, string> = {
+  flower: ' translate(7 -9)',
+  'flower-five': ' translate(7 -9)',
+};
+
+function avatarMarkup(raw: string, look: MascotLook) {
+  const layers = [
+    { part: look.face, transform: AVATAR_EYES },
+    { part: look.hat, transform: AVATAR_HEAD },
+    { part: look.accessory, transform: AVATAR_HEAD },
+  ];
+  const draw = (side: 'front' | 'back') =>
+    layers
+      .map(({ part, transform }) => {
+        const art = part?.art.stand?.[side];
+        return art
+          ? `<g transform="${transform}${AVATAR_NUDGE[part?.id ?? ''] ?? ''}">${art}</g>`
+          : '';
+      })
+      .join('');
+
+  // 帽子會超出頭像的畫布，不能裁掉
+  return raw
+    .replace(/(<svg[^>]*?)>/, (_, open) => `${open} overflow="visible">${draw('back')}`)
+    .replace(/<\/svg>\s*$/, `${draw('front')}</svg>`);
+}
+
 // 組出吉祥物的分層標記（腳、身體、臉、面飾、帽子、配件）。
 // 站姿裡身體以外的圖層放在同一個 .mascot-bob，上下起伏時配件一起動、不會脫離角色（FR-CHAR-11）；腳不動。
-// 其他姿勢目前沒有配件圖：只套顏色，不顯示配件，也不借用站姿的圖（FR-CHAR-10）
+// 大頭貼見 avatarMarkup；哭臉、跌倒沒有配件圖：只套顏色，不顯示配件（FR-CHAR-10）
 export function mascotMarkup(pose: MascotPose, look: MascotLook, isHappy = false): string {
   const raw = RAW[pose].replace(BASE_COLOR, look.colorHex);
+  if (pose === 'avatar') return avatarMarkup(raw, look);
   if (pose !== 'stand') return raw;
 
   const arts = [look.face, look.hat, look.accessory]
