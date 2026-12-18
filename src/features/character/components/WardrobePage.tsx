@@ -237,6 +237,7 @@ export function WardrobePage() {
       backFallback="/character"
       onBack={handleBack}
       isBottomFlush
+      isWide
     >
       {body}
       <WardrobeLeaveDialog

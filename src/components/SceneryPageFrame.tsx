@@ -17,6 +17,8 @@ type SceneryPageFrameProps = {
   isSceneryOnDesktop?: boolean;
   // 版面同運動紀錄詳情：內容放在米白圓角卡片、寬度隨螢幕，手機版頁首右邊讓給通知與選單
   isCard?: boolean;
+  // 內容不限手機寬度，隨螢幕變寬（左右留白同其他頁）
+  isWide?: boolean;
   // 內容（卡片）在標題列以下的空間水平、垂直置中（再往上 15px）
   isCentered?: boolean;
   // 內容下方不留空白（手機版頁面底部的 4rem 留白拿掉），內容能放得下就不會捲動
@@ -36,6 +38,7 @@ export function SceneryPageFrame({
   backFallback = '/',
   isSceneryOnDesktop = false,
   isCard = false,
+  isWide = false,
   isCentered = false,
   isBottomFlush = false,
   isCreamInDialog = false,
@@ -92,7 +95,7 @@ export function SceneryPageFrame({
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
-          className={`mx-auto w-full px-3.5 md:px-6 ${isCentered ? 'flex min-h-full flex-col justify-center py-4 pb-[calc(1rem+30px)]' : isBottomFlush ? 'pt-0 pb-0' : 'pt-2 pb-16'} ${isCard ? 'max-w-240' : 'max-w-100'}`}
+          className={`mx-auto w-full px-3.5 md:px-6 ${isCentered ? 'flex min-h-full flex-col justify-center py-4 pb-[calc(1rem+30px)]' : isBottomFlush ? 'pt-0 pb-0' : 'pt-2 pb-16'} ${isCard || isWide ? 'max-w-240' : 'max-w-100'}`}
         >
           {isCard ? <div className="rounded-card bg-cream px-3 py-5">{children}</div> : children}
         </div>

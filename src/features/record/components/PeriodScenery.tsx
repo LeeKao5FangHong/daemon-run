@@ -78,6 +78,8 @@ type SceneryProps = {
   floorDrop?: number;
   // 地板（步道、草地、花叢）的放大倍率 class，以步道頂端為中心，往下與往兩側變大；預設依螢幕寬度
   floorClass?: string;
+  // 手機、平板版山與地板的固定寬度，見 LandscapeScenery
+  sceneWidth?: number;
 };
 
 function Scene({
@@ -86,6 +88,7 @@ function Scene({
   isBushStill,
   floorDrop = 0,
   floorClass = 'scale-[1.1] sm:scale-[1.25] lg:scale-[1.55]',
+  sceneWidth,
 }: SceneryProps & { period: DayPeriod }) {
   const theme = THEMES[period];
 
@@ -104,6 +107,7 @@ function Scene({
         flowerScale={1.15}
         // 步道邊緣要切到畫面左下、右下角；螢幕越寬需要放得越大
         floorClass={floorClass}
+        sceneWidth={sceneWidth}
         bushSpinSeconds={BUSH_SPIN_SECONDS[activityType]}
         isBushStill={isBushStill}
         assets={{

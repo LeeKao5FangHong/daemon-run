@@ -31,7 +31,9 @@ export function CharacterStage({
           activityType="walk"
           isBushStill
           floorDrop={25}
-          floorClass="scale-[1.35] sm:scale-[1.5] lg:scale-[1.8]"
+          // 手機、平板版的山與地板維持 390 px 手機上的大小，置中，任何寬度都不縮放
+          sceneWidth={358}
+          floorClass="scale-[1.75] lg:scale-[1.8]"
         />
       </div>
       <Mascot
