@@ -217,6 +217,31 @@ describe('角色衣櫃', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('AC-CHAR-02：未解鎖的顏色點了不會選取，顯示解鎖條件', async () => {
+    const user = userEvent.setup();
+    renderAt('/character/wardrobe');
+    await openTab(user, text.wardrobe.tabs.color);
+    const locked = await screen.findByRole('button', { name: /天空藍/ });
+    await user.click(locked);
+    expect(locked).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('4 / 10')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.wardrobe.save })).toBeDisabled();
+  });
+
+  it('AC-CHAR-02：儲存失敗時保留選擇，可以再按一次儲存', async () => {
+    const user = userEvent.setup();
+    const save = vi.spyOn(characterApi, 'saveLook').mockRejectedValueOnce(new Error('offline'));
+    renderAt('/character/wardrobe');
+    await openTab(user, text.wardrobe.tabs.color);
+    await user.click(await screen.findByRole('button', { name: /陽光黃/ }));
+    await user.click(screen.getByRole('button', { name: text.wardrobe.save }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.wardrobe.saveFailed);
+    expect(mascotOf()).toHaveAttribute('data-color', '#FFEFA3');
+    await user.click(screen.getByRole('button', { name: text.wardrobe.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('AC-CHAR-03：帽子與面飾可同時佩戴', async () => {
     resetSampleCharacter({ ownedAccessoryIds: ['sunglasses', 'cap'] });
     const user = userEvent.setup();

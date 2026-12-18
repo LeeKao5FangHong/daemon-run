@@ -1,6 +1,6 @@
 ## 1. 資料與素材
 
-- [x] 1.1 配件 SVG 素材：14 件單品圖與正面站姿穿戴圖放入 `src/assets/accessories/`，單檔 ≤ 20 KB（NFR-CHAR-02）
+- [x] 1.1 配件 SVG 素材：15 件單品圖與正面站姿穿戴圖放入 `src/assets/accessories/`，單檔 ≤ 20 KB（NFR-CHAR-02）
 - [x] 1.2 型別、`CharacterApi`／`ShopApi`、`api.sample.ts`、Query key、`lookDraft`（同類取代、不佩戴）純函式（AC-CHAR-02..05、AC-SHOP-08）
 - [x] 1.3 `useCharacterLook`、`useSaveCharacterLook`、`useWallet`、`useShopItems`、`usePurchaseItem`、`useBuyGems`
 
@@ -14,7 +14,7 @@
 
 - [x] 3.1 首頁大按鈕與漢堡選單入口（AC-CHAR-01）
 - [x] 3.2 我的角色頁、衣櫃：顏色與三類分頁、不佩戴、鎖定與取得方式、儲存與離開詢問、儲存失敗（AC-CHAR-02..08）
-- [x] 3.3 商店：餘額列、購買服飾（篩選、三種卡片、確認視窗、成功提示、立即穿戴）、購買儲值幣（AC-SHOP-01..08、10、11）
+- [x] 3.3 商店：餘額列、購買服飾（篩選、三種卡片、確認視窗、成功提示；「立即穿戴」依產品決定不做）、購買儲值幣（AC-SHOP-01..08、10、11）
 - [x] 3.4 深色模式下角色與配件可辨識；360 px 不破版（NFR-COM-05）
 
 ## 4. 驗證

@@ -45,7 +45,7 @@
 
 ### 入口與路由
 
-`/character`（我的角色）、`/character/wardrobe`（衣櫃，query `?tab=color|face|hat|accessory`，「立即穿戴」帶 `?equip=<id>`）、`/shop`（商店，`?tab=outfit|gem`）。首頁大按鈕與漢堡選單都連 `/character`；選單另有「商店」。
+`/character`（我的角色）、`/character/wardrobe`（衣櫃，query `?tab=color|face|hat|accessory`）、`/shop`（商店，`?tab=outfit|gem`）。首頁大按鈕與漢堡選單都連 `/character`；選單另有「商店」。
 
 ## Risks / Trade-offs
 

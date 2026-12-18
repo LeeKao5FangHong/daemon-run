@@ -54,21 +54,12 @@ export function WardrobePage() {
 
   const tabParam = params.get('tab');
   const tab: WardrobeTab = isTab(tabParam) ? tabParam : 'color';
-  const equipId = params.get('equip');
   // 看過的分類，切走或離開衣櫃時新品提示一併清掉
   useSeenOnLeaveTab(tab, (leaving) =>
     leaving === 'color'
       ? (colors.data ?? []).map((color) => color.id)
       : (accessories.data ?? []).filter((item) => item.category === leaving).map((item) => item.id),
   );
-
-  // 商店「立即穿戴」帶來的配件：載入完成後放進草稿，還沒儲存（AC-SHOP-05）
-  const [isEquipApplied, setEquipApplied] = useState(false);
-  if (!isEquipApplied && equipId && look.data && accessories.data) {
-    setEquipApplied(true);
-    const item = accessories.data.find((entry) => entry.id === equipId && entry.isOwned);
-    if (item) setDraft(selectAccessory(toDraft(look.data), item.category, item.id));
-  }
 
   const saved = look.data ? toDraft(look.data) : undefined;
   const current = draft ?? saved;

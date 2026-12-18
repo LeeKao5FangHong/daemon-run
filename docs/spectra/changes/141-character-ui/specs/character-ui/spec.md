@@ -1,3 +1,7 @@
+## Purpose
+
+Frontend of the character system: the My Character page, wardrobe and shop, and applying the saved look to the mascot.
+
 ## ADDED Requirements
 
 ### Requirement: Entries to My Character and Shop
