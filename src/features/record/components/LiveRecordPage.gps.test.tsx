@@ -183,6 +183,27 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(screen.queryByText(/累計 300 大卡/)).not.toBeInTheDocument();
   });
 
+  it('AC-TRD-04 結算頁列出上傳回應中這筆打破的個人紀錄；沒有打破時不顯示', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');
+    upload.mockResolvedValue({ ...CREATED, brokenRecords: ['longestDuration'] });
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(screen.getByRole('heading', { name: copy.brokenRecordsTitle })).toBeInTheDocument();
+    expect(screen.getByText(zhTW.trends.recordNames.duration)).toBeInTheDocument();
+  });
+
+  it('AC-TRD-08 上傳回應沒有破紀錄（例如第一筆）時，結算頁不顯示破紀錄', async () => {
+    vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps();
+    await moveMinutes(12);
+    await finishAndSettle();
+
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(copy.brokenRecordsTitle)).not.toBeInTheDocument();
+  });
+
   it('AC-REC-19 暫停兩次各 5 分鐘：pauses 兩段、暫停中沒有定位點、距離不含暫停時走的路', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     await startGps('walk');

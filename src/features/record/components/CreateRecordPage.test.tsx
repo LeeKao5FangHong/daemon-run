@@ -865,6 +865,46 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(screen.queryByText('累計 300 大卡')).not.toBeInTheDocument();
   });
 
+  it('AC-TRD-04 計時帶入後建立：結算頁列出這筆打破的個人紀錄', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: ['longestDistance', 'fastest5kRun'],
+      badges: [],
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: zhTW.workout.brokenRecordsTitle }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(zhTW.trends.recordNames.distance)).toBeInTheDocument();
+    expect(screen.getByText(zhTW.trends.recordNames.fastest5k)).toBeInTheDocument();
+    expect(screen.queryByText(zhTW.trends.recordNames.duration)).not.toBeInTheDocument();
+  });
+
+  it('AC-TRD-08 計時帶入後建立：沒有打破紀錄（例如第一筆）時結算頁不顯示破紀錄', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(zhTW.workout.brokenRecordsTitle)).not.toBeInTheDocument();
+  });
+
   it('計時帶入後按取消，回到選擇運動頁', async () => {
     renderPage([timed]);
 

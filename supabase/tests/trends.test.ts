@@ -237,6 +237,21 @@ describe('personal records', () => {
     expect(records.longestStreakWeeks).toBe(4);
   });
 
+  it('AC-TRD-09 fastest 5 km is 30:00 from a 10 km / 60 min run; a 4 km run is not counted', async () => {
+    const user = await newUser();
+    const tenK = await insertRecord(user.id, {
+      localDate: '2026-11-16',
+      distanceM: 10_000,
+      elapsedSec: 3600,
+    });
+    // 4 km 用 10 分鐘（配速更快）也不列入
+    await insertRecord(user.id, { localDate: '2026-11-17', distanceM: 4000, elapsedSec: 600 });
+
+    const records = await rpc<PersonalRecords>(user, 'get_personal_records');
+
+    expect(records.fastest5kRun).toEqual({ activityId: tenK, value: 1800 });
+  });
+
   it('returns the other personal records and nothing for another account', async () => {
     const user = await newUser();
     const other = await newUser();

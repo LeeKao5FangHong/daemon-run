@@ -388,6 +388,8 @@ export const zhTW = {
     time: '時間',
     calories: '熱量',
     rewards: '獲得獎勵',
+    // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
+    brokenRecordsTitle: '破個人紀錄',
     vitality: '活力',
     stamina: '體力',
     shard: '碎片',
