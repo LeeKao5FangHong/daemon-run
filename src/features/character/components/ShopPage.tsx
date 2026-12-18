@@ -9,7 +9,7 @@ import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
 import { usePurchaseItem } from '../hooks/usePurchaseItem';
-import { useShopItems } from '../hooks/useShopItems';
+import { useColors, useShopItems } from '../hooks/useShopItems';
 import { useWallet } from '../hooks/useWallet';
 import type { AccessoryEntry } from '../types';
 import { TABLIST_CLASS, tabClass, TABPANEL_CLASS } from './folderTab';
@@ -31,6 +31,7 @@ export function ShopPage() {
   // 電腦版視窗：餘額放在標題列、關閉鈕的左邊；一般頁面放在內容最上方
   const isInDialog = use(DialogFrameContext) !== null;
   const items = useShopItems();
+  const colors = useColors();
   const purchase = usePurchaseItem();
   const [selected, setSelected] = useState<AccessoryEntry | null>(null);
   // 每次開啟確認視窗產生一個請求識別碼：重送同一個請求只扣款一次（NFR-SHOP-02）
@@ -65,17 +66,18 @@ export function ShopPage() {
   };
 
   let body;
-  if (wallet.isError || items.isError) {
+  if (wallet.isError || items.isError || colors.isError) {
     body = (
       <ErrorState
         title={text.loadFailedTitle}
         onRetry={() => {
           void wallet.refetch();
           void items.refetch();
+          void colors.refetch();
         }}
       />
     );
-  } else if (!wallet.data || !items.data) {
+  } else if (!wallet.data || !items.data || !colors.data) {
     body = <LoadingState heightClass="min-h-[50dvh]" />;
   } else {
     body = (
@@ -102,9 +104,13 @@ export function ShopPage() {
           id="shop-panel"
           aria-labelledby={`shop-tab-${tab}`}
           // 兩個分頁的內容框同高，切換時版面不跳動
-          className={`${TABPANEL_CLASS} h-[32.5rem] overflow-y-auto`}
+          className={`${TABPANEL_CLASS} h-[32.5rem] overflow-y-auto max-lg:h-[35.25rem]`}
         >
-          {tab === 'outfit' ? <ShopOutfitTab items={items.data} onBuy={open} /> : <ShopGemTab />}
+          {tab === 'outfit' ? (
+            <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
+          ) : (
+            <ShopGemTab />
+          )}
         </div>
         <PurchaseConfirmModal
           item={selected}

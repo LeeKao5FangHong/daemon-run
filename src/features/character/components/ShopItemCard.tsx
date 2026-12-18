@@ -4,18 +4,36 @@ import { DiamondIcon } from '@/components/icons/DiamondIcon';
 import { LockIcon } from '@/components/icons/LockIcon';
 import { zhTW } from '@/locales/zh-TW';
 
-import type { AccessoryEntry } from '../types';
+import type { AccessoryEntry, ColorEntry } from '../types';
 import { unlockConditionText, unlockProgressText } from '../unlockText';
 import { AccessoryThumb } from './AccessoryThumb';
 
 const text = zhTW.shop.card;
 
 type ShopItemCardProps = {
-  item: AccessoryEntry;
+  // 顏色只能解鎖不能購買，和配件共用同一種卡片
+  item: AccessoryEntry | ColorEntry;
   onBuy: (item: AccessoryEntry) => void;
 };
 
-const frame = 'flex w-full flex-col items-center gap-2 rounded-card border-2 bg-surface p-3';
+// 單品圖；顏色畫成色票
+function ItemThumb({ item, className }: { item: ShopItemCardProps['item']; className?: string }) {
+  if ('hex' in item) {
+    return (
+      <span className="flex h-16 items-center justify-center">
+        <span
+          aria-hidden="true"
+          style={{ backgroundColor: item.hex }}
+          className={`size-12 rounded-full border-2 border-primary ${className ?? ''}`}
+        />
+      </span>
+    );
+  }
+  return <AccessoryThumb accessoryId={item.id} className={`h-16 w-auto ${className ?? ''}`} />;
+}
+
+const frame =
+  'flex w-full flex-col items-center gap-2 rounded-card border-2 bg-surface p-3 shadow-card';
 
 // 單一商品（FR-SHOP-03）：可購買、已擁有、未解鎖三種狀態。狀態都有文字，不只靠顏色（NFR-COM-06）
 export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
@@ -23,7 +41,7 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
     // 已擁有：整張卡片停用，蓋上一層灰色遮罩，「已擁有」標籤在最上層
     return (
       <div aria-disabled="true" className={`${frame} relative cursor-not-allowed border-line`}>
-        <AccessoryThumb accessoryId={item.id} className="h-16 w-auto" />
+        <ItemThumb item={item} />
         <p className="text-small font-bold">{item.name}</p>
         <span aria-hidden="true" className="invisible text-small">
           &nbsp;
@@ -38,12 +56,13 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
     );
   }
 
-  if (item.acquire === 'unlock') {
+  // 預設顏色一定是已擁有，走不到下面的購買
+  if (item.acquire === 'unlock' || 'hex' in item) {
     const progress = unlockProgressText(item.progress);
     return (
       <div className={`${frame} border-line`}>
         <div className="relative flex h-16 items-center justify-center">
-          <AccessoryThumb accessoryId={item.id} className="h-16 w-auto opacity-40" />
+          <ItemThumb item={item} className="opacity-40" />
           <LockIcon className="absolute size-7" />
         </div>
         <p className="text-small font-bold">{item.name}</p>
@@ -62,9 +81,9 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
       type="button"
       aria-label={`${text.buy} ${item.name}`}
       onClick={() => onBuy(item)}
-      className={`${frame} focus-ring press-bounce cursor-pointer border-primary shadow-card hover:shadow-hover`}
+      className={`${frame} focus-ring press-bounce cursor-pointer border-primary hover:shadow-hover`}
     >
-      <AccessoryThumb accessoryId={item.id} className="h-16 w-auto" />
+      <ItemThumb item={item} />
       <span className="text-small font-bold">{item.name}</span>
       <span className="flex items-center gap-1 text-small font-bold tabular-nums">
         <Currency className="size-5" />

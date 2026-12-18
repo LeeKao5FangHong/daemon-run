@@ -19,7 +19,7 @@ import type { AccessoryCategory, SaveLookInput } from '../types';
 import { AccessoryGrid } from './AccessoryGrid';
 import { ColorSwatchList } from './ColorSwatchList';
 import { CharacterStage } from './CharacterStage';
-import { TABPANEL_CREAM_CLASS } from './folderTab';
+import { TABPANEL_CLASS } from './folderTab';
 import { WARDROBE_TABS, WardrobeTabs, type WardrobeTab } from './WardrobeTabs';
 import { TryOnLabels, type TryOnEntry } from './TryOnPanel';
 import { WardrobeLeaveDialog } from './WardrobeLeaveDialog';
@@ -196,7 +196,7 @@ export function WardrobePage() {
             role="tabpanel"
             id={panelId}
             aria-labelledby={`wardrobe-tab-${tab}`}
-            className={`${TABPANEL_CREAM_CLASS} pt-3! pb-2!`}
+            className={`${TABPANEL_CLASS} pt-3! pb-2!`}
           >
             {category ? (
               <AccessoryGrid
@@ -238,6 +238,9 @@ export function WardrobePage() {
       onBack={handleBack}
       isBottomFlush
       isWide
+      // 底色同商店：米白底、分頁與內容框白色
+      isCard
+      isCreamInDialog
     >
       {body}
       <WardrobeLeaveDialog

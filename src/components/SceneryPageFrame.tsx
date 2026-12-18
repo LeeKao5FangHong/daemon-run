@@ -97,7 +97,14 @@ export function SceneryPageFrame({
         <div
           className={`mx-auto w-full px-3.5 md:px-6 ${isCentered ? 'flex min-h-full flex-col justify-center py-4 pb-[calc(1rem+30px)]' : isBottomFlush ? 'pt-0 pb-0' : 'pt-2 pb-16'} ${isCard || isWide ? 'max-w-240' : 'max-w-100'}`}
         >
-          {isCard ? <div className="rounded-card bg-cream px-3 py-5">{children}</div> : children}
+          {isCard ? (
+            // 底部不留白的版面（衣櫃）上下內距也縮小，內容才放得下
+            <div className={`rounded-card bg-cream px-3 ${isBottomFlush ? 'pt-2 pb-0.5' : 'py-5'}`}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </div>
     </div>

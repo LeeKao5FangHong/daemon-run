@@ -350,6 +350,39 @@ describe('商店', () => {
     expect(screen.getByText('圓框眼鏡')).toBeInTheDocument();
   });
 
+  it('AC-SHOP-02：擁有狀態與類別可一起篩選，顏色類顯示顏色卡片', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    const press = (name: string) => user.click(screen.getByRole('button', { name }));
+
+    await press(shop.filters.color);
+    expect(screen.getByText('天空藍')).toBeInTheDocument();
+    expect(screen.queryByText('棒球帽')).not.toBeInTheDocument();
+    expect(screen.getByText('草綠')).toBeInTheDocument();
+    await press(shop.ownership.unowned);
+    expect(screen.queryByText('草綠')).not.toBeInTheDocument();
+    expect(screen.getByText('天空藍')).toBeInTheDocument();
+    // 再按一次類別就取消類別篩選
+    await press(shop.filters.color);
+    expect(screen.getByText('棒球帽')).toBeInTheDocument();
+  });
+
+  it('AC-SHOP-02：「隱藏已擁有」開關藏起已擁有的商品，關掉後回來', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    const toggle = () => screen.getByRole('switch', { name: shop.hideOwned });
+    const ownedTags = () => screen.queryAllByText(shop.card.owned);
+
+    expect(ownedTags()).not.toHaveLength(0);
+    await user.click(toggle());
+    expect(ownedTags()).toHaveLength(0);
+    expect(screen.queryByText('草綠')).not.toBeInTheDocument();
+    await user.click(toggle());
+    expect(screen.getByText('草綠')).toBeInTheDocument();
+  });
+
   it('AC-SHOP-02：搜尋欄位依名稱篩選商品', async () => {
     const user = userEvent.setup();
     renderAt('/shop');

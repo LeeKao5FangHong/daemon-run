@@ -3,11 +3,11 @@ import { use, type ReactNode } from 'react';
 import { DialogFrameContext } from '@/components/dialogFrame';
 
 // 畫面矮到第二列卡片露不完整時只排一列。門檻是「兩列剛好完整露出」的畫面高度：
-// 電腦版視窗 784px、整頁（手機、平板）768px；上方場景或卡片高度改了要一起調整
+// 電腦版視窗 784px、整頁（手機、平板）779px；上方場景或卡片高度改了要一起調整
 const ONE_ROW_IN_DIALOG =
   '[@media(max-height:783px)]:h-[9.25rem] [@media(max-height:783px)]:grid-rows-1';
 const ONE_ROW_IN_PAGE =
-  '[@media(max-height:767px)]:h-[9.25rem] [@media(max-height:767px)]:grid-rows-1';
+  '[@media(max-height:778px)]:h-[9.25rem] [@media(max-height:778px)]:grid-rows-1';
 
 // 衣櫃的卡片列：高度固定。兩列（矮畫面一列）；卡片更多時往右滑
 export function WardrobeStrip({ children }: { children: ReactNode }) {

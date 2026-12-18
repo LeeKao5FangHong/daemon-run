@@ -33,7 +33,7 @@ export function WardrobeTabs({ tab, onChange, panelId, newTabs }: WardrobeTabsPr
             aria-selected={isSelected}
             aria-controls={panelId}
             onClick={() => onChange(key)}
-            className={tabClass(isSelected, 'cream')}
+            className={tabClass(isSelected)}
           >
             {text.tabs[key]}
             {newTabs?.has(key) && <NewOutfitAlert position="top-1.5 right-2" sizeClass="size-6" />}

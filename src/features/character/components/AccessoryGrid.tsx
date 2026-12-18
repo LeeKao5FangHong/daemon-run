@@ -55,7 +55,7 @@ function AccessoryCard({
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
-      className={`focus-ring press-bounce relative flex h-full w-full cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 bg-surface p-3 ${isSelected ? 'border-primary shadow-card' : isTryingOn ? 'border-dashed border-primary' : 'border-line'}`}
+      className={`focus-ring press-bounce relative flex h-full w-full cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 bg-surface p-3 shadow-card ${isSelected ? 'border-primary' : isTryingOn ? 'border-dashed border-primary' : 'border-line'}`}
     >
       <span className={`flex h-14 items-center justify-center ${isLocked ? 'opacity-50' : ''}`}>
         {thumb}

@@ -158,7 +158,10 @@ export const zhTW = {
     searchPlaceholder: '搜尋商品名稱',
     clearSearch: '清除搜尋',
     filterLabel: '類別篩選',
-    filters: { all: '全部', face: '面飾', hat: '帽子', accessory: '配件' },
+    hideOwned: '隱藏已擁有',
+    ownershipLabel: '擁有狀態篩選',
+    ownership: { all: '全部', unowned: '未擁有' },
+    filters: { color: '顏色', face: '面飾', hat: '帽子', accessory: '配件' },
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
