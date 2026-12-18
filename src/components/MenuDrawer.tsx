@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
 
-import { HomeMascot } from './HomeMascot';
+import { Mascot } from './Mascot';
 import { CloseIcon } from './icons/CloseIcon';
 import { LogoutIcon } from './icons/LogoutIcon';
 
@@ -59,7 +59,7 @@ function ProfileHead({ profile, onClose }: { profile: MenuProfile; onClose: () =
   const className = 'flex items-center gap-6 px-2.5';
   const content = (
     <>
-      <HomeMascot className="mascot-look-down h-15 shrink-0" />
+      <Mascot className="mascot-look-down h-15 shrink-0" />
       <span className="text-[1.375rem] font-bold">{profile.name}</span>
     </>
   );

@@ -144,6 +144,21 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     }
   });
 
+  it('FR-REC-08 開始的前 10 秒不顯示速度，避免定位飄移換算成誇張數值', async () => {
+    await startGps('ride');
+    const speed = () => screen.getByText(`${copy.speed} km/h`).parentElement?.textContent;
+
+    // 2 秒後飄了約 55 公尺
+    advance(2000);
+    lat += 0.0005;
+    emit(fixNow());
+    expect(speed()).toContain('—');
+
+    advance(10_000);
+    emit(fixNow());
+    expect(speed()).not.toContain('—');
+  });
+
   it('AC-REC-18 紀錄中不送出任何請求，按結束後只上傳一次並顯示結果畫面', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -285,6 +300,26 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/');
   });
+
+  it.each([false, true])(
+    'AC-REC-07 中途按返回並確認離開（暫停：%s）：手機暫存刪除，之後不會恢復',
+    async (isPaused) => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const router = await startGps();
+      await moveMinutes(2);
+      // 之前沒刪掉的紀錄中暫存也要一起清掉
+      const [current] = await stored();
+      await recordingStore.save({ ...current!, id: 'stale', startedAt: START - MIN });
+      if (isPaused) click(copy.pause);
+      await flush();
+      expect(await stored()).toHaveLength(2);
+
+      await act(async () => void (await router.navigate('/')));
+      await flush();
+      expect(router.state.location.pathname).toBe('/');
+      expect(await stored()).toHaveLength(0);
+    },
+  );
 
   it('AC-REC-17 紀錄 8 分鐘按結束：先提示「繼續紀錄」或「捨棄」，捨棄後暫存刪除、沒有上傳', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity');

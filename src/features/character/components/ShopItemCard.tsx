@@ -1,0 +1,78 @@
+import { CheckIcon } from '@/components/icons/CheckIcon';
+import { CoinIcon } from '@/components/icons/CoinIcon';
+import { DiamondIcon } from '@/components/icons/DiamondIcon';
+import { LockIcon } from '@/components/icons/LockIcon';
+import { zhTW } from '@/locales/zh-TW';
+
+import type { AccessoryEntry } from '../types';
+import { unlockConditionText, unlockProgressText } from '../unlockText';
+import { AccessoryThumb } from './AccessoryThumb';
+
+const text = zhTW.shop.card;
+
+type ShopItemCardProps = {
+  item: AccessoryEntry;
+  onBuy: (item: AccessoryEntry) => void;
+};
+
+const frame = 'flex w-full flex-col items-center gap-2 rounded-card border-2 bg-surface p-3';
+
+// 單一商品（FR-SHOP-03）：可購買、已擁有、未解鎖三種狀態。狀態都有文字，不只靠顏色（NFR-COM-06）
+export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
+  if (item.isOwned) {
+    // 已擁有：整張卡片停用，蓋上一層灰色遮罩，「已擁有」標籤在最上層
+    return (
+      <div aria-disabled="true" className={`${frame} relative cursor-not-allowed border-line`}>
+        <AccessoryThumb accessoryId={item.id} className="h-16 w-auto" />
+        <p className="text-small font-bold">{item.name}</p>
+        <span aria-hidden="true" className="invisible text-small">
+          &nbsp;
+        </span>
+        <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-card bg-disabled/75">
+          <span className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface px-3 py-1 text-small font-bold">
+            <CheckIcon className="size-4" />
+            {text.owned}
+          </span>
+        </span>
+      </div>
+    );
+  }
+
+  if (item.acquire === 'unlock') {
+    const progress = unlockProgressText(item.progress);
+    return (
+      <div className={`${frame} border-line`}>
+        <div className="relative flex h-16 items-center justify-center">
+          <AccessoryThumb accessoryId={item.id} className="h-16 w-auto opacity-40" />
+          <LockIcon className="absolute size-7" />
+        </div>
+        <p className="text-small font-bold">{item.name}</p>
+        <p className="flex items-center gap-1 text-caption text-muted">
+          <span className="sr-only">{text.locked}</span>
+          {unlockConditionText(item.unlockRule)}
+        </p>
+        {progress && <p className="text-caption font-bold tabular-nums">{progress}</p>}
+      </div>
+    );
+  }
+
+  const Currency = item.priceCurrency === 'gem' ? DiamondIcon : CoinIcon;
+  return (
+    <button
+      type="button"
+      aria-label={`${text.buy} ${item.name}`}
+      onClick={() => onBuy(item)}
+      className={`${frame} focus-ring press-bounce cursor-pointer border-primary shadow-card hover:shadow-hover`}
+    >
+      <AccessoryThumb accessoryId={item.id} className="h-16 w-auto" />
+      <span className="text-small font-bold">{item.name}</span>
+      <span className="flex items-center gap-1 text-small font-bold tabular-nums">
+        <Currency className="size-5" />
+        {item.price?.toLocaleString('en-US')}
+        <span className="sr-only">
+          {item.priceCurrency === 'gem' ? zhTW.shop.currency.gem : zhTW.shop.currency.coin}
+        </span>
+      </span>
+    </button>
+  );
+}

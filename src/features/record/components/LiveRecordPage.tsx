@@ -11,6 +11,7 @@ import { PlayIcon } from '@/components/icons/PlayIcon';
 import { useAuth } from '@/features/user';
 import { useGoBack } from '@/hooks/useGoBack';
 import { showToast } from '@/lib/toastStore';
+import { isGpsOff as isGpsDisabled } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 import { activityTypeSchema, type EndReason } from '@/types/enums';
@@ -27,6 +28,7 @@ import {
   createDraft,
   newDraftMeta,
   discardDraft,
+  discardRecordingDrafts,
   endMeta,
   isPermanentUploadError,
   movingMsOf,
@@ -44,6 +46,10 @@ import { PeriodScenery } from './PeriodScenery';
 import { RecordControls } from './RecordControls';
 import { WorkoutResult } from './WorkoutResult';
 
+// 角色下方留白。手機、平板版的步道高度跟著寬度縮放（LandscapeScenery 的版面寬 × 0.1818 + 50px），
+// 用同一個寬度換算，腳才會一直踩在步道上
+const MASCOT_GAP = 'mb-[calc(min(100vw,30rem+(100vw-30rem)*0.882)*0.1818-14px)] lg:mb-[68px]';
+
 function formatElapsed(totalSec: number): string {
   return [Math.floor(totalSec / 3600), Math.floor(totalSec / 60) % 60, totalSec % 60]
     .map((part) => String(part).padStart(2, '0'))
@@ -54,7 +60,7 @@ function formatElapsed(totalSec: number): string {
 const DISCARDED = 'discarded';
 
 // 計時中離開一律先確認（站內換頁用 useBlocker；重新整理、關分頁用 beforeunload）
-function useLeaveWarning(isActive: boolean) {
+function useLeaveWarning(isActive: boolean, abandon: () => Promise<void>) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       isActive &&
@@ -66,8 +72,10 @@ function useLeaveWarning(isActive: boolean) {
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    if (window.confirm(zhTW.workout.leaveConfirm)) blocker.proceed();
-    else blocker.reset();
+    if (!window.confirm(zhTW.workout.leaveConfirm)) return blocker.reset();
+    // 確認離開就是放棄這次紀錄，手機暫存一起刪掉，之後才不會又被恢復回來
+    void abandon().finally(() => blocker.proceed());
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 只在被攔下時問一次
   }, [blocker]);
 
   useEffect(() => {
@@ -86,6 +94,8 @@ const TEST_PERIOD_LABELS = { auto: '自動', day: '白天', dusk: '傍晚', nigh
 const TEST_BUTTON =
   'focus-ring press-bounce absolute bottom-3 z-30 h-11 cursor-pointer rounded-full border-2 border-primary bg-surface px-4 text-body font-bold text-primary';
 
+// 移動時間滿這麼久才顯示配速或速度（暫定）
+const MIN_SPEED_SEC = 10;
 // 未滿這個時間不結算
 const MIN_SETTLE_SEC = 600;
 // 這麼久沒收到定位點就提示訊號中斷（FR-REC-11；後端另以軌跡判斷 signal_lost）
@@ -115,7 +125,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   // 定位畫面的結果決定提示內容；只計時不顯示距離等數據
   const { state: entryState } = useLocation();
   const [gps] = useState(() =>
-    restored ? 'stable' : gpsStateSchema.safeParse(entryState).data?.gps,
+    // 設定裡關掉 GPS 時，直接進這一頁也只計時；進行中的紀錄不受影響
+    restored ? 'stable' : isGpsDisabled() ? 'off' : gpsStateSchema.safeParse(entryState).data?.gps,
   );
   const isGpsOff = gps === 'off';
   // 倒數中的數字：3、2、1，0 是 START
@@ -131,7 +142,6 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   }, [result, entryState, navigate]);
   // GPS 紀錄結束後的上傳狀態
   const [upload, setUpload] = useState<'uploading' | 'failed' | null>(null);
-  useLeaveWarning(isStarted && !result && !upload);
   // 從倒數到結算前螢幕保持常亮（暫停中也是）
   useWakeLock((isStarted || step === 'countdown') && !result);
   const [currentPeriod, setPeriod] = useState(() => dayPeriod(Date.now()));
@@ -198,6 +208,17 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     void ensureMeta();
   }, [isGps, meta, ensureMeta]);
 
+  // 中途離開：和放棄一樣刪掉暫存。已經在結算（要上傳）的紀錄不動
+  const abandon = async () => {
+    if (isEnding) return;
+    setEnding(true);
+    await creating.current;
+    // 等排隊中的寫入完成再刪，才不會刪完又被寫回去
+    await draft.flush();
+    if (userId !== null) await discardRecordingDrafts(userId);
+  };
+  useLeaveWarning(isStarted && !result && !upload, abandon);
+
   // 暫停與繼續時立刻存一次
   useEffect(() => {
     if (liveMeta) void draft.flush();
@@ -215,8 +236,11 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   const pausedMs = recordTimer.pauses.reduce((sum, item) => sum + item.to - item.from, 0);
   const trackMovingSec =
     lastPoint && startedAt !== null ? (lastPoint.t - startedAt - pausedMs) / 1000 : 0;
+  // 剛開始時間只有一兩秒，定位點飄幾公尺就會換算成誇張的速度，累積夠久才顯示
   const avgSpeedMps =
-    track.distanceM > 0 && trackMovingSec > 0 ? track.distanceM / trackMovingSec : null;
+    track.distanceM > 0 && trackMovingSec >= MIN_SPEED_SEC
+      ? track.distanceM / trackMovingSec
+      : null;
 
   // 結束 GPS 紀錄：存好暫存後上傳；伺服器回傳成功才刪除（FR-REC-16、NFR-REC-04）
   const endGps = async (endReason: EndReason, endedAt: number) => {
@@ -336,6 +360,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   const giveUp = async () => {
     setEnding(true);
     if (meta) await discardDraft(meta.id);
+    if (userId !== null) await discardRecordingDrafts(userId);
     void navigate('/', { replace: true, state: DISCARDED });
   };
 
@@ -382,6 +407,14 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           <HeaderScenery />
         </div>
       </div>
+      {/* 角色固定站在地板上（定位與倒數畫面沒有角色）：不跟著內容捲動，視窗再窄再矮位置都一樣 */}
+      {!isGate && (
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-12 flex justify-center ${MASCOT_GAP}`}
+        >
+          <MascotMotion type={activityType} state={mascotState} className="h-35 w-full max-w-88" />
+        </div>
+      )}
       {/* 手機與平板的返回鈕，位置和右上角的選單鈕同一列；電腦版由頁首提供。倒數時不顯示 */}
       {!isGate && (
         <div className="absolute top-0 left-4 z-30 flex h-18 items-center lg:hidden">
@@ -467,14 +500,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           {/* 開始運動就顯示，放在按鈕下方，收起或展開都不會推動按鈕 */}
           {/* 狀態改變時重新展開 */}
           {isStarted && <GpsNotice key={notice} kind={notice} />}
-          {/* 角色站在上移後的地面上；定位與倒數畫面沒有角色 */}
-          {!isGate && (
-            <MascotMotion
-              type={activityType}
-              state={mascotState}
-              className="mt-auto mb-[58px] h-35 shrink-0"
-            />
-          )}
+          {/* 角色畫在背景層，這裡只留同樣大小的空位，內容放得下時不會蓋到角色 */}
+          {!isGate && <div aria-hidden="true" className={`mt-auto h-35 shrink-0 ${MASCOT_GAP}`} />}
         </div>
       </div>
       {/* 開始前：按鈕放在畫面正中央，提示文字接在它上方 */}

@@ -18,17 +18,23 @@ const SPARKLES = [
 ];
 
 // 徽章動畫前的開場：只有發光的「獲得新徽章！」與周圍的閃光
-export function BadgeEarnedIntro({ isReducedMotion }: { isReducedMotion: boolean }) {
+export function BadgeEarnedIntro({
+  isReducedMotion,
+  text = copy.intro,
+}: {
+  isReducedMotion: boolean;
+  text?: string;
+}) {
   return (
     <dialog
       open
       aria-modal="true"
-      aria-label={copy.intro}
+      aria-label={text}
       className="m-0 h-dvh max-h-none w-full max-w-none border-0 bg-sky-morning p-0 fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
     >
       <div className={`relative ${isReducedMotion ? 'badge-earned-fade' : 'badge-intro-pop'}`}>
         <p className="text-h1 font-bold whitespace-nowrap text-white [text-shadow:0_0_6px_rgb(255_255_255/0.6),0_0_18px_rgb(240_252_135/0.55),0_2px_6px_rgb(10_63_119/0.45)]">
-          {copy.intro}
+          {text}
         </p>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {SPARKLES.map((sparkle, index) => (

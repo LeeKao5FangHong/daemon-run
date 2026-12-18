@@ -11,6 +11,8 @@ export const zhTW = {
     placeholder: '專案骨架已建立，功能開發中。',
   },
   menu: {
+    character: '我的角色',
+    shop: '商店',
     mood: '運動心情日曆',
     settings: '設定',
     closeSettings: '關閉設定',
@@ -46,6 +48,26 @@ export const zhTW = {
     // 沒設定每日目標時
     dailyTitleUnset: '今日運動時數',
     dailyEdit: '前往設定目標',
+    // 暫時的「測試」鈕：選要測哪一種獲得
+    testDialog: {
+      title: '測試',
+      description: '此次測試包含\n播放動畫並獲得該物品/徽章',
+      close: '關閉',
+      badge: '獲得徽章',
+      outfit: '獲得服裝',
+      clear: '清除所有已擁有物品',
+      cleared: '已清除所有已擁有物品',
+      outfitNone: '所有服裝都已擁有',
+      // 獲得服裝動畫：和獲得徽章同一套，只換文字
+      outfitOverlay: {
+        intro: '獲得新服裝！',
+        label: '新獲得',
+        close: '關閉',
+        next: '下一件服裝',
+        skipToLast: '跳到最後一件服裝',
+        newMark: 'NEW',
+      },
+    },
     dailyDone: '已達成',
     unit: { distance: 'km', calories: '大卡', minutes: '分鐘' },
     start: '開始運動',
@@ -63,6 +85,109 @@ export const zhTW = {
       notificationSettings: '通知設定',
       settings: '設定',
     },
+  },
+  // 角色系統：我的角色、衣櫃、商店（docs/specs/07-character，PR #149）。標「暫定」的文字規格沒寫
+  character: {
+    title: '我的角色',
+    // 首頁大按鈕
+    homeButton: '我的角色',
+    shopEntry: '商店',
+    closeDialog: '關閉',
+    openWardrobe: '進入角色衣櫃',
+    // 暫定
+    currentLook: '目前的造型',
+    notWearing: '不佩戴',
+    hasNewOutfit: '有新服裝',
+    newOutfit: '新獲得',
+    wardrobe: {
+      title: '角色衣櫃',
+      previewLabel: '造型預覽',
+      tabsLabel: '造型分類',
+      tabs: { color: '顏色', face: '面飾', hat: '帽子', accessory: '配件' },
+      reset: '重置',
+      save: '儲存',
+      saving: '儲存中',
+      saved: '造型已儲存',
+      // NFR-COM-08：失敗時保留選擇並可重試
+      saveFailed: '儲存失敗，請稍後再試',
+      selected: '使用中',
+      tryingOn: '試穿中',
+      tryOnCannotSave: '試穿中無法儲存',
+      removeTryOn: (name: string) => `取消試穿 ${name}`,
+      owned: '已擁有',
+      locked: '未解鎖',
+      goShop: '前往商店',
+      // 暫定
+      leaveTitle: '放棄未儲存的變更？',
+      leaveDescription: '你更換的造型還沒有儲存，離開後會恢復成原本的造型',
+      leaveDiscard: '放棄',
+      leaveStay: '繼續編輯',
+      loadFailedTitle: '角色資料載入失敗',
+    },
+    // 解鎖條件與進度（FR-CHAR-08）
+    unlock: {
+      winter_activity_count: (n: number) => `冬季運動 ${n} 次`,
+      summer_activity_count: (n: number) => `夏季運動 ${n} 次`,
+      night_activity_count: (n: number) => `夜間運動 ${n} 次`,
+      activity_count: (n: number) => `累積運動 ${n} 次`,
+      walk_count: (n: number) => `健走 ${n} 次`,
+      goal_met_count: (n: number) => `達標 ${n} 次`,
+      badge_count: (n: number) => `集滿 ${n} 枚徽章`,
+      achievement: () => '完成指定成就',
+      tbd: () => '解鎖條件待定',
+      condition: (text: string) => `解鎖條件：${text}`,
+      progress: (current: number, target: number) => `${current} / ${target}`,
+    },
+    price: (amount: number, currency: 'coin' | 'gem') =>
+      `${amount.toLocaleString('en-US')} ${currency === 'coin' ? '遊戲幣' : '儲值幣'}`,
+    // 解鎖型配件與特殊顏色解鎖時的提示（FR-CHAR-13，由後端判斷；暫定）
+    unlockedToast: (name: string) => `解鎖了「${name}」`,
+  },
+  shop: {
+    balanceLabel: '餘額',
+    title: '商店',
+    currency: { coin: '遊戲幣', gem: '儲值幣' },
+    addGems: '購買儲值幣',
+    tabsLabel: '商店分頁',
+    tabs: { outfit: '服飾', gem: '儲值幣' },
+    search: '搜尋商品',
+    searchPlaceholder: '搜尋商品名稱',
+    clearSearch: '清除搜尋',
+    filterLabel: '類別篩選',
+    filters: { all: '全部', face: '面飾', hat: '帽子', accessory: '配件' },
+    empty: '這個類別目前沒有商品',
+    card: {
+      owned: '已擁有',
+      locked: '未解鎖',
+      buy: '購買',
+    },
+    confirm: {
+      title: '確認購買？',
+      price: '價格',
+      balanceAfter: '購買後餘額',
+      confirm: '確認購買',
+      buying: '購買中',
+      cancel: '取消',
+      // 餘額不足（FR-SHOP-05）
+      shortCoin: '遊戲幣不足，多運動、多累積遊戲幣吧',
+      shortGem: '儲值幣不足',
+      goBuyGems: '前往購買儲值幣',
+      failed: '購買失敗，請稍後再試',
+      alreadyOwned: '你已經擁有這件商品',
+    },
+    // 購買成功只跳小提示
+    success: { title: '購買成功' },
+    gem: {
+      pack: (gems: number) => `${gems} 個儲值幣`,
+      priceTwd: (amount: number) => `NT$ ${amount}`,
+      buy: '購買',
+      buying: '處理中',
+      // 金流服務尚未選定：只做畫面與流程，直接入帳（暫定）
+      placeholderNote: '付款服務尚未開通，目前購買不會收費，儲值幣會直接入帳（測試用）',
+      confirm: { title: '確認購買？', confirm: '確認購買', cancel: '取消' },
+      failed: '儲值失敗，請稍後再試',
+    },
+    loadFailedTitle: '商店載入失敗',
   },
   state: {
     loading: '載入中',
@@ -349,14 +474,11 @@ export const zhTW = {
     later: '稍後再說',
     deniedTitle: '無法使用 GPS 紀錄',
     deniedText:
-      '你尚未開啟定位權限\n請到瀏覽器設定允許「位置」\n再重新整理頁面\n也可以只計時，或改用手動輸入',
+      '你尚未開啟定位權限\n請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」\n在「權限」找到「位置」\n改成允許網站查看你的位置，再重新整理頁面\n也可以只計時，或改用手動輸入',
     stableTitle: 'GPS 訊號穩定',
     stableHint: '定位完成，可以開始運動了',
     proceed: '繼續',
     // 開發環境的定位狀態測試鈕
-    testStable: '測試：穩定',
-    testWeak: '測試：不穩',
-    testFailed: '測試：失效',
     // 倒數（Penpot 36）
     countdownTitle: '準備開始！',
     countdownHint: '螢幕將保持常亮',
@@ -717,6 +839,17 @@ export const zhTW = {
       motionHint: '關閉後停用所有動畫',
       night: '深色模式',
       nightHint: '開啟後變更為深色模式，預設跟隨瀏覽器',
+      // 規格沒有這個設定，文字暫定
+      gps: '運動時使用 GPS',
+      gpsHint: '關閉後本網站將不讀取定位，開始運動時會再詢問一次。',
+      gpsNeverHint: '本網站一律不使用 GPS，且每次運動前都不詢問，運動結果只計時。',
+      gpsAskLabel: '關閉 GPS 時是否詢問',
+      gpsNever: '一律不',
+      gpsAsk: '詢問',
+      gpsRevokeHint:
+        '若要完全關閉 GPS 權限，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成不允許網站查看你的位置。',
+      gpsDenied:
+        '定位已被瀏覽器封鎖，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成允許網站查看你的位置。',
     },
     fields: {
       nickname: '暱稱',

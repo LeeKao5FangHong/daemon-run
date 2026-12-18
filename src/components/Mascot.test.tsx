@@ -1,0 +1,81 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { Mascot, mascotMarkup } from './Mascot';
+import { DEFAULT_MASCOT_COLOR, DEFAULT_MASCOT_LOOK } from './mascotLook';
+
+const art = { front: '<g id="part-front"/>', back: '<g id="part-back"/>' };
+
+describe('Mascot', () => {
+  it('AC-CHAR-02：沒有造型資料時用預設外觀，不佩戴配件', () => {
+    const svg = mascotMarkup('stand', DEFAULT_MASCOT_LOOK);
+    expect(svg).toContain(DEFAULT_MASCOT_COLOR);
+    expect(svg).not.toContain('part-front');
+  });
+
+  it('AC-CHAR-09：換顏色後整隻吉祥物改用新顏色', () => {
+    const svg = mascotMarkup('stand', { ...DEFAULT_MASCOT_LOOK, colorHex: '#BFE3FC' });
+    expect(svg).toContain('#BFE3FC');
+    expect(svg).not.toContain(DEFAULT_MASCOT_COLOR);
+  });
+
+  it('AC-CHAR-11：配件放在跟著身體上下動的群組裡，前後層各一', () => {
+    const svg = mascotMarkup('stand', {
+      ...DEFAULT_MASCOT_LOOK,
+      hat: { id: 'x', art: { stand: art } },
+    });
+    const bob = svg.indexOf('mascot-bob');
+    expect(bob).toBeGreaterThan(-1);
+    expect(svg.indexOf('part-back')).toBeGreaterThan(bob);
+    expect(svg.indexOf('part-front')).toBeGreaterThan(bob);
+    expect(svg.indexOf('part-front')).toBeGreaterThan(svg.indexOf('part-back'));
+  });
+
+  it('AC-CHAR-10：沒有該姿勢配件圖的姿勢只換顏色', () => {
+    const look = {
+      ...DEFAULT_MASCOT_LOOK,
+      colorHex: '#FFD1DC',
+      hat: { id: 'x', art: { stand: art } },
+    };
+    const svg = mascotMarkup('cry', look);
+    expect(svg).toContain('#FFD1DC');
+    expect(svg).not.toContain('part-front');
+  });
+
+  it('AC-CHAR-09：元件把造型寫在資料屬性上', () => {
+    render(<Mascot look={{ ...DEFAULT_MASCOT_LOOK, colorHex: '#FFEFA3' }} />);
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-color', '#FFEFA3');
+  });
+});
+
+describe('Mascot 配件的漸層與裁切', () => {
+  it('AC-CHAR-09：同一頁多隻穿同一件時，各自指到自己身上的漸層', () => {
+    const front = '<linearGradient id="acc-x-0"/><path fill="url(#acc-x-0)"/>';
+    const look = { ...DEFAULT_MASCOT_LOOK, hat: { id: 'x', art: { stand: { front } } } };
+    const { container } = render(
+      <>
+        <Mascot look={look} />
+        <Mascot look={look} />
+      </>,
+    );
+    const gradients = [...container.querySelectorAll('[id^="acc-x-0"]')];
+    expect(new Set(gradients.map((node) => node.id)).size).toBe(2);
+    for (const gradient of gradients) {
+      expect(gradient.parentElement?.querySelector(`[fill="url(#${gradient.id})"]`)).not.toBeNull();
+    }
+  });
+});
+
+describe('Mascot 動畫', () => {
+  it('AC-CHAR-11：不要動畫時不加動畫 class，配件仍畫在同一層、位置固定', () => {
+    const look = { ...DEFAULT_MASCOT_LOOK, hat: { id: 'x', art: { stand: art } } };
+    const { rerender } = render(<Mascot look={look} />);
+    expect(screen.getByTestId('mascot')).toHaveClass('home-mascot');
+    rerender(<Mascot look={look} isAnimated={false} />);
+    const mascot = screen.getByTestId('mascot');
+    expect(mascot).not.toHaveClass('home-mascot');
+    const bob = mascot.querySelector('.mascot-bob');
+    expect(bob?.querySelector('#part-front')).not.toBeNull();
+    expect(bob?.querySelector('#part-back')).not.toBeNull();
+  });
+});

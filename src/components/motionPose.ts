@@ -1,8 +1,8 @@
 import type { ActivityType } from '@/types/activity';
 
+import { darkenColor, DEFAULT_MASCOT_COLOR, type MascotArt } from './mascotLook';
+
 // 往左前進的角色分解動作（走路、跑步、騎車）。同一份幾何同時用在計時頁動畫與 Penpot 元件
-const BODY = '#D4F4B0';
-const FAR = '#BFE39A';
 const LINE = '#0B4A89';
 
 type Point = { x: number; y: number };
@@ -43,11 +43,37 @@ function pantingFace(open: number): string {
   return `${eyes}<ellipse cx="36.4" cy="48" rx="4.6" ry="${fix(2.6 + 2.8 * open)}" fill="${LINE}"/>`;
 }
 
-function body(x: number, y: number, face: string = FACE): string {
+// 身上的配件：直接用正面站姿的穿戴圖，不另外畫側面角度
+export type MotionArt = { face?: MascotArt; hat?: MascotArt; accessory?: MascotArt };
+
+// 站姿素材的身體圓心與這裡身體圓（r=39）相對站姿身體（r≈44）的比例
+const STAND_BODY = { x: 50.47, y: 50.42 };
+const BODY_SCALE = 0.886;
+
+function body(
+  x: number,
+  y: number,
+  color: string,
+  face: string = FACE,
+  art: MotionArt = {},
+): string {
+  // 眼鏡跟著臉走（側面的臉比正面低），帽子與配件跟著身體圓
+  const onFace = `translate(${x - 13} ${fix(y - 7)}) scale(0.89) translate(-36.39 -34.64)`;
+  const onBody = `translate(${x} ${fix(y)}) scale(${BODY_SCALE}) translate(${-STAND_BODY.x} ${-STAND_BODY.y})`;
+  const layer = (markup: string | undefined, transform: string) =>
+    markup ? `<g transform="${transform}">${markup}</g>` : '';
+  const parts = [
+    [art.face, onFace],
+    [art.hat, onBody],
+    [art.accessory, onBody],
+  ] as const;
+
   return (
     `<g>` +
-    `<circle cx="${x}" cy="${fix(y)}" r="39" fill="${BODY}" stroke="${LINE}" stroke-width="2.5"/>` +
+    parts.map(([part, transform]) => layer(part?.back, transform)).join('') +
+    `<circle cx="${x}" cy="${fix(y)}" r="39" fill="${color}" stroke="${LINE}" stroke-width="2.5"/>` +
     `<g transform="translate(${x - 13} ${fix(y - 7)}) rotate(-2.5) scale(0.89) translate(-36.39 -34.64)">${face}</g>` +
+    parts.map(([part, transform]) => layer(part?.motion ?? part?.front, transform)).join('') +
     `</g>`
   );
 }
@@ -100,7 +126,14 @@ function crank(pedal: Point): string {
 
 // 停住的姿勢：健走、跑步站著，自行車單腳著地坐在車上。
 // rest 是開始前的平靜休息，pant 是運動途中暫停時喘氣
-function stillPose(type: ActivityType, phase: number, isPanting: boolean): string {
+function stillPose(
+  type: ActivityType,
+  phase: number,
+  isPanting: boolean,
+  color: string,
+  art: MotionArt,
+): string {
+  const far = darkenColor(color);
   const breathe = Math.sin(phase * Math.PI * 2);
   const face = isPanting ? pantingFace((1 - breathe) / 2) : FACE;
   const heave = isPanting ? (type === 'walk' ? 2.5 : 3.5) : 1;
@@ -113,18 +146,18 @@ function stillPose(type: ActivityType, phase: number, isPanting: boolean): strin
       wheel(24, 0) +
       wheel(98, 0) +
       crank(pedal) +
-      leg(hip, pedal, FAR, 15) +
+      leg(hip, pedal, far, 15) +
       bikeFrame() +
-      body(68, y, face) +
-      leg(hip, { x: 56, y: 113 }, BODY) +
+      body(68, y, color, face, art) +
+      leg(hip, { x: 56, y: 113 }, color) +
       (isPanting ? breath(phase, 68, y) : '')
     );
   }
 
   return (
-    leg({ x: 50, y: 88 }, { x: 47, y: 113 }, FAR) +
-    leg({ x: 64, y: 88 }, { x: 67, y: 113 }, BODY) +
-    body(56, y, face) +
+    leg({ x: 50, y: 88 }, { x: 47, y: 113 }, far) +
+    leg({ x: 64, y: 88 }, { x: 67, y: 113 }, color) +
+    body(56, y, color, face, art) +
     (isPanting ? breath(phase, 56, y) : '')
   );
 }
@@ -133,8 +166,19 @@ function stillPose(type: ActivityType, phase: number, isPanting: boolean): strin
 export type MotionState = 'move' | 'rest' | 'pant' | 'tired';
 
 // 一個週期走兩步；phase 為 0–1。回傳 svg 內層標記，內容只由本檔的常數與數字組成
-export function motionPose(type: ActivityType, phase: number, state: MotionState = 'move'): string {
-  if (state === 'rest' || state === 'pant') return stillPose(type, phase, state === 'pant');
+export function motionPose(
+  type: ActivityType,
+  phase: number,
+  state: MotionState = 'move',
+  color: string = DEFAULT_MASCOT_COLOR,
+  art: MotionArt = {},
+): string {
+  // 騎車有專用圖的配件換成那張
+  const rideFront = type === 'ride' ? art.accessory?.ride : undefined;
+  if (rideFront) art = { ...art, accessory: { ...art.accessory!, motion: rideFront } };
+  if (state === 'rest' || state === 'pant')
+    return stillPose(type, phase, state === 'pant', color, art);
+  const far = darkenColor(color);
   const turn = phase * Math.PI * 2;
 
   if (type === 'ride') {
@@ -148,11 +192,11 @@ export function motionPose(type: ActivityType, phase: number, state: MotionState
       wheel(24, -phase * 360) +
       wheel(98, -phase * 360) +
       crank(pedal(Math.PI)) +
-      leg(hip, pedal(Math.PI), FAR, 15) +
+      leg(hip, pedal(Math.PI), far, 15) +
       bikeFrame() +
       crank(pedal(0)) +
-      body(68, 47 + Math.sin(turn * 2)) +
-      leg(hip, pedal(0), BODY, 15)
+      body(68, 47 + Math.sin(turn * 2), color, FACE, art) +
+      leg(hip, pedal(0), color, 15)
     );
   }
 
@@ -165,12 +209,12 @@ export function motionPose(type: ActivityType, phase: number, state: MotionState
     y: 113 - lift * Math.max(0, Math.sin(turn + offset)),
   });
   return (
-    leg({ x: hip.x - 6, y: hip.y }, foot(Math.PI), FAR) +
-    leg({ x: hip.x + 6, y: hip.y }, foot(0), BODY) +
+    leg({ x: hip.x - 6, y: hip.y }, foot(Math.PI), far) +
+    leg({ x: hip.x + 6, y: hip.y }, foot(0), color) +
     (state === 'tired'
-      ? body(56, 54 + rise, pantingFace((1 - Math.sin(turn)) / 2)) +
+      ? body(56, 54 + rise, color, pantingFace((1 - Math.sin(turn)) / 2), art) +
         // 淺藍色的氣，米色底上才看得到
         puffs(phase, 56, 54 + rise, '#9AD7F5')
-      : body(56, 54 + rise))
+      : body(56, 54 + rise, color, FACE, art))
   );
 }

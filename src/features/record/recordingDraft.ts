@@ -101,6 +101,14 @@ export async function listOwnDrafts(userId: string): Promise<RecordingMeta[]> {
   return metas.filter((meta) => meta.userId === userId);
 }
 
+// 放棄紀錄中的暫存。同時間只會有一筆在紀錄，之前殘留的也一起刪，免得下次啟動又被恢復
+export async function discardRecordingDrafts(userId: string): Promise<void> {
+  const metas = await listOwnDrafts(userId);
+  await Promise.all(
+    metas.filter((meta) => meta.status === 'recording').map((meta) => discardDraft(meta.id)),
+  );
+}
+
 // 放棄或捨棄：只刪手機暫存，不呼叫後端（FR-REC-20）
 export function discardDraft(id: string): Promise<void> {
   return recordingStore.remove(id);

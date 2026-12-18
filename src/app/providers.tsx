@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
+import { CharacterLookProvider } from '@/features/character';
 import { AuthProvider } from '@/features/user';
 
 import { createQueryClient } from './queryClient';
@@ -15,7 +16,9 @@ export function Providers({ children }: ProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <CharacterLookProvider>{children}</CharacterLookProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

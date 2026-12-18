@@ -74,9 +74,19 @@ function usePreload() {
 type SceneryProps = {
   activityType: ActivityType;
   isBushStill: boolean;
+  // 地板往下移幾 px，山維持原本的位置（預設 0）
+  floorDrop?: number;
+  // 地板（步道、草地、花叢）的放大倍率 class，以步道頂端為中心，往下與往兩側變大；預設依螢幕寬度
+  floorClass?: string;
 };
 
-function Scene({ period, activityType, isBushStill }: SceneryProps & { period: DayPeriod }) {
+function Scene({
+  period,
+  activityType,
+  isBushStill,
+  floorDrop = 0,
+  floorClass = 'scale-[1.1] sm:scale-[1.25] lg:scale-[1.55]',
+}: SceneryProps & { period: DayPeriod }) {
   const theme = THEMES[period];
 
   return (
@@ -85,15 +95,15 @@ function Scene({ period, activityType, isBushStill }: SceneryProps & { period: D
         <img src={skyNight} alt="" className="absolute inset-0 size-full rotate-180 object-cover" />
       )}
       <LandscapeScenery
-        lift={50}
-        mountainRaise={50}
+        lift={50 - floorDrop}
+        mountainRaise={50 + floorDrop}
         mobileMountainScale={1.3}
         mobileMountainShift={30}
         flowerDrop={30}
         grassBrightness={1.1}
         flowerScale={1.15}
         // 步道邊緣要切到畫面左下、右下角；螢幕越寬需要放得越大
-        floorClass="scale-[1.1] sm:scale-[1.25] lg:scale-[1.55]"
+        floorClass={floorClass}
         bushSpinSeconds={BUSH_SPIN_SECONDS[activityType]}
         isBushStill={isBushStill}
         assets={{

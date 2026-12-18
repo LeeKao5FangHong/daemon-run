@@ -4,6 +4,8 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
+import { characterApi } from '@/features/character/api';
+import { resetSampleCharacter } from '@/features/character/api.sample';
 import { userApi, type Profile } from '@/features/user/api';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -44,6 +46,7 @@ const href = (name: string | RegExp) => screen.getByRole('link', { name }).getAt
 describe('首頁（#68）', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     resetNewBadges();
     cleanup();
   });
@@ -55,6 +58,7 @@ describe('首頁（#68）', () => {
     // 範例徽章載入後才按得出動畫
     await waitFor(() => {
       fireEvent.click(test);
+      fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.badge }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
@@ -71,7 +75,42 @@ describe('首頁（#68）', () => {
     ).toBeInTheDocument();
   }, 10000);
 
+  it('按「測試」選「獲得服裝」，播獲得服裝動畫（文字是服裝版），關掉後衣櫃多一件', async () => {
+    resetSampleCharacter();
+    renderPage(() => Promise.resolve(data()));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    expect(screen.getByRole('button', { name: zhTW.home.testDialog.badge })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
+    expect(
+      await screen.findByRole('dialog', { name: zhTW.home.testDialog.outfitOverlay.intro }),
+    ).toBeInTheDocument();
+  });
+
+  it('「測試」的選擇視窗有關閉鈕，按了就關掉', async () => {
+    renderPage(() => Promise.resolve(data()));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.close }));
+    expect(screen.queryByRole('button', { name: zhTW.home.testDialog.badge })).toBeNull();
+  });
+
+  it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
+    resetSampleCharacter();
+    renderPage(() => Promise.resolve(data()));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
+    await waitFor(async () => {
+      const items = await characterApi.getAccessories();
+      expect(items.some((item) => item.isOwned)).toBe(false);
+    });
+    expect((await characterApi.getLook()).colorId).toBe('default');
+  });
+
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     renderPage(() => Promise.resolve(data()));
 
     fireEvent.click(await screen.findByRole('button', { name: copy.links.settings }));
@@ -85,6 +124,11 @@ describe('首頁（#68）', () => {
   });
 
   it('設定視窗點外面的空白處會關閉，點視窗裡面不會', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     renderPage(() => Promise.resolve(data()));
     fireEvent.click(await screen.findByRole('button', { name: copy.links.settings }));
     const dialog = screen.getByRole('dialog', { name: zhTW.menu.settings });
@@ -157,6 +201,10 @@ describe('首頁（#68）', () => {
   });
 
   it('顯示暱稱、今日 21 / 30 分鐘與 70%', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+      nickname: '小跑',
+      dailyGoalMinutes: 30,
+    } as Profile);
     renderPage(() => Promise.resolve(data()));
     expect(await screen.findByRole('heading', { name: /嗨，小跑/ })).toBeInTheDocument();
     expect(screen.getByText('21 / 30 分鐘')).toBeInTheDocument();
@@ -229,6 +277,7 @@ describe('首頁（#68）', () => {
   });
 
   it('按鈕與本週進度連到對應頁面', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({ nickname: '小跑' } as Profile);
     renderPage(() => Promise.resolve(data()));
     await screen.findByRole('heading', { name: /嗨，小跑/ });
     expect(href(new RegExp(copy.weekTitle))).toBe('/mood-calendar');
@@ -239,7 +288,10 @@ describe('首頁（#68）', () => {
     expect(href(copy.links.overview)).toBe('/trends');
     expect(href(copy.links.badges)).toBe('/badges');
     expect(href(zhTW.nav.notifications)).toBe('/notifications');
-    expect(href(copy.links.settings)).toBe('/profile');
+    // 手機版沒有設定捷徑，原本的位置是「我的角色」，最後一格是「商店」
+    expect(href(zhTW.character.homeButton)).toBe('/character');
+    expect(href(zhTW.shop.title)).toBe('/shop');
+    expect(screen.queryByRole('link', { name: copy.links.settings })).toBeNull();
   });
 
   it('尚無紀錄時顯示提示', async () => {
@@ -248,6 +300,7 @@ describe('首頁（#68）', () => {
   });
 
   it('載入失敗可重試', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({ nickname: '小跑' } as Profile);
     const load = vi
       .fn<() => Promise<HomeData>>()
       .mockRejectedValueOnce(new Error('x'))
@@ -262,6 +315,14 @@ describe('首頁（#68）', () => {
     renderPage(() => Promise.resolve(data()));
 
     expect(await screen.findByRole('heading', { name: /嗨，阿明/ })).toBeInTheDocument();
+  });
+
+  it('個人資料還沒載到（網路慢）時招呼語的名稱留空，不用預設名稱', async () => {
+    vi.spyOn(userApi, 'getProfile').mockReturnValue(new Promise(() => {}));
+    renderPage(() => Promise.resolve(data()));
+
+    expect(await screen.findByRole('heading', { name: /嗨，！/ })).toBeInTheDocument();
+    expect(screen.queryByText(/小跑/)).toBeNull();
   });
 
   it('載入中顯示狀態', () => {

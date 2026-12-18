@@ -1,0 +1,15 @@
+// 角色系統（07）對外公開的項目（naming-and-structure.md：其他功能只能從這裡引用）
+export { CharacterLookProvider } from './components/CharacterLookProvider';
+export { CharacterDialog } from './components/CharacterDialog';
+
+export {
+  HomeCharacterButton,
+  HomeCharacterTile,
+  HomeShopTile,
+  HomeShopButton,
+} from './components/HomeCharacterButton';
+export { useClearTestOwned, useGrantTestOutfit } from './hooks/useGrantTestOutfit';
+export { MyCharacterPage } from './components/MyCharacterPage';
+export { ShopPage } from './components/ShopPage';
+export { WardrobePage } from './components/WardrobePage';
+export { useNewOutfits } from './newOutfitStore';

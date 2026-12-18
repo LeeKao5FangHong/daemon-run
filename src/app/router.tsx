@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { BadgeListPage } from '@/features/badge';
+import { MyCharacterPage, ShopPage, WardrobePage } from '@/features/character';
 import { HistoryPage, TrendsPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import {
@@ -59,6 +60,10 @@ export const routes: RouteObject[] = [
           // 以下頁面尚未開發，先顯示暫時頁面
           { path: '/trends', element: <TrendsPage /> },
           { path: '/badges', element: <BadgeListPage /> },
+          // 角色系統（#141）：我的角色、衣櫃、商店；網址暫定
+          { path: '/character', element: <MyCharacterPage /> },
+          { path: '/character/wardrobe', element: <WardrobePage /> },
+          { path: '/shop', element: <ShopPage /> },
           { path: '/mood-calendar', element: null },
           // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
           { path: '/history/deleted', element: <HistoryPage isDeletedView /> },

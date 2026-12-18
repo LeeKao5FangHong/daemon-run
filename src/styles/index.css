@@ -463,6 +463,27 @@ html[data-theme='dark'] {
     badge-earned-spin 1.2s cubic-bezier(0.33, 0, 0.2, 1) both;
 }
 
+/* 獲得服裝：從畫面下方往上升、由小放大，停在中間（不轉圈），時間同徽章動畫 */
+@utility badge-earned-rise {
+  animation: badge-earned-rise 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes badge-earned-rise {
+  from {
+    translate: 0 40dvh;
+    scale: 0.15;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    translate: 0 0;
+    scale: 1;
+    opacity: 1;
+  }
+}
+
 /* 電腦版一次多枚：主角停在中間後，分身從它身上丟出去排好。
    --offset 是離中間幾格、--gap 是格距，由元件給 */
 @utility badge-throw-lead {
@@ -688,9 +709,9 @@ body:has([data-period='day']) header [aria-haspopup='dialog']::before {
   mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
 }
 
-/* 首頁吉祥物：和運動中的角色同一類動法。腳站著不動，身體與臉上下起伏，偶爾眨眼 */
+/* 吉祥物（站姿）：和運動中的角色同一類動法。腳站著不動，身體、臉與配件（都在 .mascot-bob 裡）上下起伏，眼睛偶爾眨一下 */
 /* 身體和臉往下移，露出的腿長和跑步中的角色一樣；素材檔不改 */
-.home-mascot :is(#身體, #嘴巴, #左眼, #右眼, #開心表情) {
+.mascot-bob {
   translate: 0 6px;
 }
 
@@ -699,16 +720,14 @@ body:has([data-period='day']) header [aria-haspopup='dialog']::before {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-mascot :is(#身體, #嘴巴, #開心表情) {
+  .home-mascot .mascot-bob {
     animation: mascot-heave 1.6s ease-in-out infinite;
   }
 
   .home-mascot :is(#左眼, #右眼) {
     transform-box: fill-box;
     transform-origin: center;
-    animation:
-      mascot-heave 1.6s ease-in-out infinite,
-      mascot-blink 4.8s linear infinite;
+    animation: mascot-blink 4.8s linear infinite;
   }
 }
 
