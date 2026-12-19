@@ -105,7 +105,8 @@ function HomeContent({ data }: { data: HomeData }) {
   // 畫面不夠高時照順序往下排。
   // 桌機版改兩欄（左：招呼、今日目標、本週進度；右：捷徑），沒有「開始運動」：只在手機與平板記錄運動
   return (
-    <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+    // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
+    <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
       {!isDesktop && (
         <HomeTestButton
           isRound
@@ -131,11 +132,11 @@ function HomeContent({ data }: { data: HomeData }) {
             </h2>
             {activities.length === 0 && <p className="mt-4 text-body">{copy.empty}</p>}
           </div>
-          <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0 max-lg:-top-5" />
+          <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
 
         {/* 手機與平板：按鈕群組整組上移 20 px（含站在卡片上的角色），招呼語不動 */}
-        <section className={`relative max-lg:-top-5 ${CARD_CLASS}`}>
+        <section className={`relative ${CARD_CLASS}`}>
           {/* 整張卡片可點：開設定並展開「設定目標」；按鈕蓋在卡片上，卡片裡的標題與進度條維持原本的語意 */}
           <button
             type="button"
@@ -194,14 +195,14 @@ function HomeContent({ data }: { data: HomeData }) {
 
       <Link
         to="/workout/gps"
-        className="focus-ring press-bounce relative row-start-2 flex h-16 max-lg:-top-5 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
+        className="focus-ring press-bounce relative row-start-2 flex h-16 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
       >
         <PlayIcon className="size-7" />
         {copy.start}
         <ChevronRightIcon className="size-6" />
       </Link>
 
-      <div className="row-start-3 flex flex-col gap-4 py-4 max-lg:relative max-lg:-top-5 lg:contents">
+      <div className="row-start-3 flex flex-col gap-4 py-4 lg:contents">
         <Link
           to="/mood-calendar"
           aria-haspopup="dialog"
