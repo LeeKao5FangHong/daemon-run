@@ -1,12 +1,14 @@
+# unit-display Specification
+
 ## Purpose
 
 Provide shared conversion and formatting so that every screen shows distance, pace, speed, weight and time in the user's unit system and timezone, while stored values stay metric and UTC.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Unit system switch applies site-wide (FR-PROF-04)
 
-The preferences page SHALL let the user switch between metric and imperial units. After saving, every screen that uses the shared unit formatting SHALL show values in the selected unit system without a page reload. Switching the unit system MUST NOT change any stored value.
+The personal preferences section of the settings SHALL let the user switch between metric and imperial units and SHALL save the choice as soon as it is selected. After saving, every screen that uses the shared unit formatting SHALL show values in the selected unit system without a page reload. Switching the unit system MUST NOT change any stored value.
 
 #### Scenario: AC-PROF-04 imperial shows miles and pace per mile
 
@@ -20,6 +22,7 @@ The preferences page SHALL let the user switch between metric and imperial units
 | 5000      | metric     | 5.00 km |
 | 5000      | imperial   | 3.11 mi |
 
+---
 ### Requirement: Display in the user's timezone and units (NFR-COM-10)
 
 Stored times SHALL be UTC epoch milliseconds and stored quantities SHALL be metric. The system SHALL convert to the user's timezone and unit system only when displaying.

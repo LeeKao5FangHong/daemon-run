@@ -33,6 +33,6 @@
 
 ## 5. 收尾檢查
 
-- [ ] 5.1 NFR-COM 檢查：寬 360 px 不破版、沒有水平捲軸（NFR-COM-05）；鍵盤可以操作所有欄位與按鈕，焦點看得見（NFR-COM-06）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）；數值依使用者單位與時區顯示（NFR-COM-10）。驗證：手動在瀏覽器 DevTools 360 px 下檢查並記錄在 PR。
-- [ ] 5.2 每條 AC（AC-PROF-01..05）至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-PROF-0" src` 能找到 01 到 05。
-- [ ] 5.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。
+- [x] 5.1 NFR-COM 檢查：寬 360 px 不破版、沒有水平捲軸（NFR-COM-05）；鍵盤可以操作所有欄位與按鈕，焦點看得見（NFR-COM-06）；介面文字都在 `src/locales/zh-TW.ts`（NFR-COM-11）；數值依使用者單位與時區顯示（NFR-COM-10）。驗證：手動在瀏覽器 DevTools 360 px 下檢查並記錄在 PR。 結果（2026-12-18）：以 360 px 截圖確認設定各區塊不破版、沒有水平捲軸（PR #144 截圖）；欄位與按鈕是原生 input、button 與 radio，可用鍵盤操作並有 focus 樣式；介面文字都在 zh-TW.ts；距離、體重依 useUnits 顯示。
+- [x] 5.2 每條 AC（AC-PROF-01..05）至少一個測試，名稱以 AC 編號開頭。驗證：`grep -rn "AC-PROF-0" src` 能找到 01 到 05。 結果：AC-PROF-01～04 在 ProfilePage、PersonalSettings、useUnits、units、schemas 的測試；AC-PROF-05、06 在 #124 的 GoalSettings 測試。
+- [x] 5.3 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 全部通過。 結果：lint、format:check、typecheck 通過；npm run test 1142／1144，失敗的兩個是元件展示頁測試，#144 合併前的 dev 也失敗，與本 change 無關。

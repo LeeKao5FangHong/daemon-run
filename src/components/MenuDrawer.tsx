@@ -16,7 +16,8 @@ type MenuItem = {
 };
 
 export type MenuProfile = {
-  name: string;
+  // 個人資料還沒讀到或讀取失敗時沒有，只顯示吉祥物
+  name?: string;
   // 有給時整塊頭像可以點
   to?: string;
   onSelect?: () => void;
@@ -60,13 +61,15 @@ function ProfileHead({ profile, onClose }: { profile: MenuProfile; onClose: () =
   const content = (
     <>
       <Mascot className="mascot-look-down h-15 shrink-0" />
-      <span className="text-[1.375rem] font-bold">{profile.name}</span>
+      {profile.name && <span className="text-[1.375rem] font-bold">{profile.name}</span>}
     </>
   );
   if (!profile.to) return <div className={className}>{content}</div>;
   return (
     <Link
       to={profile.to}
+      // 吉祥物對螢幕閱讀器隱藏；沒有名稱時連結沒有文字，改用固定的用途說明（NFR-COM-06）
+      aria-label={profile.name ? undefined : zhTW.nav.profile}
       className={`focus-ring press-bounce rounded-card ${className}`}
       onClick={(event) => {
         if (profile.onSelect) {

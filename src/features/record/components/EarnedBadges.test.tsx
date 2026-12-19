@@ -17,6 +17,7 @@ const badge = (id: string, name: string): Badge => ({
   progress: 1,
   target: 1,
   unit: 'times',
+  activityType: null,
 });
 
 const show = (badges: Badge[]) =>
