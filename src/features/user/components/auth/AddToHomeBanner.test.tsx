@@ -26,11 +26,11 @@ describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
     localStorage.clear();
   });
 
-  it('手機瀏覽器的首頁顯示，「看教學」列出步驟', async () => {
+  it('手機瀏覽器的首頁顯示，「看教學」開啟加到主畫面彈窗', async () => {
     renderAt();
     await userEvent.click(screen.getByRole('button', { name: text.bannerAction }));
 
-    expect(screen.getByRole('dialog')).toHaveTextContent(text.iosSteps[1]);
+    expect(screen.getByRole('dialog')).toHaveTextContent(text.manualHint);
   });
 
   it('關掉後不再顯示', async () => {

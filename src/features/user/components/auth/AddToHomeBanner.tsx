@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { Button } from '@/components/Button';
-import { Dialog } from '@/components/Dialog';
 import { IconButton } from '@/components/IconButton';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { readJustRegistered } from '@/features/user/authRoutes';
 import { canPromptInstall, promptInstall } from '@/features/user/installPrompt';
 import { zhTW } from '@/locales/zh-TW';
 
-import { AddToHomeIcon } from './AddToHomeIcon';
-import { AddToHomeSteps } from './AddToHomeSteps';
+import { AddToHomeDialog } from './AddToHomeDialog';
 
 const DISMISSED_KEY = 'addToHomeBannerDismissed';
 
@@ -56,17 +54,12 @@ export function AddToHomeBanner() {
           <CloseIcon />
         </IconButton>
       </aside>
-      <Dialog
+      <AddToHomeDialog
         isOpen={isGuideOpen}
-        icon={<AddToHomeIcon />}
-        title={text.title}
-        description={<AddToHomeSteps />}
-        onClose={() => setGuideOpen(false)}
-      >
-        <Button size="dialog" onClick={() => setGuideOpen(false)}>
-          {text.gotIt}
-        </Button>
-      </Dialog>
+        showManualHint
+        onAccept={() => setGuideOpen(false)}
+        onDismiss={() => setGuideOpen(false)}
+      />
     </>
   );
 }
