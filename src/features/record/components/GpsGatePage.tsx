@@ -18,6 +18,7 @@ import { dayPeriod } from '../dayPeriod';
 import { getLocationSource } from '../geo/getLocationSource';
 import type { GpsState } from '../gpsState';
 import { POOR_ACCURACY_M } from '../liveTrack';
+import { reloadToClearUndo } from '../undoHistory';
 import { LocationGate } from './LocationGate';
 import { PeriodScenery } from './PeriodScenery';
 
@@ -58,6 +59,9 @@ export function GpsGatePage() {
   const [isAskingNoGps, setAskingNoGps] = useState(false);
   const [period] = useState(() => dayPeriod(Date.now()));
   const isNight = period === 'night';
+
+  // 還沒開始計時，這時重載不會弄丟紀錄
+  useEffect(reloadToClearUndo, []);
 
   // 搜尋中與精度不足時持續定位；權限被拒或無法定位時顯示說明
   const isWatching = step === 'locating' || step === 'weak';
