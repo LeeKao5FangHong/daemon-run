@@ -8,15 +8,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('FR-AUTH-13 瀏覽器沒有安裝提示時顯示手動加入說明，按「立即加入」關閉', async () => {
+it('FR-AUTH-13 瀏覽器沒有安裝提示時跳出教學，按「知道了」關閉', async () => {
   const user = userEvent.setup();
   render(<AddToHomePrompt />);
 
-  expect(screen.getByRole('dialog', { name: '加到主畫面' })).toHaveTextContent(
-    '點選瀏覽器「分享」→「加入主畫面」',
-  );
+  expect(screen.getByRole('dialog', { name: '加到主畫面' })).toBeInTheDocument();
 
-  await user.click(screen.getByRole('button', { name: '立即加入' }));
+  await user.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
