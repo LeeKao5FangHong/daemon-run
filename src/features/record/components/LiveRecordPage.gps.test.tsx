@@ -144,6 +144,20 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     }
   });
 
+  it('開發用的「＋10 分鐘」鈕在 GPS 紀錄也能用，結算時算進去', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps('run');
+    await moveMinutes(1);
+
+    click('測試：＋10 分鐘');
+    advance(1000);
+    expect(screen.getByRole('timer')).toHaveTextContent('00:11:01');
+    await finishAndSettle();
+
+    const [body] = upload.mock.calls[0] ?? [];
+    expect(body && body.endedAt - body.startedAt).toBeGreaterThanOrEqual(11 * MIN);
+  });
+
   it('FR-REC-08 開始的前 10 秒不顯示速度，避免定位飄移換算成誇張數值', async () => {
     await startGps('ride');
     const speed = () => screen.getByText(`${copy.speed} km/h`).parentElement?.textContent;

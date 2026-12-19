@@ -447,10 +447,15 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
         </button>
       )}
       {/* 只在開發環境出現：不用真的等 10 分鐘就能測結算流程 */}
-      {import.meta.env.DEV && isStarted && !isGps && (
+      {import.meta.env.DEV && isStarted && !result && !upload && (
         <button
           type="button"
-          onClick={() => addTime(10 * 60_000)}
+          onClick={() => {
+            const ms = 10 * 60_000;
+            addTime(ms);
+            // GPS 紀錄的暫存另外存了開始時間，要一起往前推，結算才會算到
+            setMeta((current) => current && { ...current, startedAt: current.startedAt - ms });
+          }}
           className={`${TEST_BUTTON} right-3`}
         >
           測試：＋10 分鐘
