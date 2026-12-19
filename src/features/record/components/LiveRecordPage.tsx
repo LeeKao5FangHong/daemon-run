@@ -90,7 +90,7 @@ function useLeaveWarning(isActive: boolean, abandon: () => Promise<void>) {
   }, [isActive]);
 }
 
-// 測試用的時段切換（只在開發環境出現）；null 是照目前時間
+// 測試用的時段切換（所有環境都顯示，暫定）；null 是照目前時間
 const TEST_PERIODS = [null, 'day', 'dusk', 'night'] as const;
 const TEST_PERIOD_LABELS = { auto: '自動', day: '白天', dusk: '傍晚', night: '晚上' };
 const TEST_BUTTON =
@@ -453,7 +453,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           </p>
         </div>
       )}
-      {import.meta.env.DEV && !isGate && (
+      {!isGate && (
         <button
           type="button"
           onClick={() =>
@@ -464,8 +464,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           測試時段：{TEST_PERIOD_LABELS[testPeriod ?? 'auto']}
         </button>
       )}
-      {/* 只在開發環境出現：不用真的等 10 分鐘就能測結算流程 */}
-      {import.meta.env.DEV && isStarted && !result && !upload && (
+      {/* 測試用（所有環境都顯示，暫定）：不用真的等 10 分鐘就能測結算流程 */}
+      {isStarted && !result && !upload && (
         <button
           type="button"
           onClick={() => {
