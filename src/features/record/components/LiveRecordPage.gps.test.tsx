@@ -158,6 +158,27 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(body && body.endedAt - body.startedAt).toBeGreaterThanOrEqual(11 * MIN);
   });
 
+  it('FR-REC-08 開發用的「＋10 分鐘」鈕補上對應距離，配速與上傳的軌跡維持合理', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps('run');
+    await moveMinutes(1);
+
+    click('測試：＋10 分鐘');
+    click('測試：＋10 分鐘');
+    advance(1000);
+    // 原本 1 分鐘約 56 m，每按一次多約 1.7 km
+    const panel = screen.getByText(`${copy.distance} km`).closest('dl') as HTMLElement;
+    expect(panel).toHaveTextContent('3.42');
+    expect(panel).toHaveTextContent(/6'\d{2}"/);
+
+    await finishAndSettle();
+    const [body] = upload.mock.calls[0] ?? [];
+    const times = body?.track.t ?? [];
+    expect(times).toHaveLength(122);
+    expect(times).toEqual(times.toSorted((a, b) => a - b));
+    expect(times[0]).toBeGreaterThanOrEqual(body?.startedAt ?? Infinity);
+  });
+
   it('FR-REC-08 開始的前 10 秒不顯示速度，避免定位飄移換算成誇張數值', async () => {
     await startGps('ride');
     const speed = () => screen.getByText(`${copy.speed} km/h`).parentElement?.textContent;

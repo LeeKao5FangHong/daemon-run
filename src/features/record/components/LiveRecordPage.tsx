@@ -35,6 +35,7 @@ import {
   movingMsOf,
   uploadDraft,
 } from '../recordingDraft';
+import { testLead } from '../testTrack';
 import { recordingStore } from '../store';
 import { timedRecordSchema, type TimedRecord } from '../timedRecord';
 import type { RecordingMeta, StoredRecording } from '../types';
@@ -455,6 +456,12 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
             addTime(ms);
             // GPS 紀錄的暫存另外存了開始時間，要一起往前推，結算才會算到
             setMeta((current) => current && { ...current, startedAt: current.startedAt - ms });
+            const first = track.points[0];
+            if (!isGps || !first) return;
+            const points = geo.prependTestLead(testLead(first, ms, activityType));
+            if (liveMeta) {
+              void draft.rewrite({ ...liveMeta, startedAt: liveMeta.startedAt - ms }, points);
+            }
           }}
           className={`${TEST_BUTTON} right-3`}
         >
