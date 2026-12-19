@@ -332,11 +332,11 @@ html[data-theme='dark'] {
   }
 }
 
-/* 鍵盤焦點：3 px 深綠外框，與元件間距 2 px（NFR-COM-06） */
+/* 按鈕與連結不顯示焦點外框（使用者要求拔掉深綠框，與 NFR-COM-06 不一致，待討論）。
+   透明外框：一般畫面看不到，Windows 高對比模式仍會顯示 */
 @utility focus-ring {
   &:focus-visible {
-    outline: 3px solid var(--color-green-deep);
-    outline-offset: 2px;
+    outline: 2px solid transparent;
   }
 }
 

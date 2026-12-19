@@ -82,7 +82,12 @@ function ModalDialog({
       className="m-auto w-82.5 dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45"
     >
       {closeLabel && (
-        <IconButton aria-label={closeLabel} onClick={onClose} className="absolute top-2 right-2">
+        <IconButton
+          isQuiet
+          aria-label={closeLabel}
+          onClick={onClose}
+          className="absolute top-2 right-2"
+        >
           <CloseIcon />
         </IconButton>
       )}

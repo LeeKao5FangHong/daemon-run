@@ -180,7 +180,7 @@ function BadgeEarnedStage({
         type="button"
         aria-label={hasNext ? copy.next : copy.close}
         onClick={dismiss}
-        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-white"
+        className="absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-white outline-hidden"
       >
         <CloseIcon className="size-8" />
       </button>

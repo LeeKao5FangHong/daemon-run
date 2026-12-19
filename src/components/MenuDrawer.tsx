@@ -129,7 +129,7 @@ export function MenuDrawer({
           type="button"
           aria-label={zhTW.nav.closeMenu}
           onClick={onClose}
-          className="focus-ring flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-surface-hover"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full outline-hidden"
         >
           <CloseIcon />
         </button>

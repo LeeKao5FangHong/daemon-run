@@ -111,7 +111,7 @@ export function PopupDialog({
           </h2>
           <div className="flex items-center gap-2">
             {headerAction}
-            <IconButton aria-label={closeLabel} onClick={onClose}>
+            <IconButton isQuiet aria-label={closeLabel} onClick={onClose}>
               <CloseIcon />
             </IconButton>
           </div>

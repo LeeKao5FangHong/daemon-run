@@ -64,7 +64,7 @@ export function SceneryPageFrame({
           )}
           <h1 className="min-w-0 flex-1 truncate px-2 text-title">{title}</h1>
           {action}
-          <IconButton aria-label={dialog.closeLabel} onClick={dialog.onClose}>
+          <IconButton isQuiet aria-label={dialog.closeLabel} onClick={dialog.onClose}>
             <CloseIcon />
           </IconButton>
         </header>
