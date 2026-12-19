@@ -30,7 +30,7 @@ describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
     renderAt();
     await userEvent.click(screen.getByRole('button', { name: text.bannerAction }));
 
-    expect(screen.getByRole('dialog')).toHaveTextContent(text.manualHint);
+    expect(screen.getByRole('dialog')).toHaveTextContent(text.iosSteps[1]);
   });
 
   it('關掉後不再顯示', async () => {

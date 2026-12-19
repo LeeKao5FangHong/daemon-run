@@ -51,12 +51,7 @@ export function AddToHomeBanner() {
           <CloseIcon />
         </IconButton>
       </aside>
-      <AddToHomeDialog
-        isOpen={isGuideOpen}
-        showManualHint
-        onAccept={() => setGuideOpen(false)}
-        onDismiss={() => setGuideOpen(false)}
-      />
+      <AddToHomeDialog isOpen={isGuideOpen} onClose={() => setGuideOpen(false)} />
     </>
   );
 }
