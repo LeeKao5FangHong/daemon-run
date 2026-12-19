@@ -1,6 +1,7 @@
 // GPX 解析（FR-REC-02、NFR-REC-03）。不用 XML 套件：只掃描 <trkpt>，遇到 DOCTYPE 或 ENTITY 宣告
 // 直接拒絕，所以不會解析外部實體。規格只要求軌跡點的位置、高度與時間。
 import type { TrackPoints } from './compute.ts';
+import { createElevationAccumulator } from './elevation.ts';
 import { EndpointError } from './errors.ts';
 
 /** FR-REC-02：GPX 最大 20 MB */
@@ -96,12 +97,20 @@ export interface TrackSummary {
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-/** 由軌跡算出紀錄的時間與距離欄位；速度低於 idleSpeedKmh 的間隔不計入移動時間 */
-export function summarizeTrack(track: TrackPoints, idleSpeedKmh: number): TrackSummary {
+/**
+ * 由軌跡算出紀錄的時間與距離欄位；速度低於 idleSpeedKmh 的間隔不計入移動時間。
+ * 爬升、下降依 ascentStepM 門檻濾波（FR-REC-25，GPX 匯入用 ParamSet 的 gpxAscentStepM）；
+ * GPX 沒有暫停與中斷偵測，全程連續累計。
+ */
+export function summarizeTrack(
+  track: TrackPoints,
+  idleSpeedKmh: number,
+  ascentStepM: number,
+): TrackSummary {
   let distanceM = 0;
   let movingSec = 0;
-  let ascentM = 0;
-  let descentM = 0;
+  const elevation = createElevationAccumulator(ascentStepM);
+  elevation.add(track.altM[0] ?? null);
   let maxSpeedMps = 0;
   for (let i = 1; i < track.t.length; i += 1) {
     const step = haversineM(track.lat[i - 1], track.lon[i - 1], track.lat[i], track.lon[i]);
@@ -109,12 +118,7 @@ export function summarizeTrack(track: TrackPoints, idleSpeedKmh: number): TrackS
     distanceM += step;
     if (seconds > 0 && (step / seconds) * 3.6 >= idleSpeedKmh) movingSec += seconds;
     maxSpeedMps = Math.max(maxSpeedMps, track.speedMps[i] ?? 0);
-    const previousAlt = track.altM[i - 1];
-    const alt = track.altM[i];
-    if (previousAlt !== null && alt !== null) {
-      if (alt > previousAlt) ascentM += alt - previousAlt;
-      else descentM += previousAlt - alt;
-    }
+    elevation.add(track.altM[i]);
   }
   const startedAt = track.t[0];
   const endedAt = track.t[track.t.length - 1];
@@ -124,8 +128,8 @@ export function summarizeTrack(track: TrackPoints, idleSpeedKmh: number): TrackS
     elapsedSec: Math.round((endedAt - startedAt) / 1000),
     movingSec: Math.round(movingSec),
     distanceM: round1(distanceM),
-    ascentM: round1(ascentM),
-    descentM: round1(descentM),
+    ascentM: round1(elevation.ascentM),
+    descentM: round1(elevation.descentM),
     avgSpeedMps: movingSec > 0 ? Math.round((distanceM / movingSec) * 1000) / 1000 : 0,
     maxSpeedMps,
   };

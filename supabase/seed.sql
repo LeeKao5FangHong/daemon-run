@@ -72,3 +72,10 @@ values (
   $json$::jsonb
 )
 on conflict (version) do nothing;
+
+-- 第三版：加上爬升門檻（FR-REC-25）。migration 20261219010000 也會寫入同一筆
+insert into internal.param_sets (version, params)
+select '2026-12-19.1', p.params || '{"ascentStepM": 10, "gpxAscentStepM": 2}'::jsonb
+from internal.param_sets p
+where p.version = '2026-12-10.1'
+on conflict (version) do nothing;

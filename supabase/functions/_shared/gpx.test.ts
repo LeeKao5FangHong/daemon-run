@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { LATEST_PARAMS } from '../../tests/helpers/params.ts';
 import { EndpointError } from './errors.ts';
 import { buildGpx, parseGpx, summarizeTrack } from './gpx.ts';
 
 const start = Date.parse('2026-11-20T22:00:00Z');
+const GPX_STEP_M = LATEST_PARAMS.params.gpxAscentStepM ?? 0;
 
 /** 每 10 秒一點、往北每點約 25 公尺（約 9 km/h），共 minutes 分鐘 */
 function samplePoints(minutes: number) {
@@ -57,7 +59,7 @@ describe('parseGpx', () => {
 
 describe('summarizeTrack', () => {
   it('takes the start time and duration from the file', () => {
-    const summary = summarizeTrack(parseGpx(buildGpx(samplePoints(45))), 1.5);
+    const summary = summarizeTrack(parseGpx(buildGpx(samplePoints(45))), 1.5, 0);
 
     expect(summary.startedAt).toBe(start);
     expect(summary.endedAt).toBe(start + 45 * 60_000);
@@ -65,5 +67,22 @@ describe('summarizeTrack', () => {
     expect(summary.movingSec).toBe(2700);
     expect(summary.distanceM).toBeCloseTo(6757, -1);
     expect(summary.ascentM).toBe(135);
+  });
+
+  it('AC-REC-31 高度在 100–101 m 跳動的 GPX 爬升與下降為 0', () => {
+    const points = samplePoints(45).map((point, i) => ({ ...point, ele: 100 + (i % 2) }));
+    const summary = summarizeTrack(parseGpx(buildGpx(points)), 1.5, GPX_STEP_M);
+
+    expect(summary.ascentM).toBe(0);
+    expect(summary.descentM).toBe(0);
+  });
+
+  it('AC-REC-32 高度依序 100、103、100、103、100 m 的 GPX 爬升 6、下降 6', () => {
+    const alts = [100, 103, 100, 103, 100];
+    const points = samplePoints(45).map((point, i) => ({ ...point, ele: alts[Math.min(i, 4)] }));
+    const summary = summarizeTrack(parseGpx(buildGpx(points)), 1.5, GPX_STEP_M);
+
+    expect(summary.ascentM).toBe(6);
+    expect(summary.descentM).toBe(6);
   });
 });

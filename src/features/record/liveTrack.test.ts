@@ -26,6 +26,9 @@ const fix = (t: number, lat: number, extra: Partial<GeoFix> = {}): GeoFix => ({
 });
 const feed = (track: LiveTrack, fixes: GeoFix[]) => fixes.reduce(addFix, track);
 
+const byAlt = (alts: number[], from = 0) =>
+  alts.map((altM, index) => fix(T0 + (from + index) * MIN, 25 + (from + index) * 0.001, { altM }));
+
 describe('定位點四捨五入（NFR-REC-06）', () => {
   it('經緯度 7 位、高度與精度 1 位、速度 2 位', () => {
     expect(
@@ -94,13 +97,21 @@ describe('距離與爬升', () => {
     expect(track.ascentM).toBeNull();
   });
 
-  it('爬升以 3 公尺門檻累加上升高度', () => {
-    const alts = [10, 11, 14, 13, 12, 20, 19.5];
-    const track = feed(
-      emptyTrack(),
-      alts.map((altM, index) => fix(T0 + index * MIN, 25 + index * 0.001, { altM })),
-    );
-    expect(track.ascentM).toBe(12);
+  it('爬升以 10 公尺門檻累加上升高度，從最低點起算', () => {
+    const track = feed(emptyTrack(), byAlt([10, 15, 8, 17, 19, 30, 29]));
+    // 8 → 19 升 11 m 計入；19 → 30 升 11 m 計入
+    expect(track.ascentM).toBe(22);
+  });
+
+  it('AC-REC-29 紀錄中高度在 100–108 m 抖動時爬升為 0', () => {
+    const track = feed(emptyTrack(), byAlt([100, 108, 101, 107, 100, 108, 102, 100]));
+    expect(track.ascentM).toBe(0);
+  });
+
+  it('暫停後從下一點重新起算參考高度', () => {
+    const before = feed(emptyTrack(), byAlt([100, 105]));
+    const after = feed(startNewLeg(before), byAlt([150, 155], 10));
+    expect(after.ascentM).toBe(0);
   });
 });
 
