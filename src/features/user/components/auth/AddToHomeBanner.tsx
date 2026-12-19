@@ -36,6 +36,8 @@ export function AddToHomeBanner() {
 
   return (
     <>
+      {/* 橫幅固定在底部；墊高頁面，捲到底時最後一排按鈕不被蓋住 */}
+      <div aria-hidden="true" className="h-28 print:hidden" />
       <aside
         aria-label={text.title}
         className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-105 items-center gap-3 rounded-card border-2 border-primary bg-surface px-4 py-3 text-primary shadow-card print:hidden"
