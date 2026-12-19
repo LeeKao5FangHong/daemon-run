@@ -142,6 +142,7 @@ export function LandscapeScenery({
   grassBrightness = 1,
   flowerScale = 1,
   floorClass = '',
+  sceneWidth,
   bushSpinSeconds = 150,
   isBushStill = false,
 }: {
@@ -162,6 +163,8 @@ export function LandscapeScenery({
   flowerScale?: number;
   // 放大地板（步道、草地與外圍花叢一起，以步道頂端為中心）用的 scale class
   floorClass?: string;
+  // 手機、平板版的山與地板固定寬幾 px、置中貼底（鏡頭對著中心：畫面寬窄只改變看到的範圍，不縮放）。沒給就隨寬度等比放大
+  sceneWidth?: number;
   /** 花叢、草葉與小花轉一圈的秒數，越小越快 */
   bushSpinSeconds?: number;
   /** 花叢、草葉與小花停在原地 */
@@ -218,6 +221,17 @@ export function LandscapeScenery({
     );
   };
 
+  // 固定寬度時，山、地板與草地小花改用同比例、水平置中的區塊；電腦版（第二個版面）不受影響
+  const sceneBox = (layoutIndex: number) =>
+    layoutIndex === 0 && sceneWidth !== undefined
+      ? {
+          bottom: 0,
+          left: `calc(50% - ${sceneWidth}px / 2)`,
+          width: `${sceneWidth}px`,
+          aspectRatio: '924 / 700',
+        }
+      : { inset: 0 };
+
   const spin = {
     animationDuration: `${bushSpinSeconds}s`,
     animationPlayState: isBushStill ? 'paused' : 'running',
@@ -232,15 +246,16 @@ export function LandscapeScenery({
         style={{ marginTop: -(lift + mountainRaise) }}
         className="absolute top-[calc(50%+42px)] left-[-25%] hidden w-[150%] max-w-none lg:block"
       />
-      {[mobileLayout(assets), desktopLayout(assets)].map((layout) => (
+      {[mobileLayout(assets), desktopLayout(assets)].map((layout, layoutIndex) => (
         <div
           key={layout.boxClass}
           style={{ bottom: lift }}
           className={`absolute inset-x-0 w-full ${layout.boxClass}`}
         >
           <div
-            className="absolute inset-0"
+            className="absolute"
             style={{
+              ...sceneBox(layoutIndex),
               translate: `${mobileMountainShift}px ${-mountainRaise}px`,
               scale: mobileMountainScale,
               transformOrigin: '50% 76%',
@@ -251,8 +266,11 @@ export function LandscapeScenery({
           {/* 步道是橢圓（寬高比 1911:1750）：把轉動中的正圓壓扁成同樣比例，花叢才會一路貼著邊緣。
               花叢沿著步道邊緣排列，整圈順時鐘緩慢移動，墊在步道與草地下面 */}
           <div
-            className={`absolute inset-0 ${floorClass}`}
-            style={{ transformOrigin: `50% ${layout.ground[0].style.top}` }}
+            className={`absolute ${floorClass}`}
+            style={{
+              ...sceneBox(layoutIndex),
+              transformOrigin: `50% ${layout.ground[0].style.top}`,
+            }}
           >
             <div className={`absolute aspect-square scale-y-[0.916] ${layout.ringClass}`}>
               <div className="size-full animate-spin motion-reduce:animate-none" style={spin}>
@@ -274,7 +292,10 @@ export function LandscapeScenery({
             {renderGround(layout, 0, 2)}
           </div>
           {/* 草葉與小花跟花叢同速轉動；外層負責整片往下移 */}
-          <div className="absolute inset-0" style={{ translate: `0 ${flowerDrop}px` }}>
+          <div
+            className="absolute"
+            style={{ ...sceneBox(layoutIndex), translate: `0 ${flowerDrop}px` }}
+          >
             <div
               data-testid="meadow"
               className="absolute inset-0 animate-spin motion-reduce:animate-none"

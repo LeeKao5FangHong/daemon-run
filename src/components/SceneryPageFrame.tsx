@@ -1,8 +1,13 @@
-import type { ReactNode } from 'react';
+import { use, type ReactNode } from 'react';
 
+import { DialogFrameContext } from '@/components/dialogFrame';
 import { HeaderScenery } from '@/components/HeaderScenery';
+import { BackIcon } from '@/components/icons/BackIcon';
+import { CloseIcon } from '@/components/icons/CloseIcon';
+import { IconButton } from '@/components/IconButton';
 import { PageTitleRow } from '@/components/PageTitleRow';
 import { useGoBack } from '@/hooks/useGoBack';
+import { zhTW } from '@/locales/zh-TW';
 
 type SceneryPageFrameProps = {
   title: string;
@@ -12,6 +17,18 @@ type SceneryPageFrameProps = {
   isSceneryOnDesktop?: boolean;
   // 版面同運動紀錄詳情：內容放在米白圓角卡片、寬度隨螢幕，手機版頁首右邊讓給通知與選單
   isCard?: boolean;
+  // 內容不限手機寬度，隨螢幕變寬（左右留白同其他頁）
+  isWide?: boolean;
+  // 內容（卡片）在標題列以下的空間水平、垂直置中（再往上 15px）
+  isCentered?: boolean;
+  // 內容下方不留空白（手機版頁面底部的 4rem 留白拿掉），內容能放得下就不會捲動
+  isBottomFlush?: boolean;
+  // 電腦版視窗裡整個底色改米白（預設白色）
+  isCreamInDialog?: boolean;
+  // 自訂返回（例如有未儲存的變更要先詢問）；沒給就回上一頁
+  onBack?: () => void;
+  // 標題列右側的按鈕
+  action?: ReactNode;
   children: ReactNode;
 };
 
@@ -21,9 +38,42 @@ export function SceneryPageFrame({
   backFallback = '/',
   isSceneryOnDesktop = false,
   isCard = false,
+  isWide = false,
+  isCentered = false,
+  isBottomFlush = false,
+  isCreamInDialog = false,
+  onBack,
+  action,
   children,
 }: SceneryPageFrameProps) {
   const goBack = useGoBack(backFallback);
+  const dialog = use(DialogFrameContext);
+
+  // 在電腦版視窗裡：只有頁面自己給了返回（例如衣櫃回「我的角色」）才顯示返回
+  if (dialog) {
+    const hasBack = Boolean(onBack);
+    return (
+      <div
+        className={`flex max-h-[calc(100dvh-0.75rem)] flex-col ${isCreamInDialog ? 'bg-cream' : ''}`}
+      >
+        <header className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-1">
+          {hasBack && (
+            <IconButton aria-label={zhTW.nav.back} onClick={onBack}>
+              <BackIcon className="size-6" />
+            </IconButton>
+          )}
+          <h1 className="min-w-0 flex-1 truncate px-2 text-title">{title}</h1>
+          {action}
+          <IconButton isQuiet aria-label={dialog.closeLabel} onClick={dialog.onClose}>
+            <CloseIcon />
+          </IconButton>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-1 pb-4">
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -36,16 +86,25 @@ export function SceneryPageFrame({
       <header className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6">
         <PageTitleRow
           title={title}
-          onBack={goBack}
+          onBack={onBack ?? goBack}
+          action={action ? <div className="ml-auto">{action}</div> : undefined}
           hideBackOnDesktop
-          className={isCard ? 'max-lg:h-18 max-lg:pr-26' : ''}
+          // 右上角的通知與選單按鈕（手機版）要留位置；有自己的按鈕時推到它們左邊
+          className={isCard ? 'max-lg:h-18 max-lg:pr-26' : action ? 'pr-26' : ''}
         />
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
-          className={`mx-auto w-full px-3.5 pt-2 pb-16 md:px-6 ${isCard ? 'max-w-240' : 'max-w-100'}`}
+          className={`mx-auto w-full px-3.5 md:px-6 ${isCentered ? 'flex min-h-full flex-col justify-center py-4 pb-[calc(1rem+30px)]' : isBottomFlush ? 'pt-0 pb-0' : 'pt-2 pb-16'} ${isCard || isWide ? 'max-w-240' : 'max-w-100'}`}
         >
-          {isCard ? <div className="rounded-card bg-cream px-3 py-5">{children}</div> : children}
+          {isCard ? (
+            // 底部不留白的版面（衣櫃）上下內距也縮小，內容才放得下
+            <div className={`rounded-card bg-cream px-3 ${isBottomFlush ? 'pt-2 pb-0.5' : 'py-5'}`}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </div>
     </div>

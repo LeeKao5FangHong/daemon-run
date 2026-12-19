@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
 
-import { HomeMascot } from './HomeMascot';
+import { Mascot } from './Mascot';
 import { CloseIcon } from './icons/CloseIcon';
 import { LogoutIcon } from './icons/LogoutIcon';
 
@@ -60,7 +60,7 @@ function ProfileHead({ profile, onClose }: { profile: MenuProfile; onClose: () =
   const className = 'flex items-center gap-6 px-2.5';
   const content = (
     <>
-      <HomeMascot className="mascot-look-down h-15 shrink-0" />
+      <Mascot className="mascot-look-down h-15 shrink-0" />
       {profile.name && <span className="text-[1.375rem] font-bold">{profile.name}</span>}
     </>
   );
@@ -132,7 +132,7 @@ export function MenuDrawer({
           type="button"
           aria-label={zhTW.nav.closeMenu}
           onClick={onClose}
-          className="focus-ring flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-surface-hover"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full outline-hidden"
         >
           <CloseIcon />
         </button>

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { FieldError } from './FieldError';
 
@@ -10,6 +10,8 @@ type SwitchProps = {
   error?: string;
   // 文字緊貼開關、整組靠右；預設是文字靠左、開關靠右
   isCompact?: boolean;
+  // 接在文字後面的控制項
+  before?: ReactNode;
 };
 
 export function Switch({
@@ -19,6 +21,7 @@ export function Switch({
   disabled = false,
   error,
   isCompact,
+  before,
 }: SwitchProps) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -29,9 +32,15 @@ export function Switch({
       <div
         className={`flex items-center ${isCompact ? 'justify-end gap-2' : 'justify-between gap-3'}`}
       >
-        <label id={labelId} htmlFor={id} className="text-body">
-          {label}
-        </label>
+        {/* before 靠左緊接在文字後面，放不下時換到文字下方 */}
+        <div
+          className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${before ? 'mr-auto' : ''}`}
+        >
+          <label id={labelId} htmlFor={id} className="text-body">
+            {label}
+          </label>
+          {before}
+        </div>
         <button
           id={id}
           type="button"

@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import cryingMascot from '@/assets/mascot/mascot-cry.svg';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
+import { Mascot } from '@/components/Mascot';
 import { StatusIcon } from '@/components/StatusIcon';
 import { Toast } from '@/components/Toast';
 import { WELCOME_PATH } from '@/features/user/authRoutes';
@@ -41,7 +41,7 @@ export function LogoutDialog({ onClose }: { onClose: () => void }) {
         icon={
           <>
             <StatusIcon tone="warning" />
-            <img src={cryingMascot} alt="" className="h-32 w-auto" />
+            <Mascot pose="cry" className="h-32" />
           </>
         }
         onClose={onClose}

@@ -81,6 +81,9 @@ describe('選單最下方的項目', () => {
   });
 });
 
+// 首頁由版面自己繪製並要求登入，這裡只看選單，改用一般頁面
+const MENU_PAGE = '/history';
+
 describe('漢堡選單統一（Penpot 65）', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -89,7 +92,7 @@ describe('漢堡選單統一（Penpot 65）', () => {
 
   it('選單頭像旁的名稱是個人資料的暱稱', async () => {
     vi.spyOn(userApi, 'getProfile').mockResolvedValue({ nickname: '小跑' } as Profile);
-    renderAt('/');
+    renderAt(MENU_PAGE);
     await userEvent.click(screen.getByRole('button', { name: zhTW.nav.openMenu }));
 
     const menu = screen.getByRole('dialog', { name: zhTW.nav.menu });
@@ -99,7 +102,7 @@ describe('漢堡選單統一（Penpot 65）', () => {
 
   it('讀不到個人資料時不顯示名稱，頭像區只有吉祥物，連結仍有可念出的名稱', async () => {
     const getProfile = vi.spyOn(userApi, 'getProfile').mockRejectedValue(new Error('E_500'));
-    renderAt('/');
+    renderAt(MENU_PAGE);
     await userEvent.click(screen.getByRole('button', { name: zhTW.nav.openMenu }));
     // 等失敗的請求結束、畫面更新後才檢查，免得在還沒顯示任何東西時就通過
     await waitFor(() => expect(getProfile).toHaveBeenCalled());
@@ -119,7 +122,7 @@ describe('漢堡選單統一（Penpot 65）', () => {
   it('正式環境的選單與導覽列沒有「元件展示」', async () => {
     vi.spyOn(userApi, 'getProfile').mockReturnValue(new Promise(() => undefined));
     vi.stubEnv('DEV', false);
-    renderAt('/');
+    renderAt(MENU_PAGE);
 
     expect(screen.queryByRole('link', { name: zhTW.nav.components })).not.toBeInTheDocument();
     const links = await menuLinks();
@@ -129,7 +132,7 @@ describe('漢堡選單統一（Penpot 65）', () => {
   it('開發環境的選單有「元件展示」', async () => {
     vi.spyOn(userApi, 'getProfile').mockReturnValue(new Promise(() => undefined));
     vi.stubEnv('DEV', true);
-    renderAt('/');
+    renderAt(MENU_PAGE);
 
     const links = await menuLinks();
     expect(links.map((link) => link.textContent)).toContain(zhTW.nav.components);
