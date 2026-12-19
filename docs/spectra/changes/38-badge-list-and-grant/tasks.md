@@ -33,3 +33,12 @@
 - [x] 4.2 前端分區照規格（需求：Badge list shows badges in sections with category filter and status switch）：`api.http.ts` 的 `groupOf` 依序判斷 `limited`→其他、有 `activityType` 或單位為 km／min／kcal→運動、其餘→紀錄相關；`Badge` 型別帶 `activityType`；範例資料的分區照同一規則。驗證：`api.http.test.ts` 測各分區的對應；`BadgeListPage.test.tsx` 測試名稱以 `AC-BADGE-08` 開頭，「第一次跑步」「累計 300 大卡」在運動、「第一次紀錄」「連續達成一週」在紀錄相關、「2026 聖誕節」在其他 [after: 4.1]
 - [x] 4.3 篩選、狀態切換、收集進度與檢視切換的驗收測試（需求：Badge list shows badges in sections…、Badge list shows the collection progress、Badge list switches between grid and list views）：功能已在階段一照 Penpot 完成，這裡補上對應 AC 的測試，行為不符時修正元件。驗證：`BadgeListPage.test.tsx` 有以 `AC-BADGE-09`、`AC-BADGE-10`、`AC-BADGE-11`、`AC-BADGE-12` 開頭的測試，分別確認只選「連續達成」只顯示連續達成、切到「未取得」只顯示 2 枚、11 枚取得 3 枚顯示 27% 且搜尋後不變、預設圖鑑且清單顯示獲得日期與「未獲得」
 - [x] 4.4 規格更新驗收：`npm run lint`、`typecheck`、`build`、`test` 與 `npm run test:db` 通過，AC-BADGE-08 到 12 各有測試對應。驗證：貼出各指令結果 [after: 4.2, 4.3]
+
+## 5. 連續達成7天（2026-12-19 追加，見 design「連續達成7天」）
+
+- [x] 5.1 規格：`docs/specs/06-badge/badge.md` 取得規則補上連續天數、連續週數、進度與規則改變時重新判斷；Badge.rule 加入 `active_days`；AC-BADGE-08 範例名稱改成「連續達成7天」；新增 AC-BADGE-13..15；同步 `covers` 與 `INDEX.md`。驗證：`spectra validate` 通過、編號連續
+- [x] 5.2 連續天數判斷（需求：Consecutive days count days with at least one activity）：`_shared/badges.ts` 新增 `active_days`，與 `active_weeks` 共用區間計算（FR-BADGE-04）。驗證：`badges.test.ts` 以 `AC-BADGE-13`、`AC-BADGE-14`、`AC-BADGE-15` 開頭的測試，另測中斷歸零、跨月跨週、補登與已取得顯示最長天數
+- [x] 5.3 徽章列表回應（需求：The badge list endpoint returns active badges with the user's earned time）：`services/badges.ts` 的單位對應 `active_days`→`days`、中斷判斷依指標；`src/types/api/notifications.ts` 的 `unit` 加入 `days`。驗證：`services/badges.test.ts` 的連續天數測試（單位、昨天有紀錄、中斷歸零、已取得不歸零）
+- [x] 5.4 遷移檔（需求：Changing a badge rule re-evaluates earned badges）：`20261219010000_badge_streak_days.sql` 更新暫定徽章 `…000000000009` 的名稱、描述與規則，依新規則重新判斷已有進度的使用者並寫入 revoke 紀錄。驗證：本機暫時資料庫套用後，3 天連續者收回並寫 revoke、7 天連續（含同日多筆）者保留且進度 7、中斷者進度為目前天數、含隱藏紀錄而不滿 7 天者收回
+- [x] 5.5 範例資料與前端測試：`api.sample.ts` 改名、目標 7、單位天；`BadgeListPage.test.tsx` 的 AC-BADGE-08、09 改用新名稱。驗證：`npm run test` 的徽章相關測試通過
+- [ ] 5.6 驗收：`npm run lint`、`format:check`、`typecheck`、`test` 通過；合併後部署到 dev 專案（遷移與 api 函式），用測試帳號確認說明卡顯示「目前 / 7 天」。驗證：貼出各指令結果與部署後的檢查 [after: 5.1, 5.2, 5.3, 5.4, 5.5]

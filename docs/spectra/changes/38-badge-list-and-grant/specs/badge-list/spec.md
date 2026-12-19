@@ -10,9 +10,9 @@ The badge list page SHALL show every active badge in sections, decided in this o
 
 #### Scenario: AC-BADGE-08 badges are placed in sections by the section rule
 
-- **GIVEN** 「第一次跑步」「累計 300 大卡」「第一次紀錄」「連續達成一週」「2026 聖誕節」 are active and none is earned
+- **GIVEN** 「第一次跑步」「累計 300 大卡」「第一次紀錄」「連續達成7天」「2026 聖誕節」 are active and none is earned
 - **WHEN** the user opens the badge list
-- **THEN** 「第一次跑步」 and 「累計 300 大卡」 are in 運動, 「第一次紀錄」 and 「連續達成一週」 are in 紀錄相關, and 「2026 聖誕節」 is in 其他
+- **THEN** 「第一次跑步」 and 「累計 300 大卡」 are in 運動, 「第一次紀錄」 and 「連續達成7天」 are in 紀錄相關, and 「2026 聖誕節」 is in 其他
 
 #### Scenario: AC-BADGE-09 category filter shows only the chosen category
 
