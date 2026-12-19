@@ -6,7 +6,7 @@ export function AddToHomeSteps() {
   const steps = /iPhone|iPad|iPod/.test(navigator.userAgent) ? text.iosSteps : text.otherSteps;
 
   return (
-    <ol className="mt-3 list-decimal pl-6 text-left">
+    <ol className="mt-2 list-inside list-decimal text-left text-small text-muted">
       {steps.map((step) => (
         <li key={step}>{step}</li>
       ))}

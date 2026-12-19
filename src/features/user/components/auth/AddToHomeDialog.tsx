@@ -2,6 +2,7 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { zhTW } from '@/locales/zh-TW';
 
+import { AddToHomeIcon } from './AddToHomeIcon';
 import { AddToHomeSteps } from './AddToHomeSteps';
 
 type AddToHomeDialogProps = {
@@ -25,6 +26,7 @@ export function AddToHomeDialog({
   return (
     <Dialog
       isOpen={isOpen}
+      icon={<AddToHomeIcon />}
       title={text.title}
       description={
         <>

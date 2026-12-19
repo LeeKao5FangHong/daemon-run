@@ -9,6 +9,7 @@ import { readJustRegistered } from '@/features/user/authRoutes';
 import { canPromptInstall, promptInstall } from '@/features/user/installPrompt';
 import { zhTW } from '@/locales/zh-TW';
 
+import { AddToHomeIcon } from './AddToHomeIcon';
 import { AddToHomeSteps } from './AddToHomeSteps';
 
 const DISMISSED_KEY = 'addToHomeBannerDismissed';
@@ -57,6 +58,7 @@ export function AddToHomeBanner() {
       </aside>
       <Dialog
         isOpen={isGuideOpen}
+        icon={<AddToHomeIcon />}
         title={text.title}
         description={<AddToHomeSteps />}
         onClose={() => setGuideOpen(false)}
