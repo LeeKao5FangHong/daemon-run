@@ -2,7 +2,7 @@
 id: member
 title: 01 會員（模組概述、資料模型、參數）
 module: member
-covers: [User, UserSession]
+covers: [User, UserSession, WeeklyGoalChange]
 depends_on: [../shared/data-conventions.md]
 status: draft
 ---
@@ -35,10 +35,13 @@ status: draft
 | unitSystem          | enum：metric / imperial | 只影響顯示                    |
 | defaultActivityType | enum：walk / run / ride | 預設 walk；註冊流程不填 |
 | dailyGoalMinutes | number（整數）或 null | 每日運動目標分鐘數，5–180，5 的倍數；預設 null（未設定） |
+| weeklyGoalCount | number（整數） | 目前的每週目標天數，1–7；預設 1。每次修改另記一筆 WeeklyGoalChange |
 | createdAt           | number（epoch ms）      |                               |
 | deletionRequestedAt | number \| null          | 待刪除期起點，30 天後永久刪除 |
 
 **UserSession**（登入裝置）：id、userId、deviceLabel、createdAt、lastSeenAt、expiresAt、revokedAt。
+
+**WeeklyGoalChange**（每週目標變更紀錄）：id、userId、weeklyGoalCount、effectiveFrom（生效週的週一，使用者時區的日期 YYYY-MM-DD）、createdAt。判斷持續運動週數時，每一週用 effectiveFrom 不晚於該週週一的最新一筆（FR-TRD-06）；同一週改多次以最後一次為準。沒有任何紀錄的週（帳號建立前）用預設值 1。
 
 
 後端採用 Supabase 時，email、emailVerifiedAt、passwordHash 存在 Supabase Auth 的 `auth.users`，UserSession 由 Supabase Auth 的 session 管理，不另建表；其餘欄位存在 `profiles` 資料表。
@@ -52,6 +55,7 @@ status: draft
 | 忘記密碼驗證碼輸錯上限 | 3 次 |
 | 忘記密碼驗證碼重新發送間隔 | 60 秒 |
 | 帳號待刪除期       | 30 天   |
+| 每週目標範圍與預設 | 1–7 天，預設 1 |
 
 ## MVP 範圍
 
