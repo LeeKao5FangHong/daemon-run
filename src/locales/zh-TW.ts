@@ -617,6 +617,7 @@ export const zhTW = {
       mood: '心情',
       start: '開始時間',
       end: '結束時間',
+      duration: '時長',
       distance: '距離 (km)',
       ascent: '爬升 (m)',
       note: '備註',

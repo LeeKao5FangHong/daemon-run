@@ -277,6 +277,23 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
       void navigate('/', { replace: true, state: DISCARDED });
       return;
     }
+    // 使用者自己結束：到建立紀錄頁確認、補標題與心情，按建立才上傳。
+    // 閒置或到上限自動結束時沒有人在操作，照舊直接上傳
+    if (endReason === 'manual') {
+      const state: TimedRecord = {
+        activityType,
+        startedAt,
+        durationSec: Math.floor(movingMsOf(ended) / 1000),
+        gps: {
+          draftId: ended.id,
+          endedAt,
+          distanceM: track.distanceM,
+          ascentM: track.ascentM,
+        },
+      };
+      void navigate('/record/new', { replace: true, state });
+      return;
+    }
     setMeta(ended);
     await sendUpload(ended);
   };

@@ -5,16 +5,21 @@ import { z } from 'zod';
 import { ApiError } from '@/lib/apiError';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
-import { useCreateActivity } from '@/features/history';
+import { Button } from '@/components/Button';
+import { Dialog } from '@/components/Dialog';
+import { resolveTagIds, useCreateActivity, type NewActivity } from '@/features/history';
 import { useGoBack } from '@/hooks/useGoBack';
 import { floorToMinute } from '@/lib/taipeiTime';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import { brokenRecordSchema } from '@/types/api/activities';
+import { activityTypeSchema } from '@/types/enums';
 
+import { discardDraft, isPermanentUploadError, uploadDraft } from '../recordingDraft';
 import { timedRecordSchema } from '../timedRecord';
 import { CreatedResult } from './CreatedResult';
 import { RecordFormCard } from './RecordFormCard';
+import { WorkoutResult } from './WorkoutResult';
 
 // 計時頁帶來的內容換成表單的預填值；時長無條件捨去到整分鐘。沒有或格式不對就回 undefined
 function toInitial(state: unknown) {
@@ -22,12 +27,23 @@ function toInitial(state: unknown) {
   if (!parsed.success) return undefined;
   const { activityType, durationSec } = parsed.data;
   const startedAt = floorToMinute(parsed.data.startedAt);
+  const { gps } = parsed.data;
   return {
     type: activityType,
     startedAt,
-    endedAt: startedAt + floorToMinute(durationSec * 1000),
+    endedAt: gps ? floorToMinute(gps.endedAt) : startedAt + floorToMinute(durationSec * 1000),
+    measured: gps && { ...gps, durationSec },
   };
 }
+
+// 建立 GPS 紀錄＝把手機暫存的軌跡連同表單內容上傳
+const uploadRecording = (draftId: string) => async (input: NewActivity) =>
+  uploadDraft(draftId, {
+    title: input.title,
+    note: input.note,
+    mood: input.mood,
+    tagIds: await resolveTagIds(input.tagNames),
+  });
 
 // 建立完成後記在路由 state 的內容
 const createdSchema = z.object({
@@ -36,12 +52,28 @@ const createdSchema = z.object({
   brokenRecords: z.array(brokenRecordSchema).optional(),
 });
 
+// GPS 紀錄上傳成功後的結果：直接用量到的數字和伺服器回傳的熱量顯示結算頁
+const gpsResultSchema = z.object({
+  gpsResult: z.object({
+    activityType: activityTypeSchema,
+    startedAt: z.number(),
+    endedAt: z.number(),
+    durationSec: z.number(),
+    distanceM: z.number(),
+    kcal: z.number().nullable(),
+    earnedBadgeIds: z.array(z.string()),
+    brokenRecords: z.array(brokenRecordSchema).optional(),
+  }),
+});
+
 // 建立紀錄頁（由「紀錄列表 > 建立」進入），外觀依 Penpot：手機為早晨漸層與山。
 // 頁首由本頁自己畫（AppShell 的 hasPageHeader），只有下面的內容捲動
 export function CreateRecordPage() {
   const { state } = useLocation();
   // 建立完成的編號記在路由 state，重新整理不會又出現表單而重複建立
   const created = createdSchema.safeParse(state).data;
+  const gpsResult = gpsResultSchema.safeParse(state).data?.gpsResult;
+  if (gpsResult) return <WorkoutResult {...gpsResult} />;
   return created ? (
     <CreatedResult
       id={created.createdId}
@@ -62,7 +94,18 @@ function CreateRecordForm() {
   const goBack = initial
     ? () => void navigate('/workout/select', { replace: true })
     : goBackToPrevious;
-  const create = useCreateActivity();
+  const measured = initial?.measured;
+  const create = useCreateActivity(measured ? uploadRecording(measured.draftId) : undefined);
+  // GPS 紀錄按取消或上一頁：軌跡只在手機上，確認後才丟掉
+  const [isGivingUp, setGivingUp] = useState(false);
+  const leave = measured ? () => setGivingUp(true) : goBack;
+  const giveUp = async () => {
+    if (!measured) return;
+    await discardDraft(measured.draftId);
+    goHome();
+  };
+  // 帶 'discarded' 代表這筆已處理完
+  const goHome = () => void navigate('/', { replace: true, state: 'discarded' });
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -72,7 +115,7 @@ function CreateRecordForm() {
       <header className="relative mx-auto w-full max-w-240 shrink-0 px-6">
         <PageTitleRow
           title={zhTW.record.createTitle}
-          onBack={goBack}
+          onBack={leave}
           // 寬版和紀錄詳情一樣用分隔線，不用卡片框
           className="wide:border-b-2 wide:border-primary/30"
         />
@@ -81,13 +124,14 @@ function CreateRecordForm() {
         <div className="mx-auto flex w-full max-w-100 flex-col gap-4 px-3.5 pt-2 pb-16 md:max-w-240 md:px-6">
           <RecordFormCard
             initial={initial}
-            onCancel={goBack}
+            measured={measured}
+            onCancel={leave}
             isSaving={create.isPending}
             hasError={create.isError}
             errorCode={create.error instanceof ApiError ? create.error.code : undefined}
             onSubmit={(activity) =>
               create.mutate(activity, {
-                onSuccess: ({ activityId, badges, brokenRecords }) => {
+                onSuccess: ({ activityId, kcal, badges, brokenRecords }) => {
                   showToast(zhTW.toast.created);
                   if (!initial) return goBack();
                   const badgeIds = badges
@@ -95,14 +139,51 @@ function CreateRecordForm() {
                     .map((badge) => badge.badgeId);
                   void navigate('.', {
                     replace: true,
-                    state: { createdId: activityId, badgeIds, brokenRecords },
+                    state: measured
+                      ? {
+                          gpsResult: {
+                            activityType: initial.type,
+                            startedAt: activity.startedAt,
+                            endedAt: measured.endedAt,
+                            durationSec: measured.durationSec,
+                            distanceM: measured.distanceM,
+                            kcal,
+                            earnedBadgeIds: badgeIds,
+                            brokenRecords,
+                          },
+                        }
+                      : { createdId: activityId, badgeIds, brokenRecords },
                   });
+                },
+                onError: (error) => {
+                  // 重送也不會成功（或已在別處上傳完）：丟掉暫存回首頁
+                  if (!measured || !isPermanentUploadError(error)) return;
+                  showToast(
+                    error.code === 'duration_too_short'
+                      ? zhTW.workout.autoDiscarded
+                      : zhTW.workout.uploadRejected,
+                  );
+                  void giveUp();
                 },
               })
             }
           />
         </div>
       </div>
+      <Dialog
+        isOpen={isGivingUp}
+        tone="delete"
+        title={zhTW.workout.giveUpTitle}
+        description={zhTW.workout.giveUpText}
+        onClose={() => setGivingUp(false)}
+      >
+        <Button size="dialog" variant="white" onClick={() => setGivingUp(false)}>
+          {zhTW.workout.cancel}
+        </Button>
+        <Button size="dialog" variant="danger" onClick={() => void giveUp()}>
+          {zhTW.workout.giveUp}
+        </Button>
+      </Dialog>
     </div>
   );
 }

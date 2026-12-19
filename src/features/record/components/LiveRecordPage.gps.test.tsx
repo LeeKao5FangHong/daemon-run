@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,7 @@ import { zhTW } from '@/locales/zh-TW';
 import { recordingApi } from '../api';
 import type { GeoFix, LocationError } from '../geo/locationSource';
 import { recordingStore } from '../store';
+import { CreateRecordPage } from './CreateRecordPage';
 import { LiveRecordPage } from './LiveRecordPage';
 
 const geo = vi.hoisted(() => ({
@@ -89,7 +90,7 @@ async function startGps(type = 'run') {
     [
       { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
       { path: '/', element: <p>首頁內容</p> },
-      { path: '/record/new', element: <p>建立紀錄頁</p> },
+      { path: '/record/new', element: <CreateRecordPage /> },
     ],
     { initialEntries: [{ pathname: `/workout/live/${type}`, state: { gps: 'stable' } }] },
   );
@@ -109,6 +110,19 @@ async function finishAndSettle() {
   click(copy.finish);
   await act(async () => {
     pressDialog(copy.settle);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await flush();
+  await submitForm();
+}
+
+// 結算後停在建立紀錄頁（GPS 的量測值已帶入）：按建立、在提示窗確認才上傳
+async function submitForm() {
+  if (!screen.queryByText(zhTW.detail.source.web_gps)) return;
+  click(zhTW.record.create);
+  await act(async () => {
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: zhTW.record.create, hidden: true }));
     await vi.advanceTimersByTimeAsync(0);
   });
   await flush();
@@ -209,6 +223,30 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(screen.getByText('321')).toBeInTheDocument();
     // 伺服器回傳成功後才刪除暫存
     expect(await stored()).toEqual([]);
+  });
+
+  it('結束並結算後先到建立紀錄頁，時間、距離帶入且不能改，按建立才上傳標題', async () => {
+    const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
+    await startGps('run');
+    await moveMinutes(12);
+    click(copy.finish);
+    await act(async () => {
+      pressDialog(copy.settle);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await flush();
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.getByText('00:12:00')).toBeInTheDocument();
+    expect(screen.getByText('0.67')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: zhTW.record.fields.distance })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: zhTW.record.fields.title }), {
+      target: { value: '晚跑' },
+    });
+    await submitForm();
+
+    expect(upload.mock.calls[0]?.[0].title).toBe('晚跑');
+    expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();
   });
 
   it('結算頁顯示上傳回應中這次獲得的徽章，收回的不算', async () => {
@@ -403,9 +441,16 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     await moveMinutes(12);
     await finishAndSettle();
 
-    expect(screen.getByRole('heading', { name: copy.uploadFailedTitle })).toBeInTheDocument();
+    // 上傳失敗留在建立紀錄頁，再按一次建立就重送
+    expect(screen.getByText(zhTW.record.createError)).toBeInTheDocument();
     expect(await stored()).toHaveLength(1);
-    await act(async () => click(zhTW.state.retry));
+    await act(async () => {
+      const dialog = screen.getByRole('dialog', { hidden: true });
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: zhTW.record.create, hidden: true }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
     await flush();
 
     expect(upload.mock.calls[1][0].id).toBe(upload.mock.calls[0][0].id);
