@@ -20,7 +20,7 @@ function renderAt(path = '/', userAgent = 'iPhone') {
 
 const banner = () => screen.queryByRole('complementary', { name: text.title });
 
-describe('AddToHomeBanner', () => {
+describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
