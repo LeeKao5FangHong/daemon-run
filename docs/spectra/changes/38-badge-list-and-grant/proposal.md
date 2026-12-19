@@ -1,6 +1,6 @@
 ## 涵蓋的規格
 
-- `docs/specs/06-badge/badge.md`：FR-BADGE-01..06；NFR-BADGE-01..03；AC-BADGE-01..07
+- `docs/specs/06-badge/badge.md`：FR-BADGE-01..06、09、10；NFR-BADGE-01..03；AC-BADGE-01..12（FR-BADGE-01 改寫與 09、10、AC-BADGE-08..12 來自 #161、PR #162）
 - `docs/specs/shared/nfr-common.md`：NFR-COM-02、05、06、07、08、11
 - `docs/specs/05-notification/notification.md`：獲得徽章通知（badge_earned）的觸發，內容由 #37 提供
 
@@ -25,26 +25,32 @@
 - 說明卡的進度需要「目標值」，現有的徽章列表回應只有目前進度，要補上目標值與單位
 - 結果畫面的獲得動畫：多個徽章依序顯示；系統開啟減少動態時改為淡入
 - 取得時發 App 內通知（呼叫 #37 的共用函式）
-- 前端由範例資料改接後端（HTTP 版資料介面）
+- 前端由範例資料改接後端（HTTP 版資料介面），暫定徽章清單以遷移檔上架
+- 漢堡選單統一（Penpot 65）：選單名稱改用暱稱、「元件展示」只在開發環境顯示（2026-12-18 併入）
+
+**規格更新（#161、PR #162，2026-12-18 併入）**
+
+- 列表依規格的「列表分區」分成新獲得、運動、紀錄相關、其他；類型（次數累積、連續達成、期間限定）作為篩選，取得狀態可切換
+- 徽章列表回應新增 `activityType`，前端分區照規格判斷，「第一次跑步／健走／騎車」歸運動
+- 收集進度（FR-BADGE-09）與圖鑑／清單切換（FR-BADGE-10）補上驗收測試
 
 ## Non-Goals
 
 - 期間限定徽章（FR-BADGE-07）：規格範圍為「後續」
 - 徽章管理後台（FR-BADGE-08）：規格範圍為「後續」，暫用 Supabase 管理介面
 - 已取得的徽章是否在編修或刪除後收回：規格列為待討論，本次維持「判斷時不收回」；撤銷的欄位與發放紀錄仍保留
-- 漢堡選單統一規格（Penpot 65）：使用者說要與 #38 一起處理，是否納入本 change 由使用者決定，目前不納入（見 design 的 Open questions）
 - 修改 `docs/specs`：change 內不改規格，需求有出入時回報
 
 ## Capabilities
 
 ### New Capabilities
 
-- `badge-list`: 徽章列表、搜尋、分類與說明卡（階段一）
+- `badge-list`: 徽章列表、分區、篩選、收集進度、檢視切換、搜尋與說明卡
 - `badge-evaluation`: 取得規則判斷、發放與撤銷紀錄、獲得動畫與通知（階段二）
 
 ### Modified Capabilities
 
-- `api-endpoints`: 徽章列表回應新增目標值與單位，讓說明卡能顯示「目前 / 目標」（階段二）
+- `api-endpoints`: 徽章列表回應新增目標值、單位與規則的運動類型，讓說明卡能顯示「目前 / 目標」、前端能依規格分區
 
 ## Impact
 

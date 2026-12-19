@@ -20,6 +20,7 @@ import {
   LogoutDialog,
   PendingDeletionNotice,
   SettingsDialog,
+  useProfile,
 } from '@/features/user';
 import { NotificationSettingsContext } from '@/components/settingsActions';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -29,9 +30,12 @@ const NAV_ITEMS = [
   { to: '/', label: zhTW.nav.home, icon: <HomeIcon /> },
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
   { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
-  // 元件展示沒有圖示，在選單中排在其他項目之後
-  { to: '/components', label: zhTW.nav.components, menuLast: true },
 ];
+
+// 元件展示是開發用：只在開發環境出現在導覽列與選單（Penpot 65 沒有這一項），網址不變
+const COMPONENTS_ITEM = { to: '/components', label: zhTW.nav.components };
+// 元件展示沒有圖示，在選單中排在其他項目之後
+const devItems = () => (import.meta.env.DEV ? [{ ...COMPONENTS_ITEM, menuLast: true }] : []);
 
 // 側邊選單（Penpot 65）；上方導覽列仍用 NAV_ITEMS
 const DRAWER_ITEMS = [
@@ -42,11 +46,7 @@ const DRAWER_ITEMS = [
   { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
   { to: '/notifications', label: zhTW.nav.notifications, icon: <BellIcon /> },
   { to: '/profile', label: zhTW.menu.settings, icon: <SettingsIcon /> },
-  { to: '/components', label: zhTW.nav.components },
 ];
-
-// 等級與進度還沒有後端資料，先放設計稿上的示意內容
-const MENU_PROFILE = { name: 'Esther' };
 
 // 只放在紀錄頁的側邊選單最下方，上方導覽列沒有
 const EXTRA_MENU_ITEMS = [
@@ -77,6 +77,8 @@ export function AppLayout() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const unreadCount = useUnreadCount(pathname);
+  // 選單頭像旁的名稱（Penpot 65）；等級與進度條已決定先不做
+  const { profile } = useProfile();
   // 列表、詳情、建立紀錄、通知的兩頁與選擇運動、計時中自己畫頁首（返回在頁面內）
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const [isNotifyOpen, setNotifyOpen] = useState(false);
@@ -139,8 +141,8 @@ export function AppLayout() {
       // 通知頁本身不放鈴鐺
       hasNotificationButton={!isLivePage && !pathname.startsWith('/notifications')}
       onBack={pathname === '/' ? undefined : () => void navigate(BACK_TO[pathname] ?? '/')}
-      navItems={NAV_ITEMS}
-      drawerItems={DRAWER_ITEMS.map((item) => {
+      navItems={[...NAV_ITEMS, ...devItems()]}
+      drawerItems={[...DRAWER_ITEMS, ...devItems()].map((item) => {
         // 運動心情日曆：在目前的頁面上開視窗
         if (item.to === '/mood-calendar') return { ...item, onSelect: () => setCalendarOpen(true) };
         if (item.to === '/profile') return { ...item, onSelect: openSettings };
@@ -149,7 +151,7 @@ export function AppLayout() {
       onOpenProfile={openSettings}
       // 選單的吉祥物與名稱：設定裡的個人資料
       menuProfile={{
-        ...MENU_PROFILE,
+        name: profile?.nickname,
         to: '/profile?section=profile',
         onSelect: isDesktop ? () => setSettings('profile') : undefined,
       }}

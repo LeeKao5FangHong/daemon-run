@@ -16,6 +16,7 @@ const BADGE: Badge = {
   progress: null,
   target: null,
   unit: null,
+  activityType: null,
 };
 
 describe('BadgeDetailModal', () => {

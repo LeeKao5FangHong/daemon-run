@@ -106,7 +106,6 @@ export const zhTW = {
       steps: '步',
       badges: '枚',
     },
-    testEarned: '測試',
     earnedOverlay: {
       intro: '獲得新徽章！',
       label: '新獲得',

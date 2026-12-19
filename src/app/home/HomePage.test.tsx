@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,29 +47,6 @@ describe('首頁（#68）', () => {
     resetNewBadges();
     cleanup();
   });
-
-  it('按首頁的「測試」看完獲得動畫後，徽章捷徑標示有新徽章', async () => {
-    renderPage(() => Promise.resolve(data()));
-    const test = await screen.findByRole('button', { name: zhTW.badge.testEarned });
-    const wait = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 1300)));
-    // 範例徽章載入後才按得出動畫
-    await waitFor(() => {
-      fireEvent.click(test);
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-    });
-
-    // 開場的「獲得新徽章！」播完 2 秒才開始播徽章
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 2000)));
-    await wait();
-    fireEvent.click(screen.getByRole('button', { name: zhTW.badge.earnedOverlay.skipToLast }));
-    await wait();
-    fireEvent.click(screen.getByRole('button', { name: zhTW.badge.earnedOverlay.close }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: new RegExp(zhTW.badge.hasNewBadge) }),
-    ).toBeInTheDocument();
-  }, 10000);
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
     renderPage(() => Promise.resolve(data()));
