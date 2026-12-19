@@ -8,10 +8,12 @@ import { SceneryPageFrame } from '@/components/SceneryPageFrame';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
+import { useExchangeGems } from '../hooks/useExchangeGems';
 import { usePurchaseItem } from '../hooks/usePurchaseItem';
 import { useColors, useShopItems } from '../hooks/useShopItems';
 import { useWallet } from '../hooks/useWallet';
 import type { AccessoryEntry } from '../types';
+import { ExchangeModal } from './ExchangeModal';
 import { TABLIST_CLASS, tabClass, TABPANEL_CLASS } from './folderTab';
 import { PurchaseConfirmModal } from './PurchaseConfirmModal';
 import { ShopGemTab } from './ShopGemTab';
@@ -37,6 +39,32 @@ export function ShopPage() {
   // 每次開啟確認視窗產生一個請求識別碼：重送同一個請求只扣款一次（NFR-SHOP-02）
   const requestId = useRef('');
   const isSubmitting = useRef(false);
+
+  const exchange = useExchangeGems();
+  const [isExchanging, setExchanging] = useState(false);
+
+  const openExchange = () => {
+    requestId.current = crypto.randomUUID();
+    exchange.reset();
+    setExchanging(true);
+  };
+
+  const confirmExchange = (gems: number) => {
+    if (isSubmitting.current) return;
+    isSubmitting.current = true;
+    exchange.mutate(
+      { gems, requestId: requestId.current },
+      {
+        onSuccess: () => {
+          showToast(text.exchange.success);
+          setExchanging(false);
+        },
+        onSettled: () => {
+          isSubmitting.current = false;
+        },
+      },
+    );
+  };
 
   const tab: ShopTab = params.get('tab') === 'gem' ? 'gem' : 'outfit';
   const setTab = (next: ShopTab) => setParams({ tab: next }, { replace: true });
@@ -82,7 +110,13 @@ export function ShopPage() {
   } else {
     body = (
       <div className="flex flex-col gap-5">
-        {!isInDialog && <WalletBar wallet={wallet.data} onAddGems={() => setTab('gem')} />}
+        {!isInDialog && (
+          <WalletBar
+            wallet={wallet.data}
+            onAddGems={() => setTab('gem')}
+            onAddCoins={openExchange}
+          />
+        )}
         <div role="tablist" aria-label={text.tabsLabel} className={TABLIST_CLASS}>
           {TABS.map((key) => (
             <button
@@ -112,6 +146,15 @@ export function ShopPage() {
             <ShopGemTab />
           )}
         </div>
+        {isExchanging && (
+          <ExchangeModal
+            gemBalance={wallet.data.gemBalance}
+            isPending={exchange.isPending}
+            isError={exchange.isError}
+            onConfirm={confirmExchange}
+            onCancel={() => setExchanging(false)}
+          />
+        )}
         <PurchaseConfirmModal
           item={selected}
           wallet={wallet.data}
@@ -137,7 +180,11 @@ export function ShopPage() {
       isCreamInDialog
       action={
         isInDialog && wallet.data ? (
-          <WalletBar wallet={wallet.data} onAddGems={() => setTab('gem')} />
+          <WalletBar
+            wallet={wallet.data}
+            onAddGems={() => setTab('gem')}
+            onAddCoins={openExchange}
+          />
         ) : undefined
       }
     >

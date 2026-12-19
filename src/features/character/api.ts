@@ -3,6 +3,8 @@ import type {
   AccessoryEntry,
   BuyGemsInput,
   BuyGemsResult,
+  ExchangeGemsInput,
+  ExchangeGemsResult,
   CharacterLook,
   ColorEntry,
   PurchaseItemInput,
@@ -27,6 +29,8 @@ export type ShopApi = {
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
   // 購買儲值幣：金流服務未定，目前是假付款（直接入帳）
   buyGems(input: BuyGemsInput): Promise<BuyGemsResult>;
+  // 鹹酥雞換荷包蛋；鹹酥雞不足時回錯誤
+  exchangeGems(input: ExchangeGemsInput): Promise<ExchangeGemsResult>;
   // 每週達標獎勵：同一週（週起始日）只發一次
   claimWeeklyReward(weekStart: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
 };

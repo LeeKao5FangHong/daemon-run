@@ -1,18 +1,18 @@
-import box from '@/assets/popcorn-chicken/box.png';
-import double from '@/assets/popcorn-chicken/double.png';
-import pile from '@/assets/popcorn-chicken/pile.png';
-import single from '@/assets/popcorn-chicken/single.png';
+import box from '@/assets/popcorn-chicken/box.svg';
+import double from '@/assets/popcorn-chicken/double.svg';
+import pile from '@/assets/popcorn-chicken/pile.svg';
+import single from '@/assets/popcorn-chicken/single.svg';
 
 const PICTURES = { single, pile, box, double };
 
 type PopcornChickenProps = {
-  // 單塊（儲值幣本身）、一堆、一盒、兩盒
+  // 單顆（儲值幣本身）、三顆、一桶、兩桶
   variant?: keyof typeof PICTURES;
   // 給高度就好，寬度照圖的比例
   className?: string;
 };
 
-// 鹹酥雞（儲值幣）的插圖。裝飾用，意思由旁邊的文字表達（NFR-COM-06）
+// 鹹酥雞（儲值幣）的插圖，同 Penpot「插圖：鹽酥雞、荷包蛋、錢幣」。裝飾用，意思由旁邊的文字表達（NFR-COM-06）
 export function PopcornChicken({ variant = 'single', className = 'h-6' }: PopcornChickenProps) {
   return (
     <img

@@ -59,11 +59,11 @@ export function ShopGemTab() {
         }
         onClose={() => setPending(undefined)}
       >
-        <Button size="dialog" disabled={buy.isPending} onClick={handleConfirm}>
-          {buy.isPending ? text.buying : text.confirm.confirm}
-        </Button>
         <Button size="dialog" variant="white" onClick={() => setPending(undefined)}>
           {text.confirm.cancel}
+        </Button>
+        <Button size="dialog" disabled={buy.isPending} onClick={handleConfirm}>
+          {buy.isPending ? text.buying : text.confirm.confirm}
         </Button>
         {buy.isError && (
           <p role="alert" className="w-full text-body font-bold text-error">

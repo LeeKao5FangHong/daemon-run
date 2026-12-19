@@ -8,7 +8,6 @@ import { CheckIcon } from '@/components/icons/CheckIcon';
 import { ChevronDownIcon } from '@/components/icons/ChevronDownIcon';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { DiamondIcon } from '@/components/icons/DiamondIcon';
-import { EggIcon } from '@/components/icons/EggIcon';
 import { PuzzleIcon } from '@/components/icons/PuzzleIcon';
 import { DistanceIcon } from '@/components/icons/DistanceIcon';
 import { EyeIcon } from '@/components/icons/EyeIcon';
@@ -51,7 +50,6 @@ const ICONS = {
   ChevronDownIcon,
   CloseIcon,
   DiamondIcon,
-  EggIcon,
   PuzzleIcon,
   DistanceIcon,
   EyeIcon,

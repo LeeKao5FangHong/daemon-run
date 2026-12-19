@@ -96,7 +96,15 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
           className="col-start-1 row-start-2 m-0 flex gap-1 border-0 p-0"
         >
           {OWNERSHIPS.map((key) => (
-            <Chip key={key} isSelected={key === ownership} onClick={() => setOwnership(key)}>
+            <Chip
+              key={key}
+              // 「全部」同時取消類別篩選；選了類別時它就不是選中狀態
+              isSelected={key === ownership && (key !== 'all' || category === null)}
+              onClick={() => {
+                setOwnership(key);
+                if (key === 'all') setCategory(null);
+              }}
+            >
               {text.ownership[key]}
             </Chip>
           ))}

@@ -86,5 +86,11 @@ export type PurchaseItemResult = { wallet: Wallet; accessoryId: string };
 export type BuyGemsInput = { gems: GemPack; requestId: string };
 export type BuyGemsResult = { wallet: Wallet };
 
+export type ExchangeGemsInput = { gems: number; requestId: string };
+export type ExchangeGemsResult = { wallet: Wallet };
+
+// 一個鹹酥雞換幾個荷包蛋（暫定）
+export const EGGS_PER_GEM = 1;
+
 // 每週達標獎勵的荷包蛋數量（暫定）
 export const WEEKLY_REWARD_COINS = 100;

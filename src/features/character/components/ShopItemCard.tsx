@@ -1,13 +1,15 @@
+import { useState } from 'react';
+
 import { CheckIcon } from '@/components/icons/CheckIcon';
-import { EggIcon } from '@/components/icons/EggIcon';
+import { FriedEgg } from '@/components/FriedEgg';
 import { LockIcon } from '@/components/icons/LockIcon';
 import { cssColor } from '@/components/mascotLook';
 import { PopcornChicken } from '@/components/PopcornChicken';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryEntry, ColorEntry } from '../types';
-import { unlockConditionText, unlockProgressText } from '../unlockText';
 import { AccessoryThumb } from './AccessoryThumb';
+import { UnlockDetailModal } from './UnlockDetailModal';
 
 const text = zhTW.shop.card;
 
@@ -18,23 +20,71 @@ type ShopItemCardProps = {
 };
 
 // 單品圖；顏色畫成色票
-function ItemThumb({ item, className }: { item: ShopItemCardProps['item']; className?: string }) {
+function ItemThumb({
+  item,
+  className,
+  isLarge,
+}: {
+  item: ShopItemCardProps['item'];
+  className?: string;
+  // 詳情視窗裡放大顯示
+  isLarge?: boolean;
+}) {
   if ('hex' in item) {
     return (
-      <span className="flex h-16 items-center justify-center">
+      <span className={`flex items-center justify-center ${isLarge ? '' : 'h-16'}`}>
         <span
           aria-hidden="true"
           style={{ background: cssColor(item.hex) }}
-          className={`size-12 rounded-full border-2 border-primary ${className ?? ''}`}
+          className={`${isLarge ? 'size-40' : 'size-12'} rounded-full border-2 border-primary ${className ?? ''}`}
         />
       </span>
     );
   }
-  return <AccessoryThumb accessoryId={item.id} className={`h-16 w-auto ${className ?? ''}`} />;
+  const size = isLarge ? 'size-52' : 'h-16 w-auto';
+  return <AccessoryThumb accessoryId={item.id} className={`${size} ${className ?? ''}`} />;
 }
 
+// 每張卡片都是同樣四格、固定高度：圖、名稱、價格或狀態、按鈕（沒有按鈕也留位置），各卡片才會對齊
+const nameRow = 'h-5 w-full truncate text-center text-small font-bold';
+const infoRow = 'flex h-6 items-center justify-center gap-1';
+const actionRow = <span aria-hidden="true" className="h-8 shrink-0" />;
+
 const frame =
-  'flex w-full flex-col items-center gap-2 rounded-card border-2 bg-surface p-3 shadow-card';
+  'flex w-full flex-col items-center gap-1 rounded-card border-2 bg-surface p-3 shadow-card';
+
+// 要達成條件才能獲得的物品：卡片只寫「未獲得」，條件與進度按「查看條件」才看
+function LockedCard({ item }: { item: ShopItemCardProps['item'] }) {
+  const [isOpen, setOpen] = useState(false);
+
+  return (
+    <div className={`${frame} border-line`}>
+      <div className="relative flex h-16 shrink-0 items-center justify-center">
+        <ItemThumb item={item} className="opacity-40" />
+        <LockIcon className="absolute size-7" />
+      </div>
+      <p className={nameRow}>{item.name}</p>
+      <p className={`${infoRow} text-caption text-muted`}>{text.locked}</p>
+      <button
+        type="button"
+        aria-label={`${text.viewCondition} ${item.name}`}
+        onClick={() => setOpen(true)}
+        className="focus-ring press-bounce h-8 shrink-0 cursor-pointer rounded-full border-2 border-primary bg-lime px-3 text-caption font-bold whitespace-nowrap night:text-ink"
+      >
+        {text.viewCondition}
+      </button>
+      {isOpen && (
+        <UnlockDetailModal
+          name={item.name}
+          picture={<ItemThumb item={item} isLarge />}
+          unlockRule={item.unlockRule}
+          progress={item.progress}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
 
 // 單一商品（FR-SHOP-03）：可購買、已擁有、未解鎖三種狀態。狀態都有文字，不只靠顏色（NFR-COM-06）
 export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
@@ -43,10 +93,9 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
     return (
       <div aria-disabled="true" className={`${frame} relative cursor-not-allowed border-line`}>
         <ItemThumb item={item} />
-        <p className="text-small font-bold">{item.name}</p>
-        <span aria-hidden="true" className="invisible text-small">
-          &nbsp;
-        </span>
+        <p className={nameRow}>{item.name}</p>
+        <span aria-hidden="true" className={infoRow} />
+        {actionRow}
         <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-card bg-disabled/75">
           <span className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface px-3 py-1 text-small font-bold">
             <CheckIcon className="size-4" />
@@ -58,23 +107,7 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
   }
 
   // 預設顏色一定是已擁有，走不到下面的購買
-  if (item.acquire === 'unlock' || 'hex' in item) {
-    const progress = unlockProgressText(item.progress);
-    return (
-      <div className={`${frame} border-line`}>
-        <div className="relative flex h-16 items-center justify-center">
-          <ItemThumb item={item} className="opacity-40" />
-          <LockIcon className="absolute size-7" />
-        </div>
-        <p className="text-small font-bold">{item.name}</p>
-        <p className="flex items-center gap-1 text-caption text-muted">
-          <span className="sr-only">{text.locked}</span>
-          {unlockConditionText(item.unlockRule)}
-        </p>
-        {progress && <p className="text-caption font-bold tabular-nums">{progress}</p>}
-      </div>
-    );
-  }
+  if (item.acquire === 'unlock' || 'hex' in item) return <LockedCard item={item} />;
 
   return (
     <button
@@ -84,18 +117,19 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
       className={`${frame} focus-ring press-bounce cursor-pointer border-primary hover:shadow-hover`}
     >
       <ItemThumb item={item} />
-      <span className="text-small font-bold">{item.name}</span>
-      <span className="flex items-center gap-1 text-small font-bold tabular-nums">
+      <span className={nameRow}>{item.name}</span>
+      <span className={`${infoRow} text-small font-bold tabular-nums`}>
         {item.priceCurrency === 'gem' ? (
           <PopcornChicken className="h-6" />
         ) : (
-          <EggIcon className="size-5" />
+          <FriedEgg className="size-5" />
         )}
         {item.price?.toLocaleString('en-US')}
         <span className="sr-only">
           {item.priceCurrency === 'gem' ? zhTW.shop.currency.gem : zhTW.shop.currency.coin}
         </span>
       </span>
+      {actionRow}
     </button>
   );
 }

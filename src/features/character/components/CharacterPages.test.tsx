@@ -392,11 +392,63 @@ describe('商店', () => {
     expect(screen.getByText('圓框眼鏡')).toBeInTheDocument();
   });
 
+  it('AC-SHOP-02：選了類別後按「全部」會取消類別篩選', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    const all = screen.getByRole('button', { name: shop.ownership.all });
+    await user.click(screen.getByRole('button', { name: shop.filters.face }));
+    expect(screen.queryByText('棒球帽')).not.toBeInTheDocument();
+    expect(all).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(all);
+    expect(screen.getByText('棒球帽')).toBeInTheDocument();
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('AC-SHOP-01：按荷包蛋旁的「+」可以用鹹酥雞換荷包蛋', async () => {
+    const user = userEvent.setup();
+    dismissToast();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addCoins }));
+    const dialog = screen.getByRole('dialog', { name: shop.exchange.title });
+    // 預設 1 換 1，已是最小值
+    expect(dialog).toHaveTextContent(shop.exchange.summary(1, 1).join(''));
+    expect(screen.getByRole('button', { name: shop.exchange.min })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: shop.exchange.max }));
+    expect(dialog).toHaveTextContent(shop.exchange.summary(12, 12).join(''));
+    expect(screen.getByRole('button', { name: shop.exchange.increase })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: shop.exchange.decrease }));
+    await user.click(screen.getByRole('button', { name: shop.exchange.submit }));
+    // 再跳一次確認視窗，按了才扣款
+    const confirmDialog = screen.getByRole('dialog', { name: shop.exchange.confirmTitle });
+    expect(confirmDialog).toHaveTextContent(shop.exchange.summary(11, 11).join(''));
+    // 取消在左、確認在右
+    expect(
+      within(confirmDialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([shop.exchange.cancel, shop.exchange.confirm]);
+    expect((await shopApi.getWallet()).gemBalance).toBe(12);
+    await user.click(within(confirmDialog).getByRole('button', { name: shop.exchange.confirm }));
+
+    await waitFor(() => expect(getToast()).toBe(shop.exchange.success));
+    expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
+  });
+
   it('AC-SHOP-03：卡片有可購買、已擁有、未解鎖三種狀態', async () => {
     renderAt('/shop');
     expect(await screen.findByRole('button', { name: /棒球帽/ })).toBeEnabled();
     expect(screen.getAllByText(shop.card.owned).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/解鎖：|未解鎖/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(shop.card.locked).length).toBeGreaterThan(0);
+
+    // 條件與進度按「查看條件」才顯示
+    await userEvent.click(screen.getByRole('button', { name: `${shop.card.viewCondition} 毛帽` }));
+    const dialog = screen.getByRole('dialog', { name: '毛帽' });
+    expect(dialog).toHaveTextContent('冬季運動 5 次');
+    expect(dialog).toHaveTextContent('2 / 5');
+    expect(dialog).toHaveTextContent(zhTW.badge.detail.condition);
   });
 
   it('AC-SHOP-04：購買要先確認，成功後扣款、跳「購買成功」小提示且商品變成已擁有', async () => {

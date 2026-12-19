@@ -39,7 +39,6 @@ export function PurchaseConfirmModal({
   return (
     <Dialog
       isOpen
-      isStacked={isShort && currency === 'gem'}
       title={text.title}
       icon={<AccessoryThumb accessoryId={item.id} className="h-20 w-auto" />}
       description={
@@ -67,17 +66,18 @@ export function PurchaseConfirmModal({
       }
       onClose={onCancel}
     >
-      <Button size="dialog" variant="primary" disabled={isShort || isPending} onClick={onConfirm}>
-        {isPending ? text.buying : text.confirm}
-      </Button>
-      {isShort && currency === 'gem' && (
-        <Button size="dialog" variant="sky" onClick={onGoBuyGems}>
-          {text.goBuyGems}
-        </Button>
-      )}
       <Button size="dialog" variant="white" onClick={onCancel}>
         {text.cancel}
       </Button>
+      <Button size="dialog" variant="primary" disabled={isShort || isPending} onClick={onConfirm}>
+        {isPending ? text.buying : text.confirm}
+      </Button>
+      {/* 取消與確認維持左右一排，前往購買自己佔下一行 */}
+      {isShort && currency === 'gem' && (
+        <Button size="dialog" variant="sky" className="w-full!" onClick={onGoBuyGems}>
+          {text.goBuyGems}
+        </Button>
+      )}
     </Dialog>
   );
 }

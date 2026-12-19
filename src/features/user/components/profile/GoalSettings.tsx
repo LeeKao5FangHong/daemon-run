@@ -154,16 +154,15 @@ function WeeklyGoalDialog({ userId, goal, onClose }: WeeklyGoalDialogProps) {
       {isConfirming && (
         <Dialog
           isOpen
-          isStacked
           title={weekly.confirmTitle(value)}
           description={<p>{weekly.confirmBody}</p>}
           onClose={() => setConfirming(false)}
         >
-          <Button size="dialog" variant="primary" onClick={save}>
-            {weekly.confirm}
-          </Button>
           <Button size="dialog" variant="white" onClick={() => setConfirming(false)}>
             {weekly.cancel}
+          </Button>
+          <Button size="dialog" variant="primary" onClick={save}>
+            {weekly.confirm}
           </Button>
         </Dialog>
       )}

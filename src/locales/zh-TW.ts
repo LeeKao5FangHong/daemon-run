@@ -154,6 +154,24 @@ export const zhTW = {
     title: '商店',
     currency: { coin: '荷包蛋', gem: '鹹酥雞' },
     addGems: '購買鹹酥雞',
+    addCoins: '用鹹酥雞換荷包蛋',
+    exchange: {
+      title: '兌換荷包蛋',
+      confirmTitle: '確認兌換？',
+      // 兩段分開：畫面上各自接自己的圖示
+      summary: (gems: number, eggs: number) =>
+        [`將使用 ${gems} 個鹹酥雞`, `換 ${eggs} 個荷包蛋`] as const,
+      min: '最小數量',
+      decrease: '減少',
+      increase: '增加',
+      max: '最大數量',
+      submit: '兌換',
+      confirm: '確認兌換',
+      exchanging: '兌換中',
+      cancel: '取消',
+      success: '兌換成功',
+      failed: '兌換失敗，請稍後再試',
+    },
     tabsLabel: '商店分頁',
     tabs: { outfit: '服飾', gem: '鹹酥雞' },
     search: '搜尋商品',
@@ -167,7 +185,8 @@ export const zhTW = {
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
-      locked: '未解鎖',
+      locked: '未獲得',
+      viewCondition: '查看條件',
       buy: '購買',
     },
     confirm: {

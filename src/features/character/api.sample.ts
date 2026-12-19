@@ -12,7 +12,7 @@ import type {
   UnlockRule,
   Wallet,
 } from './types';
-import { WEEKLY_REWARD_COINS } from './types';
+import { EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
 
 // 範例資料：後端（#142）完成前，造型、擁有與餘額按帳號存在這台裝置的 localStorage（換裝置不會帶過去）。
 // 價格、解鎖條件與進度都是設計階段的暫定值（docs/specs/07-character/README.md「初始物品」），不是正式規則
@@ -444,6 +444,24 @@ export const sampleShopApi: ShopApi = {
       persist();
     }
     return Promise.resolve({ wallet: copy(state.wallet), isGranted });
+  },
+
+  exchangeGems({ gems, requestId }) {
+    if (!state.requestIds.includes(requestId)) {
+      if (!Number.isInteger(gems) || gems < 1 || gems > state.wallet.gemBalance) {
+        return Promise.reject(new CharacterError('insufficient_funds'));
+      }
+      state = {
+        ...state,
+        wallet: {
+          coinBalance: state.wallet.coinBalance + gems * EGGS_PER_GEM,
+          gemBalance: state.wallet.gemBalance - gems,
+        },
+        requestIds: [...state.requestIds, requestId],
+      };
+      persist();
+    }
+    return Promise.resolve({ wallet: copy(state.wallet) });
   },
 
   buyGems({ gems, requestId }) {
