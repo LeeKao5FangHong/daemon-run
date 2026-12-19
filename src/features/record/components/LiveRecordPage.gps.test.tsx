@@ -158,7 +158,7 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     }
   });
 
-  it('開發用的「＋10 分鐘」鈕在 GPS 紀錄也能用，結算時算進去', async () => {
+  it('測試用的「＋10 分鐘」鈕在 GPS 紀錄也能用，結算時算進去', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     await startGps('run');
     await moveMinutes(1);
@@ -172,7 +172,7 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     expect(body && body.endedAt - body.startedAt).toBeGreaterThanOrEqual(11 * MIN);
   });
 
-  it('FR-REC-08 開發用的「＋10 分鐘」鈕補上對應距離，配速與上傳的軌跡維持合理', async () => {
+  it('FR-REC-08 測試用的「＋10 分鐘」鈕補上對應距離，配速與上傳的軌跡維持合理', async () => {
     const upload = vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
     await startGps('run');
     await moveMinutes(1);

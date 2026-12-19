@@ -212,6 +212,16 @@ describe('計時中頁面', () => {
     expect(toggle).toHaveTextContent('自動');
   });
 
+  it('部署版（非開發環境）也顯示「測試時段」與「＋10 分鐘」鈕', () => {
+    vi.stubEnv('DEV', false);
+    renderEntry();
+    expect(screen.getByRole('button', { name: /測試時段/ })).toBeInTheDocument();
+    click(zhTW.home.start);
+    countDown();
+    expect(screen.getByRole('button', { name: '測試：＋10 分鐘' })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   // 模擬超過一小時要重畫三千多次，和其他測試一起跑時會超過預設的 5 秒
   it('顯示運動類型、經過時間與「紀錄中」', { timeout: 20_000 }, () => {
     renderPage();
