@@ -35,9 +35,7 @@ it('FR-AUTH-13 瀏覽器沒有安裝提示時顯示手動加入說明，按「�
   const user = userEvent.setup();
   const router = renderAt({ justRegistered: true });
 
-  expect(screen.getByRole('dialog', { name: '加到主畫面' })).toHaveTextContent(
-    '點選瀏覽器「分享」→「加入主畫面」',
-  );
+  expect(screen.getByRole('dialog', { name: '加到主畫面' })).toHaveTextContent('點「加到主畫面」');
 
   await user.click(screen.getByRole('button', { name: '立即加入' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -1,0 +1,57 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { zhTW } from '@/locales/zh-TW';
+
+import { AddToHomeBanner } from './AddToHomeBanner';
+
+const text = zhTW.auth.addToHome;
+
+function renderAt(path = '/', userAgent = 'iPhone') {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AddToHomeBanner />
+    </MemoryRouter>,
+  );
+}
+
+const banner = () => screen.queryByRole('complementary', { name: text.title });
+
+describe('AddToHomeBanner', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('手機瀏覽器的首頁顯示，「看教學」列出步驟', async () => {
+    renderAt();
+    await userEvent.click(screen.getByRole('button', { name: text.bannerAction }));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(text.iosSteps[1]);
+  });
+
+  it('關掉後不再顯示', async () => {
+    const { unmount } = renderAt();
+    await userEvent.click(screen.getByRole('button', { name: text.bannerClose }));
+    expect(banner()).not.toBeInTheDocument();
+
+    unmount();
+    renderAt();
+    expect(banner()).not.toBeInTheDocument();
+  });
+
+  it('電腦、其他頁面、從主畫面開啟時不顯示', () => {
+    renderAt('/', 'Macintosh').unmount();
+    expect(banner()).not.toBeInTheDocument();
+    renderAt('/history').unmount();
+    expect(banner()).not.toBeInTheDocument();
+
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    renderAt();
+    expect(banner()).not.toBeInTheDocument();
+    Reflect.deleteProperty(navigator, 'standalone');
+  });
+});

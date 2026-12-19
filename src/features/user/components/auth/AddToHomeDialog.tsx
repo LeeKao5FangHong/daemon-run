@@ -2,6 +2,8 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { zhTW } from '@/locales/zh-TW';
 
+import { AddToHomeSteps } from './AddToHomeSteps';
+
 type AddToHomeDialogProps = {
   isOpen: boolean;
   // 瀏覽器沒有安裝提示時（例如 iOS Safari）顯示手動加入的說明（設計稿 31b_Add_To_Home）
@@ -29,12 +31,7 @@ export function AddToHomeDialog({
           {text.description[0]}
           <br />
           {text.description[1]}
-          {showManualHint && (
-            <>
-              <br />
-              {text.manualHint}
-            </>
-          )}
+          {showManualHint && <AddToHomeSteps />}
         </>
       }
       onClose={onDismiss}

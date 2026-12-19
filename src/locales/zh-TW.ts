@@ -973,8 +973,17 @@ export const zhTW = {
       title: '加到主畫面',
       // 設計稿為兩行
       description: ['把 daemon run 放到手機主畫面', '每天一鍵開始運動冒險！'],
-      // 瀏覽器沒有安裝提示時（例如 iOS Safari）的操作說明
-      manualHint: '點選瀏覽器「分享」→「加入主畫面」',
+      // 瀏覽器沒有安裝提示時（例如 iOS Safari）的操作步驟
+      iosSteps: [
+        '點瀏覽器下方的「分享」（找不到就先點「⋯」）',
+        '往下找到「加入主畫面」',
+        '點右上角的「加入」',
+      ],
+      otherSteps: ['點瀏覽器右上角的「⋮」', '點「加到主畫面」', '點「新增」'],
+      banner: '把 daemon run 加到主畫面，一鍵開始運動',
+      bannerAction: '看教學',
+      bannerClose: '關閉提示',
+      gotIt: '知道了',
       accept: '立即加入',
       dismiss: '稍後再說',
     },
