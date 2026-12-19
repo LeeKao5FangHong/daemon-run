@@ -5,7 +5,14 @@ import cry from '@/assets/mascot/mascot-cry.svg?raw';
 import fall from '@/assets/mascot/mascot-fall.svg?raw';
 import stand from '@/assets/mascot/mascot-home.svg?raw';
 
-import { scopeIds, useMascotLook, type MascotLook, type MascotPose } from './mascotLook';
+import {
+  RAINBOW_COLOR,
+  rainbowDefs,
+  scopeIds,
+  useMascotLook,
+  type MascotLook,
+  type MascotPose,
+} from './mascotLook';
 
 // 開心的臉：笑彎的眼睛、張嘴笑、腮紅。蓋掉原本的眼睛和嘴巴（index.css 的 .mascot-happy），素材檔不改
 const HAPPY_FACE =
@@ -66,6 +73,13 @@ function avatarMarkup(raw: string, look: MascotLook) {
 // 站姿裡身體以外的圖層放在同一個 .mascot-bob，上下起伏時配件一起動、不會脫離角色（FR-CHAR-11）；腳不動。
 // 大頭貼見 avatarMarkup；哭臉、跌倒沒有配件圖：只套顏色，不顯示配件（FR-CHAR-10）
 export function mascotMarkup(pose: MascotPose, look: MascotLook, isHappy = false): string {
+  const markup = layeredMarkup(pose, look, isHappy);
+  return look.colorHex === RAINBOW_COLOR
+    ? markup.replace(/<svg[^>]*>/, (open) => `${open}${rainbowDefs()}`)
+    : markup;
+}
+
+function layeredMarkup(pose: MascotPose, look: MascotLook, isHappy: boolean): string {
   const raw = RAW[pose].replace(BASE_COLOR, look.colorHex);
   if (pose === 'avatar') return avatarMarkup(raw, look);
   if (pose !== 'stand') return raw;

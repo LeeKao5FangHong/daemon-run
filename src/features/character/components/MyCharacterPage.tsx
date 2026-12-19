@@ -7,6 +7,7 @@ import { DialogFrameContext } from '@/components/dialogFrame';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { SceneryPageFrame } from '@/components/SceneryPageFrame';
+import { cssColor } from '@/components/mascotLook';
 import { zhTW } from '@/locales/zh-TW';
 
 import { useCharacterLook } from '../hooks/useCharacterLook';
@@ -91,7 +92,7 @@ export function MyCharacterPage() {
                   {swatch ? (
                     <span
                       aria-hidden="true"
-                      style={{ backgroundColor: swatch }}
+                      style={{ background: cssColor(swatch) }}
                       className="size-10 rounded-full border-2 border-primary"
                     />
                   ) : item ? (

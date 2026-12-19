@@ -10,6 +10,7 @@ import {
   HomeCharacterTile,
   HomeShopButton,
   HomeShopTile,
+  useWeeklyReward,
 } from '@/features/character';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
@@ -28,6 +29,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
 import { SettingsDialog, useProfile, useWeeklyGoal } from '@/features/user';
+import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -76,7 +78,7 @@ function HomeContent({ data }: { data: HomeData }) {
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
   const { activities } = data;
   const { profile } = useProfile();
-  const weeklyGoal = useWeeklyGoal(profile?.id);
+  const weeklyGoal = useWeeklyGoal(profile?.id, now);
   // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
   const nickname = profile?.nickname ?? '';
   // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
@@ -90,7 +92,12 @@ function HomeContent({ data }: { data: HomeData }) {
   const today = getTodayProgress(activities, dailyGoal, now);
   const days = getWeekProgress(activities, isGoalUnset ? null : dailyGoal, now);
   // 沒設定每日目標時，本週進度一律當作未設置
-  const weekTarget = isGoalUnset ? 0 : weeklyGoal;
+  const weekTarget = isGoalUnset ? 0 : weeklyGoal.count;
+  // 週獎勵：有週目標要達成天數；未設置只要本週有紀錄。個人資料載到前不判斷，免得用錯目標
+  const isWeekRewarded =
+    profile !== undefined &&
+    (weekTarget ? days.length >= weekTarget : getWeekProgress(activities, null, now).length > 0);
+  useWeeklyReward(weekStartOf(now), isWeekRewarded);
   const weekTitle = weekTarget ? copy.weekTitle : copy.weekTitleUnset;
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
   const done =

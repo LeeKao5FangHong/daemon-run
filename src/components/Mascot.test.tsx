@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Mascot, mascotMarkup } from './Mascot';
-import { DEFAULT_MASCOT_COLOR, DEFAULT_MASCOT_LOOK } from './mascotLook';
+import { DEFAULT_MASCOT_COLOR, DEFAULT_MASCOT_LOOK, RAINBOW_COLOR } from './mascotLook';
+import { motionPose } from './motionPose';
 
 const art = { front: '<g id="part-front"/>', back: '<g id="part-back"/>' };
 
@@ -89,4 +90,20 @@ describe('Mascot 動畫', () => {
     expect(bob?.querySelector('#part-front')).not.toBeNull();
     expect(bob?.querySelector('#part-back')).not.toBeNull();
   });
+});
+
+it('彩虹色：站姿與側面行進都填漸層，每隻的漸層 id 各自唯一', () => {
+  const look = { colorHex: RAINBOW_COLOR };
+  const { container } = render(
+    <>
+      <Mascot look={look} />
+      <Mascot look={look} />
+    </>,
+  );
+  const ids = [...container.querySelectorAll('linearGradient[id^="acc-rainbow"]')].map(
+    (node) => node.id,
+  );
+  expect(new Set(ids).size).toBe(2);
+  for (const id of ids) expect(container.innerHTML).toContain(`url(#${id})`);
+  expect(motionPose('run', 0, 'move', RAINBOW_COLOR)).toContain('id="acc-rainbow"');
 });

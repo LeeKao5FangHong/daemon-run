@@ -10,6 +10,7 @@ export type UnlockMetric =
   | 'activity_count'
   | 'walk_count'
   | 'goal_met_count'
+  | 'goal_streak_days'
   | 'badge_count'
   | 'achievement'
   // 條件待定（運動眼鏡、愛心眼鏡、特殊顏色）
@@ -84,3 +85,6 @@ export type PurchaseItemResult = { wallet: Wallet; accessoryId: string };
 
 export type BuyGemsInput = { gems: GemPack; requestId: string };
 export type BuyGemsResult = { wallet: Wallet };
+
+// 每週達標獎勵的荷包蛋數量（暫定）
+export const WEEKLY_REWARD_COINS = 100;

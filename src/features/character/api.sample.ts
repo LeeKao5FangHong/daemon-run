@@ -1,4 +1,5 @@
 import { CharacterError } from './errors';
+import { RAINBOW_COLOR } from '@/components/mascotLook';
 import { resetNewOutfits } from './newOutfitStore';
 import type { CharacterApi, ShopApi } from './api';
 import type {
@@ -11,6 +12,7 @@ import type {
   UnlockRule,
   Wallet,
 } from './types';
+import { WEEKLY_REWARD_COINS } from './types';
 
 // 範例資料：後端（#142）完成前，造型、擁有與餘額按帳號存在這台裝置的 localStorage（換裝置不會帶過去）。
 // 價格、解鎖條件與進度都是設計階段的暫定值（docs/specs/07-character/README.md「初始物品」），不是正式規則
@@ -237,6 +239,15 @@ const COLORS: ColorSeed[] = [
     sortOrder: 5,
     current: 1,
   },
+  {
+    id: 'rainbow',
+    name: '彩虹',
+    hex: RAINBOW_COLOR,
+    acquire: 'unlock',
+    unlockRule: unlock('goal_streak_days', 30),
+    sortOrder: 6,
+    current: 3,
+  },
 ];
 
 type SampleState = {
@@ -419,6 +430,20 @@ export const sampleShopApi: ShopApi = {
     };
     persist();
     return Promise.resolve({ wallet: copy(state.wallet), accessoryId });
+  },
+
+  claimWeeklyReward(weekStart) {
+    const requestId = `weekly:${weekStart}`;
+    const isGranted = !state.requestIds.includes(requestId);
+    if (isGranted) {
+      state = {
+        ...state,
+        wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + WEEKLY_REWARD_COINS },
+        requestIds: [...state.requestIds, requestId],
+      };
+      persist();
+    }
+    return Promise.resolve({ wallet: copy(state.wallet), isGranted });
   },
 
   buyGems({ gems, requestId }) {

@@ -6,6 +6,22 @@ export type MascotPose = 'stand' | 'avatar' | 'cry' | 'fall';
 // 預設色：目前的吉祥物顏色（FR-CHAR-04）
 export const DEFAULT_MASCOT_COLOR = '#D4F4B0';
 
+// 彩虹色（Penpot「K 角色系統」）：不是單一色碼，SVG 填漸層。id 用 acc- 開頭，scopeIds 會讓每隻各自唯一
+export const RAINBOW_COLOR = 'url(#acc-rainbow)';
+
+const RAINBOW_STOPS = ['#FFF8B6', '#FFDEDE', '#E1FEFF', '#D4F4B0', '#C0D2FC'];
+
+// attributes 給 linearGradient 的座標設定；預設是每個圖形自己左到右
+export const rainbowDefs = (attributes = '') =>
+  `<defs><linearGradient id="acc-rainbow"${attributes}>${RAINBOW_STOPS.map(
+    (color, index) =>
+      `<stop offset="${index / (RAINBOW_STOPS.length - 1)}" stop-color="${color}"/>`,
+  ).join('')}</linearGradient></defs>`;
+
+/** 色票等 HTML 元素用的 CSS background */
+export const cssColor = (color: string) =>
+  color === RAINBOW_COLOR ? `linear-gradient(90deg, ${RAINBOW_STOPS.join(', ')})` : color;
+
 // 一件配件在某個姿勢的穿戴圖。座標系同該姿勢的吉祥物素材（站姿 100.945 × 129.706），
 // front 畫在身體前面，back 畫在身體後面（例如耳罩的頭帶、勳章的緞帶）
 // motion 是運動畫面用來取代 front 的圖（臉部飾品用單品圖）
@@ -42,6 +58,8 @@ const clamp = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
 
 // 把顏色調暗，用在側面姿勢遠側的腿（原本 #D4F4B0 對 #BFE39A 的關係）
 export function darkenColor(hex: string, ratio = 0.055): string {
+  // 漸層不調暗
+  if (!hex.startsWith('#')) return hex;
   const value = Number.parseInt(hex.slice(1), 16);
   const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) =>
     clamp(channel * (1 - ratio * 1.8)),

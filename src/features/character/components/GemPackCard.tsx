@@ -1,10 +1,13 @@
 import { Button } from '@/components/Button';
-import { DiamondIcon } from '@/components/icons/DiamondIcon';
+import { PopcornChicken } from '@/components/PopcornChicken';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { GemPack } from '../types';
 
 const text = zhTW.shop.gem;
+
+// 個數越多圖越豐盛
+const PICTURES = { 3: 'single', 5: 'pile', 15: 'box', 30: 'double' } as const;
 
 type GemPackCardProps = {
   gems: GemPack;
@@ -17,7 +20,7 @@ type GemPackCardProps = {
 export function GemPackCard({ gems, amountTwd, isPending, onBuy }: GemPackCardProps) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-card border-2 border-primary bg-surface p-4 shadow-card">
-      <DiamondIcon className="size-12 text-sky" />
+      <PopcornChicken variant={PICTURES[gems]} className="h-16" />
       <p className="text-center text-button font-bold whitespace-nowrap">{text.pack(gems)}</p>
       <p className="text-body tabular-nums">{text.priceTwd(amountTwd)}</p>
       <Button

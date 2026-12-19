@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { Dialog } from '@/components/Dialog';
 import { ErrorState } from '@/components/ErrorState';
 import { PencilIcon } from '@/components/icons/PencilIcon';
 import { LoadingState } from '@/components/LoadingState';
@@ -9,7 +10,12 @@ import { LoadingState } from '@/components/LoadingState';
 import { Toast } from '@/components/Toast';
 import { useProfile } from '@/features/user/hooks/useProfile';
 import { showToast } from '@/lib/toastStore';
-import { setWeeklyGoal, useWeeklyGoal, WEEKLY_COUNT_MAX } from '@/features/user/weeklyGoal';
+import {
+  setWeeklyGoal,
+  useWeeklyGoal,
+  WEEKLY_COUNT_MAX,
+  type WeeklyGoal,
+} from '@/features/user/weeklyGoal';
 import { zhTW } from '@/locales/zh-TW';
 
 import { DailyGoalInput, StepButton } from './DailyGoalInput';
@@ -21,7 +27,7 @@ const weekly = zhTW.user.weeklyGoal;
 export function GoalSettings() {
   const { profile, isLoading, refetch } = useProfile();
   const [editing, setEditing] = useState<'daily' | 'weekly'>();
-  const weeklyCount = useWeeklyGoal(profile?.id);
+  const weeklyGoal = useWeeklyGoal(profile?.id);
   const close = () => setEditing(undefined);
 
   if (isLoading) return <LoadingState />;
@@ -38,14 +44,21 @@ export function GoalSettings() {
       />
       <GoalField
         label={weekly.label}
-        value={weeklyCount === 0 ? weekly.unset : weekly.value(weeklyCount)}
+        value={weeklyGoal.count === 0 ? weekly.unset : weekly.value(weeklyGoal.count)}
         editLabel={weekly.edit}
         onEdit={() => setEditing('weekly')}
       />
+      {weeklyGoal.pending !== null && (
+        <p className="text-caption text-muted">
+          {weekly.pending(
+            weeklyGoal.pending === 0 ? weekly.unset : weekly.value(weeklyGoal.pending),
+          )}
+        </p>
+      )}
       {saved === null && <p className="text-caption text-muted">{weekly.needsDaily}</p>}
       {editing === 'daily' && <GoalDialog saved={saved} onClose={close} />}
       {editing === 'weekly' && (
-        <WeeklyGoalDialog userId={profile.id} saved={weeklyCount} onClose={close} />
+        <WeeklyGoalDialog userId={profile.id} goal={weeklyGoal} onClose={close} />
       )}
     </div>
   );
@@ -78,11 +91,13 @@ function GoalField({ label, value, editLabel, onEdit }: GoalFieldProps) {
   );
 }
 
-type WeeklyGoalDialogProps = { userId: string; saved: number; onClose: () => void };
+type WeeklyGoalDialogProps = { userId: string; goal: WeeklyGoal; onClose: () => void };
 
-// 左右加減鈕調整 0–7 次，0 表示未設置
-function WeeklyGoalDialog({ userId, saved, onClose }: WeeklyGoalDialogProps) {
+// 左右加減鈕調整 0–7 次，0 表示未設置。第一次設置本週生效（先確認），之後的修改下週生效
+function WeeklyGoalDialog({ userId, goal, onClose }: WeeklyGoalDialogProps) {
+  const saved = goal.pending ?? goal.count;
   const [value, setValue] = useState(saved);
+  const [isConfirming, setConfirming] = useState(false);
   const [saveError, setSaveError] = useState<string>();
   const dismissError = useCallback(() => setSaveError(undefined), []);
 
@@ -92,6 +107,7 @@ function WeeklyGoalDialog({ userId, saved, onClose }: WeeklyGoalDialogProps) {
       showToast(zhTW.toast.saved);
       onClose();
     } catch {
+      setConfirming(false);
       setSaveError(zhTW.user.saveFailed);
     }
   };
@@ -99,7 +115,11 @@ function WeeklyGoalDialog({ userId, saved, onClose }: WeeklyGoalDialogProps) {
   return (
     <BottomSheet title={weekly.dialogTitle} closeLabel={weekly.close} onCancel={onClose}>
       <div className="flex flex-col items-center gap-5 pt-3">
-        <p className="self-start text-small text-muted">{weekly.body}</p>
+        <p className="self-start text-small text-muted">
+          {weekly.body}
+          <br />
+          {goal.isFirst ? weekly.firstHint : weekly.nextWeekHint}
+        </p>
         <div className="flex w-full items-center justify-between gap-2">
           <StepButton
             label={weekly.decrease}
@@ -122,11 +142,31 @@ function WeeklyGoalDialog({ userId, saved, onClose }: WeeklyGoalDialogProps) {
           />
         </div>
         <span className="text-body font-bold">{weekly.unitPerWeek}</span>
-        <Button size="xl" disabled={value === saved} onClick={save}>
+        <Button
+          size="xl"
+          disabled={value === saved}
+          onClick={goal.isFirst ? () => setConfirming(true) : save}
+        >
           {weekly.save}
         </Button>
       </div>
       <Toast message={saveError} tone="error" onDismiss={dismissError} />
+      {isConfirming && (
+        <Dialog
+          isOpen
+          isStacked
+          title={weekly.confirmTitle(value)}
+          description={<p>{weekly.confirmBody}</p>}
+          onClose={() => setConfirming(false)}
+        >
+          <Button size="dialog" variant="primary" onClick={save}>
+            {weekly.confirm}
+          </Button>
+          <Button size="dialog" variant="white" onClick={() => setConfirming(false)}>
+            {weekly.cancel}
+          </Button>
+        </Dialog>
+      )}
     </BottomSheet>
   );
 }

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
 import { characterApi } from '@/features/character/api';
+import { shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
 import { userApi, type Profile } from '@/features/user/api';
 import { zhTW } from '@/locales/zh-TW';
@@ -26,7 +27,7 @@ function data(overrides: Partial<HomeData> = {}): HomeData {
 
 function renderPage(load: () => Promise<HomeData>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <HomePage load={load} />
@@ -339,6 +340,22 @@ describe('首頁（#68）', () => {
     expect(weekCard()).toHaveTextContent(copy.weekTitleUnset);
     expect(weekCard()).toHaveTextContent(copy.weekDays(1));
     expect(within(weekCard()).getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('週目標達成發荷包蛋，同一週只發一次，之後改目標也不再發', async () => {
+    profileWith(30);
+    resetSampleCharacter();
+    const load = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
+    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
+    const first = renderPage(load);
+    await vi.waitFor(() => expect(claim).toHaveBeenCalled());
+    await expect(claim.mock.results[0]?.value).resolves.toMatchObject({ isGranted: true });
+    first.unmount();
+
+    localStorage.setItem('daemon-run:weekly-goal:v1:u1', '1');
+    renderPage(load);
+    await vi.waitFor(() => expect(claim.mock.calls.length).toBeGreaterThan(1));
+    await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
   });
 
   it('尚無紀錄時顯示提示', async () => {

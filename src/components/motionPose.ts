@@ -1,6 +1,12 @@
 import type { ActivityType } from '@/types/activity';
 
-import { darkenColor, DEFAULT_MASCOT_COLOR, type MascotArt } from './mascotLook';
+import {
+  darkenColor,
+  DEFAULT_MASCOT_COLOR,
+  RAINBOW_COLOR,
+  rainbowDefs,
+  type MascotArt,
+} from './mascotLook';
 
 // 往左前進的角色分解動作（走路、跑步、騎車）。同一份幾何同時用在計時頁動畫與 Penpot 元件
 const LINE = '#0B4A89';
@@ -167,6 +173,20 @@ export type MotionState = 'move' | 'rest' | 'pant' | 'tired';
 
 // 一個週期走兩步；phase 為 0–1。回傳 svg 內層標記，內容只由本檔的常數與數字組成
 export function motionPose(
+  type: ActivityType,
+  phase: number,
+  state: MotionState = 'move',
+  color: string = DEFAULT_MASCOT_COLOR,
+  art: MotionArt = {},
+): string {
+  const layers = motionLayers(type, phase, state, color, art);
+  // 腿是線條，漸層用畫布座標，左右跨過身體圓的範圍
+  return color === RAINBOW_COLOR
+    ? rainbowDefs(' gradientUnits="userSpaceOnUse" x1="17" x2="107"') + layers
+    : layers;
+}
+
+function motionLayers(
   type: ActivityType,
   phase: number,
   state: MotionState = 'move',

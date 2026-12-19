@@ -10,6 +10,7 @@ import { CheckIcon } from './CheckIcon';
 import { ChevronDownIcon } from './ChevronDownIcon';
 import { CloseIcon } from './CloseIcon';
 import { DiamondIcon } from './DiamondIcon';
+import { EggIcon } from './EggIcon';
 import { PuzzleIcon } from './PuzzleIcon';
 import { DistanceIcon } from './DistanceIcon';
 import { EyeIcon } from './EyeIcon';
@@ -80,6 +81,7 @@ const ICONS = [
   ShareIcon,
   HomeIcon,
   DiamondIcon,
+  EggIcon,
   PuzzleIcon,
   RibbonIcon,
   SkipToLastIcon,

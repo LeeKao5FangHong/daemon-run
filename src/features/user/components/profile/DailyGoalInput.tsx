@@ -8,6 +8,9 @@ import { zhTW } from '@/locales/zh-TW';
 
 const text = zhTW.user.goal;
 
+// 舊資料可能超出現在的範圍，按一下就收進範圍內
+const clamp = (minutes: number) => Math.min(DAILY_GOAL_MAX, Math.max(DAILY_GOAL_MIN, minutes));
+
 type DailyGoalInputProps = {
   // null 表示沒有設定
   value: number | null;
@@ -18,10 +21,8 @@ type DailyGoalInputProps = {
 // 每日運動目標分鐘數（FR-PROF-06），版面依設計稿 70_Daily_Goal：
 // 大數字加左右圓鈕（±5 分鐘）、15／30／45／60 分快選，可取消目標
 export function DailyGoalInput({ value, onChange, disabled = false }: DailyGoalInputProps) {
-  const decrease = () =>
-    onChange(Math.max(DAILY_GOAL_MIN, (value ?? DAILY_GOAL_MIN) - DAILY_GOAL_STEP));
-  const increase = () =>
-    onChange(value === null ? DAILY_GOAL_MIN : Math.min(DAILY_GOAL_MAX, value + DAILY_GOAL_STEP));
+  const decrease = () => onChange(clamp((value ?? DAILY_GOAL_MIN) - DAILY_GOAL_STEP));
+  const increase = () => onChange(value === null ? DAILY_GOAL_MIN : clamp(value + DAILY_GOAL_STEP));
 
   return (
     <div className="flex flex-col gap-5">

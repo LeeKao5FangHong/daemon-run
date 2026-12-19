@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { CheckIcon } from '@/components/icons/CheckIcon';
 import { LockIcon } from '@/components/icons/LockIcon';
 import { BadgeNewMark } from '@/features/badge';
+import { cssColor } from '@/components/mascotLook';
 import { zhTW } from '@/locales/zh-TW';
 
 import { useSeenOnNextPick } from '../hooks/useNewOutfitSeen';
@@ -76,7 +77,7 @@ export function ColorSwatchList({
                   <span className="flex h-14 items-center justify-center">
                     <span
                       aria-hidden="true"
-                      style={{ backgroundColor: color.hex }}
+                      style={{ background: cssColor(color.hex) }}
                       className={`size-12 rounded-full border-2 border-primary ${color.isOwned ? '' : 'opacity-50'}`}
                     />
                   </span>

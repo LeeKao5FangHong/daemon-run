@@ -27,6 +27,8 @@ export type ShopApi = {
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
   // 購買儲值幣：金流服務未定，目前是假付款（直接入帳）
   buyGems(input: BuyGemsInput): Promise<BuyGemsResult>;
+  // 每週達標獎勵：同一週（週起始日）只發一次
+  claimWeeklyReward(weekStart: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
 };
 
 // 後端（#142）完成後改為 api.http.ts（用 lib/apiClient.ts）；範例版留給測試與開發

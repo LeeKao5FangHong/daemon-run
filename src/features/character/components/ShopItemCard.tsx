@@ -1,7 +1,8 @@
 import { CheckIcon } from '@/components/icons/CheckIcon';
-import { CoinIcon } from '@/components/icons/CoinIcon';
-import { DiamondIcon } from '@/components/icons/DiamondIcon';
+import { EggIcon } from '@/components/icons/EggIcon';
 import { LockIcon } from '@/components/icons/LockIcon';
+import { cssColor } from '@/components/mascotLook';
+import { PopcornChicken } from '@/components/PopcornChicken';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryEntry, ColorEntry } from '../types';
@@ -23,7 +24,7 @@ function ItemThumb({ item, className }: { item: ShopItemCardProps['item']; class
       <span className="flex h-16 items-center justify-center">
         <span
           aria-hidden="true"
-          style={{ backgroundColor: item.hex }}
+          style={{ background: cssColor(item.hex) }}
           className={`size-12 rounded-full border-2 border-primary ${className ?? ''}`}
         />
       </span>
@@ -75,7 +76,6 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
     );
   }
 
-  const Currency = item.priceCurrency === 'gem' ? DiamondIcon : CoinIcon;
   return (
     <button
       type="button"
@@ -86,7 +86,11 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
       <ItemThumb item={item} />
       <span className="text-small font-bold">{item.name}</span>
       <span className="flex items-center gap-1 text-small font-bold tabular-nums">
-        <Currency className="size-5" />
+        {item.priceCurrency === 'gem' ? (
+          <PopcornChicken className="h-6" />
+        ) : (
+          <EggIcon className="size-5" />
+        )}
         {item.price?.toLocaleString('en-US')}
         <span className="sr-only">
           {item.priceCurrency === 'gem' ? zhTW.shop.currency.gem : zhTW.shop.currency.coin}

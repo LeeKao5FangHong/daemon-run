@@ -1,5 +1,5 @@
-import { CoinIcon } from '@/components/icons/CoinIcon';
-import { DiamondIcon } from '@/components/icons/DiamondIcon';
+import { EggIcon } from '@/components/icons/EggIcon';
+import { PopcornChicken } from '@/components/PopcornChicken';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { Wallet } from '../types';
@@ -20,12 +20,12 @@ export function WalletBar({ wallet, onAddGems }: WalletBarProps) {
       aria-label={zhTW.shop.balanceLabel}
     >
       <p className="flex items-center gap-2 rounded-full border-2 border-primary bg-surface px-4 py-1.5 text-button">
-        <CoinIcon className="size-6 text-yellow" />
+        <EggIcon className="size-6" />
         <span className="sr-only">{text.currency.coin}</span>
         <span className="tabular-nums">{wallet.coinBalance.toLocaleString('en-US')}</span>
       </p>
       <div className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface py-1 pr-1 pl-4 text-button">
-        <DiamondIcon className="size-6 text-sky" />
+        <PopcornChicken className="h-7" />
         <span className="sr-only">{text.currency.gem}</span>
         <span className="tabular-nums">{wallet.gemBalance.toLocaleString('en-US')}</span>
         <button

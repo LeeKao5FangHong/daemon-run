@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
+import { RAINBOW_COLOR, rainbowDefs } from '@/components/mascotLook';
+
 import { clearSampleOwned, grantSampleOutfit } from '../api.sample';
 import { accessoryThumbUrl } from '../accessoryArt';
 import { markOutfitNew, resetNewOutfits } from '../newOutfitStore';
@@ -8,7 +10,7 @@ import { characterKeys } from '../queryKeys';
 // 顏色沒有單品圖：畫一個填色的圓當獲得動畫裡的圖
 const swatchUrl = (hex: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="${hex}" stroke="#0a3f77" stroke-width="5"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${hex === RAINBOW_COLOR ? rainbowDefs() : ''}<circle cx="50" cy="50" r="40" fill="${hex}" stroke="#0a3f77" stroke-width="5"/></svg>`,
   )}`;
 
 // 開發用（首頁「測試」鈕）：隨機送一件還沒擁有的服裝或顏色。後端（#142）完成後連同範例資料一起移除。

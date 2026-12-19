@@ -325,7 +325,7 @@ describe('角色衣櫃', () => {
 });
 
 describe('商店', () => {
-  it('AC-SHOP-01：顯示兩種餘額與兩個分頁，「+」進入儲值幣分頁', async () => {
+  it('AC-SHOP-01：顯示兩種餘額與兩個分頁，「+」進入鹹酥雞分頁', async () => {
     const user = userEvent.setup();
     renderAt('/shop');
     expect(await screen.findByText('1,280')).toBeInTheDocument();
@@ -413,7 +413,7 @@ describe('商店', () => {
     expect(screen.queryByRole('button', { name: /購買 棒球帽/ })).not.toBeInTheDocument();
   });
 
-  it('AC-SHOP-06：遊戲幣不足時不能購買並說明原因', async () => {
+  it('AC-SHOP-06：荷包蛋不足時不能購買並說明原因', async () => {
     resetSampleCharacter({ wallet: { coinBalance: 10, gemBalance: 12 } });
     const user = userEvent.setup();
     renderAt('/shop');
@@ -422,7 +422,7 @@ describe('商店', () => {
     expect(screen.getByRole('button', { name: shop.confirm.confirm })).toBeDisabled();
   });
 
-  it('AC-SHOP-07：儲值幣不足時可前往購買儲值幣', async () => {
+  it('AC-SHOP-07：鹹酥雞不足時可前往購買鹹酥雞', async () => {
     resetSampleCharacter({ wallet: { coinBalance: 1280, gemBalance: 0 } });
     const user = userEvent.setup();
     renderAt('/shop');
@@ -447,15 +447,15 @@ describe('商店', () => {
     expect((await shopApi.getWallet()).coinBalance).toBe(980);
   });
 
-  it('AC-SHOP-10：儲值幣有四種數量', async () => {
+  it('AC-SHOP-10：鹹酥雞有四種數量', async () => {
     renderAt('/shop?tab=gem');
-    expect(await screen.findAllByRole('button', { name: /^購買 \d+ 個儲值幣$/ })).toHaveLength(4);
+    expect(await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ })).toHaveLength(4);
   });
 
-  it('AC-SHOP-11：購買儲值幣後餘額增加（暫代付款）', async () => {
+  it('AC-SHOP-11：購買鹹酥雞後餘額增加（暫代付款）', async () => {
     const user = userEvent.setup();
     renderAt('/shop?tab=gem');
-    await user.click((await screen.findAllByRole('button', { name: /^購買 \d+ 個儲值幣$/ }))[0]);
+    await user.click((await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ }))[0]);
     // 先跳確認視窗，還沒確認前不入帳
     expect((await shopApi.getWallet()).gemBalance).toBe(12);
     await user.click(await screen.findByRole('button', { name: shop.gem.confirm.confirm }));
