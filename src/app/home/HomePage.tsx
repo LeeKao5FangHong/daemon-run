@@ -19,7 +19,7 @@ import { PlayIcon } from '@/components/icons/PlayIcon';
 import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
-import { BadgeNewMark, BadgeTestGrant, useNewBadges } from '@/features/badge';
+import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
 import { SettingsDialog, useProfile } from '@/features/user';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -254,7 +254,6 @@ function HomeContent({ data }: { data: HomeData }) {
               </Fragment>
             );
           })}
-          <BadgeTestGrant className={`${TILE_CLASS} cursor-pointer bg-lime!`} />
         </nav>
       </div>
       {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}

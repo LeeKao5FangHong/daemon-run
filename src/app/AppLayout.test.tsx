@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { userApi } from '@/features/user/api';
 import { zhTW } from '@/locales/zh-TW';
+import type { Profile } from '@/types/api/account';
 
 import { AppLayout } from './AppLayout';
 
@@ -16,7 +18,10 @@ vi.mock('@/features/user', async (importOriginal) => ({
 
 function renderAt(url: string) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    // 不重試：讀取失敗的情境要馬上看到失敗後的畫面
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route element={<AppLayout />}>
@@ -73,5 +78,60 @@ describe('選單最下方的項目', () => {
     const names = (await menuLinks()).map((link) => link.textContent);
     expect(names).not.toContain(zhTW.history.recentlyDeleted);
     expect(names).not.toContain(zhTW.detail.editHistory);
+  });
+});
+
+describe('漢堡選單統一（Penpot 65）', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it('選單頭像旁的名稱是個人資料的暱稱', async () => {
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({ nickname: '小跑' } as Profile);
+    renderAt('/');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.nav.openMenu }));
+
+    const menu = screen.getByRole('dialog', { name: zhTW.nav.menu });
+    expect(await within(menu).findByText('小跑')).toBeInTheDocument();
+    expect(within(menu).queryByText('Esther')).not.toBeInTheDocument();
+  });
+
+  it('讀不到個人資料時不顯示名稱，頭像區只有吉祥物，連結仍有可念出的名稱', async () => {
+    const getProfile = vi.spyOn(userApi, 'getProfile').mockRejectedValue(new Error('E_500'));
+    renderAt('/');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.nav.openMenu }));
+    // 等失敗的請求結束、畫面更新後才檢查，免得在還沒顯示任何東西時就通過
+    await waitFor(() => expect(getProfile).toHaveBeenCalled());
+    await act(() => getProfile.mock.results[0].value.catch(() => undefined));
+
+    const menu = screen.getByRole('dialog', { name: zhTW.nav.menu });
+    const head = within(menu)
+      .getAllByRole('link')
+      .find((link) => link.getAttribute('href') === '/profile?section=profile');
+    expect(head).toBeDefined();
+    expect(head).toHaveTextContent(/^$/);
+    expect(head?.querySelector('svg, img')).not.toBeNull();
+    // 沒有名稱時仍要讓螢幕閱讀器念得出連結用途（NFR-COM-06）
+    expect(head).toHaveAccessibleName(zhTW.nav.profile);
+  });
+
+  it('正式環境的選單與導覽列沒有「元件展示」', async () => {
+    vi.spyOn(userApi, 'getProfile').mockReturnValue(new Promise(() => undefined));
+    vi.stubEnv('DEV', false);
+    renderAt('/');
+
+    expect(screen.queryByRole('link', { name: zhTW.nav.components })).not.toBeInTheDocument();
+    const links = await menuLinks();
+    expect(links.map((link) => link.textContent)).not.toContain(zhTW.nav.components);
+  });
+
+  it('開發環境的選單有「元件展示」', async () => {
+    vi.spyOn(userApi, 'getProfile').mockReturnValue(new Promise(() => undefined));
+    vi.stubEnv('DEV', true);
+    renderAt('/');
+
+    const links = await menuLinks();
+    expect(links.map((link) => link.textContent)).toContain(zhTW.nav.components);
   });
 });

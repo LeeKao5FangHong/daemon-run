@@ -4,10 +4,12 @@ import { badgeListResponseSchema, type Badge as ApiBadge } from '@/types/api/not
 import type { BadgeApi } from './api';
 import type { BadgeGroup } from './types';
 
-// 後端沒有分區欄位，由類型與單位推導（暫定，需和組員確認）。
-// 回應也沒有運動類型，所以「第一次跑步」這類次數徽章會分到「紀錄相關」
-function groupOf({ category, unit }: ApiBadge): BadgeGroup {
+// 列表分區（docs/specs/06-badge/badge.md「列表分區」）：期間限定為其他；
+// 規則指定運動類型，或指標是距離、時長、熱量（單位 km、min、kcal）為運動；其餘為紀錄相關。
+// 「新獲得」看的是使用者有沒有看過，在 BadgeListPage 判斷
+function groupOf({ category, unit, activityType }: ApiBadge): BadgeGroup {
   if (category === 'limited') return 'other';
+  if (activityType !== null) return 'sport';
   return unit === 'km' || unit === 'kcal' || unit === 'min' ? 'sport' : 'record';
 }
 
