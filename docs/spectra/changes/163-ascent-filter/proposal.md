@@ -1,7 +1,7 @@
 **涵蓋的規格**
 
-- `docs/specs/02-activity/recording.md`：FR-REC-25、AC-REC-29、AC-REC-30（本分支第一個 commit 新增），以及 FR-REC-08（紀錄中畫面的爬升）
-- `docs/specs/02-activity/README.md`：Activity 的 `ascentM / descentM`「濾波後累計值」、參數表「爬升門檻 10 m」
+- `docs/specs/02-activity/recording.md`：FR-REC-25、AC-REC-29..32（本分支的規格 commit 新增），以及 FR-REC-08（紀錄中畫面的爬升）
+- `docs/specs/02-activity/README.md`：Activity 的 `ascentM / descentM`「濾波後累計值」、參數表「爬升門檻 GPS 即時紀錄 10 m、GPX 匯入 2 m」
 
 ## Problem
 
@@ -20,9 +20,9 @@ GPS 高度的雜訊常有數公尺，平地上下抖動也會被逐點加總。�
 ## Proposed Solution
 
 - 新增後端共用的高度累計函式，依 FR-REC-25 的規則計算爬升與下降：高度低於參考高度就把參考高度移到這一點，高出參考高度滿門檻才計入差值；下降反過來，另有自己的參考高度；跨暫停或訊號中斷時重新起算。三處都改用這個函式。
-- 門檻放進 ParamSet（新鍵 `ascentStepM`，新增版本 `2026-12-19.1`，值為 10）。沒有這個鍵的舊版本門檻為 0，結果與現在逐點加總相同，維持 NFR-REC-02「同一參數版本重算結果一致」。
+- 門檻放進 ParamSet（新增版本 `2026-12-19.1`：GPS 即時紀錄用新鍵 `ascentStepM` 值 10；GPX 匯入用新鍵 `gpxAscentStepM` 值 2，因為 GPX 高度多由氣壓計量測，issue #163 補充試算顯示 10 m 會削掉實際的坡）。沒有這些鍵的舊版本門檻為 0，結果與現在逐點加總相同，維持 NFR-REC-02「同一參數版本重算結果一致」。
 - 前端紀錄中畫面的門檻由 3 m 改為 10 m，暫停後重新起算參考高度。
-- 測試涵蓋 AC-REC-29（平地抖動爬升為 0）與 AC-REC-30（持續上坡爬升等於高度差），並用 issue 的原始軌跡試算修正前後的數值。
+- 測試涵蓋 AC-REC-29（平地抖動爬升為 0）、AC-REC-30（持續上坡爬升等於高度差）與 GPX 的 AC-REC-31、AC-REC-32，並用 issue 的原始軌跡試算修正前後的數值。
 
 ## Capabilities
 
@@ -39,7 +39,8 @@ GPS 高度的雜訊常有數公尺，平地上下抖動也會被逐點加總。�
 
 - AC-REC-29：平地軌跡高度在 100–108 m 之間跳動，上傳後 `ascentM`、`descentM` 都是 0。
 - AC-REC-30：高度從 100 m 每點上升 1 m 到 160 m，上傳後 `ascentM` 為 60、`descentM` 為 0。
-- GPX 匯入與 GPS 上傳對同樣的高度序列算出相同的爬升、下降。
+- AC-REC-31：GPX 高度在 100–101 m 之間跳動，匯入後 `ascentM`、`descentM` 都是 0。
+- AC-REC-32：GPX 高度依序 100、103、100、103、100 m，匯入後 `ascentM` 為 6、`descentM` 為 6。
 - 各區段 `ascentM` 加總等於整筆的 `ascentM`（同一套規則）。
 - 用 issue #163 的原始軌跡試算，在 PR 記錄修正前（365 m）與修正後的爬升。issue 留言以 10 m 門檻試算為 43 m，這是估計值，演算法細節可能和本次不同，只作參考，不作通過條件。
 

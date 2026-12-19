@@ -26,8 +26,10 @@ export interface Params {
   idleAutoEndSec: number;
   /** GPS 訊號中斷門檻（FR-REC-18）；舊版本沒有這個鍵，不偵測中斷 */
   signalLost?: { gapSec: number; hAccM: number };
-  /** 爬升門檻（FR-REC-25），公尺；舊版本沒有這個鍵，視為 0（逐點加總） */
+  /** GPS 即時紀錄的爬升門檻（FR-REC-25），公尺；舊版本沒有這個鍵，視為 0（逐點加總） */
   ascentStepM?: number;
+  /** GPX 匯入的爬升門檻（FR-REC-25），公尺；舊版本沒有這個鍵，視為 0（逐點加總） */
+  gpxAscentStepM?: number;
 }
 
 export interface ParamSet {
@@ -217,7 +219,7 @@ function splitBySignal(span: { from: number; to: number }, times: number[], gapM
 
 /**
  * 累計距離與爬升對時間的折線：相鄰兩點之間的距離視為均勻發生；跨暫停的兩點之間不計距離。
- * 爬升依 ascentStepM 門檻濾波（FR-REC-25），跨暫停或間隔達 gapMs 時重新起算，與上傳摘要相同。
+ * 爬升依呼叫端傳入的門檻濾波（FR-REC-25），跨暫停或間隔達 gapMs 時重新起算，與上傳、匯入摘要相同。
  */
 function cumulativeTrack(
   track: TrackPoints,
@@ -306,7 +308,7 @@ export function buildSegments(input: ComputeInput, params: Params): BuiltSegment
         track,
         indexes,
         pauses,
-        params.ascentStepM ?? 0,
+        (input.source === 'gpx' ? params.gpxAscentStepM : params.ascentStepM) ?? 0,
         detect ? params.signalLost!.gapSec * 1000 : null,
       )
     : null;

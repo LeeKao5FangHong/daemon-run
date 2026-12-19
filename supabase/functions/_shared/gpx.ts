@@ -99,7 +99,8 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 
 /**
  * 由軌跡算出紀錄的時間與距離欄位；速度低於 idleSpeedKmh 的間隔不計入移動時間。
- * 爬升、下降依 ascentStepM 門檻濾波（FR-REC-25）；GPX 沒有暫停與中斷偵測，全程連續累計。
+ * 爬升、下降依 ascentStepM 門檻濾波（FR-REC-25，GPX 匯入用 ParamSet 的 gpxAscentStepM）；
+ * GPX 沒有暫停與中斷偵測，全程連續累計。
  */
 export function summarizeTrack(
   track: TrackPoints,

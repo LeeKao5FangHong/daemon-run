@@ -4,13 +4,13 @@
 
 ## 2. ParamSet
 
-- [x] 2.1 ParamSet 新增 ascentStepM 版本 2026-12-19.1：新增 migration `supabase/migrations/20261219010000_add_ascent_step_param.sql`，以 `2026-12-10.1` 的 params 加上 `"ascentStepM": 10` 寫入新版本；`supabase/seed.sql` 寫入同一筆；`Params` 型別加上選填 `ascentStepM`；`supabase/tests/helpers/params.ts` 新增 `PARAMS_2026_12_19` 並設為 `LATEST_PARAMS`。驗證：`npm run typecheck` 通過；本機 Supabase（Docker）可用時，`npx supabase db reset` 後 `select params->'ascentStepM' from internal.param_sets order by created_at desc limit 1` 回傳 10，不可用時在 PR 註明 migration 未在本機套用
+- [x] 2.1 ParamSet 新增 ascentStepM 版本 2026-12-19.1：新增 migration `supabase/migrations/20261219010000_add_ascent_step_param.sql`，以 `2026-12-10.1` 的 params 加上 `"ascentStepM": 10, "gpxAscentStepM": 2` 寫入新版本；`supabase/seed.sql` 寫入同一筆；`Params` 型別加上選填 `ascentStepM`、`gpxAscentStepM`；`supabase/tests/helpers/params.ts` 新增 `PARAMS_2026_12_19` 並設為 `LATEST_PARAMS`。驗證：`npm run typecheck` 通過；本機 Supabase（Docker）可用時，`npx supabase db reset` 後 `select params->'ascentStepM' from internal.param_sets order by created_at desc limit 1` 回傳 10，不可用時在 PR 註明 migration 未在本機套用
 
 ## 3. 後端改用共用函式
 
 - [x] 3.1 [after: 1.1, 2.1] GPS 上傳摘要 `summarizeGpsTrack` 改用 createElevationAccumulator，門檻取 `params.ascentStepM ?? 0`，跨暫停或間隔達 `signalLost.gapSec` 時 `reset()`。驗證：`supabase/functions/_shared/gpsUpload.test.ts` 新增 `AC-REC-29 平地抖動的上傳軌跡爬升與下降為 0`、`AC-REC-30 持續上坡的上傳軌跡爬升 60` 通過；既有「counts ascent and descent inside the recording only, skipping pauses」先以新門檻執行，若預期值改變則改用每段高度變化都超過 10 m 的資料，仍驗證暫停中的高度變化不計入（AC-REC-29、AC-REC-30）
-- [x] 3.2 [after: 1.1, 2.1] GPX 匯入摘要 `summarizeTrack` 新增第三個參數 `ascentStepM` 並改用 createElevationAccumulator；`supabase/functions/api/services/activityWrites.ts` 的 GPX 匯入傳入 `paramSet.params.ascentStepM ?? 0`。驗證：`supabase/functions/_shared/gpx.test.ts` 新增 `AC-REC-29 平地抖動的 GPX 爬升與下降為 0`、`AC-REC-30 持續上坡的 GPX 爬升 60` 通過；既有「takes the start time and duration from the file」傳入門檻 0，`ascentM` 仍為 135（AC-REC-29、AC-REC-30）
-- [x] 3.3 [after: 1.1, 2.1] 區段累計與整筆摘要用相同的重設條件：`compute.ts` 的 `cumulativeTrack` 改由 createElevationAccumulator 產生累計爬升序列，跨暫停或間隔達 `signalLost.gapSec` 時 `reset()`，門檻取 `params.ascentStepM ?? 0`。驗證：`supabase/functions/_shared/compute.test.ts` 新增測試，一筆含暫停與高度抖動的 GPS 軌跡，各區段 `ascentM` 加總與 `summarizeGpsTrack` 的 `ascentM` 相差不超過 0.1 m；既有 compute 測試全部通過
+- [x] 3.2 [after: 1.1, 2.1] GPX 匯入另用 2 m 門檻：GPX 匯入摘要 `summarizeTrack` 新增第三個參數 `ascentStepM` 並改用 createElevationAccumulator；`supabase/functions/api/services/activityWrites.ts` 的 GPX 匯入傳入 `paramSet.params.gpxAscentStepM ?? 0`。驗證：`supabase/functions/_shared/gpx.test.ts` 以 2 m 門檻的 `AC-REC-31 高度在 100–101 m 跳動的 GPX 爬升與下降為 0`、`AC-REC-32 高度依序 100、103、100、103、100 m 的 GPX 爬升 6、下降 6` 通過；既有「takes the start time and duration from the file」傳入門檻 0，`ascentM` 仍為 135（AC-REC-31、AC-REC-32）
+- [x] 3.3 [after: 1.1, 2.1] 區段累計與整筆摘要用相同的重設條件：`compute.ts` 的 `cumulativeTrack` 改由 createElevationAccumulator 產生累計爬升序列，跨暫停或間隔達 `signalLost.gapSec` 時 `reset()`，門檻 GPX 來源取 `params.gpxAscentStepM ?? 0`、其他來源取 `params.ascentStepM ?? 0`。驗證：`supabase/functions/_shared/compute.test.ts` 新增測試，一筆含暫停與高度抖動的 GPS 軌跡，各區段 `ascentM` 加總與 `summarizeGpsTrack` 的 `ascentM` 相差不超過 0.1 m；一筆 3 m 起伏的 GPX 軌跡，各區段 `ascentM` 加總大於 0 且與 `summarizeTrack`（2 m 門檻）相差不超過 0.1 m；既有 compute 測試全部通過
 
 ## 4. 前端紀錄中畫面
 

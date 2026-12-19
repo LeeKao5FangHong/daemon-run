@@ -41,7 +41,7 @@ export const PARAMS_2026_12_10: ParamSet = {
 /** 第三版：加上爬升門檻（FR-REC-25） */
 export const PARAMS_2026_12_19: ParamSet = {
   version: '2026-12-19.1',
-  params: { ...PARAMS_2026_12_10.params, ascentStepM: 10 },
+  params: { ...PARAMS_2026_12_10.params, ascentStepM: 10, gpxAscentStepM: 2 },
 };
 
 /** 目前最新的版本 */

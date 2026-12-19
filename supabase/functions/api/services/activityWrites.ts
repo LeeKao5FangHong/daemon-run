@@ -123,7 +123,7 @@ export async function importGpxActivity(
   const summary = summarizeTrack(
     track,
     paramSet.params.idleSpeedKmh,
-    paramSet.params.ascentStepM ?? 0,
+    paramSet.params.gpxAscentStepM ?? 0,
   );
   if (summary.elapsedSec < paramSet.params.minDurationSec) {
     throw new EndpointError('duration_too_short');

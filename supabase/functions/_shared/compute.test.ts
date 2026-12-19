@@ -12,7 +12,7 @@ import {
   type TrackPoints,
 } from './compute.ts';
 import { summarizeGpsTrack } from './gpsUpload.ts';
-import { haversineM } from './gpx.ts';
+import { haversineM, summarizeTrack } from './gpx.ts';
 
 const T0 = Date.parse('2026-12-01T00:00:00Z');
 const MIN = 60_000;
@@ -262,6 +262,27 @@ describe('buildSegments', () => {
       LATEST_PARAMS.params,
     );
 
+    expect(summary.ascentM).toBeGreaterThan(0);
+    expect(Math.abs(segmentSum - summary.ascentM)).toBeLessThanOrEqual(0.1);
+  });
+
+  it('FR-REC-25 GPX 各區段爬升用 GPX 門檻，加總等於匯入摘要的爬升', () => {
+    const input = gpsInput('ride', [{ sec: 1800, kmh: 18 }], { source: 'gpx' });
+    const track = input.track!;
+    const wave = [0, 3, 0, 3, 1, 4, 0, 3];
+    track.altM = track.t.map((_, i) => 100 + wave[i % 8]);
+
+    const segmentSum = buildSegments(input, LATEST_PARAMS.params).reduce(
+      (sum, segment) => sum + segment.ascentM,
+      0,
+    );
+    const summary = summarizeTrack(
+      track,
+      LATEST_PARAMS.params.idleSpeedKmh,
+      LATEST_PARAMS.params.gpxAscentStepM ?? 0,
+    );
+
+    // 3 m 起伏在 GPX 的 2 m 門檻下會計入；若誤用 GPS 的 10 m 門檻會是 0
     expect(summary.ascentM).toBeGreaterThan(0);
     expect(Math.abs(segmentSum - summary.ascentM)).toBeLessThanOrEqual(0.1);
   });
