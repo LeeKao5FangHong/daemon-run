@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { LoadingState } from '@/components/LoadingState';
@@ -13,10 +14,12 @@ type AuthGuardProps = {
   // signedIn：要登入且建立角色才能看（一般頁面）；signedOut：登入後不該再看（登入、註冊、忘記密碼頁）；
   // needsProfile：已登入但還沒建立角色才能看（建立角色頁）
   require: 'signedIn' | 'signedOut' | 'needsProfile';
+  // 直接包住內容時用（沒給就顯示子路由）
+  children?: ReactNode;
 };
 
 // 用在路由的 element，通過時顯示子路由（auth.md 元件表）
-export function AuthGuard({ require }: AuthGuardProps) {
+export function AuthGuard({ require, children }: AuthGuardProps) {
   const { status, user } = useAuth();
   const location = useLocation();
 
@@ -26,7 +29,7 @@ export function AuthGuard({ require }: AuthGuardProps) {
     if (status === 'signedIn') {
       return <Navigate to={redirectPathAfterLogin(location.state, user ?? undefined)} replace />;
     }
-    return <Outlet />;
+    return children ?? <Outlet />;
   }
 
   if (status === 'signedOut') {
@@ -41,5 +44,5 @@ export function AuthGuard({ require }: AuthGuardProps) {
   if (require === 'signedIn' && !hasProfile) return <Navigate to={REGISTER_PROFILE_PATH} replace />;
   if (require === 'needsProfile' && hasProfile) return <Navigate to="/" replace />;
 
-  return <Outlet />;
+  return children ?? <Outlet />;
 }

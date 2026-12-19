@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import { zhTW } from '@/locales/zh-TW';
 
@@ -12,6 +12,9 @@ type BadgeNewMarkProps = {
   variant?: 'new' | 'alert';
 };
 
+// 放大縮小一圈的時間（和 index.css 的 badge-new-pulse 一致）
+const PULSE_MS = 1400;
+
 // 「NEW」刺刺的星爆圖：放在徽章右上第一個尖角，徽章停穩後彈出，之後定時放大縮小
 export function BadgeNewMark({
   isReducedMotion = false,
@@ -19,6 +22,10 @@ export function BadgeNewMark({
   style,
   variant = 'new',
 }: BadgeNewMarkProps) {
+  // 「!」：每個提示的放大縮小用同一個時鐘對拍（不管什麼時候出現），畫面上多個「!」會一起跳
+  const [pulseStyle] = useState<CSSProperties | undefined>(() =>
+    variant === 'alert' ? { animationDelay: `-${Date.now() % PULSE_MS}ms` } : undefined,
+  );
   return (
     <span
       aria-hidden="true"
@@ -26,6 +33,7 @@ export function BadgeNewMark({
       className={`pointer-events-none absolute top-[6%] left-[75%] z-10 ${className} -translate-x-1/2 -translate-y-1/2 ${isReducedMotion ? 'badge-earned-fade' : 'badge-new-pop'}`}
     >
       <span
+        style={isReducedMotion ? undefined : pulseStyle}
         className={`block size-full ${variant === 'new' ? 'rotate-12' : ''} ${isReducedMotion ? '' : 'badge-new-pulse'}`}
       >
         {variant === 'alert' ? (

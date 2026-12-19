@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +7,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { recordingApi } from '../api';
 import type { GeoFix } from '../geo/locationSource';
+import { CreateRecordPage } from './CreateRecordPage';
 import { LiveRecordPage } from './LiveRecordPage';
 
 // 目前登入者（暫存只處理自己的紀錄）
@@ -52,13 +53,13 @@ const MINUTE = 60_000;
 const copy = zhTW.workout;
 
 // 定位完、選完運動進到頁面（停在準備畫面）；gps 是定位畫面的結果，沒帶是訊號不穩
-function renderEntry(type = 'run', gps?: 'off' | 'stable') {
+function renderEntry(type = 'run', gps?: 'off' | 'stable', createPage = <p>建立紀錄頁</p>) {
   const router = createMemoryRouter(
     [
       { path: '/workout/select', element: <p>選擇頁</p> },
       { path: '/workout/live/:activityType', element: <LiveRecordPage /> },
       { path: '/', element: <p>首頁內容</p> },
-      { path: '/record/new', element: <p>建立紀錄頁</p> },
+      { path: '/record/new', element: createPage },
     ],
     {
       initialEntries: [
@@ -83,8 +84,8 @@ const scenes = () => screen.getAllByTestId('scene');
 const countDown = () => [0, 1, 2, 3].forEach(() => advance(1000));
 
 // 按下開始運動並倒數完
-function renderPage(type = 'run') {
-  const router = renderEntry(type);
+function renderPage(type = 'run', createPage?: React.ReactElement) {
+  const router = renderEntry(type, undefined, createPage);
   click(zhTW.home.start);
   countDown();
   return router;
@@ -93,6 +94,16 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const goBack = (router: ReturnType<typeof renderPage>) => act(() => router.navigate(-1));
 const pressDialog = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+// 結算後停在建立紀錄頁：按建立、在提示窗確認才上傳
+async function submitForm() {
+  click(zhTW.record.create);
+  await act(async () => {
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: zhTW.record.create, hidden: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await settleAsync();
+}
 
 // 模擬重新整理或關分頁；有攔截時回 true
 function unload() {
@@ -360,7 +371,7 @@ describe('計時中頁面', () => {
   it('滿 10 分鐘直接結算，上傳後顯示時間，回首頁不再提醒', async () => {
     const confirm = vi.spyOn(window, 'confirm');
     vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
-    const router = renderPage();
+    const router = renderPage('run', <CreateRecordPage />);
     await walkTwoPoints();
 
     advance(25 * MINUTE);
@@ -369,6 +380,8 @@ describe('計時中頁面', () => {
       pressDialog(copy.settle);
       await vi.advanceTimersByTimeAsync(0);
     });
+    await settleAsync();
+    await submitForm();
     expect(screen.getByText('25:00')).toBeInTheDocument();
     expect(document.querySelectorAll('.badge-confetti').length).toBeGreaterThan(0);
     expect(unload()).toBe(false);
@@ -379,7 +392,7 @@ describe('計時中頁面', () => {
 
   it('上傳回應沒有取得徽章時，結算頁沒有新徽章', async () => {
     vi.spyOn(recordingApi, 'uploadGpsActivity').mockResolvedValue(CREATED);
-    renderPage();
+    renderPage('run', <CreateRecordPage />);
     await walkTwoPoints();
     advance(25 * MINUTE);
     click(copy.finish);
@@ -387,6 +400,8 @@ describe('計時中頁面', () => {
       pressDialog(copy.settle);
       await vi.advanceTimersByTimeAsync(0);
     });
+    await settleAsync();
+    await submitForm();
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
     expect(screen.getByText(copy.resultTitle)).toBeInTheDocument();

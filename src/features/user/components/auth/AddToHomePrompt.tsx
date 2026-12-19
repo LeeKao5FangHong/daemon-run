@@ -1,34 +1,28 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
 
-import { readJustRegistered } from '@/features/user/authRoutes';
 import { canPromptInstall, promptInstall } from '@/features/user/installPrompt';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 import { AddToHomeDialog } from './AddToHomeDialog';
 
-// 放在 AppLayout：建立角色完成、帶 justRegistered 進首頁時詢問加到主畫面（FR-AUTH-13、AC-AUTH-14）
+// 註冊成功畫面上詢問加到主畫面（設計稿 31b_Add_To_Home）。只在手機版出現，寬版網頁沒有這一步
 export function AddToHomePrompt() {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
   // 開啟時就決定要不要顯示手動說明，避免彈窗開著時內容變動
   const [canInstall] = useState(canPromptInstall);
+  const [isOpen, setOpen] = useState(true);
 
-  if (!readJustRegistered(location.state)) return null;
-
-  // 清掉 router state，重新整理或返回時不再跳出
-  function close() {
-    void navigate(location.pathname, { replace: true, state: null });
-  }
+  if (isDesktop) return null;
 
   return (
     <AddToHomeDialog
-      isOpen
+      isOpen={isOpen}
       showManualHint={!canInstall}
       onAccept={() => {
         if (canInstall) void promptInstall();
-        close();
+        setOpen(false);
       }}
-      onDismiss={close}
+      onDismiss={() => setOpen(false)}
     />
   );
 }

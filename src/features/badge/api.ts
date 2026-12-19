@@ -1,4 +1,4 @@
-import { sampleBadgeApi } from './api.sample';
+import { httpBadgeApi } from './api.http';
 import type { BadgeList, GetBadgesParams } from './types';
 
 export type BadgeApi = {
@@ -6,5 +6,6 @@ export type BadgeApi = {
   getBadges(params: GetBadgesParams): Promise<BadgeList>;
 };
 
-// 階段二改為 api.http.ts（用 lib/apiClient.ts）；範例版留給測試與開發
-export const badgeApi: BadgeApi = sampleBadgeApi;
+// 接 /api/v1；範例實作 api.sample.ts 只給測試用（src/test/setup.ts 預設替換成它）。
+// 用複本，測試替換 badgeApi 的方法時，api.http.test.ts 測的 httpBadgeApi 不受影響
+export const badgeApi: BadgeApi = { ...httpBadgeApi };

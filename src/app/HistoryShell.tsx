@@ -22,7 +22,12 @@ export function HistoryShell() {
   const [listLocation, setListLocation] = useState(isList ? location : null);
   if (isList && listLocation !== location) setListLocation(location);
 
-  if (!isList && !isDesktop) return page;
+  // 建立完成後的結算畫面是整頁的，放進視窗會被壓扁
+  const state = location.state as { createdId?: string; gpsResult?: unknown } | null;
+  const isResult =
+    location.pathname === '/record/new' && Boolean(state?.createdId ?? state?.gpsResult);
+
+  if (!isList && (!isDesktop || isResult)) return page;
 
   return (
     <>

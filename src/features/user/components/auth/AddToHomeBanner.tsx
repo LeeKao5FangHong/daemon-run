@@ -4,7 +4,6 @@ import { useLocation } from 'react-router';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { CloseIcon } from '@/components/icons/CloseIcon';
-import { readJustRegistered } from '@/features/user/authRoutes';
 import { canPromptInstall, promptInstall } from '@/features/user/installPrompt';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -23,14 +22,12 @@ function isMobileBrowser() {
 // 首頁底部橫幅：還用瀏覽器開啟時提示加到主畫面，關掉後這台裝置不再顯示。
 // 只放首頁，避免蓋到紀錄中的按鈕
 export function AddToHomeBanner() {
-  const { pathname, state } = useLocation();
+  const { pathname } = useLocation();
   const [isDismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY) !== null);
   const [isGuideOpen, setGuideOpen] = useState(false);
   const text = zhTW.auth.addToHome;
 
-  // 剛註冊完時已經有彈窗
-  if (pathname !== '/' || isDismissed || readJustRegistered(state) || !isMobileBrowser())
-    return null;
+  if (pathname !== '/' || isDismissed || !isMobileBrowser()) return null;
 
   function dismiss() {
     localStorage.setItem(DISMISSED_KEY, '1');

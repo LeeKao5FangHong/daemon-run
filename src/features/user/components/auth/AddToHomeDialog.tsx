@@ -10,7 +10,7 @@ type AddToHomeDialogProps = {
   onDismiss: () => void;
 };
 
-// 建立角色完成、進入首頁時詢問是否加到主畫面（FR-AUTH-13）。
+// 註冊成功畫面上詢問是否加到主畫面（FR-AUTH-13、設計稿 31b）。
 // 按鈕順序依設計稿 31b：「稍後再說」在左。實際的安裝行為依瀏覽器而定，由 AddToHomePrompt 處理（design.md Open Questions 8）
 export function AddToHomeDialog({
   isOpen,

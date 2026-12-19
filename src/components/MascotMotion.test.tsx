@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_MASCOT_LOOK, MascotLookContext } from './mascotLook';
 import { MascotMotion } from './MascotMotion';
 
 const markup = () => screen.getByTestId('mascot-motion').innerHTML;
@@ -46,4 +47,28 @@ describe('MascotMotion', () => {
     advance(500);
     expect(wheels()).toEqual(before);
   });
+
+  it.each(['move', 'rest', 'pant'] as const)(
+    'AC-CHAR-09：運動畫面（%s）戴著目前的配件，前後層各在身體前後',
+    (state) => {
+      const look = {
+        ...DEFAULT_MASCOT_LOOK,
+        hat: { id: 'x', art: { stand: { front: '<g id="part-front"/>' } } },
+        accessory: {
+          id: 'y',
+          art: { stand: { front: '<g id="part-neck"/>', back: '<g id="part-back"/>' } },
+        },
+      };
+      render(
+        <MascotLookContext value={look}>
+          <MascotMotion type="walk" state={state} />
+        </MascotLookContext>,
+      );
+      const html = screen.getByTestId('mascot-motion').innerHTML;
+      const circle = html.indexOf('r="39"');
+      expect(html.indexOf('part-back')).toBeLessThan(circle);
+      expect(html.indexOf('part-front')).toBeGreaterThan(circle);
+      expect(html.indexOf('part-neck')).toBeGreaterThan(html.indexOf('part-front'));
+    },
+  );
 });

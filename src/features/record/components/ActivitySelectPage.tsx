@@ -5,6 +5,7 @@ import { HeaderScenery } from '@/components/HeaderScenery';
 import { BackIcon } from '@/components/icons/BackIcon';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
 import { useGoBack } from '@/hooks/useGoBack';
+import { isGpsNeverAsked, isGpsOff } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 
@@ -17,7 +18,7 @@ const CARDS: { type: ActivityType; color: string }[] = [
 
 // 開始運動前選擇類型（issue #78，Penpot 07_ChooseMove）
 export function ActivitySelectPage() {
-  const goBack = useGoBack('/');
+  const goBack = useGoBack(isGpsOff() && isGpsNeverAsked() ? '/' : '/workout/gps');
   // 定位畫面選的「不使用 GPS」接著帶到計時頁
   const { state } = useLocation();
 
