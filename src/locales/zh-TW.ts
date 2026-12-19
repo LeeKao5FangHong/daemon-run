@@ -580,6 +580,7 @@ export const zhTW = {
     },
     segments: {
       title: '未計入的區段',
+      total: (duration: string) => `共 ${duration}`,
       overSpeed: (activityName: string) => `這段速度超過${activityName}上限，未計入`,
       idle: '這段沒有移動，未計入',
       signalLost: 'GPS 訊號中斷',
