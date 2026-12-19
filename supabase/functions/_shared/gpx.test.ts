@@ -57,7 +57,7 @@ describe('parseGpx', () => {
 
 describe('summarizeTrack', () => {
   it('takes the start time and duration from the file', () => {
-    const summary = summarizeTrack(parseGpx(buildGpx(samplePoints(45))), 1.5);
+    const summary = summarizeTrack(parseGpx(buildGpx(samplePoints(45))), 1.5, 0);
 
     expect(summary.startedAt).toBe(start);
     expect(summary.endedAt).toBe(start + 45 * 60_000);
@@ -65,5 +65,22 @@ describe('summarizeTrack', () => {
     expect(summary.movingSec).toBe(2700);
     expect(summary.distanceM).toBeCloseTo(6757, -1);
     expect(summary.ascentM).toBe(135);
+  });
+
+  it('AC-REC-29 平地抖動的 GPX 爬升與下降為 0', () => {
+    const jitter = [100, 108, 101, 107, 100, 108, 102, 100];
+    const points = samplePoints(45).map((point, i) => ({ ...point, ele: jitter[i % 8] }));
+    const summary = summarizeTrack(parseGpx(buildGpx(points)), 1.5, 10);
+
+    expect(summary.ascentM).toBe(0);
+    expect(summary.descentM).toBe(0);
+  });
+
+  it('AC-REC-30 持續上坡的 GPX 爬升 60', () => {
+    const points = samplePoints(45).map((point, i) => ({ ...point, ele: Math.min(100 + i, 160) }));
+    const summary = summarizeTrack(parseGpx(buildGpx(points)), 1.5, 10);
+
+    expect(summary.ascentM).toBe(60);
+    expect(summary.descentM).toBe(0);
   });
 });

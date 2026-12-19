@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActivitySource, ActivityType } from '../../../src/types/enums.ts';
 import { LATEST_PARAMS, PARAMS_2026_12_03 } from '../../tests/helpers/params.ts';
 import {
+  buildSegments,
   computeActivity,
   dailyCapCalculator,
   type ComputeInput,
@@ -10,6 +11,7 @@ import {
   type Pause,
   type TrackPoints,
 } from './compute.ts';
+import { summarizeGpsTrack } from './gpsUpload.ts';
 import { haversineM } from './gpx.ts';
 
 const T0 = Date.parse('2026-12-01T00:00:00Z');
@@ -226,6 +228,44 @@ describe('kcalCalculator', () => {
 });
 
 describe('buildSegments', () => {
+  it('FR-REC-25 各區段爬升加總等於上傳摘要的爬升（含暫停、訊號中斷與高度抖動）', () => {
+    const input = gpsInput(
+      'ride',
+      [
+        { sec: 600, kmh: 18 },
+        { sec: 120, kmh: 18, gap: true },
+        { sec: 600, kmh: 18 },
+        { sec: 120, kmh: 0, gap: true },
+        { sec: 600, kmh: 18 },
+      ],
+      { source: 'web_gps' },
+    );
+    const track = input.track!;
+    const pauseFrom = T0 + 1320 * 1000;
+    input.pauses = [{ from: pauseFrom + 1000, to: pauseFrom + 119_000 }];
+    const jitter = [0, 8, 1, 7, 0, 8, 2, 0];
+    track.altM = track.t.map((_, i) => 100 + jitter[i % 8] + i * 0.5);
+
+    const segmentSum = buildSegments(input, LATEST_PARAMS.params).reduce(
+      (sum, segment) => sum + segment.ascentM,
+      0,
+    );
+    const summary = summarizeGpsTrack(
+      {
+        type: input.type,
+        startedAt: input.startedAt,
+        endedAt: input.endedAt,
+        endReason: 'manual',
+        pauses: input.pauses,
+        track,
+      },
+      LATEST_PARAMS.params,
+    );
+
+    expect(summary.ascentM).toBeGreaterThan(0);
+    expect(Math.abs(segmentSum - summary.ascentM)).toBeLessThanOrEqual(0.1);
+  });
+
   it('splits the computed range into 60-second segments, the last one shorter', () => {
     const result = run(manualInput('walk', 30, 2750));
     const lastIdx = result.segments.length - 1;

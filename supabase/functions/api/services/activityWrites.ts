@@ -120,7 +120,11 @@ export async function importGpxActivity(
   if (tagIds) await assertOwnTags(admin, userId, tagIds);
   const localDate = localDateOf(track.t[0], profile.timezone);
   const { paramSet } = await getComputeContext(admin, userId, localDate);
-  const summary = summarizeTrack(track, paramSet.params.idleSpeedKmh);
+  const summary = summarizeTrack(
+    track,
+    paramSet.params.idleSpeedKmh,
+    paramSet.params.ascentStepM ?? 0,
+  );
   if (summary.elapsedSec < paramSet.params.minDurationSec) {
     throw new EndpointError('duration_too_short');
   }

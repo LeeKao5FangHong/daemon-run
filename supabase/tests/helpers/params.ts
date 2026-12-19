@@ -38,5 +38,11 @@ export const PARAMS_2026_12_10: ParamSet = {
   params: { ...BASE_PARAMS, signalLost: { gapSec: 30, hAccM: 50 } },
 };
 
+/** 第三版：加上爬升門檻（FR-REC-25） */
+export const PARAMS_2026_12_19: ParamSet = {
+  version: '2026-12-19.1',
+  params: { ...PARAMS_2026_12_10.params, ascentStepM: 10 },
+};
+
 /** 目前最新的版本 */
-export const LATEST_PARAMS = PARAMS_2026_12_10;
+export const LATEST_PARAMS = PARAMS_2026_12_19;

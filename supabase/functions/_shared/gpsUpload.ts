@@ -3,6 +3,7 @@
 import { MAX_RECORDING_SEC } from '../../../src/types/api/activities.ts';
 import type { ActivityType, EndReason } from '../../../src/types/enums.ts';
 import { buildSegments, type Params, type Pause, type TrackPoints } from './compute.ts';
+import { createElevationAccumulator } from './elevation.ts';
 import { EndpointError } from './errors.ts';
 
 /** 上傳中與計算有關的欄位；時間為 epoch 毫秒 */
@@ -124,14 +125,13 @@ export function summarizeGpsTrack(input: GpsUploadInput, params: Params): GpsTra
     }
   }
 
-  // 與計算相同的可用點：偵測訊號中斷時排除精度差的點，間隔過長的兩點不計高度差
+  // 與計算相同的可用點：偵測訊號中斷時排除精度差的點；跨暫停或間隔過長時爬升重新起算（FR-REC-25）
   const signal = params.signalLost;
   const inRange = (t: number) => t >= startedAt && t <= endedAt;
   const inPause = (t: number) => pauses.some((pause) => t > pause.from && t < pause.to);
   const crossesPause = (from: number, to: number) =>
     pauses.some((pause) => pause.from < to && pause.to > from);
-  let ascentM = 0;
-  let descentM = 0;
+  const elevation = createElevationAccumulator(params.ascentStepM ?? 0);
   let maxPointSpeedMps: number | null = null;
   let previous = -1;
   for (let i = 0; i < track.t.length; i += 1) {
@@ -145,13 +145,9 @@ export function summarizeGpsTrack(input: GpsUploadInput, params: Params): GpsTra
     if (previous >= 0) {
       const from = track.t[previous];
       const gap = signal !== undefined && t - from >= signal.gapSec * 1000;
-      const previousAlt = track.altM[previous];
-      const alt = track.altM[i];
-      if (!gap && !crossesPause(from, t) && previousAlt !== null && alt !== null) {
-        if (alt > previousAlt) ascentM += alt - previousAlt;
-        else descentM += previousAlt - alt;
-      }
+      if (gap || crossesPause(from, t)) elevation.reset();
     }
+    elevation.add(track.altM[i]);
     previous = i;
   }
 
@@ -160,8 +156,8 @@ export function summarizeGpsTrack(input: GpsUploadInput, params: Params): GpsTra
     elapsedSec: Math.round((endedAt - startedAt) / 1000),
     movingSec,
     distanceM: round1(distanceM),
-    ascentM: round1(ascentM),
-    descentM: round1(descentM),
+    ascentM: round1(elevation.ascentM),
+    descentM: round1(elevation.descentM),
     avgSpeedMps: movingSeconds > 0 ? round3(distanceM / movingSeconds) : 0,
     maxSpeedMps: round3(maxPointSpeedMps ?? maxSegmentSpeedMps),
   };
