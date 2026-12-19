@@ -2,9 +2,6 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { zhTW } from '@/locales/zh-TW';
 
-import { AddToHomeIcon } from './AddToHomeIcon';
-import { AddToHomeSteps } from './AddToHomeSteps';
-
 type AddToHomeDialogProps = {
   isOpen: boolean;
   // 瀏覽器沒有安裝提示時（例如 iOS Safari）顯示手動加入的說明（設計稿 31b_Add_To_Home）
@@ -23,27 +20,32 @@ export function AddToHomeDialog({
 }: AddToHomeDialogProps) {
   const text = zhTW.auth.addToHome;
 
+  // 尺寸照設計稿 31b（330×320）：圖示到標題 14、標題到說明 6、按鈕左右各留 16
   return (
     <Dialog
       isOpen={isOpen}
-      icon={<AddToHomeIcon />}
+      icon={<img src="/apple-touch-icon.png" alt="" className="mb-0.5 size-16 rounded-[18px]" />}
       title={text.title}
       description={
-        <>
-          {text.description[0]}
-          <br />
-          {text.description[1]}
-          {showManualHint && <AddToHomeSteps />}
-        </>
+        <div className="-mt-1.5">
+          <p className="leading-6">
+            {text.description[0]}
+            <br />
+            {text.description[1]}
+          </p>
+          {showManualHint && <p className="mt-2 text-xs/4.5 text-muted">{text.manualHint}</p>}
+        </div>
       }
       onClose={onDismiss}
     >
-      <Button size="dialog" variant="white" onClick={onDismiss}>
-        {text.dismiss}
-      </Button>
-      <Button size="dialog" onClick={onAccept}>
-        {text.accept}
-      </Button>
+      <div className="-mx-2.5 flex w-[calc(100%+1.25rem)] justify-between">
+        <Button size="dialog" variant="white" onClick={onDismiss}>
+          {text.dismiss}
+        </Button>
+        <Button size="dialog" onClick={onAccept}>
+          {text.accept}
+        </Button>
+      </div>
     </Dialog>
   );
 }
