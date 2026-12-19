@@ -95,7 +95,7 @@ async function owned(badgeId: string) {
 async function grantLogs() {
   const { data, error } = await admin
     .from('badge_grant_logs')
-    .select('badge_id, action, activity_id')
+    .select('badge_id, action, reason, activity_id')
     .eq('user_id', user.id)
     .in('badge_id', [twice, hour]);
   if (error) throw error;
@@ -123,8 +123,8 @@ describe('badge evaluation', () => {
     expect(grantedAt).not.toBeNull();
     expect(await grantLogs()).toEqual(
       expect.arrayContaining([
-        { badge_id: twice, action: 'grant', activity_id: second },
-        { badge_id: hour, action: 'grant', activity_id: second },
+        { badge_id: twice, action: 'grant', reason: 'threshold_reached', activity_id: second },
+        { badge_id: hour, action: 'grant', reason: 'threshold_reached', activity_id: second },
       ]),
     );
     const { data } = await admin

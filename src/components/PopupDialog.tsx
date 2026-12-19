@@ -61,12 +61,21 @@ export function PopupDialog({
     return () => dialog.removeEventListener('click', close);
   }, [closeOnBackdrop]);
 
-  // 用 layout effect：清除時元素還在畫面上，close() 才能解除模態狀態（同 Dialog）
+  // 用 layout effect：開啟要在畫面繪出前完成。
+  // 關閉延到同一輪結束再做：開發模式的嚴格模式會立刻「清除再重跑」，若當場 close() 又 showModal()，
+  // 滑入動畫會被切斷重播（看起來跳兩次）；重跑時就不用關了
+  const isCleaningUp = useRef(false);
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return undefined;
-    dialog.showModal();
-    return () => dialog.close();
+    isCleaningUp.current = false;
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      isCleaningUp.current = true;
+      queueMicrotask(() => {
+        if (isCleaningUp.current) dialog.close();
+      });
+    };
   }, []);
 
   if (isBare) {
@@ -78,7 +87,7 @@ export function PopupDialog({
           event.preventDefault();
           onClose();
         }}
-        className={`m-auto max-h-[90dvh] w-160 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-card border-2 border-primary bg-surface p-0 text-primary shadow-dialog backdrop:bg-overlay/45 ${ENTER_CLASS}`}
+        className={`m-auto max-h-[calc(100dvh-0.75rem)] w-160 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-card border-2 border-primary bg-surface p-0 text-primary shadow-dialog backdrop:bg-overlay/45 ${ENTER_CLASS}`}
       >
         {children}
       </dialog>
@@ -102,7 +111,7 @@ export function PopupDialog({
           </h2>
           <div className="flex items-center gap-2">
             {headerAction}
-            <IconButton aria-label={closeLabel} onClick={onClose}>
+            <IconButton isQuiet aria-label={closeLabel} onClick={onClose}>
               <CloseIcon />
             </IconButton>
           </div>

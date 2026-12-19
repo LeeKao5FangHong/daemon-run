@@ -17,10 +17,10 @@ it('沒有設定時顯示「未設定」，且不能減少、不能取消目標'
   expect(screen.getByRole('button', { name: '取消目標' })).toBeDisabled();
 });
 
-it('從未設定按增加會設成 5 分鐘', async () => {
+it('從未設定按增加會設成 10 分鐘', async () => {
   const onChange = setup(null);
   await userEvent.click(screen.getByRole('button', { name: '增加 5 分鐘' }));
-  expect(onChange).toHaveBeenCalledWith(5);
+  expect(onChange).toHaveBeenCalledWith(10);
 });
 
 it('每次調整 5 分鐘', async () => {

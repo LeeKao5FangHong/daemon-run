@@ -11,12 +11,16 @@ import { NotificationPopup } from './NotificationPopup';
 
 const text = zhTW.notify;
 
-function renderPopup(items: Partial<Notification>[], onClose = () => {}) {
-  vi.spyOn(notifyApi, 'getNotifications').mockResolvedValue({
-    items: items as Notification[],
-    nextCursor: null,
-    unreadCount: items.filter((item) => item.readAt === null).length,
-  });
+// items 傳 null 表示還在載入
+function renderPopup(items: Partial<Notification>[] | null, onClose = () => {}) {
+  const getNotifications = vi.spyOn(notifyApi, 'getNotifications');
+  if (items === null) getNotifications.mockReturnValue(new Promise(() => {}));
+  else
+    getNotifications.mockResolvedValue({
+      items: items as Notification[],
+      nextCursor: null,
+      unreadCount: items.filter((item) => item.readAt === null).length,
+    });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -46,6 +50,14 @@ describe('通知視窗', () => {
     // 到底後再往下拉，結尾提示才出現
     fireEvent.wheel(window, { deltaY: 60 });
     expect(end).not.toHaveClass('invisible');
+  });
+
+  it('載入中顯示載入動畫', async () => {
+    // 一直沒有回應的請求
+    renderPopup(null);
+
+    expect(await screen.findByText(zhTW.state.loading)).toBeInTheDocument();
+    expect(screen.queryByText(text.endOfNew)).not.toBeInTheDocument();
   });
 
   it('按「全部標示為已讀」標記全部', async () => {

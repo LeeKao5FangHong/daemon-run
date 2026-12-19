@@ -1,5 +1,7 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { IconButton } from './IconButton';
+import { CloseIcon } from './icons/CloseIcon';
 import { StatusIcon } from './StatusIcon';
 
 type DialogProps = {
@@ -11,6 +13,8 @@ type DialogProps = {
   icon?: ReactNode;
   // 三顆按鈕時改直排
   isStacked?: boolean;
+  // 有給時右上角多一顆關閉鈕（點視窗外的空白處任何提示窗都會關閉）
+  closeLabel?: string;
   // 按鈕；第一顆在開啟時取得焦點，破壞性操作不要放第一顆
   children: ReactNode;
   onClose: () => void;
@@ -26,6 +30,7 @@ function ModalDialog({
   tone,
   icon,
   isStacked = false,
+  closeLabel,
   children,
   onClose,
 }: Omit<DialogProps, 'isOpen'>) {
@@ -43,6 +48,25 @@ function ModalDialog({
     return () => dialog.close();
   }, []);
 
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    // 遮罩的點擊會落在 dialog 本身，且座標在視窗範圍外
+    const close = (event: MouseEvent) => {
+      if (event.target !== dialog) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      const { clientX: x, clientY: y } = event;
+      if (x < left || x > right || y < top || y > bottom) onCloseRef.current();
+    };
+    dialog.addEventListener('click', close);
+    return () => dialog.removeEventListener('click', close);
+  }, []);
+
   return (
     <dialog
       ref={dialogRef}
@@ -57,13 +81,23 @@ function ModalDialog({
       }}
       className="m-auto w-82.5 dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45"
     >
+      {closeLabel && (
+        <IconButton
+          isQuiet
+          aria-label={closeLabel}
+          onClick={onClose}
+          className="absolute top-2 right-2"
+        >
+          <CloseIcon />
+        </IconButton>
+      )}
       <div className="flex flex-col items-center gap-3">
         {icon ?? (tone && <StatusIcon tone={tone} />)}
         <h2 id={titleId} className="text-title whitespace-pre-line">
           {title}
         </h2>
         {description && (
-          <div id={descriptionId} className="text-body">
+          <div id={descriptionId} className="text-body whitespace-pre-line">
             {description}
           </div>
         )}

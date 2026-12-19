@@ -39,7 +39,7 @@ export function BadgeDetailModal({ badge, onClose }: BadgeDetailModalProps) {
           type="button"
           aria-label={copy.detail.close}
           onClick={onClose}
-          className="focus-ring flex size-10 cursor-pointer items-center justify-center self-end rounded-full"
+          className="flex size-10 cursor-pointer items-center justify-center self-end rounded-full outline-hidden"
         >
           <CloseIcon />
         </button>

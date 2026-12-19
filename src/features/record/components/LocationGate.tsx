@@ -36,7 +36,9 @@ export function LocationGate({
     // 訊號格數：搜尋中 2 格、穩定 4 格
     const strength = isStable ? 4 : 2;
     return (
-      <div className={`absolute inset-0 flex flex-col items-center px-6 pt-[15dvh] ${tone}`}>
+      <div
+        className={`absolute inset-0 flex flex-col items-center overflow-y-auto px-6 pt-[15dvh] ${tone}`}
+      >
         {/* 只有外圈的白色在閃，中間的圖示不動 */}
         <span className="relative flex size-60 shrink-0 items-center justify-center">
           <span
@@ -56,7 +58,8 @@ export function LocationGate({
         <p className="mt-2 text-center text-body">
           {isStable ? copy.stableHint : copy.searchingHint}
         </p>
-        <p className="mt-6 flex h-13 items-center gap-3 rounded-full border-2 border-primary bg-surface px-8 text-body text-primary">
+        {/* 畫面不夠高時不被壓扁，和下方按鈕至少隔 24px（放不下就整頁捲動） */}
+        <p className="mt-6 mb-6 flex h-13 shrink-0 items-center gap-3 rounded-full border-2 border-primary bg-surface px-8 text-body text-primary">
           {copy.signal}
           <span aria-hidden="true" className="flex items-end gap-1.5">
             {['h-1.5', 'h-3', 'h-4.5', 'h-6'].map((height, index) => (

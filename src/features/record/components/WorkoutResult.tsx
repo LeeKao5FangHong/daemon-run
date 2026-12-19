@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
-import { HomeMascot } from '@/components/HomeMascot';
+import { Mascot } from '@/components/Mascot';
 import { CaloriesIcon } from '@/components/icons/CaloriesIcon';
 import { DistanceIcon } from '@/components/icons/DistanceIcon';
 import { GiftIcon } from '@/components/icons/GiftIcon';
@@ -176,7 +176,7 @@ export function WorkoutResult({
               </p>
             </div>
             {/* 腳踩在下面那張卡的上緣，圖層在卡片之上 */}
-            <HomeMascot isHappy className="relative z-10 -mb-4.5 h-28 shrink-0" />
+            <Mascot isHappy className="relative z-10 -mb-4.5 h-28 shrink-0" />
           </div>
 
           <section className={`${CARD} flex divide-x divide-line px-2`}>

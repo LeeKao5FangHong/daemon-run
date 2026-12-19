@@ -4,7 +4,14 @@ import { Link, useNavigate } from 'react-router';
 
 import { ErrorState } from '@/components/ErrorState';
 import { HeaderScenery } from '@/components/HeaderScenery';
-import { HomeMascot } from '@/components/HomeMascot';
+import { Mascot } from '@/components/Mascot';
+import {
+  HomeCharacterButton,
+  HomeCharacterTile,
+  HomeShopButton,
+  HomeShopTile,
+  useWeeklyReward,
+} from '@/features/character';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
@@ -19,13 +26,15 @@ import { PlayIcon } from '@/components/icons/PlayIcon';
 import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
-import { BadgeNewMark, BadgeTestGrant, useNewBadges } from '@/features/badge';
+import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
-import { SettingsDialog, useProfile } from '@/features/user';
+import { SettingsDialog, useProfile, useWeeklyGoal } from '@/features/user';
+import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
 import { loadSampleHome, type HomeData } from './api';
+import { HomeTestButton } from './HomeTestButton';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
 import { getTodayProgress, getWeekProgress, type AchievedDay, type DailyGoal } from './progress';
 
@@ -42,14 +51,16 @@ const LINKS = [
 ];
 
 function DayMark({ day }: { day?: AchievedDay }) {
-  if (!day) return <li className="size-11 rounded-full border-2 border-line bg-cream" />;
+  // 七個圈在窄畫面也要排成一列，放不下時等比縮小
+  const size = 'aspect-square w-11 min-w-0';
+  if (!day) return <li className={`${size} rounded-full border-2 border-line bg-cream`} />;
   const Mood = day.mood && MOOD_ICONS[day.mood];
   return (
-    <li>
+    <li className={size}>
       <span
-        className={`flex size-11 items-center justify-center rounded-full ${Mood ? '' : 'border-2 border-primary bg-green'}`}
+        className={`flex size-full items-center justify-center rounded-full ${Mood ? '' : 'border-2 border-primary bg-green'}`}
       >
-        {Mood ? <Mood className="size-11" /> : <CheckIcon />}
+        {Mood ? <Mood className="size-full" /> : <CheckIcon />}
         <span className="sr-only">{day.mood ? copy.mood[day.mood] : copy.achieved}</span>
       </span>
     </li>
@@ -65,10 +76,11 @@ function HomeContent({ data }: { data: HomeData }) {
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
-  const { weeklyGoalCount, activities } = data;
+  const { activities } = data;
   const { profile } = useProfile();
-  // 招呼語跟著個人資料的暱稱；還沒載到時用首頁資料裡的
-  const nickname = profile?.nickname ?? data.nickname;
+  const weeklyGoal = useWeeklyGoal(profile?.id, now);
+  // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
+  const nickname = profile?.nickname ?? '';
   // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
   const dailyGoal: DailyGoal = profile?.dailyGoalMinutes
     ? { type: 'minutes', target: profile.dailyGoalMinutes }
@@ -78,7 +90,15 @@ function HomeContent({ data }: { data: HomeData }) {
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);
-  const days = getWeekProgress(activities, dailyGoal, now);
+  const days = getWeekProgress(activities, isGoalUnset ? null : dailyGoal, now);
+  // 沒設定每日目標時，本週進度一律當作未設置
+  const weekTarget = isGoalUnset ? 0 : weeklyGoal.count;
+  // 週獎勵：有週目標要達成天數；未設置只要本週有紀錄。個人資料載到前不判斷，免得用錯目標
+  const isWeekRewarded =
+    profile !== undefined &&
+    (weekTarget ? days.length >= weekTarget : getWeekProgress(activities, null, now).length > 0);
+  useWeeklyReward(weekStartOf(now), isWeekRewarded);
+  const weekTitle = weekTarget ? copy.weekTitle : copy.weekTitleUnset;
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
   const done =
     dailyGoal.type === 'distance' ? Math.floor(today.done * 10) / 10 : Math.floor(today.done);
@@ -92,7 +112,14 @@ function HomeContent({ data }: { data: HomeData }) {
   // 畫面不夠高時照順序往下排。
   // 桌機版改兩欄（左：招呼、今日目標、本週進度；右：捷徑），沒有「開始運動」：只在手機與平板記錄運動
   return (
-    <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+    // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
+    <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+      {!isDesktop && (
+        <HomeTestButton
+          isRound
+          className="focus-ring press-bounce absolute top-3.5 left-0 z-30 flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-lime text-ink hover:shadow-hover"
+        />
+      )}
       {/* 滿版背景，固定在內容後面。雲的飄動與運動紀錄頁相同；地景另外組，不用 HeaderScenery 的山 */}
       <div className="pointer-events-none fixed inset-0 -z-10 bg-sky-morning">
         <LandscapeScenery />
@@ -106,17 +133,17 @@ function HomeContent({ data }: { data: HomeData }) {
         {/* -mb-4 抵掉群組間距，讓角色的腳貼著下方卡片 */}
         <div className="-mb-4 flex items-end justify-between gap-3">
           <div className="min-w-0 pb-4 lg:pb-16.5">
-            <h2 className="text-title leading-[calc(1em+4px)] tracking-[2px] whitespace-pre-line wrap-break-word max-lg:relative max-lg:-top-11.25 lg:text-h1 lg:leading-[calc(1em+4px)]">
+            <h2 className="text-title leading-[calc(1em+4px)] tracking-[2px] whitespace-pre-line wrap-break-word max-lg:relative max-lg:-top-11.25 max-lg:left-[18px] lg:text-h1 lg:leading-[calc(1em+4px)]">
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
             {activities.length === 0 && <p className="mt-4 text-body">{copy.empty}</p>}
           </div>
-          <HomeMascot className="relative z-10 -mb-0.5 h-32 shrink-0 max-lg:-top-5" />
+          <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
 
         {/* 手機與平板：按鈕群組整組上移 20 px（含站在卡片上的角色），招呼語不動 */}
-        <section className={`relative max-lg:-top-5 ${CARD_CLASS}`}>
+        <section className={`relative ${CARD_CLASS}`}>
           {/* 整張卡片可點：開設定並展開「設定目標」；按鈕蓋在卡片上，卡片裡的標題與進度條維持原本的語意 */}
           <button
             type="button"
@@ -154,12 +181,19 @@ function HomeContent({ data }: { data: HomeData }) {
                 <p className="pt-4 text-stat">
                   {`${isDailyDone ? copy.dailyDone : done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
                 </p>
-                <progress
-                  aria-label={dailyTitle}
-                  max={100}
-                  value={percent}
-                  className="mt-2 h-3 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-green [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-green"
-                />
+                {/* 內陰影蓋在整條進度條（軌道與綠色進度）上面，所以疊一層不擋操作的外框 */}
+                <div className="relative mt-2">
+                  <progress
+                    aria-label={dailyTitle}
+                    max={100}
+                    value={percent}
+                    className="block h-3 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-green [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-green"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_2px_3px_rgb(0_0_0/0.15)]"
+                  />
+                </div>
               </>
             )}
           </div>
@@ -168,14 +202,14 @@ function HomeContent({ data }: { data: HomeData }) {
 
       <Link
         to="/workout/gps"
-        className="focus-ring press-bounce relative row-start-2 flex h-16 max-lg:-top-5 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
+        className="focus-ring press-bounce relative row-start-2 flex h-16 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
       >
         <PlayIcon className="size-7" />
         {copy.start}
         <ChevronRightIcon className="size-6" />
       </Link>
 
-      <div className="row-start-3 flex flex-col gap-4 py-4 max-lg:relative max-lg:-top-5 lg:contents">
+      <div className="row-start-3 flex flex-col gap-4 py-4 lg:contents">
         <Link
           to="/mood-calendar"
           aria-haspopup="dialog"
@@ -190,72 +224,98 @@ function HomeContent({ data }: { data: HomeData }) {
             <span className="flex items-center gap-1.5">
               {/* 線寬加粗到和上面標靶的色環差不多（約 2.5px） */}
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
-              {copy.weekTitle}
+              {weekTitle}
             </span>
-            <span>{copy.weekCount(days.length, weeklyGoalCount)}</span>
+            <span className="flex items-center gap-2">
+              {weekTarget > 0 && days.length >= weekTarget && (
+                <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>
+              )}
+              {weekTarget ? copy.weekCount(days.length, weekTarget) : copy.weekDays(days.length)}
+            </span>
           </span>
-          <ul className="mt-3 flex flex-wrap justify-between gap-1">
-            {Array.from({ length: weeklyGoalCount }, (_, index) => (
+          {/* 不論幾個圈，間距都和七個圈時一樣（7 × 2.75rem = 19.25rem），整組置中 */}
+          <ul className="mt-3 flex justify-center gap-[max(0.25rem,calc((100%-19.25rem)/6))]">
+            {Array.from({ length: weekTarget || 7 }, (_, index) => (
               <DayMark key={index} day={days[index]} />
             ))}
           </ul>
         </Link>
 
-        <nav
-          aria-label={copy.shortcuts}
-          className="grid grid-cols-3 gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid-cols-3 lg:grid-rows-3 lg:gap-4"
-        >
-          {LINKS.map(({ to, label, Icon }) => {
-            const isNewBadge = to === '/badges' && hasNewBadge;
-            // 設定：手機版進設定頁，電腦版在首頁上開視窗
-            const isSettings = to === '/profile';
-            const tile = (
-              <>
-                {to === '/badges' ? (
-                  <BadgeIcon className="mx-auto mb-1 size-12" isHighlighted={isNewBadge} />
-                ) : (
-                  <span className="mx-auto mb-1 flex size-12 items-center justify-center">
-                    {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
-                    <Icon className={to === '/profile' ? 'size-10' : 'size-12'} />
-                  </span>
-                )}
-                {/* 有還沒看過的徽章：圖示上色，按鈕右上角加紅色「!」（不蓋住圖示）；進過徽章列表後恢復 */}
-                {isNewBadge && (
-                  <span className="absolute top-4 right-4 size-0">
-                    <BadgeNewMark
-                      variant="alert"
-                      className="size-8"
-                      style={{ animationDelay: '0s' }}
-                    />
-                  </span>
-                )}
-                {label}
-                {isNewBadge && <span className="sr-only">{zhTW.badge.hasNewBadge}</span>}
-              </>
-            );
-            return (
-              <Fragment key={to}>
-                <Link to={to} className={`${TILE_CLASS} relative ${isSettings ? 'lg:hidden' : ''}`}>
-                  {tile}
-                </Link>
-                {isSettings && (
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      setSettingsSection(undefined);
-                      setSettingsOpen(true);
-                    }}
-                    className={`${TILE_CLASS} relative cursor-pointer max-lg:hidden`}
-                  >
-                    {tile}
-                  </button>
-                )}
-              </Fragment>
-            );
-          })}
-          <BadgeTestGrant className={`${TILE_CLASS} cursor-pointer bg-lime!`} />
-        </nav>
+        {/* 桌機版右欄：捷徑在上，大按鈕貼著下緣，和左欄「本週運動進度」的下緣對齊 */}
+        <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-0 lg:min-h-full lg:justify-between">
+          <nav
+            aria-label={copy.shortcuts}
+            className="grid grid-cols-3 gap-2 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:grid-rows-2 lg:gap-4"
+          >
+            {LINKS.map(({ to, label, Icon }) => {
+              const isNewBadge = to === '/badges' && hasNewBadge;
+              // 設定：手機版進設定頁，電腦版在首頁上開視窗
+              const isSettings = to === '/profile';
+              const tile = (
+                <>
+                  {to === '/badges' ? (
+                    <BadgeIcon className="mx-auto mb-1 size-12" isHighlighted={isNewBadge} />
+                  ) : (
+                    <span className="mx-auto mb-1 flex size-12 items-center justify-center">
+                      {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
+                      <Icon className={to === '/profile' ? 'size-10' : 'size-12'} />
+                    </span>
+                  )}
+                  {/* 有還沒看過的徽章：圖示上色，按鈕右上角加紅色「!」（不蓋住圖示）；進過徽章列表後恢復 */}
+                  {isNewBadge && (
+                    <span className="absolute top-4 right-4 size-0">
+                      <BadgeNewMark
+                        variant="alert"
+                        className="size-8"
+                        style={{ animationDelay: '0s' }}
+                      />
+                    </span>
+                  )}
+                  {label}
+                  {isNewBadge && <span className="sr-only">{zhTW.badge.hasNewBadge}</span>}
+                </>
+              );
+              return (
+                <Fragment key={to}>
+                  {/* 手機版沒有設定捷徑（設定在選單），原本的位置放「我的角色」 */}
+                  {isSettings ? (
+                    !isDesktop && <HomeCharacterTile className={`${TILE_CLASS} relative`} />
+                  ) : (
+                    <Link to={to} className={`${TILE_CLASS} relative`}>
+                      {tile}
+                    </Link>
+                  )}
+                  {isSettings && isDesktop && (
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setSettingsSection(undefined);
+                        setSettingsOpen(true);
+                      }}
+                      className={`${TILE_CLASS} relative cursor-pointer`}
+                    >
+                      {tile}
+                    </button>
+                  )}
+                </Fragment>
+              );
+            })}
+            {/* 手機版：最後一格是「商店」（測試鈕在左上角） */}
+            {isDesktop ? (
+              <HomeTestButton className={`${TILE_CLASS} cursor-pointer bg-lime!`} />
+            ) : (
+              <HomeShopTile className={`${TILE_CLASS} relative`} />
+            )}
+          </nav>
+          {/* 我的角色、商店大按鈕（FR-CHAR-01）；桌機版放右欄，對齊本週運動進度下方 */}
+          {isDesktop && (
+            <div className="flex flex-col gap-4">
+              <HomeCharacterButton />
+              <HomeShopButton />
+            </div>
+          )}
+        </div>
       </div>
       {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
       {isSettingsOpen && (
