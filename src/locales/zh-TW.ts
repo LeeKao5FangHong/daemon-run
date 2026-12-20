@@ -310,6 +310,20 @@ export const zhTW = {
     minutesAgo: (count: number) => `${count} 分鐘前`,
     hoursAgo: (count: number) => `${count} 小時前`,
     typesTitle: '通知類型',
+    // 每週摘要信的退訂結果頁（27-05a／b／c、AC-NOTI-06）
+    unsubscribe: {
+      processingTitle: '正在處理退訂…',
+      processingDescription: '請稍候，不要關閉這個頁面',
+      doneTitle: '已取消訂閱每週摘要',
+      doneDescription: (maskedEmail: string) =>
+        `之後不會再寄每週摘要到\n${maskedEmail}\nApp 內的通知不受影響。`,
+      goToSettings: '到通知設定調整',
+      signInNote: '前往通知設定需要先登入',
+      invalidTitle: '這個退訂連結已失效',
+      invalidDescription: '連結可能已過期或已經使用過。\n請登入後到通知設定調整。',
+      signInToSettings: '登入並前往通知設定',
+      goHome: '回到首頁',
+    },
     types: {
       personal_record: { title: '個人紀錄', description: '紀錄破了個人紀錄時' },
       badge_earned: { title: '獲得徽章', description: '符合徽章取得條件時' },

@@ -90,12 +90,16 @@ const recordingEmail: EmailSender = {
   },
 };
 
+/** test:db 的退訂連結簽章金鑰（每週摘要，#40） */
+export const TEST_UNSUBSCRIBE_SECRET = 'test-unsubscribe-secret-0123456789abcdef';
+
 export function createTestDeps(mail: AuthMail = recordingMail): ApiDeps {
   return {
     ...createDeps({ get: (name) => process.env[name] }),
     mail,
     email: recordingEmail,
     appUrl: 'https://app.example.com',
+    unsubscribeSecret: TEST_UNSUBSCRIBE_SECRET,
   };
 }
 

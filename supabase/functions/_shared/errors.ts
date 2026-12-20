@@ -23,6 +23,7 @@ export const endpointErrorStatus = {
   profile_required: 409,
   csrf_rejected: 403,
   rate_limited: 429,
+  unsubscribe_link_invalid: 410,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;

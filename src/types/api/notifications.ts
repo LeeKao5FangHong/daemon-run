@@ -50,3 +50,14 @@ export type Badge = z.infer<typeof badgeSchema>;
 
 export const badgeListResponseSchema = z.object({ items: z.array(badgeSchema) });
 export type BadgeListResponse = z.infer<typeof badgeListResponseSchema>;
+
+// 退訂每週摘要信（FR-NOTI-06、NFR-NOTI-04、AC-NOTI-06）：免登入，token 來自信中的退訂連結
+export const unsubscribeRequestSchema = z.object({
+  token: z.string().min(1).max(512).describe('信中退訂連結的 token'),
+});
+export type UnsubscribeRequest = z.infer<typeof unsubscribeRequestSchema>;
+
+export const unsubscribeResponseSchema = z.object({
+  maskedEmail: z.string().describe('退訂的信箱，只顯示第一個字與網域，例如 m***@example.com'),
+});
+export type UnsubscribeResponse = z.infer<typeof unsubscribeResponseSchema>;

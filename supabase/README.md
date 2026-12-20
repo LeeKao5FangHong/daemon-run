@@ -179,6 +179,17 @@ npx supabase config push --remote
 
 設定方式：`npx supabase secrets set RESEND_API_KEY=... APP_URL=... --project-ref <ref>`（金鑰不要留在 shell 歷史，可改用 `--env-file`）。信中按鈕不用請求的 `Origin`：帳號安全信不能讓偽造的網址出現在信裡。本機 `npx supabase start` 沒有這兩個 secret，通知信不寄；`test:db` 用 `sentEmails` 記錄。
 
+**每週摘要的排程（#40）**：pg_cron 每 15 分鐘經 pg_net 呼叫 `POST /api/v1/internal/weekly-summary`，替使用者時區已過週一 07:00 的人產生上週摘要並寄信（migration `20261221010000_create_weekly_summaries.sql`）。除了上面兩個，還要設定：
+
+| 設定位置             | 名稱                 | 內容                                                                    | 沒設定時                                 |
+| -------------------- | -------------------- | ----------------------------------------------------------------------- | ---------------------------------------- |
+| Edge Function secret | `CRON_SECRET`        | 排程呼叫用的密鑰，至少 32 字元（例如 `openssl rand -base64 48`）        | 排程端點一律回 401，不產生摘要           |
+| Edge Function secret | `UNSUBSCRIBE_SECRET` | 退訂連結的簽章金鑰，至少 32 字元；換掉後舊信的退訂連結會失效            | 不寄摘要信（信中必須附退訂），App 內照常 |
+| Vault                | `cron_secret`        | 與 `CRON_SECRET` 相同的值                                               | 排程不呼叫 api                           |
+| Vault                | `weekly_summary_url` | `https://<ref>.supabase.co/functions/v1/api/v1/internal/weekly-summary` | 排程不呼叫 api                           |
+
+Vault 在 Dashboard 的 Integrations → Vault 新增，或在 SQL Editor 執行 `select vault.create_secret('<值>', 'cron_secret');`。排程有沒有跑可以查 `select * from cron.job_run_details order by start_time desc limit 5;`，api 的回應在 `net._http_response`。本機沒有 Vault 設定，排程什麼都不做。
+
 ### Auth 頻率限制與 secret key
 
 Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：

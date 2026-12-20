@@ -1,5 +1,5 @@
 import type { NotificationPrefs } from '@/types/api/account';
-import type { NotificationListResponse } from '@/types/api/notifications';
+import type { NotificationListResponse, UnsubscribeResponse } from '@/types/api/notifications';
 
 import { httpNotifyApi } from './api.http';
 
@@ -9,6 +9,7 @@ export type NotifyApi = {
   markAllRead(): Promise<void>;
   getPrefs(): Promise<NotificationPrefs>;
   savePrefs(prefs: NotificationPrefs): Promise<NotificationPrefs>;
+  unsubscribe(token: string): Promise<UnsubscribeResponse>;
 };
 
 export const notifyApi: NotifyApi = httpNotifyApi;

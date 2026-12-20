@@ -3,7 +3,11 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { BadgeListPage } from '@/features/badge';
 import { MyCharacterPage, ShopPage, WardrobePage } from '@/features/character';
 import { HistoryPage, TrendsPage } from '@/features/history';
-import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
+import {
+  NotificationCenterPage,
+  NotificationSettingsPage,
+  UnsubscribeResultPage,
+} from '@/features/notify';
 import {
   ActivitySelectPage,
   CreateRecordPage,
@@ -105,6 +109,8 @@ export const routes: RouteObject[] = [
       },
     ],
   },
+  // 每週摘要信的退訂連結：免登入，登入前後都能開，自己的版面（27-05）
+  { path: '/unsubscribe', element: <UnsubscribeResultPage /> },
 ];
 
 export const router = createBrowserRouter(routes);

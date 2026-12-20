@@ -53,7 +53,7 @@ status: draft
 
 | 檔案                                                               | 涵蓋內容                                                           | 編號範圍                                        | 相依             | 何時讀         |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------- | ---------------- | -------------- |
-| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、勿擾時段、Notification、NotificationPref、KnownDevice | FR-NOTI-01..10、NFR-NOTI-01..05、AC-NOTI-01..12 | 01-member/README | 做通知或通知信 |
+| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、每週摘要、勿擾時段、Notification、NotificationPref、KnownDevice | FR-NOTI-01..10、NFR-NOTI-01..05、AC-NOTI-01..16 | 01-member/README | 做通知或通知信 |
 
 ## 06 徽章
 

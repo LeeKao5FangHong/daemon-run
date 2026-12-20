@@ -22,6 +22,10 @@ export interface ApiDeps {
   email: EmailSender;
   /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕 */
   appUrl?: string;
+  /** 每週摘要排程呼叫 api 時帶的密鑰（CRON_SECRET）；沒設定時排程端點一律拒絕 */
+  cronSecret?: string;
+  /** 退訂連結 token 的簽章金鑰（UNSUBSCRIBE_SECRET）；沒設定時不寄每週摘要信（信中必須附退訂） */
+  unsubscribeSecret?: string;
   /**
    * 新版 secret API key（sb_secret_ 開頭）。有設定時，呼叫 Supabase Auth 改用它並帶上使用者 IP（Sb-Forwarded-For），
    * 讓 Auth 的頻率限制依使用者 IP 計算，而不是全站共用 Edge Function 的 IP（design.md「Auth 頻率限制依使用者 IP 計算」）。
@@ -96,9 +100,23 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     admin: createClient(url, serviceRoleKey, clientOptions),
     email: createEmailSender(env),
     appUrl: appUrlOf(env),
+    cronSecret: secretOf(env, 'CRON_SECRET'),
+    unsubscribeSecret: secretOf(env, 'UNSUBSCRIBE_SECRET'),
     secretKey: authSecretKey(env),
   };
   return { ...deps, mail: supabaseMail(deps) };
+}
+
+/** 密鑰至少 32 個字元；太短時當作沒設定，避免用了容易猜到的值 */
+export function secretOf(
+  env: { get(name: string): string | undefined },
+  name: string,
+): string | undefined {
+  const value = env.get(name);
+  if (!value) return undefined;
+  if (value.length >= 32) return value;
+  console.warn(`${name} is shorter than 32 characters and is ignored`);
+  return undefined;
 }
 
 /** APP_URL 只接受 http、https 的網址，去掉結尾的斜線；格式不對時當作沒設定 */

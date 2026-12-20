@@ -34,7 +34,20 @@ const darkModeCss = `
   .dm-footer a { color: #a7dffa !important; }
   .dm-btn { background-color: #a7dffa !important; border-color: #a7dffa !important; color: #0a3f77 !important; }
   .dm-box { background-color: #0b1a2e !important; border-color: #2e4f78 !important; }
+}
+/* 手機版（設計稿 27-04 的 360 寬）：左右邊距 24 px；每週摘要的三格數字縮小，避免換行 */
+@media (max-width: 480px) {
+  .dm-pad { padding-left: 24px !important; padding-right: 24px !important; }
+  .dm-stat { padding: 14px 10px !important; }
+  .dm-stat-value { font-size: 22px !important; }
 }`;
+
+const footerTextStyle = {
+  margin: 0,
+  fontSize: '12px',
+  lineHeight: '26px',
+  color: colors.footerText,
+} as const;
 
 type EmailLayoutProps = {
   /** 信箱列表的預覽文字 */
@@ -43,7 +56,7 @@ type EmailLayoutProps = {
   children: ReactNode;
   /** 頁尾第一行，例如帳號安全信的「無法取消訂閱」說明 */
   footerNote?: string;
-  /** 頁尾下方的附加內容，例如每週摘要的退訂連結；帳號安全信不放 */
+  /** 頁尾說明與「自動寄出」之間的內容，例如每週摘要的退訂連結；帳號安全信不放 */
   footerExtra?: ReactNode;
 };
 
@@ -77,7 +90,7 @@ export function EmailLayout({
           }}
         >
           <Section
-            className="dm-header"
+            className="dm-header dm-pad"
             style={{ backgroundColor: colors.primary, padding: '14px 40px' }}
           >
             <Row>
@@ -119,23 +132,16 @@ export function EmailLayout({
               </Column>
             </Row>
           </Section>
-          <Section style={{ padding: '32px 40px' }}>{children}</Section>
+          <Section className="dm-pad" style={{ padding: '32px 40px' }}>
+            {children}
+          </Section>
           <Section
-            className="dm-footer"
+            className="dm-footer dm-pad"
             style={{ backgroundColor: colors.cream, padding: '20px 40px' }}
           >
-            <Text
-              style={{ margin: 0, fontSize: '12px', lineHeight: '26px', color: colors.footerText }}
-            >
-              {footerNote && (
-                <>
-                  {footerNote}
-                  <br />
-                </>
-              )}
-              這封信由 daemon run 自動寄出，請勿直接回覆。
-            </Text>
+            {footerNote && <Text style={footerTextStyle}>{footerNote}</Text>}
             {footerExtra}
+            <Text style={footerTextStyle}>這封信由 daemon run 自動寄出，請勿直接回覆。</Text>
           </Section>
         </Container>
       </Body>

@@ -29,11 +29,27 @@ export interface NewNotification {
   link: string | null;
 }
 
+export interface CreatedNotification {
+  id: string;
+  /** 這則通知的管道（使用者設定） */
+  channels: NotificationChannel[];
+  /** 勿擾時段延後時的顯示時間（epoch ms）；立即顯示為 null */
+  scheduledAt: number | null;
+}
+
 /** 回傳新通知的 id；使用者關閉該類型，或 24 小時內已有同類型時回傳 null。admin 是 service role client */
 export async function createNotification(
   admin: SupabaseClient,
-  { userId, type, title, body, link }: NewNotification,
+  notification: NewNotification,
 ): Promise<string | null> {
+  return (await createNotificationDetailed(admin, notification))?.id ?? null;
+}
+
+/** 同 createNotification，另外回傳管道與排定時間（每週摘要要依此決定寄信時間） */
+export async function createNotificationDetailed(
+  admin: SupabaseClient,
+  { userId, type, title, body, link }: NewNotification,
+): Promise<CreatedNotification | null> {
   const prefs = await admin
     .from('notification_prefs')
     .select('type_prefs, quiet_start, quiet_end')
@@ -91,7 +107,7 @@ export async function createNotification(
     .select('id')
     .single();
   if (inserted.error) throw inserted.error;
-  return inserted.data.id as string;
+  return { id: inserted.data.id as string, channels: pref.channels, scheduledAt };
 }
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
