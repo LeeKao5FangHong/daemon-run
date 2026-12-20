@@ -51,6 +51,18 @@ export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecording
     return queue.current;
   }, []);
 
+  // 前面插入定位點時（開發用的「＋10 分鐘」鈕），分段暫存只能往後加，要整筆重寫
+  const rewrite = useCallback((current: RecordingMeta, all: GeoFix[]) => {
+    const run = async () => {
+      await recordingStore.remove(current.id);
+      await recordingStore.save(current);
+      await recordingStore.appendChunk(current.id, 0, all);
+      saved.current = all.length;
+    };
+    queue.current = queue.current.then(run, run);
+    return queue.current;
+  }, []);
+
   const isRecording = meta?.status === 'recording';
   useEffect(() => {
     if (!isRecording) return undefined;
@@ -68,5 +80,5 @@ export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecording
     };
   }, [isRecording, flush]);
 
-  return { flush };
+  return { flush, rewrite };
 }

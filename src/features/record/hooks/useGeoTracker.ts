@@ -48,5 +48,15 @@ export function useGeoTracker({
     );
   }, [source, isActive]);
 
-  return { track, lastFixAt, error };
+  // 開發用的「＋10 分鐘」鈕：在軌跡前面補一段，回傳整串定位點讓暫存重寫
+  const prependTestLead = (lead: { points: GeoFix[]; distanceM: number }) => {
+    setTrack((current) => ({
+      ...current,
+      points: [...lead.points, ...current.points],
+      distanceM: current.distanceM + lead.distanceM,
+    }));
+    return [...lead.points, ...track.points];
+  };
+
+  return { track, lastFixAt, error, prependTestLead };
 }

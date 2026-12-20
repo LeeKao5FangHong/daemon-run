@@ -3,7 +3,6 @@ import type { DailyGoal, HomeActivity, Mood } from './progress';
 export type HomeData = {
   nickname: string;
   dailyGoal: DailyGoal;
-  weeklyGoalCount: number;
   activities: HomeActivity[];
 };
 
@@ -32,7 +31,6 @@ export function loadSampleHome(): Promise<HomeData> {
   return Promise.resolve({
     nickname: 'Esther',
     dailyGoal: { type: 'minutes', target: 30 },
-    weeklyGoalCount: 5,
     activities: [
       sample(now, 21),
       sample(first!, 35, 'happy'),
