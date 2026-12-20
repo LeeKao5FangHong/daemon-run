@@ -1,6 +1,7 @@
 // 在 Node 直接呼叫 api 函式的 Hono app（app.request），連 dev 專案；與部署後走同一段程式（index.ts 只是包裝）。
 import { createApp } from '../../functions/api/app.ts';
 import { createDeps, type ApiDeps, type AuthMail } from '../../functions/api/deps.ts';
+import type { EmailSender, OutgoingEmail } from '../../functions/_shared/email/sender.ts';
 import { EndpointError } from '../../functions/_shared/errors.ts';
 import { randomTestIp } from './ip.ts';
 import { createAdminClient, type TestUser } from './testUser.ts';
@@ -69,8 +70,33 @@ const recordingMail: AuthMail = {
   },
 };
 
+/** 通知信（帳號安全等，#40）也只記錄不寄 */
+export const sentEmails = {
+  items: [] as OutgoingEmail[],
+  clear() {
+    this.items.length = 0;
+  },
+  /** 寄給這個信箱、種類為 tag 的信 */
+  to(email: string, tag?: string): OutgoingEmail[] {
+    return this.items.filter(
+      (item) => item.to.toLowerCase() === email.toLowerCase() && (!tag || item.tag === tag),
+    );
+  },
+};
+
+const recordingEmail: EmailSender = {
+  async send(email) {
+    sentEmails.items.push(email);
+  },
+};
+
 export function createTestDeps(mail: AuthMail = recordingMail): ApiDeps {
-  return { ...createDeps({ get: (name) => process.env[name] }), mail };
+  return {
+    ...createDeps({ get: (name) => process.env[name] }),
+    mail,
+    email: recordingEmail,
+    appUrl: 'https://app.example.com',
+  };
 }
 
 export const api = createApp(createTestDeps());

@@ -170,6 +170,15 @@ npx supabase config push --remote
 
 `test:db` 不寄真的信（見上方「測試」），`sentMail.verifications` 會記下傳給寄信的 `redirectTo`。
 
+**通知信（帳號安全等，#40）**：不經 Supabase Auth，由 `api` 函式直接呼叫 Resend API 寄出（`_shared/email/sender.ts`），範本用 React Email 寫在 `_shared/email/`。需要兩個 Edge Function secret：
+
+| Secret           | 內容                                                                     | 沒設定時                         |
+| ---------------- | ------------------------------------------------------------------------ | -------------------------------- |
+| `RESEND_API_KEY` | 與 SMTP 同一把 Resend 金鑰                                               | 不寄信，只在函式日誌記錄信件種類 |
+| `APP_URL`        | 信中按鈕連到的前端網址，例如 `https://beta.daemon-run.app`（不能帶路徑） | 信中不放按鈕                     |
+
+設定方式：`npx supabase secrets set RESEND_API_KEY=... APP_URL=... --project-ref <ref>`（金鑰不要留在 shell 歷史，可改用 `--env-file`）。信中按鈕不用請求的 `Origin`：帳號安全信不能讓偽造的網址出現在信裡。本機 `npx supabase start` 沒有這兩個 secret，通知信不寄；`test:db` 用 `sentEmails` 記錄。
+
 ### Auth 頻率限制與 secret key
 
 Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：

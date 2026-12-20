@@ -354,7 +354,10 @@ describe('sign-in', () => {
     for (const cookie of cookies) {
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/Secure/);
-      expect(cookie).toMatch(/Max-Age=2592000/);
+      // 裝置識別（#40）不是登入憑證，效期 1 年
+      expect(cookie).toMatch(
+        cookie.startsWith('dr_device=') ? /Max-Age=31536000/ : /Max-Age=2592000/,
+      );
     }
     const session = await callApi('GET /auth/session', {
       headers: { Cookie: cookieHeader(response.headers) },

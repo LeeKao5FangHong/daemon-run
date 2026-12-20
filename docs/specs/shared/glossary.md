@@ -84,7 +84,8 @@ status: draft
 | 通知中心     | NotificationCenterPage        | App 內通知列表                            |
 | 通知管道     | channels：in_app / email      | App 內與信箱；不做推播                  |
 | 勿擾時段     | quietStart / quietEnd         | 期間的提醒類通知延後發送                  |
-| 帳號安全通知 | account_security              | 新裝置登入、密碼變更等，不可關閉 |
+| 帳號安全通知 | account_security              | 新裝置登入、密碼變更、帳號待刪除；App 內與信箱都發，不可關閉 |
+| 已知裝置     | KnownDevice                   | 登入過的瀏覽器，以長期 Cookie 識別；不認得的登入發新裝置通知 |
 | 每週摘要     | weekly_summary                | 每週一寄出上週的運動摘要                  |
 | 取消訂閱     | unsubscribe                   | 通知信中免登入的一鍵退訂                  |
 

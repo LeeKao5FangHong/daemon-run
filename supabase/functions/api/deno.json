@@ -1,8 +1,15 @@
 {
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  },
   "imports": {
     "@hono/zod-openapi": "npm:@hono/zod-openapi@1.6.3",
+    "@react-email/components": "npm:@react-email/components@1.0.12",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.1",
     "hono": "npm:hono@4.13.19",
+    "react": "npm:react@19.3.1",
+    "react/": "npm:/react@19.3.1/",
     "zod": "npm:zod@4.6.7"
   }
 }

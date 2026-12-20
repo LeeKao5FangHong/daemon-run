@@ -33,12 +33,15 @@ import {
   verifyEmail,
   verifyResetCode,
 } from '../services/auth.ts';
+import { deviceTokenOrNew, recordSignInDevice } from '../services/devices.ts';
 import {
   clearResetCookie,
   clearSessionCookies,
+  readDeviceCookie,
   readResetCookie,
   requestDeps,
   requireSession,
+  setDeviceCookie,
   setResetCookie,
   setSessionCookies,
 } from '../session.ts';
@@ -101,11 +104,18 @@ export function registerAuthRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      const { user, session } = await verifyEmail(
-        requestDeps(deps, c),
-        c.req.valid('json').tokenHash,
-      );
+      const requestScoped = requestDeps(deps, c);
+      const { user, session } = await verifyEmail(requestScoped, c.req.valid('json').tokenHash);
       setSessionCookies(c, session);
+      // 註冊後第一次登入：只記為已知裝置，不發新裝置通知（AC-NOTI-11）
+      const deviceToken = deviceTokenOrNew(readDeviceCookie(c));
+      setDeviceCookie(c, deviceToken);
+      await recordSignInDevice(requestScoped, {
+        userId: user.id,
+        email: user.email,
+        token: deviceToken,
+        notifyIfNew: false,
+      });
       return c.json(user, 200);
     },
   );
@@ -131,8 +141,18 @@ export function registerAuthRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      const { user, session } = await logIn(requestDeps(deps, c), c.req.valid('json'));
+      const requestScoped = requestDeps(deps, c);
+      const { user, session } = await logIn(requestScoped, c.req.valid('json'));
       setSessionCookies(c, session);
+      // 不認得的裝置發新裝置通知（FR-NOTI-10、AC-NOTI-09、10）
+      const deviceToken = deviceTokenOrNew(readDeviceCookie(c));
+      setDeviceCookie(c, deviceToken);
+      await recordSignInDevice(requestScoped, {
+        userId: user.id,
+        email: user.email,
+        token: deviceToken,
+        notifyIfNew: true,
+      });
       return c.json(user, 200);
     },
   );
