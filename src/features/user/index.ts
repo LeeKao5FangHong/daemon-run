@@ -17,6 +17,7 @@ export { WelcomePage } from './components/auth/WelcomePage';
 export { useAuth } from './hooks/useAuth';
 export { useProfile } from './hooks/useProfile';
 export { useUnits } from './hooks/useUnits';
+export { useDailyGoal } from './dailyGoal';
 export { useWeeklyGoal } from './weeklyGoal';
 export { PendingDeletionNotice } from './components/account/PendingDeletionNotice';
 export { clearSessionIfUnauthorized } from './session';

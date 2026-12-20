@@ -81,6 +81,8 @@ it('30 分鐘改為 45 分鐘並儲存', async () => {
   await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: 45 });
+  // 再次修改：欄位顯示新值，明天才生效
+  expect(await screen.findByText('明天起生效，今天仍是「30 分鐘」')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(await field()).toHaveValue('45 分鐘');
 });
@@ -122,7 +124,7 @@ it('儲存失敗時顯示錯誤，視窗與調整的值留著', async () => {
   expect(dialog().getByText('60', { selector: 'output' })).toBeInTheDocument();
 });
 
-it('每週運動次數預設「未設置」，加減鈕限 0–7，第一次設置確認後本週生效，之後的修改下週日起生效', async () => {
+it('每週運動次數預設「未設置」，加減鈕限 0–7，第一次設置確認後本週生效，之後的修改下週一起生效', async () => {
   renderGoal({ ...PROFILE, dailyGoalMinutes: 30 });
   const weekly = () => screen.findByLabelText('每週運動次數', { selector: 'input' });
   const open = () => userEvent.click(screen.getByRole('button', { name: '編輯每週運動次數' }));
@@ -144,5 +146,5 @@ it('每週運動次數預設「未設置」，加減鈕限 0–7，第一次設�
   await press('減少 1 次', 7);
   await press('儲存目標', 1);
   expect(await weekly()).toHaveValue('7 次');
-  expect(screen.getByText('下週日起改為 未設置')).toBeInTheDocument();
+  expect(screen.getByText(/^下週一 \d{1,2}\/\d{1,2} 00:00 起改為 未設置$/)).toBeInTheDocument();
 });

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ActivityTag } from '@/components/ActivityTag';
 import { ErrorState } from '@/components/ErrorState';
@@ -10,6 +10,7 @@ import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
 import { useGoBack } from '@/hooks/useGoBack';
 import { ApiError } from '@/lib/apiError';
+import { requestEntryGuide } from '@/lib/entryGuideStore';
 import { formatDate, formatTimeRange } from '@/lib/formatActivity';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
@@ -48,12 +49,18 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
   const { data: activity, error, isPending, refetch } = useActivity(activityId);
   const goBack = useGoBack('/history');
   const navigate = useNavigate();
+  const location = useLocation();
   const remove = useDeleteActivities();
   const hide = useSetHidden(activityId);
   const [isConfirming, setIsConfirming] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' }>();
 
   function closeEdits() {
+    // 從選單開的面板多了一筆瀏覽紀錄，收起時退回去，返回鈕才不用按兩次
+    if ((location.state as { isFromMenu?: boolean } | null)?.isFromMenu) {
+      void navigate(-1);
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('edits');
     setSearchParams(next, { replace: true });
@@ -69,6 +76,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
     remove.mutate([activityId], {
       onSuccess: () => {
         showToast(zhTW.toast.deleted);
+        requestEntryGuide('recentlyDeleted');
         void navigate('/history', { replace: true });
       },
     });
@@ -188,7 +196,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
         <p className="text-small text-muted wide:col-span-2">
           {zhTW.detail.sourceLabel(zhTW.detail.source[activity.source])}
         </p>
-        <div className="flex gap-3 wide:col-span-2 wide:pt-2 print:hidden">
+        <div
+          data-tour="detail-actions"
+          className="flex gap-3 wide:col-span-2 wide:pt-2 print:hidden"
+        >
           <button
             type="button"
             onClick={() => setIsConfirming(true)}
@@ -198,6 +209,9 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           </button>
           <button
             type="button"
+            data-tour="detail-hide"
+            data-hidden={activity.isHidden}
+            aria-busy={hide.isPending}
             disabled={hide.isPending}
             onClick={() => toggleHidden(activity)}
             className={`${ACTION_CLASS} w-22 shrink-0 border-primary bg-surface`}
@@ -225,7 +239,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
       >
         <HeaderScenery />
       </div>
-      <header className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6 print:max-w-none print:px-0">
+      <header
+        data-tour="detail-header"
+        className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6 print:max-w-none print:px-0"
+      >
         <PageTitleRow
           title={isEditing ? zhTW.detail.edit : zhTW.detail.title}
           // 編輯中按返回只離開編輯，不儲存
@@ -241,7 +258,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             renderEditor(activity, () => setIsEditing(false))
           ) : (
             // 資料放在與建立紀錄頁相同的米白圓角卡片裡
-            <div className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:bg-transparent wide:p-0">
+            <div
+              data-tour="detail-content"
+              className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:bg-transparent wide:p-0"
+            >
               {/* 固定同一顆：載入中就能分享，載入完成時打開的選單不會收起來 */}
               <div className="absolute top-5 right-3.5 z-10 wide:top-0 wide:right-0.5">
                 <ShareMenu title={activity?.title} />

@@ -10,6 +10,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { Toast } from '@/components/Toast';
 import { useProfile } from '@/features/user/hooks/useProfile';
 import { showToast } from '@/lib/toastStore';
+import { recordDailyGoalChange, useDailyGoal } from '@/features/user/dailyGoal';
 import {
   setWeeklyGoal,
   useWeeklyGoal,
@@ -28,6 +29,7 @@ export function GoalSettings() {
   const { profile, isLoading, refetch } = useProfile();
   const [editing, setEditing] = useState<'daily' | 'weekly'>();
   const weeklyGoal = useWeeklyGoal(profile?.id);
+  const dailyState = useDailyGoal(profile?.id, profile?.dailyGoalMinutes ?? null);
   const close = () => setEditing(undefined);
 
   if (isLoading) return <LoadingState />;
@@ -35,14 +37,23 @@ export function GoalSettings() {
 
   const saved = profile.dailyGoalMinutes ?? null;
   return (
-    <div className="flex flex-col gap-3">
+    <div data-tour="goal-settings" className="flex flex-col gap-3">
       <GoalField
+        tourId="goal-daily"
         label={text.label}
         value={saved === null ? text.unset : `${saved} ${text.unit}`}
         editLabel={text.edit}
         onEdit={() => setEditing('daily')}
       />
+      {dailyState.isPending && (
+        <p className="text-caption text-muted">
+          {text.pending(
+            dailyState.minutes === null ? text.unset : `${dailyState.minutes} ${text.unit}`,
+          )}
+        </p>
+      )}
       <GoalField
+        tourId="goal-weekly"
         label={weekly.label}
         value={weeklyGoal.count === 0 ? weekly.unset : weekly.value(weeklyGoal.count)}
         editLabel={weekly.edit}
@@ -52,11 +63,19 @@ export function GoalSettings() {
         <p className="text-caption text-muted">
           {weekly.pending(
             weeklyGoal.pending === 0 ? weekly.unset : weekly.value(weeklyGoal.pending),
+            weeklyGoal.pendingFrom!,
           )}
         </p>
       )}
       {saved === null && <p className="text-caption text-muted">{weekly.needsDaily}</p>}
-      {editing === 'daily' && <GoalDialog saved={saved} onClose={close} />}
+      {editing === 'daily' && (
+        <GoalDialog
+          userId={profile.id}
+          saved={saved}
+          isFirst={dailyState.isFirst}
+          onClose={close}
+        />
+      )}
       {editing === 'weekly' && (
         <WeeklyGoalDialog userId={profile.id} goal={weeklyGoal} onClose={close} />
       )}
@@ -64,11 +83,17 @@ export function GoalSettings() {
   );
 }
 
-type GoalFieldProps = { label: string; value: string; editLabel: string; onEdit: () => void };
+type GoalFieldProps = {
+  tourId: string;
+  label: string;
+  value: string;
+  editLabel: string;
+  onEdit: () => void;
+};
 
-function GoalField({ label, value, editLabel, onEdit }: GoalFieldProps) {
+function GoalField({ tourId, label, value, editLabel, onEdit }: GoalFieldProps) {
   return (
-    <div className="flex items-center gap-3">
+    <div data-tour={tourId} className="flex items-center gap-3">
       <label className="flex min-w-0 flex-1 flex-col gap-1 text-small font-bold">
         {label}
         <input
@@ -170,7 +195,14 @@ function WeeklyGoalDialog({ userId, goal, onClose }: WeeklyGoalDialogProps) {
   );
 }
 
-function GoalDialog({ saved, onClose }: { saved: number | null; onClose: () => void }) {
+type GoalDialogProps = {
+  userId: string;
+  saved: number | null;
+  isFirst: boolean;
+  onClose: () => void;
+};
+
+function GoalDialog({ userId, saved, isFirst, onClose }: GoalDialogProps) {
   const { updateProfile, isUpdating } = useProfile();
   const [value, setValue] = useState(saved);
   const [saveError, setSaveError] = useState<string>();
@@ -179,6 +211,7 @@ function GoalDialog({ saved, onClose }: { saved: number | null; onClose: () => v
   const save = async () => {
     try {
       await updateProfile({ dailyGoalMinutes: value });
+      recordDailyGoalChange(userId, saved, value);
       showToast(zhTW.toast.saved);
       onClose();
     } catch {
@@ -190,6 +223,9 @@ function GoalDialog({ saved, onClose }: { saved: number | null; onClose: () => v
   return (
     <BottomSheet title={text.dialogTitle} closeLabel={text.close} onCancel={onClose}>
       <div className="flex flex-col items-center gap-5 pt-3">
+        <p className="self-start text-small text-muted">
+          {isFirst ? text.firstHint : text.nextDayHint}
+        </p>
         <div className="w-full">
           <DailyGoalInput value={value} onChange={setValue} disabled={isUpdating} />
         </div>

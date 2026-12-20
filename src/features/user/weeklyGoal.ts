@@ -16,6 +16,8 @@ export type WeeklyGoal = {
   count: number;
   // 下週起才生效的次數；沒有待生效的修改是 null
   pending: number | null;
+  // 待生效的修改從哪一個週一開始（YYYY-MM-DD）
+  pendingFrom?: string;
   // 還沒設置過：第一次設置本週就生效
   isFirst: boolean;
 };
@@ -45,7 +47,7 @@ function resolve(raw: string | null, now: number): WeeklyGoal {
   if (!next || !isCount(next.count)) return { count, pending: null, isFirst: false };
   return next.from <= weekStartOf(now)
     ? { count: next.count, pending: null, isFirst: false }
-    : { count, pending: next.count, isFirst: false };
+    : { count, pending: next.count, pendingFrom: next.from, isFirst: false };
 }
 
 /** 第一次設置本週生效，之後的修改下週日起生效。無法寫入（例如隱私模式）時丟出錯誤 */

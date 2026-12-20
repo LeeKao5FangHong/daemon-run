@@ -28,7 +28,7 @@ import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
-import { SettingsDialog, useProfile, useWeeklyGoal } from '@/features/user';
+import { SettingsDialog, useDailyGoal, useProfile, useWeeklyGoal } from '@/features/user';
 import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
@@ -82,11 +82,11 @@ function HomeContent({ data }: { data: HomeData }) {
   // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
   const nickname = profile?.nickname ?? '';
   // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
-  const dailyGoal: DailyGoal = profile?.dailyGoalMinutes
-    ? { type: 'minutes', target: profile.dailyGoalMinutes }
-    : data.dailyGoal;
+  // 修改過的目標隔天才生效，今天仍用原本的
+  const { minutes } = useDailyGoal(profile?.id, profile?.dailyGoalMinutes ?? null, now);
+  const dailyGoal: DailyGoal = minutes ? { type: 'minutes', target: minutes } : data.dailyGoal;
   // 已載到個人資料但沒設定每日目標：標題改「今日運動時數」，只顯示今日進度，不寫目標
-  const isGoalUnset = profile !== undefined && !profile.dailyGoalMinutes;
+  const isGoalUnset = profile !== undefined && !minutes;
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);
@@ -147,6 +147,7 @@ function HomeContent({ data }: { data: HomeData }) {
           {/* 整張卡片可點：開設定並展開「設定目標」；按鈕蓋在卡片上，卡片裡的標題與進度條維持原本的語意 */}
           <button
             type="button"
+            data-tour="daily-goal"
             aria-haspopup="dialog"
             aria-label={copy.dailyEdit}
             onClick={() => {
@@ -281,7 +282,11 @@ function HomeContent({ data }: { data: HomeData }) {
                   {isSettings ? (
                     !isDesktop && <HomeCharacterTile className={`${TILE_CLASS} relative`} />
                   ) : (
-                    <Link to={to} className={`${TILE_CLASS} relative`}>
+                    <Link
+                      to={to}
+                      data-tour={to === '/history' ? 'history-link' : undefined}
+                      className={`${TILE_CLASS} relative`}
+                    >
                       {tile}
                     </Link>
                   )}
