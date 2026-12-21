@@ -18,6 +18,8 @@ type HistoryHeaderProps = {
   onOpenFilter: () => void;
   // 搜尋列右側的檢視切換鈕
   viewToggle?: ReactNode;
+  // 第三排接在「選取」後面的「最近刪除」
+  recentlyDeletedLink?: ReactNode;
   // 第三排右側的排序按鈕
   sortMenu?: ReactNode;
   isSelecting: boolean;
@@ -47,6 +49,7 @@ export function HistoryHeader({
   isFilterActive,
   onOpenFilter,
   viewToggle,
+  recentlyDeletedLink,
   sortMenu,
   isSelecting,
   canSelect,
@@ -152,6 +155,7 @@ export function HistoryHeader({
             ) : (
               <button
                 type="button"
+                data-tour="create"
                 onClick={() => void navigate('/record/new')}
                 className={`${PILL_CLASS} w-16 shrink-0`}
               >
@@ -160,6 +164,7 @@ export function HistoryHeader({
             )}
             <button
               type="button"
+              data-tour="select"
               disabled={!canSelect}
               onClick={onToggleSelect}
               // 選取模式下改為淺藍底的「取消」，按了離開選取模式
@@ -183,6 +188,7 @@ export function HistoryHeader({
               <div className="flex min-w-0 flex-1">
                 <button
                   type="button"
+                  data-tour="delete"
                   disabled={!canDelete}
                   onClick={onDelete}
                   className={`${PILL_CLASS} min-w-16 shrink-0 px-4 ${isDeletedView ? 'enabled:bg-green enabled:text-green-deep' : 'enabled:bg-rose enabled:text-[#8f1d1d]'} disabled:bg-disabled disabled:text-disabled-text`}
@@ -192,6 +198,7 @@ export function HistoryHeader({
                 </button>
               </div>
             )}
+            {recentlyDeletedLink}
             {/* 手機版選取中把排序讓出來，「刪除／還原」加上數量後才有空間往右長 */}
             <div className={isSelecting ? 'max-lg:hidden lg:contents' : 'contents'}>{sortMenu}</div>
           </div>

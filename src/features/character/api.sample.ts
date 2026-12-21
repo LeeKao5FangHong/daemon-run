@@ -12,7 +12,7 @@ import type {
   UnlockRule,
   Wallet,
 } from './types';
-import { EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
+import { DAILY_REWARD_COINS, EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
 
 // 範例資料：後端（#142）完成前，造型、擁有與餘額按帳號存在這台裝置的 localStorage（換裝置不會帶過去）。
 // 價格、解鎖條件與進度都是設計階段的暫定值（docs/specs/07-character/README.md「初始物品」），不是正式規則
@@ -339,6 +339,12 @@ export function grantSampleOutfit():
   return next;
 }
 
+// 開發用（首頁「測試」鈕）：清掉今日每日獎勵的領取紀錄，達標回首頁時可以再領一次（餘額不動）
+export function clearSampleDailyReward(day: string) {
+  state = { ...state, requestIds: state.requestIds.filter((id) => id !== `daily:${day}`) };
+  persist();
+}
+
 // 開發用（首頁「測試」鈕）：清掉所有已擁有的配件與顏色，造型回到預設；錢包不動
 export function clearSampleOwned() {
   state = {
@@ -439,6 +445,20 @@ export const sampleShopApi: ShopApi = {
       state = {
         ...state,
         wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + WEEKLY_REWARD_COINS },
+        requestIds: [...state.requestIds, requestId],
+      };
+      persist();
+    }
+    return Promise.resolve({ wallet: copy(state.wallet), isGranted });
+  },
+
+  claimDailyReward(day) {
+    const requestId = `daily:${day}`;
+    const isGranted = !state.requestIds.includes(requestId);
+    if (isGranted) {
+      state = {
+        ...state,
+        wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + DAILY_REWARD_COINS },
         requestIds: [...state.requestIds, requestId],
       };
       persist();
