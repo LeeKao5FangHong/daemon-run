@@ -32,11 +32,15 @@ as $$
     where extract(isodow from p_now at time zone p.timezone) = 1
       and extract(hour from p_now at time zone p.timezone) = 8
   ),
-  computed as (
-    select d.*,
-      internal.period_totals(d.uid, d.from_date, d.from_date + 6) as totals,
-      internal.personal_records(d.uid) as records
+  -- 先篩出上週有紀錄的人，再計算個人紀錄（要掃過全部紀錄，不替不會收到摘要的人算）
+  totaled as (
+    select d.*, internal.period_totals(d.uid, d.from_date, d.from_date + 6) as totals
     from due d
+  ),
+  computed as (
+    select t.*, internal.personal_records(t.uid) as records
+    from totaled t
+    where (t.totals ->> 'activityCount')::integer > 0
   )
   select c.uid,
     c.from_date,
@@ -61,7 +65,6 @@ as $$
       and coalesce(np.type_prefs -> 'weekly_summary' -> 'channels' ? 'email', false)
   from computed c
   left join public.notification_prefs np on np.user_id = c.uid
-  where (c.totals ->> 'activityCount')::integer > 0
   order by c.last_sign_in_at desc nulls last;
 $$;
 

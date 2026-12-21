@@ -58,16 +58,23 @@ export async function runWeeklySummaries(
   for (const { userId, wantsEmail, ...data } of candidates) {
     const limited = wantsEmail && !allowed.has(userId);
     const lines = weeklySummaryLines(data);
-    const id = await store.create({
-      userId,
-      type: 'weekly_summary',
-      title: `每週摘要（${lines.range}）`,
-      body: [lines.headline, ...lines.details].join('；'),
-      link: '/trends',
-      dedupeKey: `weekly_summary:${data.weekStart}`,
-      payload: { ...data },
-      ...(limited ? { channelsOverride: ['in_app' as const] } : {}),
-    });
+    let id: string | null;
+    try {
+      id = await store.create({
+        userId,
+        type: 'weekly_summary',
+        title: `每週摘要（${lines.range}）`,
+        body: [lines.headline, ...lines.details].join('；'),
+        link: '/trends',
+        dedupeKey: `weekly_summary:${data.weekStart}`,
+        payload: { ...data },
+        ...(limited ? { channelsOverride: ['in_app' as const] } : {}),
+      });
+    } catch (error) {
+      // 一人失敗不影響其他人；下一個整點已不是他的週一 08 點，這週的摘要會漏掉，log 留作追查
+      console.error('weekly summary failed', userId, error);
+      continue;
+    }
     if (id === null) continue;
     created += 1;
     if (limited) emailLimited += 1;

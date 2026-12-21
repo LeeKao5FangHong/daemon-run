@@ -59,6 +59,71 @@ describe('notification prefs defaults', () => {
   });
 });
 
+function adminRecordingInsert(prefsRow: Record<string, unknown> | null) {
+  const inserted: Record<string, unknown>[] = [];
+  const chain = (result: unknown) => {
+    const query: Record<string, unknown> = {};
+    for (const name of ['select', 'eq']) query[name] = () => query;
+    query.gt = async () => result;
+    query.maybeSingle = async () => result;
+    query.single = async () => result;
+    return query;
+  };
+  const admin = {
+    from: (table: string) => {
+      if (table === 'notification_prefs') return chain({ data: prefsRow, error: null });
+      if (table === 'profiles') return chain({ data: { timezone: 'Asia/Taipei' }, error: null });
+      return {
+        ...chain({ count: 0, error: null }),
+        insert: (row: Record<string, unknown>) => {
+          inserted.push(row);
+          return chain({ data: { id: 'n1' }, error: null });
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+  return { admin, inserted };
+}
+
+describe('createNotification channels', () => {
+  it('a type without an email template never gets the email channel, even if saved', async () => {
+    const { admin, inserted } = adminRecordingInsert({
+      type_prefs: { personal_record: { enabled: true, channels: ['in_app', 'email'] } },
+      quiet_start: null,
+      quiet_end: null,
+    });
+
+    await createNotification(admin, {
+      userId: 'user-1',
+      type: 'personal_record',
+      title: '破個人紀錄了！',
+      body: '內容',
+      link: '/history/a',
+    });
+
+    expect(inserted[0]?.channels).toEqual(['in_app']);
+  });
+
+  it('a type saved with only the email channel but no template creates nothing', async () => {
+    const { admin, inserted } = adminRecordingInsert({
+      type_prefs: { badge_earned: { enabled: true, channels: ['email'] } },
+      quiet_start: null,
+      quiet_end: null,
+    });
+
+    const id = await createNotification(admin, {
+      userId: 'user-1',
+      type: 'badge_earned',
+      title: '獲得新徽章',
+      body: '內容',
+      link: '/badges',
+    });
+
+    expect(id).toBeNull();
+    expect(inserted).toEqual([]);
+  });
+});
+
 describe('createNotification default for weekly summary', () => {
   it('AC-NOTI-09 without saved settings the weekly summary is created for in-app only', async () => {
     let inserted: Record<string, unknown> | undefined;

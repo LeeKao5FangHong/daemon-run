@@ -45,7 +45,8 @@ Resend 免費方案每天 100 封，與驗證信共用。使用者決定採用�
 建立通知（`createNotification`）只寫資料庫，不直接寄信；寄信由排程統一處理。待寄條件：`'email' = any(channels)`、`sent_at is null`、`coalesce(scheduled_at, created_at) <= now()`、使用者 `email_confirmed_at` 不為空。寄出後寫 `sent_at`。
 
 - 好處：勿擾時段延後（AC-NOTI-07）、失敗重試、帳號安全信都走同一條路；呼叫端（密碼、刪除帳號）不會因為 Resend 失敗而失敗。
-- 不重複寄：每次排程先以 `update ... set dispatching_at = now() where id in (select ... for update skip locked limit 50) returning *` 認領，寄出後寫 `sent_at`；認領超過 15 分鐘未完成的可被下一次重新認領。新增 `dispatching_at` 欄位。
+- 只寄有樣板的類型：`createNotification` 只讓 `account_security`、`weekly_summary` 帶信箱管道（`EMAIL_TYPES`），認領函式也只認領這兩種。組不出信件的通知（資料不完整）寫入新增的 `email_skipped_at` 後不再認領，不放回佇列，免得一直佔住每次 50 則的認領名額。
+- 不重複寄：每次排程先以 `update ... set dispatching_at = now() where id in (select ... for update skip locked limit 50) returning *` 認領，寄出後寫 `sent_at`；認領超過 15 分鐘未完成的可被下一次重新認領。新增 `dispatching_at` 欄位。信已寄出但寫入 `sent_at` 失敗時只記錄錯誤，不放回佇列，同一批其他信照常處理。
 - 信箱未驗證：一直留在佇列不寄；90 天後隨通知清除。`sent_at` 只代表信件已寄出，App 內是否可見仍只看 `scheduled_at`（#37 的列表條件不變）。
 - 被替代的做法：在 `createNotification` 裡同步呼叫 Resend。缺點是勿擾延後還是要排程，而且寄信失敗會拖慢或打斷密碼與刪除帳號。
 
@@ -66,6 +67,8 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 - 內容：次數、熱量、運動時間用 `internal.period_totals`；當週新個人紀錄與持續運動週數用 `internal.personal_records`（FR-TRD-06 的算法），不重寫。不顯示努力值。
 - 通知 `body` 存一行摘要文字（App 內顯示），信件需要的數字另存在新增的 `payload jsonb` 欄位，寄信時用來產生 WeeklySummaryEmail。
 - 勿擾延後沿用 `createNotification`，不改。
+- 一位使用者建立失敗只記錄錯誤，同一個整點的其他人照常建立。
+- 先用 `period_totals` 篩出上週有紀錄的人，再計算 `personal_records`。
 - `createNotification` 新增選填參數 `channelsOverride`（只能是使用者設定管道的子集），給每日上限使用。
 
 ### 帳號安全信
@@ -81,7 +84,7 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 
 - 新增 `email_unsubscribe_tokens`（`token_hash` 主鍵、`user_id`、`notification_id`、`expires_at`、`used_at`）。寄出每週摘要信時產生 32 bytes 隨機 token，只存 SHA-256 雜湊。有效期 30 天（docs/specs 參數表）。
 - `POST /api/v1/unsubscribe`（免登入，body `{ token }`）：用一個 SQL 函式在同一個交易內檢查並標記 `used_at`、把 `notification_prefs.type_prefs.weekly_summary.channels` 拿掉 `email`（沒有設定列時以預設值建立）。成功回傳遮罩後的信箱；無效、已用、過期一律回 `410 unsubscribe_link_invalid`，不區分原因。
-- 前端：`/unsubscribe?token=...` 是公開路由，放在登入頁的背景（AuthBackground）底下，不放鈴鐺與選單。元件 `UnsubscribeResultPage`（規格元件表）放在 src/features/notify/components/，版面自己寫一個簡單的標題區，不匯入會員功能的 `AuthLayout`（會員的個人資料頁已匯入通知功能，再反向匯入會形成循環相依）；資料走 `notifyApi.unsubscribe` → `api.http.ts` → `apiClient`。進入頁面自動送出一次（React Strict Mode 下用 mutation 的狀態防止重送）。
+- 前端：`/unsubscribe?token=...` 是公開路由，放在登入頁的背景（AuthBackground）底下，不放鈴鐺與選單。元件 `UnsubscribeResultPage`（規格元件表）放在 src/features/notify/components/，版面自己寫一個簡單的標題區，不匯入會員功能的 `AuthLayout`（會員的個人資料頁已匯入通知功能，再反向匯入會形成循環相依）；資料走 `notifyApi.unsubscribe` → `api.http.ts` → `apiClient`。進入頁面自動送出一次：用 `useQuery`（`retry: false`、`staleTime`／`gcTime` 為 Infinity），React Strict Mode 重新掛載時共用同一次請求，不會重送。
 - 信中連結：`<前端網址>/unsubscribe?token=...`，前端網址用 Edge Function 的 `SITE_URL` 設定（與 #111 驗證信回到的網站相同）。
 
 ### 信件樣板
@@ -108,4 +111,4 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 
 ## Open Questions
 
-- 排程放在 Postgres（pg_cron + pg_net）呼叫 Edge Function，屬於 Supabase 上的計算位置選擇，實作前請使用者確認。
+- 排程放在 Postgres（pg_cron + pg_net）呼叫 Edge Function，屬於 Supabase 上的計算位置選擇。已依此實作並在本機驗證，套用到驗證用專案（tasks 4.3）前請使用者確認。

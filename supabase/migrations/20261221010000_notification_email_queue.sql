@@ -8,7 +8,9 @@ alter table public.notifications
   -- 同一使用者同一個 key 只能有一則，例如 weekly_summary:2026-12-14
   add column dedupe_key text,
   -- 產生信件需要的資料，例如帳號安全信的種類、每週摘要的數字
-  add column payload jsonb not null default '{}' check (jsonb_typeof(payload) = 'object');
+  add column payload jsonb not null default '{}' check (jsonb_typeof(payload) = 'object'),
+  -- 組不出信件（沒有樣板或資料不完整）而放棄寄送的時間；不再認領，免得一直佔住佇列
+  add column email_skipped_at timestamptz;
 
 create unique index notifications_user_dedupe_idx
   on public.notifications (user_id, dedupe_key)
@@ -17,12 +19,12 @@ create unique index notifications_user_dedupe_idx
 -- 待寄的信：寄信排程每 5 分鐘查一次
 create index notifications_pending_email_idx
   on public.notifications (coalesce(scheduled_at, created_at))
-  where sent_at is null and 'email' = any(channels);
+  where sent_at is null and email_skipped_at is null and 'email' = any(channels);
 
 -- ---------- 認領待寄的信 ----------
 
 -- 回傳這次要寄的信並標記 dispatching_at；兩個排程同時執行時不會拿到同一則（skip locked）。
--- 只認領信箱已驗證、已到排定時間、還沒寄出的通知（FR-NOTI-06）。
+-- 只認領有信件樣板的類型、信箱已驗證、已到排定時間、還沒寄出也沒放棄的通知（FR-NOTI-06）。
 create function public.claim_pending_emails(p_limit integer default 50)
 returns table (
   id uuid,
@@ -46,7 +48,9 @@ as $$
     from public.notifications n
     join auth.users u on u.id = n.user_id
     where 'email' = any(n.channels)
+      and n.type in ('account_security', 'weekly_summary')
       and n.sent_at is null
+      and n.email_skipped_at is null
       and coalesce(n.scheduled_at, n.created_at) <= now()
       and (n.dispatching_at is null or n.dispatching_at < now() - interval '15 minutes')
       and u.email_confirmed_at is not null

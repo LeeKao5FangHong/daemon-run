@@ -66,6 +66,17 @@ describe('claim_pending_emails', () => {
     expect(await claimOwn()).toEqual([due]);
   });
 
+  it('notifications without an email template or already skipped are never claimed', async () => {
+    await insertNotification({ type: 'personal_record', channels: ['in_app', 'email'] });
+    const skipped = await insertNotification({ channels: ['email'] });
+    await admin
+      .from('notifications')
+      .update({ email_skipped_at: new Date().toISOString() })
+      .eq('id', skipped);
+
+    expect(await claimOwn()).toEqual([]);
+  });
+
   it('two concurrent claims never return the same notification', async () => {
     const ids = await Promise.all(
       Array.from({ length: 6 }, () => insertNotification({ channels: ['email'] })),

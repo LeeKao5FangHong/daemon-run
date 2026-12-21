@@ -6,7 +6,7 @@
 ## 2. 寄信
 
 - [x] 2.1 （設計「信件樣板」）在 supabase/functions/_shared/emails/ 建立 `AccountSecurityEmail`（kind 為 password_changed、deletion_requested）與 `WeeklySummaryEmail`，輸出 `{ subject, html, text }`，文字為繁體中文、時間依使用者時區；帳號安全信註明無法取消訂閱且沒有退訂連結，每週摘要信有趨勢連結與退訂連結、不含努力值。單元測試以關鍵字斷言驗證，名稱帶 FR-NOTI-06，npm run test 通過
-- [x] 2.2 （Requirement: Email channel notifications are sent from a queue (FR-NOTI-06, NFR-NOTI-01, NFR-NOTI-03)；Requirement: Unverified addresses receive no notification email (FR-NOTI-06)）實作寄信流程：認領待寄通知、略過信箱未驗證的使用者、依類型組樣板、以 `fetch` 呼叫 Resend（寄件 `daemon run <noreply@daemon-run.app>`）、成功寫 `sent_at`、失敗清掉 `dispatching_at` 留待重試。單元測試 mock Resend 驗證成功、失敗重試、未驗證不寄、只有 in_app 不寄、排定時間未到不寄（名稱帶 AC-NOTI-07），npm run test 通過 [after: 1.1, 2.1]
+- [x] 2.2 （Requirement: Email channel notifications are sent from a queue (FR-NOTI-06, NFR-NOTI-01, NFR-NOTI-03)；Requirement: Unverified addresses receive no notification email (FR-NOTI-06)）實作寄信流程：認領待寄通知、略過信箱未驗證的使用者、依類型組樣板、以 `fetch` 呼叫 Resend（寄件 `daemon run <noreply@daemon-run.app>`）、成功寫 `sent_at`、失敗清掉 `dispatching_at` 留待重試。單元測試 mock Resend 驗證成功、失敗重試、組不出信件時放棄不重試；未驗證不寄、只有 in_app 不寄、排定時間未到不寄（名稱帶 AC-NOTI-07）由 supabase/tests/notificationEmailQueue.test.ts 驗證；npm run test 與 npm run test:db 通過 [after: 1.1, 2.1]
 - [x] 2.3 （Requirement: One-time unsubscribe link in weekly summary emails (FR-NOTI-06, NFR-NOTI-04)）寄出每週摘要信時產生 32 bytes 隨機 token，資料庫只存 SHA-256 雜湊、有效 30 天，連結為 `SITE_URL/unsubscribe?token=...`；同一使用者兩封信的 token 不同。單元測試驗證，npm run test 通過 [after: 2.2]
 
 ## 3. 通知來源
@@ -30,5 +30,5 @@
 
 ## 6. 收尾
 
-- [x] 6.1 NFR-COM 檢查：退訂頁在 360 px 與桌機版面正常（NFR-COM-05）、鍵盤可操作且狀態變化有 `aria-live`（NFR-COM-06）、載入中與錯誤有提示（NFR-COM-08）、信中時間依使用者時區（NFR-COM-10）、信件與頁面文字為繁體中文（NFR-COM-11）；npm run lint、npm run format:check、npm run typecheck、npm run test 通過 [after: 3.1, 3.2, 4.3, 5.1, 5.2]
+- [ ] 6.1 NFR-COM 檢查：退訂頁在 360 px 與桌機版面正常（NFR-COM-05）、鍵盤可操作且狀態變化有 `aria-live`（NFR-COM-06）、載入中與錯誤有提示（NFR-COM-08）、信中時間依使用者時區（NFR-COM-10）、信件與頁面文字為繁體中文（NFR-COM-11）；npm run lint、npm run format:check、npm run typecheck、npm run test 通過 [after: 3.1, 3.2, 4.3, 5.1, 5.2]
 - [ ] 6.2 在 dev 專案實際走一次：新增破紀錄的紀錄看到通知並點開詳情、修改密碼收到帳號安全信、開啟每週摘要信後手動觸發 weekly-summaries 收到摘要信並點退訂；結果（送達時間、SPF／DKIM／DMARC）回報在 #40 [after: 6.1]

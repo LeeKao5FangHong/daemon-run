@@ -23,6 +23,9 @@ export const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
   account_security: { enabled: true, channels: ['in_app', 'email'] },
 };
 
+/** 有信件樣板的類型；其他類型即使設定裡有信箱，也只建立 App 內通知（否則寄件佇列寄不出去） */
+export const EMAIL_TYPES: readonly NotificationType[] = ['account_security', 'weekly_summary'];
+
 export interface NewNotification {
   userId: string;
   type: NotificationType;
@@ -57,9 +60,11 @@ export async function createNotification(
           type
         ] ?? DEFAULT_TYPE_PREFS[type]);
   if (!pref?.enabled || pref.channels.length === 0) return null;
-  const channels = channelsOverride
-    ? pref.channels.filter((channel) => channelsOverride.includes(channel))
-    : pref.channels;
+  const channels = pref.channels.filter(
+    (channel) =>
+      (channel !== 'email' || EMAIL_TYPES.includes(type)) &&
+      (!channelsOverride || channelsOverride.includes(channel)),
+  );
   if (channels.length === 0) return null;
 
   const now = Date.now();

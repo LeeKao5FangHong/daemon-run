@@ -40,14 +40,16 @@ const weeklyPayload = {
 function fakeQueue(rows: PendingEmail[]) {
   const sent: string[] = [];
   const released: string[] = [];
+  const skipped: string[] = [];
   const tokens: UnsubscribeTokenRecord[] = [];
   const queue: EmailQueue = {
     claim: async () => rows,
     markSent: async (id) => void sent.push(id),
     release: async (id) => void released.push(id),
+    markSkipped: async (id) => void skipped.push(id),
     saveUnsubscribeToken: async (record) => void tokens.push(record),
   };
-  return { queue, sent, released, tokens };
+  return { queue, sent, released, skipped, tokens };
 }
 
 function recordingSender(failFor: string[] = []) {
@@ -89,15 +91,40 @@ describe('dispatchPendingEmails', () => {
     expect(released).toEqual(['n1']);
   });
 
-  it('a notification type without an email template is released, not sent', async () => {
-    const { queue, sent, released } = fakeQueue([pending({ type: 'badge_earned', payload: {} })]);
+  it('a notification that cannot become an email is skipped for good, not put back in the queue', async () => {
+    const { queue, sent, released, skipped } = fakeQueue([
+      pending({ id: 'n1', type: 'badge_earned', payload: {} }),
+      pending({ id: 'n2', type: 'account_security', payload: {} }),
+      pending({ id: 'n3' }),
+    ]);
     const { sender, messages } = recordingSender();
 
-    await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+    const result = await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
 
-    expect(messages).toEqual([]);
-    expect(sent).toEqual([]);
-    expect(released).toEqual(['n1']);
+    expect(result).toEqual({ sent: 1, failed: 2 });
+    expect(skipped).toEqual(['n1', 'n2']);
+    expect(released).toEqual([]);
+    expect(sent).toEqual(['n3']);
+    expect(messages).toHaveLength(1);
+  });
+
+  it('a failure to record a sent email does not stop the batch or put the email back', async () => {
+    const { queue, sent, released } = fakeQueue([
+      pending({ id: 'n1', email: 'a@example.com' }),
+      pending({ id: 'n2', email: 'b@example.com' }),
+    ]);
+    queue.markSent = async (id) => {
+      if (id === 'n1') throw new Error('db down');
+      sent.push(id);
+    };
+    const { sender, messages } = recordingSender();
+
+    const result = await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+
+    expect(result).toEqual({ sent: 2, failed: 0 });
+    expect(messages.map((message) => message.to)).toEqual(['a@example.com', 'b@example.com']);
+    expect(sent).toEqual(['n2']);
+    expect(released).toEqual([]);
   });
 
   it('NFR-NOTI-04 each weekly summary email carries its own one-time token, stored only as a hash', async () => {

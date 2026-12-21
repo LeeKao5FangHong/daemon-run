@@ -116,6 +116,20 @@ describe('runWeeklySummaries', () => {
     ]);
   });
 
+  it('a failure for one user does not stop the summaries of the others', async () => {
+    const { store, created } = fakeStore(['a', 'b', 'c'].map((id) => candidate(id)));
+    const create = store.create;
+    store.create = async (input) => {
+      if (input.userId === 'b') throw new Error('db down');
+      return create(input);
+    };
+
+    const result = await runWeeklySummaries(store, Date.now());
+
+    expect(result).toEqual({ created: 2, emailLimited: 0 });
+    expect(created.map((input) => input.userId)).toEqual(['a', 'c']);
+  });
+
   it('a summary that already exists for that week is not counted again', async () => {
     const { store } = fakeStore([candidate('u1')]);
     store.create = async () => null;

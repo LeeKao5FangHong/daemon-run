@@ -37,6 +37,8 @@ export interface EmailQueue {
   markSent(id: string): Promise<void>;
   /** 寄送失敗：放回佇列，下一次排程重試 */
   release(id: string): Promise<void>;
+  /** 組不出信件（沒有樣板或資料不完整）：不再重試，免得一直佔住佇列 */
+  markSkipped(id: string): Promise<void>;
   saveUnsubscribeToken(record: UnsubscribeTokenRecord): Promise<void>;
 }
 
@@ -95,6 +97,13 @@ export function supabaseEmailQueue(admin: SupabaseClient): EmailQueue {
       const { error } = await admin
         .from('notifications')
         .update({ sent_at: new Date().toISOString(), dispatching_at: null })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    async markSkipped(id) {
+      const { error } = await admin
+        .from('notifications')
+        .update({ email_skipped_at: new Date().toISOString(), dispatching_at: null })
         .eq('id', id);
       if (error) throw error;
     },
@@ -160,6 +169,7 @@ async function render(item: PendingEmail, deps: DispatchDeps, now: number): Prom
     if (payload.kind === 'password_changed') {
       return accountSecurityEmail({ ...base, kind: 'password_changed', occurredAt });
     }
+    throw new UnrenderableEmailError(item.type);
   }
   if (item.type === 'weekly_summary') {
     const token = randomToken();
@@ -176,7 +186,15 @@ async function render(item: PendingEmail, deps: DispatchDeps, now: number): Prom
       unsubscribeUrl: `${deps.siteUrl}/unsubscribe?token=${token}`,
     });
   }
-  throw new Error(`no email template for ${item.type}`);
+  throw new UnrenderableEmailError(item.type);
+}
+
+/** 這則通知組不出信件；重試也不會成功 */
+class UnrenderableEmailError extends Error {
+  constructor(type: NotificationType) {
+    super(`no email template or incomplete payload for ${type}`);
+    this.name = 'UnrenderableEmailError';
+  }
 }
 
 /** 寄出這一批待寄的信；個別失敗放回佇列，不影響其他封 */
@@ -188,8 +206,17 @@ export async function dispatchPendingEmails(
   let sent = 0;
   let failed = 0;
   for (const item of items) {
+    let email: RenderedEmail;
     try {
-      const email = await render(item, deps, now);
+      email = await render(item, deps, now);
+    } catch (error) {
+      failed += 1;
+      console.error('notification email skipped', item.id, error);
+      if (error instanceof UnrenderableEmailError) await deps.queue.markSkipped(item.id);
+      else await deps.queue.release(item.id);
+      continue;
+    }
+    try {
       await deps.sender.send({ to: item.email, ...email });
     } catch (error) {
       failed += 1;
@@ -198,7 +225,12 @@ export async function dispatchPendingEmails(
       continue;
     }
     sent += 1;
-    await deps.queue.markSent(item.id);
+    // 信已寄出：寫入失敗只記錄，不放回佇列，也不中斷這一批（認領的時間會讓它 15 分鐘內不被重寄）
+    try {
+      await deps.queue.markSent(item.id);
+    } catch (error) {
+      console.error('failed to record a sent email', item.id, error);
+    }
   }
   return { sent, failed };
 }
