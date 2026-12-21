@@ -10,6 +10,8 @@ import { authService } from '@/lib/auth';
 import { getBrowserTimeZone } from '@/lib/timezone';
 
 import { AddToHomePrompt } from './AddToHomePrompt';
+import { AuthGuard } from './AuthGuard';
+import { AuthProvider } from './AuthProvider';
 import { RegisterProfilePage } from './RegisterProfilePage';
 
 const USER = {
@@ -38,11 +40,16 @@ afterEach(() => {
 });
 
 function renderPage() {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
   const queryClient = new QueryClient();
   queryClient.setQueryData(authKeys.session(), USER);
   const router = createMemoryRouter(
     [
-      { path: '/register/profile', element: <RegisterProfilePage /> },
+      // 和真正的路由一樣，建立角色頁由 AuthGuard 守門：建立完成後它會自己把人導回首頁
+      {
+        element: <AuthGuard require="needsProfile" />,
+        children: [{ path: '/register/profile', element: <RegisterProfilePage /> }],
+      },
       {
         // 和 AppLayout 一樣把 AddToHomePrompt 放在版面上
         element: (
@@ -58,7 +65,9 @@ function renderPage() {
   );
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
     </QueryClientProvider>,
   );
   return { queryClient, router };

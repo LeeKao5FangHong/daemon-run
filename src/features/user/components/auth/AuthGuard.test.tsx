@@ -89,11 +89,12 @@ it('未建立角色時開啟登入頁也導向建立角色', async () => {
   expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
 });
 
-it('已建立角色時開啟建立角色頁回到首頁', async () => {
+it('已建立角色時開啟建立角色頁回到首頁，並帶 justRegistered（教學彈窗才會跳出，FR-AUTH-13）', async () => {
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
-  renderAt('/register/profile');
+  const router = renderAt('/register/profile');
 
   expect(await screen.findByText('首頁內容')).toBeInTheDocument();
+  expect(router.state.location.state).toEqual({ justRegistered: true });
   expect(screen.queryByText('建立角色頁')).not.toBeInTheDocument();
 });
 
