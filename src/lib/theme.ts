@@ -20,8 +20,13 @@ export function isDark() {
   return choice ? choice === 'dark' : (window.matchMedia?.(QUERY).matches ?? false);
 }
 
+// 天空最上緣的顏色（同 index.css 的 --color-sky-top、--color-sky-top-night）
+const BAR_COLOR = { light: '#75c4e9', dark: '#724c92' };
+
 function apply() {
-  document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
+  const theme = isDark() ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme]);
   listeners.forEach((listener) => listener());
 }
 

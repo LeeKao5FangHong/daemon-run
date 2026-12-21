@@ -4,13 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 手機狀態列與瀏覽器邊欄的顏色（天空最上緣），深色模式由 src/lib/theme.ts 改掉 -->
+    <meta name="theme-color" content="#75c4e9" />
     <title>daemon-run</title>
     <!-- 程式碼與樣式載入前先鋪底色，避免開發時整頁全白（色值與 src/styles/index.css 的 --color-cream 相同） -->
     <style>
       body {
         margin: 0;
         background-color: #faf8ef;
+        /* viewport-fit=cover 之後，橫放時內容不能跑進瀏海；直放時是 0 */
+        padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
       }
     </style>
   </head>
