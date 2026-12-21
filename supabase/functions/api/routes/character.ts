@@ -1,0 +1,157 @@
+// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額、購買（#142）。
+import { createRoute } from '@hono/zod-openapi';
+
+import {
+  accessoryListResponseSchema,
+  characterLookSchema,
+  colorListResponseSchema,
+  purchaseRequestSchema,
+  purchaseResponseSchema,
+  saveLookRequestSchema,
+  walletSchema,
+} from '../../../../src/types/api/character.ts';
+import type { ApiDeps } from '../deps.ts';
+import { createRouter, errorResponses, jsonBody, jsonResponse, signedIn } from '../openapi.ts';
+import {
+  getLook,
+  getWallet,
+  listAccessories,
+  listColors,
+  purchaseItem,
+  saveLook,
+} from '../services/character.ts';
+import { requireSession } from '../session.ts';
+
+const characterTags = ['角色'];
+const shopTags = ['商店'];
+
+export function registerCharacterRoutes(deps: ApiDeps) {
+  const router = createRouter();
+  const auth = requireSession(deps);
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/character/look',
+      tags: characterTags,
+      summary: '目前造型',
+      description:
+        '吉祥物目前的顏色與三類配件（FR-CHAR-09）。沒有儲存過時回傳預設色、三類都不佩戴（FR-CHAR-06）。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(characterLookSchema, '目前造型'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) => c.json(await getLook(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'put',
+      path: '/character/look',
+      tags: characterTags,
+      summary: '儲存造型',
+      description:
+        '顏色與每個配件都要已擁有，配件要放在自己的類別；不符時回傳 item_not_owned，造型不變（FR-CHAR-05、14）。預設色每個人都有。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(saveLookRequestSchema) },
+      responses: {
+        200: jsonResponse(characterLookSchema, '儲存後的造型'),
+        ...errorResponses('unauthorized', 'invalid_request', 'item_not_owned'),
+      },
+    }),
+    async (c) => {
+      const { userId } = c.get('session');
+      return c.json(await saveLook(deps.admin, userId, c.req.valid('json')), 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/character/colors',
+      tags: characterTags,
+      summary: '顏色列表',
+      description:
+        '上架中的全部顏色（含未擁有的）與本人是否擁有，依 sortOrder 排序（FR-CHAR-04）。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(colorListResponseSchema, '顏色列表'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) => c.json(await listColors(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/character/accessories',
+      tags: characterTags,
+      summary: '配件列表',
+      description:
+        '上架中的全部配件（含未擁有的）與本人是否擁有，依類別與 sortOrder 排序（FR-CHAR-04、FR-SHOP-01、02）。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(accessoryListResponseSchema, '配件列表'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) => c.json(await listAccessories(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/wallet',
+      tags: shopTags,
+      summary: '餘額',
+      description: '荷包蛋與鹹酥雞的餘額（FR-SHOP-03）。還沒有任何收支時都是 0。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(walletSchema, '餘額'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) => c.json(await getWallet(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/shop/purchases',
+      tags: shopTags,
+      summary: '購買配件或顏色',
+      description: [
+        '用荷包蛋購買一件配件或一種特殊顏色；價格與餘額由後端判定，扣款、流水與擁有在同一個交易寫入（FR-SHOP-04、05、10，FR-COIN-10）。',
+        '同一個 requestId 重送時回傳目前餘額，不重複扣款（NFR-SHOP-02）。',
+        '不存在或不販售（預設色）回傳 not_found；已擁有回傳 already_owned；餘額不足回傳 insufficient_coins 與 shortfall（FR-SHOP-06、09）。',
+      ].join('\n\n'),
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(purchaseRequestSchema) },
+      responses: {
+        200: jsonResponse(purchaseResponseSchema, '購買後的餘額'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'not_found',
+          'already_owned',
+          'insufficient_coins',
+        ),
+      },
+    }),
+    async (c) => {
+      const { userId } = c.get('session');
+      return c.json(await purchaseItem(deps.admin, userId, c.req.valid('json')), 200);
+    },
+  );
+
+  return router;
+}
