@@ -110,7 +110,7 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                 isAnimationActive={false}
                 onClick={(_, index) => setSelected(data[index]?.weekStart)}
               >
-                {/* 選到的週加外框（淺色深藍、深色粉紅），長條顏色不變 */}
+                {/* 選到的週加外框（淺色深藍、深色橘），長條顏色不變 */}
                 {data.map((item, index) => (
                   <Cell
                     key={item.weekStart}
