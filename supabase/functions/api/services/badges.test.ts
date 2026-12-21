@@ -59,6 +59,20 @@ describe('listBadges', () => {
 
     expect(result.items[0]).toMatchObject({ progress: null, target: null, unit: null });
   });
+
+  it('回傳規則指定的運動類型：「第一次跑步」為 run，「第一次紀錄」為 null', async () => {
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    const db = fakeDb(
+      [
+        badge(ID, { metric: 'activity_count', threshold: 1, activityType: 'run' }),
+        badge(OTHER, { metric: 'activity_count', threshold: 1 }),
+      ],
+      [],
+    );
+    const { items } = badgeListResponseSchema.parse(await listBadges(db, 'user-1'));
+
+    expect(items.map((item) => item.activityType)).toEqual(['run', null]);
+  });
 });
 
 const weeklyProgress = async (currentStreakWeeks: number, granted_at: string | null = null) => {

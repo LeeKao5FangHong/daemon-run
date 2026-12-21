@@ -80,7 +80,7 @@ export function toActivityDetail({
 }
 
 /** 標籤名稱轉成 id：同名標籤由 API 回傳既有的那一個，所以不會重複（FR-REC-15） */
-async function resolveTagIds(names: string[]): Promise<string[]> {
+export async function resolveTagIds(names: string[]): Promise<string[]> {
   const tags = await Promise.all(
     names.map((name) => apiClient.post('/tags', { body: { name }, schema: tagSchema })),
   );

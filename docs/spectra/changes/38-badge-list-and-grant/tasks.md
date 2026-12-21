@@ -20,5 +20,16 @@
 
 - [x] 3.1 `BadgeEarnedOverlay`（需求：Earned badges are announced on the result screen and by notification）：結果畫面收到新徽章陣列後依序顯示，提供前往 `/badges` 的連結；系統開啟減少動態時改為淡入（FR-BADGE-05、NFR-COM-07）。驗證：測試名稱以 `AC-BADGE-02`、`AC-BADGE-07` 開頭，兩個徽章依序顯示、減少動態時不播放動畫 [after: 2.2]（已接上：結果畫面顯示建立回應裡取得的徽章；沒有保存紀錄的路徑不顯示。手動建立後目前直接回列表、沒有結果畫面，所以不播動畫，只有通知）
 - [x] 3.2 獲得通知（後端，#37 已合併）：寫入回傳的新徽章呼叫 `createNotification`（`badge_earned`，連到 `/badges`）；沒有新發放不呼叫；通知失敗不讓紀錄儲存失敗。多枚的通知方式依 Open questions 第 10 項，決定前為一則並在內文列出所有名稱。驗證：測試確認新發放時呼叫 1 次、沒有新發放不呼叫、呼叫丟錯時仍回傳徽章 [after: 2.3]
-- [ ] 3.3 前端改接後端（HTTP 版 `api.http.ts` 與測試已完成，`badgeApi` 仍指向範例版，待決定何時切換；分區暫由前端依類型與單位推導，需和組員確認）：新增 `BadgeApi` 的 HTTP 版（用 `lib/apiClient.ts`），保留範例版給測試。驗證：以 mock 的 `apiClient` 測試請求與欄位對應，並用後端的回應 schema 驗證 [after: 2.4]
-- [ ] 3.4 階段二驗收：`npm run lint`、`format:check`、`typecheck`、`build`、`test` 與資料庫測試全數通過，AC-BADGE-01 到 07 各有一條測試對應。驗證：貼出各指令結果 [after: 3.1, 3.2, 3.3]
+- [x] 3.5 暫定徽章清單與圖示（設計：前端改接後端的決定）：12 個圖示移到 `public/badges/`（`badge-unknown.svg` 留在 `src/assets/badges`），範例資料改用 `/badges/<檔名>.svg`；新增遷移檔寫入收集類以外的 11 枚暫定徽章（固定 id、`active`，期間限定徽章依台灣時間填 `starts_at`／`ends_at`）。驗證：本機資料庫套用遷移後 `GET /badges` 回傳 11 枚；`npm run test` 通過
+- [x] 3.3 前端改接後端（HTTP 版 `api.http.ts` 與測試已完成；分區暫由前端依類型與單位推導，PR 說明標為暫定）：`badgeApi` 改指向 HTTP 版，`src/test/setup.ts` 讓元件測試預設用範例版；移除首頁的 `BadgeTestGrant`。驗證：以 mock 的 `apiClient` 測試請求與欄位對應，並用後端的回應 schema 驗證；`npm run test` 通過 [after: 2.4, 3.5]
+- [x] 3.6 漢堡選單統一（設計：漢堡選單統一規格（Penpot 65））：選單名稱改用個人資料的暱稱（`useProfile`），讀取中或失敗時不顯示名稱；「元件展示」只在開發環境出現在選單與上方導覽列。驗證：`AppLayout` 或 `AppShell` 的測試確認選單顯示暱稱、正式環境沒有「元件展示」
+- [x] 3.4 階段二驗收：`npm run lint`、`format:check`、`typecheck`、`build`、`test` 與資料庫測試全數通過，AC-BADGE-01 到 07 各有一條測試對應。驗證：貼出各指令結果 [after: 3.1, 3.2, 3.3, 3.5, 3.6]
+
+## 4. 列表分區依規格（#161、PR #162）
+
+變更說明：1.3 已完成的「依類型分組」與 3.3 的「前端依類型與單位推導」由 design「列表分區依規格（#161）」取代；下列 4.1、4.2 是補正，已完成的紀錄保留不改。
+
+- [x] 4.1 徽章列表回應新增 `activityType`（需求：The badge list endpoint returns active badges with the user's earned time，`api-endpoints` MODIFIED）：`src/types/api` 的徽章 schema、`supabase/functions/api/services/badges.ts` 的 `listBadges` 與 OpenAPI 一起改，值取自 `rule.activityType`，規則沒有指定時為 `null`。驗證：`services/badges.test.ts` 以假的 client 確認「第一次跑步」回傳 `run`、「第一次紀錄」回傳 `null`
+- [x] 4.2 前端分區照規格（需求：Badge list shows badges in sections with category filter and status switch）：`api.http.ts` 的 `groupOf` 依序判斷 `limited`→其他、有 `activityType` 或單位為 km／min／kcal→運動、其餘→紀錄相關；`Badge` 型別帶 `activityType`；範例資料的分區照同一規則。驗證：`api.http.test.ts` 測各分區的對應；`BadgeListPage.test.tsx` 測試名稱以 `AC-BADGE-08` 開頭，「第一次跑步」「累計 300 大卡」在運動、「第一次紀錄」「連續達成一週」在紀錄相關、「2026 聖誕節」在其他 [after: 4.1]
+- [x] 4.3 篩選、狀態切換、收集進度與檢視切換的驗收測試（需求：Badge list shows badges in sections…、Badge list shows the collection progress、Badge list switches between grid and list views）：功能已在階段一照 Penpot 完成，這裡補上對應 AC 的測試，行為不符時修正元件。驗證：`BadgeListPage.test.tsx` 有以 `AC-BADGE-09`、`AC-BADGE-10`、`AC-BADGE-11`、`AC-BADGE-12` 開頭的測試，分別確認只選「連續達成」只顯示連續達成、切到「未取得」只顯示 2 枚、11 枚取得 3 枚顯示 27% 且搜尋後不變、預設圖鑑且清單顯示獲得日期與「未獲得」
+- [x] 4.4 規格更新驗收：`npm run lint`、`typecheck`、`build`、`test` 與 `npm run test:db` 通過，AC-BADGE-08 到 12 各有測試對應。驗證：貼出各指令結果 [after: 4.2, 4.3]

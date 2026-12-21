@@ -506,6 +506,27 @@ describe('AC-DTL-02 未計入的區段', () => {
     expect(item.closest('li')).toHaveTextContent('0:05:00–0:07:00');
   });
 
+  it('時間相接且原因相同的區段併成一列，清單預設收合並顯示總時間', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(
+      run({
+        segments: [
+          { idx: 1, startAt: at(60), endAt: at(120), status: 'idle' },
+          { idx: 2, startAt: at(120), endAt: at(180), status: 'idle' },
+          { idx: 3, startAt: at(180), endAt: at(240), status: 'signal_lost' },
+          { idx: 4, startAt: at(300), endAt: at(360), status: 'signal_lost' },
+        ],
+      }),
+    );
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: zhTW.detail.segments.title });
+    const items = within(section).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('0:01:00–0:03:00');
+    expect(section.querySelector('details')).not.toHaveAttribute('open');
+    expect(within(section).getByText('共 0:04:00')).toBeInTheDocument();
+  });
+
   it('全部計入時整個段落不顯示', async () => {
     vi.spyOn(activityApi, 'getActivity').mockResolvedValue(ride());
     renderPage('a2');

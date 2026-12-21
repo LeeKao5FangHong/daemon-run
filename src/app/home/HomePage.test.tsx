@@ -4,6 +4,8 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
+import { characterApi, shopApi } from '@/features/character/api';
+import { resetSampleCharacter } from '@/features/character/api.sample';
 import { activityApi } from '@/features/history';
 import type { ActivitySummary } from '@/features/history/types';
 import { userApi, type Profile } from '@/features/user/api';
@@ -67,7 +69,7 @@ function mockData(profile: Partial<Profile> = {}, items?: ActivitySummary[]) {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <HomePage />
@@ -83,9 +85,19 @@ function Where() {
 
 const href = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
 
+// 電腦版（lg 以上）才有「設定」捷徑
+function asDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
 describe('首頁（#68）', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     resetNewBadges();
     cleanup();
   });
@@ -98,6 +110,7 @@ describe('首頁（#68）', () => {
     // 範例徽章載入後才按得出動畫
     await waitFor(() => {
       fireEvent.click(test);
+      fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.badge }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
@@ -114,7 +127,41 @@ describe('首頁（#68）', () => {
     ).toBeInTheDocument();
   }, 10000);
 
+  it('按「測試」選「獲得服裝」，播獲得服裝動畫（文字是服裝版）', async () => {
+    resetSampleCharacter();
+    mockData();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    expect(screen.getByRole('button', { name: zhTW.home.testDialog.badge })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
+    expect(
+      await screen.findByRole('dialog', { name: zhTW.home.testDialog.outfitOverlay.intro }),
+    ).toBeInTheDocument();
+  });
+
+  it('「測試」的選擇視窗有關閉鈕，按了就關掉', async () => {
+    mockData();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.close }));
+    expect(screen.queryByRole('button', { name: zhTW.home.testDialog.badge })).toBeNull();
+  });
+
+  it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
+    resetSampleCharacter();
+    mockData();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
+    await waitFor(async () => {
+      const items = await characterApi.getAccessories();
+      expect(items.some((item) => item.isOwned)).toBe(false);
+    });
+    expect((await characterApi.getLook()).colorId).toBe('default');
+  });
+
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
+    asDesktop();
     mockData();
     renderPage();
 
@@ -129,6 +176,7 @@ describe('首頁（#68）', () => {
   });
 
   it('設定視窗點外面的空白處會關閉，點視窗裡面不會', async () => {
+    asDesktop();
     mockData();
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: copy.links.settings }));
@@ -142,11 +190,7 @@ describe('首頁（#68）', () => {
   });
 
   it('電腦版按今日運動目標開設定視窗，並展開「設定目標」', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('min-width'),
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
+    asDesktop();
     mockData();
     renderPage();
 
@@ -159,7 +203,6 @@ describe('首頁（#68）', () => {
     expect(
       within(dialog).getByRole('button', { name: zhTW.user.profile.title, expanded: false }),
     ).toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 
   it('較窄的畫面按今日運動目標進設定頁，並指定「設定目標」', async () => {
@@ -278,6 +321,7 @@ describe('首頁（#68）', () => {
     expect(marks[0]).toHaveTextContent(copy.achieved);
     expect(marks[1]).toHaveTextContent(copy.mood.happy);
     expect(marks[2]).toHaveTextContent(/^$/);
+    expect(screen.queryByText(copy.weekDone)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-07 每週目標 1 天、週一到週三都有紀錄：「3 / 1 天」，3 格都是達成日', async () => {
@@ -294,6 +338,29 @@ describe('首頁（#68）', () => {
     ).getAllByRole('listitem');
     expect(marks).toHaveLength(3);
     for (const mark of marks) expect(mark).toHaveTextContent(copy.achieved);
+    expect(screen.getByText(copy.weekDone)).toBeInTheDocument();
+  });
+
+  it('本週達成每週目標時發荷包蛋，同一週只發一次', async () => {
+    resetSampleCharacter();
+    mockData({ weeklyGoalCount: 1 });
+    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
+    const first = renderPage();
+    await vi.waitFor(() => expect(claim).toHaveBeenCalledWith(mondayOf(today())));
+    await expect(claim.mock.results[0]?.value).resolves.toMatchObject({ isGranted: true });
+    first.unmount();
+
+    renderPage();
+    await vi.waitFor(() => expect(claim.mock.calls.length).toBeGreaterThan(1));
+    await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
+  });
+
+  it('本週還沒達成每週目標時不發獎勵', async () => {
+    mockData({ weeklyGoalCount: 3 });
+    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
+    renderPage();
+    expect(await screen.findByText('1 / 3 天')).toBeInTheDocument();
+    expect(claim).not.toHaveBeenCalled();
   });
 
   it('心情「普通」的達成日顯示普通', async () => {
@@ -335,7 +402,10 @@ describe('首頁（#68）', () => {
     expect(href(copy.links.overview)).toBe('/trends');
     expect(href(copy.links.badges)).toBe('/badges');
     expect(href(zhTW.nav.notifications)).toBe('/notifications');
-    expect(href(copy.links.settings)).toBe('/profile');
+    // 手機版沒有設定捷徑，原本的位置是「我的角色」，最後一格是「商店」
+    expect(href(zhTW.character.homeButton)).toBe('/character');
+    expect(href(zhTW.shop.title)).toBe('/shop');
+    expect(screen.queryByRole('link', { name: copy.links.settings })).toBeNull();
   });
 
   it('AC-HOME-08 讀取本週紀錄失敗：顯示一般用語與重試、不顯示錯誤碼，重試成功後顯示首頁', async () => {

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { formatDate } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 
 import unknownIcon from '@/assets/badges/badge-unknown.svg';
@@ -16,7 +17,7 @@ import { BadgeListPage } from './BadgeListPage';
 
 const copy = zhTW.badge;
 
-// badgeApi 目前就是範例版；spy 會換掉同一個物件的方法，所以先存下原本的
+// spy 會換掉 badgeApi 的方法，所以直接用範例版本身
 const sampleGetBadges = sampleBadgeApi.getBadges.bind(sampleBadgeApi);
 
 function badge(overrides: Partial<Badge> = {}): Badge {
@@ -31,6 +32,7 @@ function badge(overrides: Partial<Badge> = {}): Badge {
     progress: 0,
     target: 1,
     unit: 'times',
+    activityType: null,
     ...overrides,
   };
 }
@@ -52,6 +54,7 @@ function mockBadges(items: Badge[]) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   resetNewBadges();
   vi.useRealTimers();
   cleanup();
@@ -82,6 +85,29 @@ describe('徽章列表', () => {
     expect(locked).toHaveTextContent('第一次健走');
   });
 
+  it('AC-BADGE-12 預設圖鑑；切到清單後，已取得的顯示獲得日期，另外 2 枚顯示「未獲得」', async () => {
+    const earnedAt = Date.parse('2026-12-05T02:00:00Z');
+    mockBadges([
+      badge({ id: 'a', name: '第一次跑步', earnedAt }),
+      badge({ id: 'b', name: '第一次健走' }),
+      badge({ id: 'c', name: '第一次騎車' }),
+    ]);
+    renderPage();
+    await screen.findByRole('button', { name: copy.cardLabel('第一次跑步', true) });
+    // 開啟時是圖鑑：切換鈕是「切到清單」，卡片上還沒有獲得日期
+    expect(screen.queryByRole('button', { name: copy.toGrid })).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.earnedAt(formatDate(earnedAt)))).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: copy.toList }));
+
+    const earned = screen.getByRole('button', { name: copy.cardLabel('第一次跑步', true) });
+    expect(earned).toHaveTextContent(copy.earnedAt(formatDate(earnedAt)));
+    for (const name of ['第一次健走', '第一次騎車']) {
+      const locked = screen.getByRole('button', { name: copy.cardLabel(name, false) });
+      expect(locked).toHaveTextContent(copy.notEarnedYet);
+      expect(locked.querySelector('img')).toHaveClass('grayscale');
+    }
+  });
+
   it('FR-BADGE-01 徽章圖示載入失敗時改用 unknown 徽章', async () => {
     mockBadges([badge({ iconUrl: '/missing.svg' })]);
     renderPage();
@@ -103,10 +129,76 @@ describe('徽章列表', () => {
     expect(screen.queryByRole('region', { name: copy.group.other })).not.toBeInTheDocument();
   });
 
-  it('按鈕可切換全部、已獲得、未獲得', async () => {
+  it('FR-BADGE-01 同一分區內已取得的排在未取得前面', async () => {
+    const earnedAt = Date.parse('2026-12-05T02:00:00Z');
+    mockBadges([
+      badge({ id: 'a', name: '第一次健走' }),
+      badge({ id: 'b', name: '第一次騎車' }),
+      badge({ id: 'c', name: '第一次跑步', earnedAt }),
+    ]);
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: copy.group.record });
+    expect(
+      within(section)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      copy.cardLabel('第一次跑步', true),
+      copy.cardLabel('第一次健走', false),
+      copy.cardLabel('第一次騎車', false),
+    ]);
+  });
+
+  it('AC-BADGE-08 後端回傳的徽章依列表分區放進運動、紀錄相關、其他', async () => {
+    // 走 HTTP 版，連分區判斷一起測
+    vi.mocked(badgeApi.getBadges).mockRestore();
+    const row = (id: number, name: string, fields: object) => ({
+      id: `00000000-0000-4000-8000-00000000000${id}`,
+      name,
+      description: name,
+      iconUrl: '/icon.svg',
+      category: 'count',
+      earnedAt: null,
+      progress: 0,
+      target: 1,
+      unit: 'times',
+      activityType: null,
+      ...fields,
+    });
+    const items = [
+      row(1, '第一次跑步', { activityType: 'run' }),
+      row(2, '累計 300 大卡', { target: 300, unit: 'kcal' }),
+      row(3, '第一次紀錄', {}),
+      row(4, '連續達成一週', { category: 'streak', unit: 'weeks' }),
+      row(5, '2026 聖誕節', { category: 'limited' }),
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items }))),
+    );
+    renderPage();
+
+    const names = async (group: keyof typeof copy.group) =>
+      within(await screen.findByRole('region', { name: copy.group[group] }))
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'));
+    expect(await names('sport')).toEqual([
+      copy.cardLabel('第一次跑步', false),
+      copy.cardLabel('累計 300 大卡', false),
+    ]);
+    expect(await names('record')).toEqual([
+      copy.cardLabel('第一次紀錄', false),
+      copy.cardLabel('連續達成一週', false),
+    ]);
+    expect(await names('other')).toEqual([copy.cardLabel('2026 聖誕節', false)]);
+  });
+
+  it('AC-BADGE-10 3 枚中取得 1 枚，切到「未取得」只顯示另外 2 枚', async () => {
     mockBadges([
       badge({ id: 'a', name: '第一次跑步', earnedAt: Date.parse('2026-12-05T02:00:00Z') }),
       badge({ id: 'b', name: '第一次健走' }),
+      badge({ id: 'c', name: '第一次騎車' }),
     ]);
     renderPage();
     await screen.findByRole('button', { name: /^第一次跑步/ });
@@ -118,10 +210,15 @@ describe('徽章列表', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.status.locked }));
     expect(screen.queryByRole('button', { name: /^第一次跑步/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^第一次健走/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^第一次騎車/ })).toBeInTheDocument();
   });
 
-  it('篩選條件選類型後套用，只顯示該類型', async () => {
-    mockBadges([badge({ id: 'a' }), badge({ id: 'b', name: '連續 4 週', category: 'streak' })]);
+  it('AC-BADGE-09 類型篩選只選「連續達成」並套用，只顯示連續達成的徽章', async () => {
+    mockBadges([
+      badge({ id: 'a' }),
+      badge({ id: 'b', name: '連續 4 週', category: 'streak' }),
+      badge({ id: 'c', name: '2026 聖誕節', category: 'limited', group: 'other' }),
+    ]);
     renderPage();
     await screen.findByRole('button', { name: /^第一次紀錄/ });
 
@@ -130,6 +227,7 @@ describe('徽章列表', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.filterSheet.apply }));
 
     expect(screen.queryByRole('button', { name: /^第一次紀錄/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^2026 聖誕節/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^連續 4 週/ })).toBeInTheDocument();
   });
 
@@ -153,6 +251,27 @@ describe('徽章列表', () => {
     renderPage();
 
     expect(await screen.findByText(`${copy.collectProgress} 50%`)).toBeInTheDocument();
+  });
+
+  it('AC-BADGE-11 上架 11 枚、取得 3 枚時收集進度 27%，搜尋「跑步」後仍是 27%', async () => {
+    const earnedAt = Date.parse('2026-12-05T02:00:00Z');
+    const all = Array.from({ length: 11 }, (_, index) =>
+      badge({
+        id: `b${index}`,
+        name: index < 2 ? `跑步 ${index}` : `徽章 ${index}`,
+        earnedAt: index < 3 ? earnedAt : null,
+      }),
+    );
+    vi.spyOn(badgeApi, 'getBadges').mockImplementation(async ({ q }) => ({
+      items: q ? all.filter((item) => item.name.includes(q)) : all,
+    }));
+    renderPage();
+    expect(await screen.findByText(`${copy.collectProgress} 27%`)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('searchbox'), '跑步');
+    expect(await screen.findAllByRole('button', { name: /^跑步/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^徽章/ })).not.toBeInTheDocument();
+    expect(screen.getByText(`${copy.collectProgress} 27%`)).toBeInTheDocument();
   });
 
   it('AC-BADGE-06 搜尋「跑步」只顯示名稱含「跑步」的徽章，並顯示符合數量', async () => {

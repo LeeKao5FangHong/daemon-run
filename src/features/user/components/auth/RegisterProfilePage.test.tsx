@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { authKeys } from '@/features/user/queryKeys';
@@ -9,7 +9,6 @@ import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
 import { getBrowserTimeZone } from '@/lib/timezone';
 
-import { AddToHomePrompt } from './AddToHomePrompt';
 import { RegisterProfilePage } from './RegisterProfilePage';
 
 const USER = {
@@ -46,16 +45,7 @@ function renderPage() {
   const router = createMemoryRouter(
     [
       { path: '/register/profile', element: <RegisterProfilePage /> },
-      {
-        // 和 AppLayout 一樣把 AddToHomePrompt 放在版面上
-        element: (
-          <>
-            <Outlet />
-            <AddToHomePrompt />
-          </>
-        ),
-        children: [{ path: '/', element: <p>首頁</p> }],
-      },
+      { path: '/', element: <p>首頁</p> },
     ],
     { initialEntries: ['/register/profile'] },
   );
@@ -84,11 +74,11 @@ it('顯示建立角色標題與第二步', () => {
   expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
 });
 
-it('AC-AUTH-14 完成設定後進入首頁並跳出「加到主畫面」', async () => {
+it('AC-AUTH-14 完成設定後進入首頁', async () => {
   const create = vi.spyOn(authService, 'createProfile').mockResolvedValue(PROFILE);
   const { queryClient } = renderPage();
 
-  const user = await fillAndSubmit();
+  await fillAndSubmit();
 
   expect(create).toHaveBeenCalledWith({
     gender: 'female',
@@ -98,12 +88,6 @@ it('AC-AUTH-14 完成設定後進入首頁並跳出「加到主畫面」', async
   });
   expect(await screen.findByText('首頁')).toBeInTheDocument();
   expect(queryClient.getQueryData(authKeys.session())).toEqual({ ...USER, hasProfile: true });
-  const dialog = screen.getByRole('dialog', { name: '加到主畫面' });
-  expect(dialog).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '立即加入' })).toBeInTheDocument();
-
-  await user.click(screen.getByRole('button', { name: '稍後再說' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('NFR-COM-08 建立失敗時留在本頁並以一般用語說明', async () => {

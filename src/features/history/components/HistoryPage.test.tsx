@@ -1222,6 +1222,20 @@ describe('歷史列表', () => {
     expect(getActivities).toHaveBeenCalledTimes(1);
   });
 
+  it('離開紀錄頁再進來，搜尋欄裡沒送出的文字會清掉', async () => {
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+    await userEvent.type(overlay.getByRole('searchbox'), '河濱');
+    cleanup();
+
+    renderPage();
+    await findRecords();
+
+    expect(screen.getByRole('searchbox', { name: zhTW.history.search })).toHaveValue('');
+  });
+
   it('點搜尋畫面的空白處就離開，點搜尋列不會', async () => {
     mockFiltered([activity()]);
     renderPage();

@@ -89,6 +89,7 @@ export async function listBadges(
             : Number(own.progress),
         target: rule?.threshold ?? null,
         unit: rule ? UNITS[rule.metric] : null,
+        activityType: rule?.activityType ?? null,
       };
     }),
   };

@@ -12,6 +12,7 @@ const ROW = {
   progress: 98,
   target: 100,
   unit: 'km',
+  activityType: 'run',
 };
 
 function respond(...rows: object[]) {
@@ -40,17 +41,26 @@ describe('httpBadgeApi', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/badges');
   });
 
-  it('依類型與單位分區', async () => {
+  it('依規格的列表分區判斷：期間限定為其他，指定運動類型或距離、時長、熱量為運動，其餘為紀錄相關', async () => {
     respond(
-      { ...ROW, unit: 'min' },
-      { ...ROW, unit: 'times' },
-      { ...ROW, category: 'streak', unit: 'weeks' },
-      { ...ROW, category: 'limited', progress: null, target: null, unit: null },
+      { ...ROW, unit: 'min', activityType: null },
+      { ...ROW, unit: 'kcal', activityType: null },
+      { ...ROW, name: '第一次跑步', unit: 'times', activityType: 'run' },
+      { ...ROW, name: '第一次紀錄', unit: 'times', activityType: null },
+      { ...ROW, category: 'streak', unit: 'weeks', activityType: null },
+      { ...ROW, category: 'limited', unit: 'times', activityType: 'run' },
     );
 
     const { items } = await httpBadgeApi.getBadges({});
 
-    expect(items.map((item) => item.group)).toEqual(['sport', 'record', 'record', 'other']);
+    expect(items.map((item) => item.group)).toEqual([
+      'sport',
+      'sport',
+      'sport',
+      'record',
+      'record',
+      'other',
+    ]);
   });
 
   it('回應格式不符時丟出錯誤', async () => {

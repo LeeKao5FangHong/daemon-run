@@ -1,7 +1,7 @@
 // /api/v1/notifications 與 /api/v1/badges 的請求與回應（FR-NOTI-01..03、FR-BADGE-01..03）。前後端共用。
 import { z } from 'zod';
 
-import { badgeCategorySchema, notificationTypeSchema } from '../enums.ts';
+import { activityTypeSchema, badgeCategorySchema, notificationTypeSchema } from '../enums.ts';
 import { epochMsSchema, pageQuerySchema } from './common.ts';
 
 export const notificationListQuerySchema = pageQuerySchema;
@@ -42,6 +42,9 @@ export const badgeSchema = z.object({
     .enum(['km', 'kcal', 'min', 'times', 'weeks'])
     .nullable()
     .describe('progress 與 target 的單位'),
+  activityType: activityTypeSchema
+    .nullable()
+    .describe('規則指定的運動類型；null 表示不限運動類型。前端依此分區（列表分區）'),
 });
 export type Badge = z.infer<typeof badgeSchema>;
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { LoadingState } from '@/components/LoadingState';
 import { PopupDialog } from '@/components/PopupDialog';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
@@ -68,7 +69,9 @@ export function NotificationPopup({ onClose }: { onClose: () => void }) {
     >
       {list.isError ? (
         <ErrorState title={text.errorTitle} onRetry={() => void list.refetch()} />
-      ) : unread === undefined ? null : unread.length === 0 ? (
+      ) : unread === undefined ? (
+        <LoadingState heightClass="min-h-60" />
+      ) : unread.length === 0 ? (
         <p className="py-8 text-center text-body text-muted">{text.endOfNew}</p>
       ) : (
         <NewNotificationList notifications={unread} onOpen={open} />
