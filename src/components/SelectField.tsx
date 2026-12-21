@@ -100,6 +100,7 @@ export function SelectField({
 
   const current = value ?? innerValue;
   const selected = options.find((option) => option.value === current);
+  const listCount = options.filter((option) => option.value !== current).length;
 
   // 清單開著時，後面的畫面不能捲動
   useEffect(() => {
@@ -112,6 +113,21 @@ export function SelectField({
       scroller.style.overflowY = overflowY;
     };
   }, [isOpen]);
+
+  // 手機鍵盤收起或畫面大小改變後欄位會移動，固定定位的清單要跟著重算
+  useEffect(() => {
+    if (!isOpen) return;
+    const reposition = () => {
+      if (ref.current) setDrop(placeDrop(ref.current, listCount));
+    };
+    const targets = [window, window.visualViewport];
+    targets.forEach((target) => target?.addEventListener('resize', reposition));
+    window.visualViewport?.addEventListener('scroll', reposition);
+    return () => {
+      targets.forEach((target) => target?.removeEventListener('resize', reposition));
+      window.visualViewport?.removeEventListener('scroll', reposition);
+    };
+  }, [isOpen, listCount]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -133,8 +149,7 @@ export function SelectField({
 
   function toggle() {
     if (!isOpen && ref.current) {
-      const count = options.filter((option) => option.value !== current).length;
-      setDrop(placeDrop(ref.current, count));
+      setDrop(placeDrop(ref.current, listCount));
     }
     setIsOpen((open) => !open);
   }
