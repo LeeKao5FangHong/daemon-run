@@ -36,7 +36,7 @@ status: draft
 | pauses                    | Array<{ from, to }>（epoch ms）                | 暫停時段，沒有暫停為空陣列；不可重疊、須在紀錄範圍內（FR-REC-17）                                                         |
 | elapsedSec / movingSec    | number                                         | movingSec 扣掉閒置與暫停                                                                                                  |
 | distanceM | number \| null | 手動輸入未填時為 null（FR-REC-01） |
-| ascentM / descentM | number \| null | 濾波後累計值；手動輸入不填爬升時為 null，descentM 手動輸入一律為 null |
+| ascentM / descentM | number \| null | 濾波後累計值（FR-REC-25）；手動輸入不填爬升時為 null，descentM 手動輸入一律為 null |
 | avgSpeedMps / maxSpeedMps | number \| null | 平均 = distanceM ÷ movingSec；沒有距離時為 null，手動輸入沒有 maxSpeedMps |
 | kcal                      | number                                         | 快取最新快照的熱量，前台核心指標                                                                                          |
 | hasTrack                  | boolean                                        | manual 為 false                                                                                                           |
@@ -127,6 +127,7 @@ status: draft
 | 單筆最長時長 | 12 小時，到達時自動結束                              |
 | GPS 中斷門檻 | 連續 30 秒以上沒有定位點                             |
 | GPS 精度門檻 | 水平精度差於 50 m                                    |
+| 爬升門檻     | GPS 即時紀錄 10 m、GPX 匯入 2 m，高度相對參考高度變化滿這個值才計入爬升、下降 |
 | 預設標題時段 | 白天 07:00–15:30、黃昏 15:30–19:00、夜晚 19:00–07:00 |
 | 標題長度上限 | 120 字                                               |
 | 標籤名稱上限 | 20 字                                                |

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createGpsActivityRequestSchema } from '../../../src/types/api/activities.ts';
 import type { EndReason } from '../../../src/types/enums.ts';
 import { buildTrack, type TrackPart } from '../../tests/helpers/buildTrack.ts';
-import { LATEST_PARAMS, PARAMS_2026_12_03 } from '../../tests/helpers/params.ts';
+import { LATEST_PARAMS, PARAMS_2026_12_03, PARAMS_2026_12_10 } from '../../tests/helpers/params.ts';
 import type { Pause, TrackPoints } from './compute.ts';
 import { EndpointError } from './errors.ts';
 import {
@@ -300,13 +300,67 @@ describe('summarizeGpsTrack', () => {
     expect(summary.distanceM).toBeCloseTo((5 / 3.6) * 1800, -1);
   });
 
+  it('AC-REC-29 平地抖動的上傳軌跡爬升與下降為 0', () => {
+    const input = walk20();
+    const jitter = [100, 108, 101, 107, 100, 108, 102, 100];
+    input.track.altM = input.track.t.map((_, i) => jitter[i % jitter.length]);
+    const summary = summarizeGpsTrack(input, params);
+
+    expect(summary.ascentM).toBe(0);
+    expect(summary.descentM).toBe(0);
+  });
+
+  it('AC-REC-30 持續上坡的上傳軌跡爬升 60', () => {
+    const input = walk20();
+    input.track.altM = input.track.t.map((_, i) => Math.min(100 + i, 160));
+    const summary = summarizeGpsTrack(input, params);
+
+    expect(summary.ascentM).toBe(60);
+    expect(summary.descentM).toBe(0);
+  });
+
+  it('ParamSet 沒有爬升門檻時逐點加總（舊版本重算結果不變）', () => {
+    const input = walk20();
+    const jitter = [100, 108, 101, 107, 100, 108, 102, 100];
+    input.track.altM = input.track.t.map((_, i) => jitter[i % jitter.length]);
+    const summary = summarizeGpsTrack(input, PARAMS_2026_12_10.params);
+
+    // 20 分鐘每秒一點共 1201 點、1200 個間隔，每 8 點一輪上升 8 + 6 + 8 = 22 m，共 150 輪
+    expect(summary.ascentM).toBe(150 * 22);
+  });
+
+  it('暫停後爬升重新起算：暫停前後各升 8 m、暫停中升 100 m 時爬升為 0', () => {
+    const input = upload([
+      { sec: 600, kmh: 5, altGainM: 8 },
+      { sec: 300, kmh: 5, pause: true, altGainM: 100 },
+      { sec: 600, kmh: 5, altGainM: 8 },
+    ]);
+    const summary = summarizeGpsTrack(input, params);
+
+    expect(summary.ascentM).toBe(0);
+  });
+
+  it('10 m 門檻下暫停中的高度變化不計入爬升與下降', () => {
+    const input = upload([
+      { sec: 600, kmh: 5, altGainM: 35 },
+      { sec: 300, kmh: 5, pause: true, altGainM: 100 },
+      { sec: 600, kmh: 5, altGainM: -25 },
+    ]);
+    const summary = summarizeGpsTrack(input, params);
+
+    // 門檻 10 m：35 m 上坡計入 30 m，25 m 下坡計入 20 m；暫停中的 100 m 都不計
+    expect(summary.ascentM).toBeCloseTo(30, 0);
+    expect(summary.descentM).toBeCloseTo(20, 0);
+  });
+
   it('counts ascent and descent inside the recording only, skipping pauses', () => {
     const input = upload([
       { sec: 600, kmh: 5, altGainM: 30 },
       { sec: 300, kmh: 5, pause: true, altGainM: 100 },
       { sec: 600, kmh: 5, altGainM: -20 },
     ]);
-    const summary = summarizeGpsTrack(input, params);
+    // 這個測試只驗證暫停，用沒有爬升門檻的版本，不受門檻影響
+    const summary = summarizeGpsTrack(input, PARAMS_2026_12_10.params);
 
     expect(summary.ascentM).toBeCloseTo(30, 0);
     expect(summary.descentM).toBeCloseTo(20, 0);
