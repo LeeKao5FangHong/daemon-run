@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import mascot from '@/assets/mascot/mascot-char.svg?raw';
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
+import type { JustRegisteredState } from '@/features/user/authRoutes';
 import { authKeys } from '@/features/user/queryKeys';
 import { authService, type CurrentUser } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
@@ -13,7 +14,7 @@ import { AuthLayout } from './AuthLayout';
 import { RegisterProfileForm } from './RegisterProfileForm';
 import { RegisterStepper } from './RegisterStepper';
 
-// 註冊第二步「建立角色」（FR-AUTH-02、13）。完成後進首頁（加到主畫面改在註冊成功畫面詢問）
+// 註冊第二步「建立角色」（FR-AUTH-02、13）。完成後進首頁，由 AppLayout 的 AddToHomePrompt 跳出加到主畫面教學
 export function RegisterProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -29,7 +30,8 @@ export function RegisterProfilePage() {
       queryClient.setQueryData<CurrentUser | null>(authKeys.session(), (user) =>
         user ? { ...user, hasProfile: true } : user,
       );
-      void navigate('/', { replace: true });
+      const state: JustRegisteredState = { justRegistered: true };
+      void navigate('/', { replace: true, state });
     } catch (error) {
       setErrorMessage(generalAuthErrorMessage(error));
       setIsSubmitting(false);

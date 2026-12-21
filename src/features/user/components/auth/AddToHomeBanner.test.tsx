@@ -51,6 +51,17 @@ describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
     expect(document.documentElement.style.getPropertyValue('--toast-lift')).toBe('');
   });
 
+  it('剛註冊完（已有教學彈窗）時不顯示', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/', state: { justRegistered: true } }]}>
+        <AddToHomeBanner />
+      </MemoryRouter>,
+    );
+
+    expect(banner()).not.toBeInTheDocument();
+  });
+
   it('電腦、其他頁面、從主畫面開啟時不顯示', () => {
     renderAt('/', 'Macintosh').unmount();
     expect(banner()).not.toBeInTheDocument();
