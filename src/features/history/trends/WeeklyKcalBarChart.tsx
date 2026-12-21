@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Bar, BarChart, ReferenceArea, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, Cell, ReferenceArea, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
 import { SelectField } from '@/components/SelectField';
 import { zhTW } from '@/locales/zh-TW';
@@ -13,6 +13,8 @@ const text = zhTW.trends;
 const ALL_TYPES = activityTypeSchema.options;
 // 座標軸的數字：淺色模式維持 recharts 預設的灰，深色模式由 index.css 的 --chart-axis-text 改淺
 const AXIS_TEXT_COLOR = 'var(--chart-axis-text, #666)';
+// 選到的週改用這組顏色（依序、深淺交錯）；第一個是首頁「開始運動」的顏色
+const SELECTED_COLORS = ['var(--color-lime)', 'var(--color-green-deep)', 'var(--color-green)'];
 
 type WeeklyKcalBarChartProps = {
   weeks: WeeklyKcalResponse['weeks'];
@@ -55,6 +57,13 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
   const [selected, setSelected] = useState<string>();
   const week = weeks.find((item) => item.weekStart === selected) ?? weeks.at(-1);
   const selectedIndex = week ? weeks.indexOf(week) : -1;
+  // 選到的週實際有熱量的類型，顏色照這個順序分配
+  const activeTypes = types.filter((type) => (week?.kcalByType[type] ?? 0) > 0);
+  // 圖例圓點和選到的長條同色；那週沒有的類型用灰色，整週都沒有時維持原本三色
+  const legendColor = (type: ActivityType) => {
+    if (activeTypes.length === 0) return `var(--color-activity-${type})`;
+    return SELECTED_COLORS[activeTypes.indexOf(type)] ?? 'var(--color-disabled-line)';
+  };
   const data = weeks.map((item) => ({
     weekStart: item.weekStart,
     label: shortDate(item.weekStart),
@@ -67,15 +76,13 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
       <div aria-hidden="true" className="h-48">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} accessibilityLayer={false}>
-            {/* 每週一塊底：點整欄都能選週（沒有熱量的週也是）；選到的那塊用首頁「開始運動」的顏色。
-                長條仍照活動類型分色 */}
+            {/* 每週一塊看不見的底：點整欄都能選週（沒有熱量的週也是） */}
             {data.map((item) => (
               <ReferenceArea
                 key={item.weekStart}
                 x1={item.label}
                 x2={item.label}
-                fill="var(--color-lime)"
-                fillOpacity={item.weekStart === week?.weekStart ? 0.25 : 0}
+                fillOpacity={0}
                 onClick={() => setSelected(item.weekStart)}
               />
             ))}
@@ -111,7 +118,17 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                 fill={`var(--color-activity-${type})`}
                 isAnimationActive={false}
                 onClick={(_, index) => setSelected(data[index]?.weekStart)}
-              />
+              >
+                {/* 沒選到的週維持類型顏色但調淡 */}
+                {data.map((item, index) => (
+                  <Cell
+                    key={item.weekStart}
+                    {...(index === selectedIndex
+                      ? { fill: legendColor(type), stroke: 'var(--color-primary)' }
+                      : { fillOpacity: 0.45 })}
+                  />
+                ))}
+              </Bar>
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -157,8 +174,8 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                 className="size-3 rounded-full border-thin border-primary night:border-(--dot)"
                 style={
                   {
-                    background: `var(--color-activity-${type})`,
-                    '--dot': `var(--color-activity-${type})`,
+                    background: legendColor(type),
+                    '--dot': legendColor(type),
                   } as CSSProperties
                 }
               />
