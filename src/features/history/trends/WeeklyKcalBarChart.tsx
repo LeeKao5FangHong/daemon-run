@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, ReferenceArea, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
 import { SelectField } from '@/components/SelectField';
 import { zhTW } from '@/locales/zh-TW';
@@ -20,10 +20,41 @@ type WeeklyKcalBarChartProps = {
   type?: ActivityType;
 };
 
+type WeekTickProps = {
+  x: number;
+  y: number;
+  label: string;
+  isSelected: boolean;
+  isHidden: boolean;
+};
+
+// 橫軸日期：隔週標示；選到的週用圓框，旁邊沒標的日期讓出位置
+function WeekTick({ x, y, label, isSelected, isHidden }: WeekTickProps) {
+  if (!isSelected && isHidden) return null;
+  return (
+    <g>
+      {isSelected && (
+        <rect x={x - 21} y={y} width={42} height={18} rx={9} fill="var(--color-lime)" />
+      )}
+      <text
+        x={x}
+        y={y + 13}
+        textAnchor="middle"
+        fontSize={12}
+        fontWeight={isSelected ? 700 : 400}
+        fill={isSelected ? 'var(--color-ink)' : AXIS_TEXT_COLOR}
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
 export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChartProps) {
   const types = onlyType ? [onlyType] : ALL_TYPES;
   const [selected, setSelected] = useState<string>();
   const week = weeks.find((item) => item.weekStart === selected) ?? weeks.at(-1);
+  const selectedIndex = week ? weeks.indexOf(week) : -1;
   const data = weeks.map((item) => ({
     weekStart: item.weekStart,
     label: shortDate(item.weekStart),
@@ -36,11 +67,34 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
       <div aria-hidden="true" className="h-48">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} accessibilityLayer={false}>
+            {/* 每週一塊底：點整欄都能選週（沒有熱量的週也是）；選到的那塊用首頁「開始運動」的顏色。
+                長條仍照活動類型分色 */}
+            {data.map((item) => (
+              <ReferenceArea
+                key={item.weekStart}
+                x1={item.label}
+                x2={item.label}
+                fill="var(--color-lime)"
+                fillOpacity={item.weekStart === week?.weekStart ? 0.25 : 0}
+                onClick={() => setSelected(item.weekStart)}
+              />
+            ))}
             <XAxis
               dataKey="label"
               tickLine={false}
-              fontSize={12}
-              tick={{ fill: AXIS_TEXT_COLOR }}
+              // 每週都標日期的話手機放不下；選到的週一定要標
+              interval={0}
+              tick={({ x, y, payload, index }) => (
+                <WeekTick
+                  x={Number(x)}
+                  y={Number(y)}
+                  label={String(payload.value)}
+                  isSelected={index === selectedIndex}
+                  isHidden={
+                    (data.length - 1 - index) % 2 === 1 || Math.abs(index - selectedIndex) === 1
+                  }
+                />
+              )}
             />
             <YAxis
               width={40}
