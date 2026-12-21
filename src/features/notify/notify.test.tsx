@@ -146,7 +146,17 @@ describe('通知設定', () => {
     expect(toggle).toBeDisabled();
   });
 
+  it('AC-NOTI-09 沒存過設定時，每週摘要只勾 App 內、信箱不勾', async () => {
+    renderAt('/notifications/settings');
+    const weekly = await group(text.types.weekly_summary.title);
+
+    expect(weekly.getByRole('switch')).toBeChecked();
+    expect(weekly.getByRole('checkbox', { name: text.channels.in_app })).toBeChecked();
+    expect(weekly.getByRole('checkbox', { name: text.channels.email })).not.toBeChecked();
+  });
+
   it('AC-NOTI-04 關閉每週摘要的信箱，只保留 App 內', async () => {
+    prefs.typePrefs.weekly_summary = { enabled: true, channels: ['in_app', 'email'] };
     renderAt('/notifications/settings');
     const weekly = await group(text.types.weekly_summary.title);
 

@@ -2,6 +2,7 @@
 // 前端不直接接觸 Supabase Auth；登入結果由路由寫進 HttpOnly Cookie。
 import type { AuthError, Session, User } from '@supabase/supabase-js';
 
+import { notifyAccountSecurity } from '../../_shared/accountSecurityNotification.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import type {
   ChangePasswordRequest,
@@ -224,6 +225,10 @@ export async function resetPassword(
   // 改密碼時 Supabase Auth 已撤銷這個使用者的 session，signOut 會回報 session 已不存在
   const { error: signOutError } = await deps.admin.auth.admin.signOut(resetToken, 'global');
   if (signOutError && !isAlreadySignedOut(signOutError)) throw signOutError;
+  await notifyAccountSecurity(deps.admin, data.user.id, {
+    kind: 'password_changed',
+    occurredAt: Date.now(),
+  });
 }
 
 /**
@@ -254,6 +259,10 @@ export async function changePassword(
     }
     throw error;
   }
+  await notifyAccountSecurity(deps.admin, session.userId, {
+    kind: 'password_changed',
+    occurredAt: Date.now(),
+  });
 
   // 密碼已經改好、全部 session 都已撤銷；重新登入失敗（例如 429）時不回報錯誤，否則使用者會以為密碼沒改。
   // 回傳 null 讓路由清掉 Cookie，目前裝置改用新密碼重新登入。

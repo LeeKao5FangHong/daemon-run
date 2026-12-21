@@ -170,6 +170,28 @@ npx supabase config push --remote
 
 `test:db` 不寄真的信（見上方「測試」），`sentMail.verifications` 會記下傳給寄信的 `redirectTo`。
 
+### 通知排程
+
+通知信（帳號安全信、每週摘要信）與每週摘要由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261221030000_schedule_notification_jobs.sql`）：
+
+| 排程                           | 時間       | 呼叫                                          |
+| ------------------------------ | ---------- | --------------------------------------------- |
+| `dispatch-notification-emails` | 每 5 分鐘  | `POST /api/v1/internal/jobs/dispatch-emails`  |
+| `create-weekly-summaries`      | 每小時整點 | `POST /api/v1/internal/jobs/weekly-summaries` |
+
+內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
+
+1. 產生一組隨機字串當 `JOBS_SECRET`（例如 `openssl rand -hex 32`），不要寫進任何會 commit 的檔案。
+2. Edge Function secrets：`npx supabase secrets set --project-ref <ref> JOBS_SECRET=<值> RESEND_API_KEY=<金鑰> SITE_URL=<前端網址>`。`SITE_URL` 是信中連結回到的網站，例如 `https://daemon-run.app`；三個都有才會開放內部路由。
+3. Vault（後台 **Project Settings → Vault**，或 SQL Editor）：
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co/functions/v1/api/v1/internal/jobs', 'jobs_base_url');
+   select vault.create_secret('<與 JOBS_SECRET 相同的值>', 'jobs_secret');
+   ```
+4. 確認：`select jobname, schedule from cron.job;` 看得到兩個排程；`select * from net._http_response order by created desc limit 5;` 看最近的呼叫結果。
+
+Resend 免費方案每天 100 封與驗證信共用，每週摘要信 24 小時最多 70 封（`WEEKLY_SUMMARY_EMAIL_DAILY_LIMIT`），超過的人只收 App 內摘要，函式 log 會出現 `weekly summary email limit reached`；常出現時評估升級方案。
+
 ### Auth 頻率限制與 secret key
 
 Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：

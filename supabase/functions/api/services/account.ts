@@ -2,8 +2,9 @@
 // 個人資料與通知設定以使用者 token 讀寫（RLS 限制在本人那一列）；建立角色與刪除帳號要用 service role。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { notifyAccountSecurity } from '../../_shared/accountSecurityNotification.ts';
 import { EndpointError } from '../../_shared/errors.ts';
-import { DEFAULT_QUIET_HOURS } from '../../_shared/notify.ts';
+import { DEFAULT_QUIET_HOURS, DEFAULT_TYPE_PREFS } from '../../_shared/notify.ts';
 import type {
   CreateProfileRequest,
   NotificationPrefs,
@@ -181,7 +182,13 @@ export async function requestAccountDeletion(
   );
   if (signOutError) throw signOutError;
 
-  return { deletionRequestedAt: requestedAt, deletionScheduledAt: requestedAt + DELETION_GRACE_MS };
+  const deletionScheduledAt = requestedAt + DELETION_GRACE_MS;
+  await notifyAccountSecurity(deps.admin, session.userId, {
+    kind: 'deletion_requested',
+    occurredAt: requestedAt,
+    deletionScheduledAt,
+  });
+  return { deletionRequestedAt: requestedAt, deletionScheduledAt };
 }
 
 /** 取消刪除（FR-ACC-03、AC-ACC-04）：呼叫只更新 auth.uid() 那一列的 Postgres function */
@@ -208,9 +215,20 @@ function toHourMinute(value: string | null): string | null {
   return value === null ? null : value.slice(0, 5);
 }
 
+/** 沒存過的類型用預設值（AC-NOTI-09：每週摘要只有 App 內） */
+function defaultTypePrefs(): NotificationPrefs['typePrefs'] {
+  return Object.fromEntries(
+    Object.entries(DEFAULT_TYPE_PREFS).map(([type, pref]) => [
+      type,
+      { enabled: pref.enabled, channels: [...pref.channels] },
+    ]),
+  );
+}
+
 function toPrefs(row: NotificationPrefsRow | null): NotificationPrefs {
   return {
     typePrefs: {
+      ...defaultTypePrefs(),
       ...row?.type_prefs,
       account_security: { ...ACCOUNT_SECURITY_PREF, channels: [...ACCOUNT_SECURITY_PREF.channels] },
     },

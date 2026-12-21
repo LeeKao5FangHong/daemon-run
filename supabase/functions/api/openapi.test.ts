@@ -47,6 +47,7 @@ const designRoutes = [
   'post /notifications/{id}/read',
   'post /notifications/read-all',
   'get /badges',
+  'post /unsubscribe',
   'get /openapi.json',
 ];
 

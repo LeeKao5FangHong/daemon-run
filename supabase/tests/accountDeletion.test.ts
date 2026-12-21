@@ -51,6 +51,22 @@ describe('account-delete', () => {
     expect(refreshed.error).not.toBeNull();
     const { error } = await admin.auth.getUser(token);
     expect(error).not.toBeNull();
+    // 信箱收到通知：建立了帶信箱管道的帳號安全通知，由寄件佇列寄出
+    const { data: notifications } = await admin
+      .from('notifications')
+      .select('type, channels, payload')
+      .eq('user_id', user.id);
+    expect(notifications).toEqual([
+      {
+        type: 'account_security',
+        channels: ['in_app', 'email'],
+        payload: {
+          kind: 'deletion_requested',
+          occurredAt: response.body.deletionRequestedAt,
+          deletionScheduledAt: response.body.deletionScheduledAt,
+        },
+      },
+    ]);
   });
 
   it('AC-ACC-03 a wrong password returns invalid_password', async () => {

@@ -25,6 +25,7 @@ export const errorCodeSchema = z.enum([
   'profile_required',
   'csrf_rejected',
   'rate_limited',
+  'unsubscribe_link_invalid',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

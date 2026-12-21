@@ -561,6 +561,15 @@ describe('password reset', () => {
     expect((await logIn(user.email, 'brand-new-pass1')).status).toBe(200);
     const old = await callApi('GET /activities', { headers: { Cookie: otherSession } });
     expect(old.status).toBe(401);
+    const { data: notifications } = await admin
+      .from('notifications')
+      .select('type, channels')
+      .eq('user_id', user.id)
+      .eq('type', 'account_security');
+    expect(notifications).toContainEqual({
+      type: 'account_security',
+      channels: ['in_app', 'email'],
+    });
   });
 
   it('the reset endpoint without a verified code returns code_expired', async () => {

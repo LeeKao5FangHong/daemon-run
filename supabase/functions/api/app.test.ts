@@ -70,6 +70,81 @@ describe('api app', () => {
   });
 });
 
+function jobsApp() {
+  const calls: string[] = [];
+  const created = createApp({
+    ...offlineDeps,
+    jobs: {
+      secret: 'jobs-secret',
+      dispatchEmails: async () => {
+        calls.push('dispatch');
+        return { sent: 2, failed: 0 };
+      },
+      runWeeklySummaries: async () => {
+        calls.push('weekly');
+        return { created: 1, emailLimited: 0 };
+      },
+    },
+  });
+  return { app: created, calls };
+}
+
+describe('internal jobs', () => {
+  it.each(['dispatch-emails', 'weekly-summaries'])(
+    '%s without the right jobs secret is rejected and runs nothing',
+    async (job) => {
+      const { app: jobs, calls } = jobsApp();
+
+      const missing = await jobs.request(`/api/v1/internal/jobs/${job}`, { method: 'POST' });
+      const wrong = await jobs.request(`/api/v1/internal/jobs/${job}`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer nope' },
+      });
+
+      // 沒帶 Authorization 的 POST 先被跨站請求防護擋下
+      expect(missing.status).toBe(403);
+      expect(wrong.status).toBe(401);
+      await expect(wrong.json()).resolves.toEqual({ error: { code: 'unauthorized' } });
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it('with the jobs secret each route runs its job and returns the result', async () => {
+    const { app: jobs, calls } = jobsApp();
+    const headers = { Authorization: 'Bearer jobs-secret' };
+
+    const dispatch = await jobs.request('/api/v1/internal/jobs/dispatch-emails', {
+      method: 'POST',
+      headers,
+    });
+    const weekly = await jobs.request('/api/v1/internal/jobs/weekly-summaries', {
+      method: 'POST',
+      headers,
+    });
+
+    expect(await dispatch.json()).toEqual({ sent: 2, failed: 0 });
+    expect(await weekly.json()).toEqual({ created: 1, emailLimited: 0 });
+    expect(calls).toEqual(['dispatch', 'weekly']);
+  });
+
+  it('without jobs configured the routes stay closed', async () => {
+    const response = await app.request('/api/v1/internal/jobs/dispatch-emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer anything' },
+    });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('internal routes are not in the OpenAPI document', async () => {
+    const document = (await (await app.request('/api/v1/openapi.json')).json()) as {
+      paths: Record<string, unknown>;
+    };
+
+    expect(Object.keys(document.paths).some((route) => route.includes('/internal'))).toBe(false);
+  });
+});
+
 describe('error codes', () => {
   it('the shared error code list matches the server status table', () => {
     expect([...errorCodeSchema.options].toSorted()).toEqual(

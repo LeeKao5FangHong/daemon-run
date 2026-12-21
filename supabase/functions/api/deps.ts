@@ -2,7 +2,13 @@
 // Edge Function 從 Deno.env 建立；test:db 從 process.env 建立，走同一段程式。
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import {
+  dispatchPendingEmails,
+  resendSender,
+  supabaseEmailQueue,
+} from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
+import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
 
 export interface ApiDeps {
   url: string;
@@ -24,6 +30,39 @@ export interface ApiDeps {
   clientIp?: string;
   /** 送出這個請求的前端 origin，驗證連結依它回到前端；由 requestDeps 依請求填入 */
   requestOrigin?: string;
+  /** 排程工作（POST /internal/jobs/*）；沒有設定 JOBS_SECRET 時為 undefined，路由一律回 401 */
+  jobs?: JobsConfig;
+}
+
+/** pg_cron 呼叫的排程工作（40-notify-email-weekly-summary design.md「排程入口」） */
+export interface JobsConfig {
+  secret: string;
+  dispatchEmails(): Promise<{ sent: number; failed: number }>;
+  runWeeklySummaries(): Promise<{ created: number; emailLimited: number }>;
+}
+
+/**
+ * JOBS_SECRET 與寄信設定（RESEND_API_KEY、SITE_URL）都有時才開放排程路由。
+ * SITE_URL 是信中連結回到的前端網址，例如 https://daemon-run.app。
+ */
+export function createJobs(
+  env: { get(name: string): string | undefined },
+  admin: SupabaseClient,
+): JobsConfig | undefined {
+  const secret = env.get('JOBS_SECRET');
+  const resendKey = env.get('RESEND_API_KEY');
+  const siteUrl = env.get('SITE_URL');
+  if (!secret || !resendKey || !siteUrl) return undefined;
+  return {
+    secret,
+    dispatchEmails: () =>
+      dispatchPendingEmails({
+        queue: supabaseEmailQueue(admin),
+        sender: resendSender(resendKey),
+        siteUrl: siteUrl.replace(/\/$/, ''),
+      }),
+    runWeeklySummaries: () => runWeeklySummaries(supabaseWeeklySummaryStore(admin), Date.now()),
+  };
 }
 
 /**
@@ -80,11 +119,13 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
   if (!url || !anonKey || !serviceRoleKey) {
     throw new Error('缺少 SUPABASE_URL、SUPABASE_ANON_KEY 或 SUPABASE_SERVICE_ROLE_KEY');
   }
+  const admin = createClient(url, serviceRoleKey, clientOptions);
   const deps: Omit<ApiDeps, 'mail'> = {
     url,
     anonKey,
-    admin: createClient(url, serviceRoleKey, clientOptions),
+    admin,
     secretKey: authSecretKey(env),
+    jobs: createJobs(env, admin),
   };
   return { ...deps, mail: supabaseMail(deps) };
 }

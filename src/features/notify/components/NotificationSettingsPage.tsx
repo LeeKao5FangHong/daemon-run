@@ -14,11 +14,12 @@ import { QuietHoursPicker } from './QuietHoursPicker';
 
 const text = zhTW.notify;
 
-// MVP 可設定的類型與各自可用的管道（notification.md「通知類型」）
+// MVP 可設定的類型、各自可用的管道與沒存過時的預設管道（notification.md「通知類型」「每週摘要」）。
+// API 會回傳預設值；這裡的 defaultChannels 只在 API 沒有回傳該類型時使用。每週摘要信預設關閉
 const TYPES = [
-  { type: 'personal_record', channels: ['in_app'] },
-  { type: 'badge_earned', channels: ['in_app'] },
-  { type: 'weekly_summary', channels: ['in_app', 'email'] },
+  { type: 'personal_record', channels: ['in_app'], defaultChannels: ['in_app'] },
+  { type: 'badge_earned', channels: ['in_app'], defaultChannels: ['in_app'] },
+  { type: 'weekly_summary', channels: ['in_app', 'email'], defaultChannels: ['in_app'] },
 ] as const;
 
 export function NotificationSettingsPage() {
@@ -44,13 +45,13 @@ export function NotificationSettingsContent() {
   const update = (next: NotificationPrefs) =>
     save.mutate(next, { onError: () => setError(text.saveFailed) });
 
-  // 沒存過的類型預設開啟
+  // 沒存過的類型用預設管道（AC-NOTI-09）
   const enabledChannels = (
     type: (typeof TYPES)[number]['type'],
-    channels: readonly NotificationChannel[],
+    defaultChannels: readonly NotificationChannel[],
   ) => {
     const pref = prefs.typePrefs[type];
-    if (!pref) return channels;
+    if (!pref) return defaultChannels;
     return pref.enabled ? pref.channels : [];
   };
 
@@ -60,12 +61,12 @@ export function NotificationSettingsContent() {
         <h2 className="text-small font-bold">{text.typesTitle}</h2>
         {/* 放得下兩張時左右兩欄 */}
         <div className="grid gap-4 @xl:grid-cols-2">
-          {TYPES.map(({ type, channels }) => (
+          {TYPES.map(({ type, channels, defaultChannels }) => (
             <NotificationTypeRow
               key={type}
               {...text.types[type]}
               channels={channels}
-              enabledChannels={enabledChannels(type, channels)}
+              enabledChannels={enabledChannels(type, defaultChannels)}
               onChange={(next) =>
                 update({
                   ...prefs,

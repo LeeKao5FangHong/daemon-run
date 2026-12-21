@@ -51,12 +51,12 @@ Resend 免費方案每天 100 封，與驗證信共用。使用者決定採用�
 
 ### 排程入口
 
-pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列在 `/api/v1` 與 OpenAPI 文件：
+pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列在 OpenAPI 文件。`api` 函式的所有路徑都在 `/api/v1` 底下，所以實際路徑是 `/api/v1/internal/jobs/...`：
 
-- `POST /internal/jobs/dispatch-emails`：每 5 分鐘（`*/5 * * * *`），滿足 NFR-NOTI-01 的 5 分鐘內送達。
-- `POST /internal/jobs/weekly-summaries`：每小時整點（`0 * * * *`）。
+- `POST /api/v1/internal/jobs/dispatch-emails`：每 5 分鐘（`*/5 * * * *`），滿足 NFR-NOTI-01 的 5 分鐘內送達。
+- `POST /api/v1/internal/jobs/weekly-summaries`：每小時整點（`0 * * * *`）。
 
-兩個路由都要求 `Authorization: Bearer <JOBS_SECRET>`，不符時回 401。`JOBS_SECRET` 存在 Supabase Vault（pg_cron 讀取）與 Edge Function secrets；本機的環境變數檔由使用者自行設定。排程 migration 從 Vault 讀 Edge Function 網址與密鑰，所以 dev、verify、本機可以共用同一份 migration。
+兩個路由都要求 `Authorization: Bearer <JOBS_SECRET>`，密鑰不符時回 401；完全沒帶 Authorization 的 POST 會先被既有的跨站請求防護擋下（403 `csrf_rejected`），兩種情況都不執行任何工作。`JOBS_SECRET`、`RESEND_API_KEY`、`SITE_URL` 三個都有時才開放這兩個路由。`JOBS_SECRET` 存在 Supabase Vault（pg_cron 讀取）與 Edge Function secrets；本機的環境變數檔由使用者自行設定。排程 migration 從 Vault 讀 Edge Function 網址與密鑰，所以 dev、verify、本機可以共用同一份 migration。
 
 ### 每週摘要
 
@@ -81,7 +81,7 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 
 - 新增 `email_unsubscribe_tokens`（`token_hash` 主鍵、`user_id`、`notification_id`、`expires_at`、`used_at`）。寄出每週摘要信時產生 32 bytes 隨機 token，只存 SHA-256 雜湊。有效期 30 天（docs/specs 參數表）。
 - `POST /api/v1/unsubscribe`（免登入，body `{ token }`）：用一個 SQL 函式在同一個交易內檢查並標記 `used_at`、把 `notification_prefs.type_prefs.weekly_summary.channels` 拿掉 `email`（沒有設定列時以預設值建立）。成功回傳遮罩後的信箱；無效、已用、過期一律回 `410 unsubscribe_link_invalid`，不區分原因。
-- 前端：`/unsubscribe?token=...` 是公開路由，不放鈴鐺與選單。元件 `UnsubscribeResultPage`（規格元件表）放在 src/features/notify/components/；資料走 `notifyApi.unsubscribe` → `api.http.ts` → `apiClient`。進入頁面自動送出一次（React Strict Mode 下用 mutation 的狀態防止重送）。
+- 前端：`/unsubscribe?token=...` 是公開路由，放在登入頁的背景（AuthBackground）底下，不放鈴鐺與選單。元件 `UnsubscribeResultPage`（規格元件表）放在 src/features/notify/components/，版面自己寫一個簡單的標題區，不匯入會員功能的 `AuthLayout`（會員的個人資料頁已匯入通知功能，再反向匯入會形成循環相依）；資料走 `notifyApi.unsubscribe` → `api.http.ts` → `apiClient`。進入頁面自動送出一次（React Strict Mode 下用 mutation 的狀態防止重送）。
 - 信中連結：`<前端網址>/unsubscribe?token=...`，前端網址用 Edge Function 的 `SITE_URL` 設定（與 #111 驗證信回到的網站相同）。
 
 ### 信件樣板
