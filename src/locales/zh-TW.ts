@@ -47,13 +47,15 @@ export const zhTW = {
     dailyTitleUnset: '今日運動時數',
     dailyEdit: '前往設定目標',
     dailyDone: '已達成',
-    unit: { distance: 'km', calories: '大卡', minutes: '分鐘' },
+    // 今日運動只用分鐘（FR-HOME-02）
+    unit: '分鐘',
     start: '開始運動',
     selectWorkout: '選擇運動',
     weekTitle: '本週運動進度',
-    weekCount: (done: number, goal: number) => `${done} / ${goal} 次`,
+    // 每週目標是天數（FR-HOME-05）
+    weekCount: (done: number, goal: number) => `${done} / ${goal} 天`,
     achieved: '已達成',
-    mood: { happy: '開心', ok: '普通', sad: '難過' },
+    mood: { happy: '開心', neutral: '普通', sad: '難過' },
     empty: '還沒有運動紀錄，從今天開始吧！',
     shortcuts: '功能捷徑',
     links: {
@@ -765,7 +767,16 @@ export const zhTW = {
       preset: (minutes: number) => `${minutes} 分`,
       clear: '取消目標',
       edit: '編輯每日運動目標',
-      dialogTitle: '每日運動目標',
+      dialogTitle: '設定目標',
+      // 每週目標（FR-PROF-07）；沒有設計稿，文字暫定
+      weeklyLabel: '每週目標',
+      weeklyBody: '每週想運動幾天，當天有一筆紀錄就算',
+      weeklyOption: (days: number) => `${days} 天`,
+      weeklyEdit: '編輯每週目標',
+      // 待生效的修改（FR-PROF-08）
+      pendingDaily: (minutes: number) => `明天起改為 ${minutes} 分鐘`,
+      pendingDailyCancel: '明天起取消',
+      pendingWeekly: (days: number) => `下週起改為 ${days} 天`,
       close: '關閉',
       save: '儲存目標',
     },

@@ -4,8 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BadgeListResponse } from '../../../../src/types/api/notifications.ts';
 import type { BadgeCategory } from '../../../../src/types/enums.ts';
-import { parseBadgeRule, weekOf, type BadgeMetric } from '../../_shared/badges.ts';
-import { localDateOf } from '../../_shared/time.ts';
+import { parseBadgeRule, type BadgeMetric } from '../../_shared/badges.ts';
 import { toEpochMsOrNull } from './convert.ts';
 
 interface BadgeRow {
@@ -32,20 +31,12 @@ interface UserBadgeRow {
   revoked_at: string | null;
 }
 
-// 存的週數只在紀錄變動時更新，停止運動後要在讀取時判斷是否已中斷
-async function isStreakBroken(db: SupabaseClient, userId: string) {
-  const { data, error } = await db
-    .from('activities')
-    .select('local_date, timezone')
-    .eq('user_id', userId)
-    .eq('hidden', false)
-    .is('deleted_at', null)
-    .order('local_date', { ascending: false })
-    .limit(1)
-    .returns<{ local_date: string; timezone: string }[]>();
+// 存的週數只在紀錄變動時更新，停止運動後要在讀取時判斷是否已中斷。
+// 中斷與否看趨勢的目前持續週數（internal.personal_records，依每週目標判斷，FR-TRD-06）
+async function isStreakBroken(db: SupabaseClient) {
+  const { data, error } = await db.rpc('get_personal_records');
   if (error) throw error;
-  const [last] = data;
-  return !last || weekOf(last.local_date) < weekOf(localDateOf(Date.now(), last.timezone)) - 1;
+  return (data as { currentStreakWeeks: number } | null)?.currentStreakWeeks === 0;
 }
 
 export async function listBadges(
@@ -76,7 +67,7 @@ export async function listBadges(
   const hasStreak = list.data.some(
     (badge) => parseBadgeRule(badge.rule)?.metric === 'active_weeks',
   );
-  const isBroken = hasStreak && (await isStreakBroken(db, userId));
+  const isBroken = hasStreak && (await isStreakBroken(db));
   return {
     items: list.data.map((badge) => {
       const own = byBadge.get(badge.id);

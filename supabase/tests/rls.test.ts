@@ -18,8 +18,9 @@ const userTables: [table: string, ownerColumn: string][] = [
   ['user_badges', 'user_id'],
   ['tags', 'user_id'],
   ['activity_tags', 'user_id'],
-  // profiles 新增時由 trigger 寫入第一筆（64-align-member-api）
+  // 改目標時由 profiles 的 trigger 寫入（seedUserData 改過一次目標）
   ['weekly_goal_changes', 'user_id'],
+  ['daily_goal_changes', 'user_id'],
 ];
 
 let accountA: TestUser;

@@ -42,16 +42,41 @@ export interface CountedActivity {
   localDate?: string;
 }
 
+/** 某一週（週一的日期 YYYY-MM-DD）生效的每週目標天數 */
+export type WeeklyGoalOf = (monday: string) => number;
+
+/**
+ * 每週目標變更紀錄 → 某一週的目標：生效週不晚於該週週一的最後一筆，沒有時為預設 1（FR-TRD-06）
+ */
+export function weeklyGoalResolver(
+  changes: { count: number; effectiveFrom: string }[],
+): WeeklyGoalOf {
+  const sorted = changes.toSorted((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  return (monday) => sorted.findLast((change) => change.effectiveFrom <= monday)?.count ?? 1;
+}
+
 /** 週一起算的週序號；1970-01-01 是週四 */
 export function weekOf(localDate: string) {
   return Math.floor((Date.parse(localDate) / 86_400_000 + 3) / 7);
 }
 
-// 持續運動週數（沿用趨勢頁 FR-TRD-06）：週一至週日至少 1 天有紀錄算一週，本週還沒有紀錄不算中斷
-function weekStreaks(activities: CountedActivity[], today: string) {
-  const weeks = [...new Set(activities.map((a) => weekOf(a.localDate ?? '')))].toSorted(
-    (a, b) => a - b,
-  );
+/** 週序號的週一日期 */
+function mondayOfWeek(week: number): string {
+  return new Date((week * 7 - 3) * 86_400_000).toISOString().slice(0, 10);
+}
+
+// 持續運動週數（FR-TRD-06，與趨勢的 internal.personal_records 同一規則）：一週有紀錄的不同日期天數
+// ≥ 該週生效的每週目標才算一週；本週還沒達成不算中斷
+function weekStreaks(activities: CountedActivity[], today: string, goalOf: WeeklyGoalOf) {
+  const daysByWeek = new Map<number, Set<string>>();
+  for (const { localDate = '' } of activities) {
+    const week = weekOf(localDate);
+    daysByWeek.set(week, (daysByWeek.get(week) ?? new Set()).add(localDate));
+  }
+  const weeks = [...daysByWeek]
+    .filter(([week, dates]) => dates.size >= goalOf(mondayOfWeek(week)))
+    .map(([week]) => week)
+    .toSorted((a, b) => a - b);
   let run = 0;
   let longest = 0;
   weeks.forEach((week, i) => {
@@ -100,6 +125,8 @@ export function judgeBadges(
   earnedIds: Set<string>,
   /** 使用者今天的當地日期，算目前持續週數用 */
   today = localDateOf(Date.now(), 'UTC'),
+  /** 每一週的每週目標；沒傳時每週都是預設 1 */
+  goalOf: WeeklyGoalOf = () => 1,
 ): BadgeProgress[] {
   return badges.flatMap((badge) => {
     const { id, name, rule, category, starts_at, ends_at } = badge;
@@ -116,7 +143,7 @@ export function judgeBadges(
     let shown: number;
     if (parsed.metric === 'active_weeks') {
       // 曾經連續滿門檻就算達成（含補登舊紀錄）；沒拿到前顯示目前週數，拿到後顯示最長週數
-      const { current, longest } = weekStreaks(counted, today);
+      const { current, longest } = weekStreaks(counted, today, goalOf);
       value = longest;
       shown = isEarned || longest >= parsed.threshold ? longest : current;
     } else {
@@ -169,7 +196,7 @@ async function loadActivities(admin: SupabaseClient, userId: string): Promise<Lo
 async function judgeAndSave(
   admin: SupabaseClient,
   userId: string,
-  activityId: string,
+  activityId: string | null,
 ): Promise<{ id: string; name: string }[]> {
   const badges = await admin
     .from('badges')
@@ -179,22 +206,37 @@ async function judgeAndSave(
   if (badges.error) throw badges.error;
   if (badges.data.length === 0) return [];
 
-  const [activities, owned] = await Promise.all([
+  const [activities, owned, weeklyGoals, profile] = await Promise.all([
     loadActivities(admin, userId),
     admin.from('user_badges').select('badge_id, granted_at').eq('user_id', userId),
+    admin
+      .from('weekly_goal_changes')
+      .select('weekly_goal_count, effective_week_start')
+      .eq('user_id', userId),
+    admin.from('profiles').select('timezone').eq('id', userId),
   ]);
+  if (profile.error) throw profile.error;
   if (owned.error) throw owned.error;
+  if (weeklyGoals.error) throw weeklyGoals.error;
 
   const earned = new Set(
     owned.data.filter((row) => row.granted_at !== null).map((row) => row.badge_id as string),
   );
-  // 「今天」用最近一筆紀錄的時區
+  // 「今天」用個人資料的時區，與趨勢的 internal.personal_records 相同（FR-TRD-06）；
+  // 沒有個人資料時退回最近一筆紀錄的時區
   const latest = activities.reduce<LoadedActivity | null>(
     (last, a) => (!last || Date.parse(a.startedAt!) > Date.parse(last.startedAt!) ? a : last),
     null,
   );
-  const today = localDateOf(Date.now(), latest?.timezone ?? 'UTC');
-  const results = judgeBadges(badges.data as BadgeDefinition[], activities, earned, today);
+  const timeZone =
+    (profile.data as { timezone: string }[])[0]?.timezone ?? latest?.timezone ?? 'UTC';
+  const today = localDateOf(Date.now(), timeZone);
+  const goalOf = weeklyGoalResolver(
+    (weeklyGoals.data as { weekly_goal_count: number; effective_week_start: string }[]).map(
+      (change) => ({ count: change.weekly_goal_count, effectiveFrom: change.effective_week_start }),
+    ),
+  );
+  const results = judgeBadges(badges.data as BadgeDefinition[], activities, earned, today, goalOf);
   if (results.length === 0) return [];
 
   const saved = await admin.rpc('save_badge_results', {
@@ -212,13 +254,14 @@ async function judgeAndSave(
 
 /**
  * 紀錄新增、編修或改變狀態後呼叫，回傳這次新獲得的徽章（FR-BADGE-04、05）。
+ * 改了每週目標時也會呼叫，這時沒有觸發的紀錄，activityId 為 null。
  * 紀錄此時已經存好，所以這裡失敗只記錄下來、不往外丟，否則使用者重送會多一筆紀錄；
  * 進度與徽章會在下一次紀錄變動時補上。
  */
 export async function evaluateBadges(
   admin: SupabaseClient,
   userId: string,
-  activityId: string,
+  activityId: string | null,
 ): Promise<BadgeGrant[]> {
   let granted: { id: string; name: string }[];
   try {

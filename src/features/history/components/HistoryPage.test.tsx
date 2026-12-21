@@ -50,6 +50,8 @@ function activity(overrides: Partial<ActivitySummary> = {}): ActivitySummary {
     type: 'run',
     startedAt: Date.parse('2026-12-10T23:00:00Z'),
     endedAt: Date.parse('2026-12-10T23:32:00Z'),
+    movingSec: 1920,
+    localDate: '2026-12-11',
     distanceM: 4800,
     avgSpeedMps: 2.5,
     kcal: 257.6,

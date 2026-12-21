@@ -28,6 +28,9 @@ interface Profile {
   weightKg: number;
   timezone: string;
   dailyGoalMinutes: number | null;
+  weeklyGoalCount: number;
+  pendingDailyGoal: { minutes: number | null; effectiveFrom: string } | null;
+  pendingWeeklyGoal: { count: number; effectiveFrom: string } | null;
 }
 
 /** 台北時區本週的週一（YYYY-MM-DD），與 days 週前的週一 */
@@ -49,21 +52,49 @@ async function storedProfile() {
   return data;
 }
 
-/** 每週目標已不能經由 API 修改；以 service role 直接改保留的欄位，驗證 trigger */
-async function setWeeklyGoal(count: number) {
-  const { error } = await admin
-    .from('profiles')
-    .update({ weekly_goal_count: count })
-    .eq('id', user.id);
+/** 台北時區的今天往後 days 天（YYYY-MM-DD） */
+function taipeiDay(days = 0): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** 剛建立個人資料、從沒改過目標的使用者 */
+async function withNewUser(run: (other: TestUser) => Promise<void>) {
+  const other = await createTestUser();
+  try {
+    const { error } = await admin
+      .from('profiles')
+      .insert({ id: other.id, nickname: '新人', weight_kg: 60, timezone: 'Asia/Taipei' });
+    if (error) throw error;
+    await run(other);
+  } finally {
+    await other.cleanup();
+  }
+}
+
+async function updateGoals(userId: string, goals: Record<string, number | null>) {
+  const { error } = await admin.from('profiles').update(goals).eq('id', userId);
   if (error) throw error;
 }
 
-async function goalChanges() {
+async function weeklyChanges(userId: string) {
   const { data, error } = await admin
     .from('weekly_goal_changes')
     .select('weekly_goal_count, effective_week_start')
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .order('effective_week_start');
+  if (error) throw error;
+  return data;
+}
+
+async function dailyChanges(userId: string) {
+  const { data, error } = await admin
+    .from('daily_goal_changes')
+    .select('daily_goal_minutes, effective_from')
+    .eq('user_id', userId)
+    .order('effective_from');
   if (error) throw error;
   return data;
 }
@@ -137,13 +168,15 @@ describe('profile', () => {
     expect(after.heightCm).toBe(170);
   });
 
-  it('AC-PROF-06 a new user has no daily goal until one is set', async () => {
-    const other = await createTestUser();
-    try {
-      await insertProfile(other.id);
+  it('AC-PROF-06 AC-PROF-07 a new user has no daily goal and weekly goal 1; the first daily goal is in effect at once', async () => {
+    await withNewUser(async (other) => {
       const before = await callApi<Profile>('GET /me/profile', { user: other });
-      expect(before.body.dailyGoalMinutes).toBeNull();
-      expect(before.body).not.toHaveProperty('weeklyGoalCount');
+      expect(before.body).toMatchObject({
+        dailyGoalMinutes: null,
+        weeklyGoalCount: 1,
+        pendingDailyGoal: null,
+        pendingWeeklyGoal: null,
+      });
 
       const updated = await callApi<Profile>('PATCH /me/profile', {
         user: other,
@@ -151,59 +184,139 @@ describe('profile', () => {
       });
       const after = await callApi<Profile>('GET /me/profile', { user: other });
 
-      expect(updated).toMatchObject({ status: 200, body: { dailyGoalMinutes: 30 } });
-      expect(after.body.dailyGoalMinutes).toBe(30);
-    } finally {
-      await other.cleanup();
-    }
-  });
-
-  it('AC-PROF-05 changing the daily goal from 30 to 45 minutes is kept', async () => {
-    await callApi('PATCH /me/profile', { user, body: { dailyGoalMinutes: 30 } });
-
-    const updated = await callApi<Profile>('PATCH /me/profile', {
-      user,
-      body: { dailyGoalMinutes: 45 },
-    });
-    const read = await callApi<Profile>('GET /me/profile', { user });
-
-    expect(updated).toMatchObject({ status: 200, body: { dailyGoalMinutes: 45 } });
-    expect(read.body.dailyGoalMinutes).toBe(45);
-  });
-
-  it('AC-PROF-06 an out-of-range daily goal is rejected and null clears it', async () => {
-    await callApi('PATCH /me/profile', { user, body: { dailyGoalMinutes: 30 } });
-
-    for (const value of [0, 32, 185]) {
-      const response = await callApi('PATCH /me/profile', {
-        user,
-        body: { dailyGoalMinutes: value },
-      });
-      expect(response, String(value)).toMatchObject({
-        status: 400,
-        body: { error: { code: 'invalid_request' } },
-      });
-    }
-    expect((await storedProfile()).daily_goal_minutes).toBe(30);
-
-    // 範圍兩端可以儲存
-    for (const value of [5, 180]) {
-      const saved = await callApi<Profile>('PATCH /me/profile', {
-        user,
-        body: { dailyGoalMinutes: value },
-      });
-      expect(saved, String(value)).toMatchObject({
+      expect(updated).toMatchObject({
         status: 200,
-        body: { dailyGoalMinutes: value },
+        body: { dailyGoalMinutes: 30, pendingDailyGoal: null },
       });
-    }
-
-    const cleared = await callApi<Profile>('PATCH /me/profile', {
-      user,
-      body: { dailyGoalMinutes: null },
+      expect(after.body.dailyGoalMinutes).toBe(30);
     });
-    expect(cleared).toMatchObject({ status: 200, body: { dailyGoalMinutes: null } });
-    expect((await storedProfile()).daily_goal_minutes).toBeNull();
+  });
+
+  it('AC-PROF-05 AC-PROF-10 AC-PROF-11 later daily goal changes are pending until tomorrow', async () => {
+    await withNewUser(async (other) => {
+      await callApi('PATCH /me/profile', { user: other, body: { dailyGoalMinutes: 30 } });
+
+      const changed = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { dailyGoalMinutes: 45 },
+      });
+      expect(changed.body).toMatchObject({
+        dailyGoalMinutes: 30,
+        pendingDailyGoal: { minutes: 45, effectiveFrom: taipeiDay(1) },
+      });
+
+      const replaced = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { dailyGoalMinutes: 60 },
+      });
+      expect(replaced.body.pendingDailyGoal).toEqual({ minutes: 60, effectiveFrom: taipeiDay(1) });
+
+      const cancelled = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { dailyGoalMinutes: null },
+      });
+      expect(cancelled.body).toMatchObject({
+        dailyGoalMinutes: 30,
+        pendingDailyGoal: { minutes: null, effectiveFrom: taipeiDay(1) },
+      });
+    });
+  });
+
+  it('AC-PROF-12 setting the daily goal again after a cancellation is pending until tomorrow', async () => {
+    await withNewUser(async (other) => {
+      const { error } = await admin.from('daily_goal_changes').insert([
+        { user_id: other.id, daily_goal_minutes: 30, effective_from: '2026-01-01' },
+        { user_id: other.id, daily_goal_minutes: null, effective_from: '2026-01-02' },
+      ]);
+      if (error) throw error;
+
+      const updated = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { dailyGoalMinutes: 20 },
+      });
+
+      expect(updated.body).toMatchObject({
+        dailyGoalMinutes: null,
+        pendingDailyGoal: { minutes: 20, effectiveFrom: taipeiDay(1) },
+      });
+    });
+  });
+
+  it('AC-PROF-08 AC-PROF-09 the first weekly goal change is in effect at once, later ones from next Monday', async () => {
+    await withNewUser(async (other) => {
+      const first = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { weeklyGoalCount: 3 },
+      });
+      expect(first).toMatchObject({
+        status: 200,
+        body: { weeklyGoalCount: 3, pendingWeeklyGoal: null },
+      });
+
+      const later = await callApi<Profile>('PATCH /me/profile', {
+        user: other,
+        body: { weeklyGoalCount: 5 },
+      });
+      const read = await callApi<Profile>('GET /me/profile', { user: other });
+
+      expect(later.body).toMatchObject({
+        weeklyGoalCount: 3,
+        pendingWeeklyGoal: { count: 5, effectiveFrom: taipeiMonday(-1) },
+      });
+      expect(read.body).toMatchObject(later.body);
+    });
+  });
+
+  it('invalid daily and weekly goals are rejected and nothing changes', async () => {
+    await withNewUser(async (other) => {
+      await callApi('PATCH /me/profile', {
+        user: other,
+        body: { dailyGoalMinutes: 30, weeklyGoalCount: 3 },
+      });
+      const before = {
+        profile: await callApi<Profile>('GET /me/profile', { user: other }),
+        weekly: await weeklyChanges(other.id),
+        daily: await dailyChanges(other.id),
+      };
+
+      const invalid = [
+        { dailyGoalMinutes: 0 },
+        { dailyGoalMinutes: 32 },
+        { dailyGoalMinutes: 185 },
+        { weeklyGoalCount: 0 },
+        { weeklyGoalCount: 8 },
+        { weeklyGoalCount: 2.5 },
+      ];
+      for (const body of invalid) {
+        const response = await callApi('PATCH /me/profile', { user: other, body });
+        expect(response, JSON.stringify(body)).toMatchObject({
+          status: 400,
+          body: { error: { code: 'invalid_request' } },
+        });
+      }
+
+      expect(await callApi<Profile>('GET /me/profile', { user: other })).toEqual(before.profile);
+      expect(await weeklyChanges(other.id)).toEqual(before.weekly);
+      expect(await dailyChanges(other.id)).toEqual(before.daily);
+    });
+  });
+
+  it('the range ends of the daily goal can be saved', async () => {
+    await withNewUser(async (other) => {
+      for (const value of [5, 180]) {
+        const saved = await callApi('PATCH /me/profile', {
+          user: other,
+          body: { dailyGoalMinutes: value },
+        });
+        expect(saved.status, String(value)).toBe(200);
+        const { data } = await admin
+          .from('profiles')
+          .select('daily_goal_minutes')
+          .eq('id', other.id)
+          .single();
+        expect(data?.daily_goal_minutes).toBe(value);
+      }
+    });
   });
 
   it('AC-PROF-06 a new profile starts without a daily goal', async () => {
@@ -273,32 +386,6 @@ describe('profile', () => {
     }
   });
 
-  it('the weekly goal count is no longer accepted', async () => {
-    const before = (await storedProfile()).weekly_goal_count;
-
-    const response = await callApi('PATCH /me/profile', { user, body: { weeklyGoalCount: 4 } });
-
-    expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
-    expect((await storedProfile()).weekly_goal_count).toBe(before);
-  });
-
-  it('changing the retained weekly goal records the change for this week', async () => {
-    // 前一週的目標 3（模擬上週就已設定）；API 不再能改每週目標，直接改欄位驗證 trigger
-    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
-    const lastWeek = taipeiMonday(1);
-    const { error } = await admin
-      .from('weekly_goal_changes')
-      .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: lastWeek });
-    if (error) throw error;
-
-    await setWeeklyGoal(4);
-
-    expect(await goalChanges()).toEqual([
-      { weekly_goal_count: 3, effective_week_start: lastWeek },
-      { weekly_goal_count: 4, effective_week_start: taipeiMonday() },
-    ]);
-  });
-
   it('the retained weekly goal week starts on the Monday in the user time zone', async () => {
     // 規格範例的日期：2026-12-08 在本週一 2026-12-07 之後；2026-11-30 那週的週一是 2026-11-30
     const cases: [string, string, string][] = [
@@ -316,26 +403,6 @@ describe('profile', () => {
       expect(error).toBeNull();
       expect(data, `${at} ${timezone}`).toBe(monday);
     }
-  });
-
-  it('two retained weekly goal changes in one week leave only the last one', async () => {
-    // 規格範例「two changes in one week」：上週一生效的目標 3，本週改為 4 再改為 5。
-    // trigger 以 now() 決定生效週，所以用「上週一」「本週一」代替範例的 2026-11-30、2026-12-07
-    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
-    await setWeeklyGoal(3);
-    await admin.from('weekly_goal_changes').delete().eq('user_id', user.id);
-    const { error } = await admin
-      .from('weekly_goal_changes')
-      .insert({ user_id: user.id, weekly_goal_count: 3, effective_week_start: taipeiMonday(1) });
-    if (error) throw error;
-
-    await setWeeklyGoal(4);
-    await setWeeklyGoal(5);
-
-    expect(await goalChanges()).toEqual([
-      { weekly_goal_count: 3, effective_week_start: taipeiMonday(1) },
-      { weekly_goal_count: 5, effective_week_start: taipeiMonday() },
-    ]);
   });
 
   it('rejects a time zone that is not an IANA name', async () => {
@@ -363,6 +430,96 @@ async function unreadCount(): Promise<number> {
   const response = await callApi<{ unreadCount: number }>('GET /notifications', { user });
   return response.body.unreadCount;
 }
+
+describe('goal changes take effect by period (FR-PROF-06..08)', () => {
+  it('AC-PROF-07 a new profile has weekly goal 1 and no goal changes', async () => {
+    await withNewUser(async (other) => {
+      const { data, error } = await admin
+        .from('profiles')
+        .select('weekly_goal_count, daily_goal_minutes')
+        .eq('id', other.id)
+        .single();
+      if (error) throw error;
+      expect(data).toEqual({ weekly_goal_count: 1, daily_goal_minutes: null });
+      expect(await weeklyChanges(other.id)).toEqual([]);
+      expect(await dailyChanges(other.id)).toEqual([]);
+    });
+  });
+
+  it('AC-PROF-08 AC-PROF-09 the first weekly change takes effect this week, later ones next Monday', async () => {
+    await withNewUser(async (other) => {
+      await updateGoals(other.id, { weekly_goal_count: 3 });
+      expect(await weeklyChanges(other.id)).toEqual([
+        { weekly_goal_count: 3, effective_week_start: taipeiMonday() },
+      ]);
+
+      await updateGoals(other.id, { weekly_goal_count: 5 });
+      // 生效前再改，以最後一次為準
+      await updateGoals(other.id, { weekly_goal_count: 6 });
+      expect(await weeklyChanges(other.id)).toEqual([
+        { weekly_goal_count: 3, effective_week_start: taipeiMonday() },
+        { weekly_goal_count: 6, effective_week_start: taipeiMonday(-1) },
+      ]);
+    });
+  });
+
+  it('AC-PROF-06 AC-PROF-05 AC-PROF-11 the first daily goal takes effect today, later ones tomorrow', async () => {
+    await withNewUser(async (other) => {
+      await updateGoals(other.id, { daily_goal_minutes: 30 });
+      expect(await dailyChanges(other.id)).toEqual([
+        { daily_goal_minutes: 30, effective_from: taipeiDay() },
+      ]);
+
+      await updateGoals(other.id, { daily_goal_minutes: 45 });
+      await updateGoals(other.id, { daily_goal_minutes: 60 });
+      expect(await dailyChanges(other.id)).toEqual([
+        { daily_goal_minutes: 30, effective_from: taipeiDay() },
+        { daily_goal_minutes: 60, effective_from: taipeiDay(1) },
+      ]);
+    });
+  });
+
+  it('AC-PROF-10 AC-PROF-12 cancelling and setting again both take effect tomorrow', async () => {
+    await withNewUser(async (other) => {
+      // 很久以前設定、後來取消並已生效
+      const { error } = await admin.from('daily_goal_changes').insert([
+        { user_id: other.id, daily_goal_minutes: 30, effective_from: '2026-01-01' },
+        { user_id: other.id, daily_goal_minutes: null, effective_from: '2026-01-02' },
+      ]);
+      if (error) throw error;
+
+      await updateGoals(other.id, { daily_goal_minutes: 20 });
+      expect((await dailyChanges(other.id)).at(-1)).toEqual({
+        daily_goal_minutes: 20,
+        effective_from: taipeiDay(1),
+      });
+
+      await updateGoals(other.id, { daily_goal_minutes: null });
+      expect((await dailyChanges(other.id)).at(-1)).toEqual({
+        daily_goal_minutes: null,
+        effective_from: taipeiDay(1),
+      });
+    });
+  });
+
+  it('saving the same weekly goal again records nothing', async () => {
+    await withNewUser(async (other) => {
+      await updateGoals(other.id, { weekly_goal_count: 1 });
+      expect(await weeklyChanges(other.id)).toEqual([]);
+    });
+  });
+
+  it('another user cannot read my goal changes', async () => {
+    await withNewUser(async (other) => {
+      await updateGoals(other.id, { weekly_goal_count: 3, daily_goal_minutes: 30 });
+      for (const table of ['weekly_goal_changes', 'daily_goal_changes']) {
+        const { data, error } = await user.client.from(table).select('id').eq('user_id', other.id);
+        expect(error).toBeNull();
+        expect(data, table).toEqual([]);
+      }
+    });
+  });
+});
 
 describe('notifications', () => {
   it('AC-NOTI-02 reading a notification marks it read', async () => {

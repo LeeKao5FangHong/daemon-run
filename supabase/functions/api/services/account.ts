@@ -14,6 +14,8 @@ import type {
 import { verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
 import { toEpochMsOrNull } from './convert.ts';
+import { resolveGoals, type GoalChangeRows } from './goals.ts';
+import { localDateOf } from '../../_shared/time.ts';
 
 /** FR-ACC-02：待刪除期 30 天 */
 export const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -34,7 +36,7 @@ interface ProfileRow {
   deletion_requested_at: string | null;
 }
 
-function toProfile(row: ProfileRow, email: string): Profile {
+function toProfile(row: ProfileRow, email: string, changes: GoalChangeRows): Profile {
   return {
     id: row.id,
     email,
@@ -45,8 +47,37 @@ function toProfile(row: ProfileRow, email: string): Profile {
     timezone: row.timezone,
     unitSystem: row.unit_system,
     defaultActivityType: row.default_activity_type,
-    dailyGoalMinutes: row.daily_goal_minutes,
+    // profiles 存最後一次儲存的值；回應給目前生效的值與待生效的值（FR-PROF-06..08）
+    ...resolveGoals(changes, localDateOf(Date.now(), row.timezone)),
     deletionRequestedAt: toEpochMsOrNull(row.deletion_requested_at),
+  };
+}
+
+/** 本人的每日、每週目標變更紀錄（RLS 只讀得到自己的） */
+async function loadGoalChanges(session: SessionInfo): Promise<GoalChangeRows> {
+  const [daily, weekly] = await Promise.all([
+    session.db
+      .from('daily_goal_changes')
+      .select('daily_goal_minutes, effective_from')
+      .eq('user_id', session.userId)
+      .returns<{ daily_goal_minutes: number | null; effective_from: string }[]>(),
+    session.db
+      .from('weekly_goal_changes')
+      .select('weekly_goal_count, effective_week_start')
+      .eq('user_id', session.userId)
+      .returns<{ weekly_goal_count: number; effective_week_start: string }[]>(),
+  ]);
+  if (daily.error) throw daily.error;
+  if (weekly.error) throw weekly.error;
+  return {
+    daily: daily.data.map((row) => ({
+      minutes: row.daily_goal_minutes,
+      effectiveFrom: row.effective_from,
+    })),
+    weekly: weekly.data.map((row) => ({
+      count: row.weekly_goal_count,
+      effectiveFrom: row.effective_week_start,
+    })),
   };
 }
 
@@ -59,7 +90,7 @@ export async function getProfile(session: SessionInfo): Promise<Profile> {
     .maybeSingle<ProfileRow>();
   if (error) throw error;
   if (!data) throw new EndpointError('profile_required');
-  return toProfile(data, session.email);
+  return toProfile(data, session.email, await loadGoalChanges(session));
 }
 
 /** 這個使用者是否已建立角色（目前使用者回應的 hasProfile） */
@@ -120,12 +151,13 @@ const PROFILE_FIELD_COLUMNS: Record<keyof UpdateProfileRequest, string> = {
   unitSystem: 'unit_system',
   defaultActivityType: 'default_activity_type',
   dailyGoalMinutes: 'daily_goal_minutes',
+  weeklyGoalCount: 'weekly_goal_count',
 };
 
 /**
  * 修改個人資料（FR-PROF-01、03..06）。改體重不會改舊紀錄的熱量：快照保留當時的體重（FR-PROF-02）。
- * 每日目標傳 null 表示取消（FR-PROF-06）。每週目標不再能修改也不回傳；資料庫的欄位與 trigger
- * 先保留（113-daily-goal-minutes design.md「PATCH 也移除 weeklyGoalCount」）。
+ * 每日目標傳 null 表示取消（FR-PROF-06）；每週目標 1–7（FR-PROF-07）。目標的生效日由 profiles 的觸發器
+ * 寫入變更紀錄（第一次立即、之後下一個週期），回應給目前生效與待生效的值（FR-PROF-08）。
  */
 export async function updateProfile(
   session: SessionInfo,
@@ -149,7 +181,7 @@ export async function updateProfile(
   if (error?.code === '23514') throw new EndpointError('invalid_request');
   if (error) throw error;
   if (!data) throw new EndpointError('profile_required');
-  return toProfile(data, session.email);
+  return toProfile(data, session.email, await loadGoalChanges(session));
 }
 
 /**

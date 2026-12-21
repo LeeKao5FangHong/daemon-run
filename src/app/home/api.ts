@@ -1,43 +1,42 @@
-import type { DailyGoal, HomeActivity, Mood } from './progress';
+import { activityApi } from '@/features/history';
+import type { ActivityFilters } from '@/features/history/types';
 
-export type HomeData = {
-  nickname: string;
-  dailyGoal: DailyGoal;
-  weeklyGoalCount: number;
-  activities: HomeActivity[];
+import { addDays, localToday, mondayOf, type HomeActivity } from './progress';
+
+const NO_FILTERS: Omit<ActivityFilters, 'fromDay' | 'toDay'> = {
+  keyword: '',
+  types: [],
+  tagIds: [],
+  moods: [],
+  includeHidden: false,
+  minDistanceM: null,
+  maxDistanceM: null,
 };
 
-const DAY_MS = 86_400_000;
-
-function sample(startedAt: number, minutes: number, mood?: Mood): HomeActivity {
-  return {
-    startedAt,
-    movingSec: minutes * 60,
-    distanceM: minutes * 100,
-    kcal: minutes * 7,
-    mood,
-  };
-}
-
-// 範例資料；後端串接時改為呼叫 /api/v1
-export function loadSampleHome(): Promise<HomeData> {
-  const now = Date.now();
-  // 台灣時間今天是星期幾（週一為 0）
-  const weekday = (new Date(now + 8 * 3_600_000).getUTCDay() + 6) % 7;
-  // 取本週今天以外的三天當達成日，任何一天開啟都看得到心情與打勾（可能落在未來，僅供預覽）
-  const [first, second, third] = [0, 1, 2, 3]
-    .filter((day) => day !== weekday)
-    .map((day) => now + (day - weekday) * DAY_MS);
-
-  return Promise.resolve({
-    nickname: 'Esther',
-    dailyGoal: { type: 'minutes', target: 30 },
-    weeklyGoalCount: 5,
-    activities: [
-      sample(now, 21),
-      sample(first!, 35, 'happy'),
-      sample(second!, 40),
-      sample(third!, 32, 'ok'),
-    ],
-  });
+/**
+ * 本週（個人資料時區的週一到週日）未隱藏的紀錄（FR-HOME-02、05）。
+ * 列表的日期條件以台灣時間換算，所以從本週一的前一天起讀，回來後再依紀錄的 localDate 過濾，
+ * 涵蓋時區差；筆數超過一頁時讀完所有分頁。
+ */
+export async function loadWeekActivities(timeZone: string, now: number): Promise<HomeActivity[]> {
+  const monday = mondayOf(localToday(now, timeZone));
+  const sunday = addDays(monday, 6);
+  const items: HomeActivity[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await activityApi.getActivities({
+      ...NO_FILTERS,
+      fromDay: Date.parse(`${addDays(monday, -1)}T00:00:00+08:00`),
+      toDay: null,
+      sort: 'default',
+      cursor,
+    });
+    for (const { localDate, startedAt, movingSec, mood } of page.items) {
+      if (localDate >= monday && localDate <= sunday) {
+        items.push({ localDate, startedAt, movingSec, mood });
+      }
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items;
 }

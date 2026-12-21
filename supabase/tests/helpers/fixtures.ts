@@ -43,6 +43,12 @@ export async function seedUserData(userId: string): Promise<SeededData> {
     weight_kg: 60,
     timezone: 'Asia/Taipei',
   });
+  // 改一次目標，兩張目標變更紀錄各有一列（20261219010000_goal_changes_next_period.sql）
+  const { error: goalError } = await admin
+    .from('profiles')
+    .update({ weekly_goal_count: 3, daily_goal_minutes: 30 })
+    .eq('id', userId);
+  if (goalError) throw goalError;
 
   const activity = await insertOne<{ id: string }>(admin, 'activities', {
     user_id: userId,
@@ -201,9 +207,13 @@ export async function insertRecord(userId: string, options: RecordOptions): Prom
   return activity.id;
 }
 
-/** 建立個人資料（體重 60 kg、台北時區） */
-export async function insertProfile(userId: string, weeklyGoalCount = 3): Promise<void> {
-  const { error } = await createAdminClient().from('profiles').insert({
+/**
+ * 建立個人資料（體重 60 kg、台北時區）。每週目標不是預設 1 時，另補一筆很久以前就生效的
+ * 變更紀錄，所有週都以這個目標判斷（FR-TRD-06）
+ */
+export async function insertProfile(userId: string, weeklyGoalCount = 1): Promise<void> {
+  const admin = createAdminClient();
+  const { error } = await admin.from('profiles').insert({
     id: userId,
     nickname: '測試',
     weight_kg: 60,
@@ -211,6 +221,13 @@ export async function insertProfile(userId: string, weeklyGoalCount = 3): Promis
     weekly_goal_count: weeklyGoalCount,
   });
   if (error) throw error;
+  if (weeklyGoalCount === 1) return;
+  const { error: changeError } = await admin.from('weekly_goal_changes').insert({
+    user_id: userId,
+    weekly_goal_count: weeklyGoalCount,
+    effective_week_start: '2000-01-03',
+  });
+  if (changeError) throw changeError;
 }
 
 /** 台北時區今天的日期（YYYY-MM-DD） */

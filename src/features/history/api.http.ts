@@ -31,6 +31,8 @@ export function toActivitySummary(item: ApiActivitySummary): ActivitySummary {
     type: item.type,
     startedAt: item.startedAt,
     endedAt: item.endedAt ?? item.startedAt + item.elapsedSec * 1000,
+    movingSec: item.movingSec,
+    localDate: item.localDate,
     distanceM: item.distanceM,
     avgSpeedMps: item.avgSpeedMps,
     kcal: item.kcal,

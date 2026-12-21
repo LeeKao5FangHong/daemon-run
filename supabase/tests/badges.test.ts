@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { evaluateBadges } from '../functions/_shared/badges.ts';
 import { callEndpoint, createManualActivity, setActivityState } from './helpers/endpoint.ts';
-import { insertProfile } from './helpers/fixtures.ts';
+import { callApi } from './helpers/api.ts';
+import { addDays, insertProfile, insertRecord, mondayOf, taipeiToday } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
 const admin = createAdminClient();
@@ -239,5 +240,54 @@ describe('badge evaluation speed', () => {
     expect(granted.map((grant) => grant.badgeId)).toEqual(expect.arrayContaining([twice, hour]));
     // 含本機到資料庫的連線時間，實際在伺服器上會更快
     expect(elapsed).toBeLessThan(2000);
+  });
+});
+
+describe('weekly goal changes and streak badges (FR-TRD-06, FR-PROF-07)', () => {
+  it('changing the weekly goal re-evaluates streak badge progress', async () => {
+    const other = await createTestUser();
+    const { data: badge, error } = await admin
+      .from('badges')
+      .insert({
+        name: `測試連續 ${randomUUID().slice(0, 8)}`,
+        description: '資料庫測試用',
+        icon_url: 'https://example.com/badge.png',
+        category: 'streak',
+        rule: { metric: 'active_weeks', threshold: 5 },
+        status: 'active',
+      })
+      .select('id')
+      .single();
+    if (error) throw error;
+    try {
+      await insertProfile(other.id);
+      const thisMonday = mondayOf(taipeiToday());
+      await insertRecord(other.id, { localDate: addDays(thisMonday, -7) });
+      await insertRecord(other.id, { localDate: thisMonday });
+      await evaluateBadges(admin, other.id, null);
+      const progress = async () => {
+        const { data, error: readError } = await admin
+          .from('user_badges')
+          .select('progress')
+          .eq('user_id', other.id)
+          .eq('badge_id', badge.id)
+          .single();
+        if (readError) throw readError;
+        return Number(data.progress);
+      };
+      // 目標 1 天：上週與本週都達成
+      expect(await progress()).toBe(2);
+
+      // 第一次改目標，本週生效：本週只有 1 天，未達成但不算中斷
+      const response = await callApi('PATCH /me/profile', {
+        user: other,
+        body: { weeklyGoalCount: 3 },
+      });
+      expect(response.status).toBe(200);
+      expect(await progress()).toBe(1);
+    } finally {
+      await admin.from('badges').delete().eq('id', badge.id);
+      await other.cleanup();
+    }
   });
 });

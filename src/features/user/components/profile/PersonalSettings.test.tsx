@@ -23,6 +23,9 @@ const PROFILE: Profile = {
   unitSystem: 'metric',
   defaultActivityType: 'walk',
   dailyGoalMinutes: null,
+  weeklyGoalCount: 1,
+  pendingDailyGoal: null,
+  pendingWeeklyGoal: null,
   deletionRequestedAt: null,
 };
 

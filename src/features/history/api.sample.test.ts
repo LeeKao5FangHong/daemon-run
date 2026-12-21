@@ -45,6 +45,8 @@ const at = (id: string, distanceM: number | null, hoursAgo: number): ActivitySum
   type: 'run',
   startedAt: Date.parse('2026-12-10T00:00:00Z') - hoursAgo * 3_600_000,
   endedAt: Date.parse('2026-12-10T01:00:00Z') - hoursAgo * 3_600_000,
+  movingSec: 3600,
+  localDate: '2026-12-10',
   distanceM,
   avgSpeedMps: null,
   kcal: 100,

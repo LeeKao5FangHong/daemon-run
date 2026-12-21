@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -25,12 +24,20 @@ import { SettingsDialog, useProfile } from '@/features/user';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
-import { loadSampleHome, type HomeData } from './api';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
-import { getTodayProgress, getWeekProgress, type AchievedDay, type DailyGoal } from './progress';
+import type { Profile } from '@/types/api/account';
+
+import {
+  getTodayProgress,
+  getWeekProgress,
+  localToday,
+  type AchievedDay,
+  type HomeActivity,
+} from './progress';
+import { useHomeActivities } from './useHomeActivities';
 
 const copy = zhTW.home;
-const MOOD_ICONS = { happy: MoodHappyIcon, ok: MoodOkIcon, sad: MoodSadIcon };
+const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
 const LINKS = [
@@ -56,7 +63,7 @@ function DayMark({ day }: { day?: AchievedDay }) {
   );
 }
 
-function HomeContent({ data }: { data: HomeData }) {
+function HomeContent({ profile, activities }: { profile: Profile; activities: HomeActivity[] }) {
   const [now] = useState(Date.now);
   const navigate = useNavigate();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -65,27 +72,20 @@ function HomeContent({ data }: { data: HomeData }) {
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
-  const { weeklyGoalCount, activities } = data;
-  const { profile } = useProfile();
-  // 招呼語跟著個人資料的暱稱；還沒載到時用首頁資料裡的
-  const nickname = profile?.nickname ?? data.nickname;
-  // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
-  const dailyGoal: DailyGoal = profile?.dailyGoalMinutes
-    ? { type: 'minutes', target: profile.dailyGoalMinutes }
-    : data.dailyGoal;
-  // 已載到個人資料但沒設定每日目標：標題改「今日運動時數」，只顯示今日進度，不寫目標
-  const isGoalUnset = profile !== undefined && !profile.dailyGoalMinutes;
+  // 目標一律用目前生效的值；待生效的修改不影響首頁（FR-PROF-08）
+  const { nickname, dailyGoalMinutes: goal, weeklyGoalCount } = profile;
+  const isGoalUnset = goal === null;
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
-  const today = getTodayProgress(activities, dailyGoal, now);
-  const days = getWeekProgress(activities, dailyGoal, now);
-  // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
-  const done =
-    dailyGoal.type === 'distance' ? Math.floor(today.done * 10) / 10 : Math.floor(today.done);
+  const today = localToday(now, profile.timezone);
+  const { done, percent: rawPercent } = getTodayProgress(activities, goal, today);
+  const days = getWeekProgress(activities, today);
+  // 格數為每週目標；達成天數超過目標時多的天數也顯示（FR-HOME-05）
+  const markCount = Math.max(weeklyGoalCount, days.length);
 
   // 達成後百分比最多顯示 100%，左邊的完成量改顯示「已達成」
-  const percent = Math.min(today.percent, 100);
-  const isDailyDone = !isGoalUnset && today.percent >= 100;
+  const percent = Math.min(rawPercent ?? 0, 100);
+  const isDailyDone = !isGoalUnset && (rawPercent ?? 0) >= 100;
   const dailyTitle = isGoalUnset ? copy.dailyTitleUnset : copy.dailyTitle;
 
   // 上下兩列等高，「開始運動」落在畫面正中央，其他內容依它往上、往下排。
@@ -147,12 +147,12 @@ function HomeContent({ data }: { data: HomeData }) {
             {isGoalUnset ? (
               // 沒設定目標：沒有進度條，今日時數靠右、字放大
               <p className="text-right text-[2.5rem] leading-none font-bold">
-                {done} {copy.unit[dailyGoal.type]}
+                {done} {copy.unit}
               </p>
             ) : (
               <>
                 <p className="pt-4 text-stat">
-                  {`${isDailyDone ? copy.dailyDone : done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
+                  {`${isDailyDone ? copy.dailyDone : done} / ${goal} ${copy.unit}`}
                 </p>
                 <progress
                   aria-label={dailyTitle}
@@ -195,7 +195,7 @@ function HomeContent({ data }: { data: HomeData }) {
             <span>{copy.weekCount(days.length, weeklyGoalCount)}</span>
           </span>
           <ul className="mt-3 flex flex-wrap justify-between gap-1">
-            {Array.from({ length: weeklyGoalCount }, (_, index) => (
+            {Array.from({ length: markCount }, (_, index) => (
               <DayMark key={index} day={days[index]} />
             ))}
           </ul>
@@ -265,10 +265,19 @@ function HomeContent({ data }: { data: HomeData }) {
   );
 }
 
-export function HomePage({ load = loadSampleHome }: { load?: () => Promise<HomeData> }) {
-  const { data, isError, refetch } = useQuery({ queryKey: ['home'], queryFn: load });
+// 首頁（FR-HOME-01..07）：個人資料（暱稱、目標、時區）與本週紀錄都讀到才顯示
+export function HomePage() {
+  const { profile, isLoading, refetch: refetchProfile } = useProfile();
+  const week = useHomeActivities(profile?.timezone);
 
-  if (data) return <HomeContent data={data} />;
-  if (isError) return <ErrorState onRetry={() => void refetch()} />;
+  if (profile && week.data) return <HomeContent profile={profile} activities={week.data} />;
+  if ((!isLoading && !profile) || week.isError) {
+    return (
+      <ErrorState
+        // 沒有個人資料時只重讀它；讀到時區後本週紀錄會自己開始讀
+        onRetry={() => void (profile ? week.refetch() : refetchProfile())}
+      />
+    );
+  }
   return <LoadingState />;
 }

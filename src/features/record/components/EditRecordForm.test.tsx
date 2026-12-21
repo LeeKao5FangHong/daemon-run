@@ -21,6 +21,7 @@ function record(overrides: Partial<ActivityDetail> = {}): ActivityDetail {
     title: '晨跑',
     startedAt: START,
     endedAt: START + 1_800_000,
+    localDate: '2026-12-10',
     distanceM: 4803,
     avgSpeedMps: 2.67,
     kcal: 257.6,
