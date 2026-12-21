@@ -23,8 +23,6 @@ type BadgeEarnedOverlayProps = {
   texts?: Partial<Record<keyof typeof zhTW.badge.earnedOverlay, string>>;
   // spin：S 形路徑加旋轉 360 度（徽章）；rise：從下往上、由小放大（服裝）
   motion?: 'spin' | 'rise';
-  // 獲得徽章時的音效（FR-SND-09）；不是徽章的獲得動畫傳 false
-  hasSound?: boolean;
 };
 
 // 動畫只用到的欄位，所以服裝也能用同一個動畫
@@ -68,7 +66,6 @@ export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
   const isReducedMotion = useReducedMotion();
   const { playSfx } = useSfx();
   const hasBadges = props.badges.length > 0;
-  const hasSound = props.hasSound ?? true;
 
   useEffect(() => {
     const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
@@ -77,10 +74,10 @@ export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
 
   // 只在開場播一次，換下一批徽章時不播
   useEffect(() => {
-    if (!hasBadges || !hasSound) return undefined;
+    if (!hasBadges) return undefined;
     const timer = setTimeout(() => playSfx('badge'), INTRO_MS - SFX_LEAD_MS);
     return () => clearTimeout(timer);
-  }, [hasBadges, hasSound, playSfx]);
+  }, [hasBadges, playSfx]);
 
   if (!hasBadges) return null;
   if (!isIntroDone)

@@ -51,7 +51,6 @@ App 目前完全沒有聲音。規格（#175）與音檔都已定案，需要實
     - src/components/Toast.tsx
     - src/components/ErrorState.tsx
     - src/locales/zh-TW.ts
-    - src/app/home/HomeTestButton.tsx（測試鈕的「獲得服裝」不是徽章，不播徽章音效）
   - Removed: (none)
 - 套件：不新增，使用瀏覽器內建的 Web Audio API。
 - 後端與 API：不變。

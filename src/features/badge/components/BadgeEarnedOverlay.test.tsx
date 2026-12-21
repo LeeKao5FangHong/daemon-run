@@ -109,6 +109,15 @@ describe('徽章音效', () => {
     expect(audio.sources).toHaveLength(0);
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();
   });
+
+  it('獲得新服裝也播徽章音效', async () => {
+    const audio = installFakeAudio();
+    vi.useFakeTimers();
+    render(<BadgeEarnedOverlay badges={two} motion="rise" onClose={() => undefined} />);
+
+    await advance(1200);
+    expect(audio.played('badge')).toHaveLength(1);
+  });
 });
 
 describe('獲得徽章動畫', () => {
