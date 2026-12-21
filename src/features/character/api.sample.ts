@@ -19,7 +19,7 @@ const unlock = (metric: UnlockRule['metric'], threshold: number): UnlockRule => 
   threshold,
 });
 
-type AccessorySeed = Omit<AccessoryEntry, 'isOwned'>;
+type AccessorySeed = Omit<AccessoryEntry, 'isOwned' | 'progress'>;
 const ACCESSORIES: AccessorySeed[] = [
   {
     id: 'cap',
@@ -158,7 +158,7 @@ const ACCESSORIES: AccessorySeed[] = [
   },
 ];
 
-type ColorSeed = Omit<ColorEntry, 'isOwned'>;
+type ColorSeed = Omit<ColorEntry, 'isOwned' | 'progress'>;
 const COLORS: ColorSeed[] = [
   {
     id: 'default',
@@ -241,13 +241,26 @@ export function resetSampleCharacter(next?: Partial<SampleState>) {
   state = { ...initialState(), ...next };
 }
 
+// 目標款的進度：沒列出的條件是 0
+const SAMPLE_PROGRESS: Partial<Record<UnlockRule['metric'], number>> = {
+  winter_activity_count: 2,
+  badge_count: 12,
+  activity_count: 7,
+};
+const progressOf = (rule: UnlockRule | null) => (rule ? (SAMPLE_PROGRESS[rule.metric] ?? 0) : null);
+
 const accessoryEntries = (): AccessoryEntry[] =>
-  ACCESSORIES.map((item) => ({ ...item, isOwned: state.ownedAccessoryIds.includes(item.id) }));
+  ACCESSORIES.map((item) => ({
+    ...item,
+    progress: progressOf(item.unlockRule),
+    isOwned: state.ownedAccessoryIds.includes(item.id),
+  }));
 
 // 預設色每個人都有
 const colorEntries = (): ColorEntry[] =>
   COLORS.map((color) => ({
     ...color,
+    progress: progressOf(color.unlockRule),
     isOwned: color.acquire === 'default' || state.ownedColorIds.includes(color.id),
   }));
 

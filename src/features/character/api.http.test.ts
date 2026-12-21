@@ -67,6 +67,7 @@ describe('httpCharacterApi', () => {
           acquire: 'goal',
           price: 800,
           unlockRule: { metric: 'goal_streak_days', threshold: 30 },
+          progress: 3,
           sortOrder: 6,
           isOwned: false,
         },
@@ -75,7 +76,7 @@ describe('httpCharacterApi', () => {
 
     const [rainbow] = await httpCharacterApi.getColors();
 
-    expect(rainbow.hex).toBe(RAINBOW_COLOR);
+    expect(rainbow).toMatchObject({ hex: RAINBOW_COLOR, progress: 3 });
   });
 });
 

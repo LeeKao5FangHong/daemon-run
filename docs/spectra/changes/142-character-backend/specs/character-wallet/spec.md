@@ -48,7 +48,7 @@ The system SHALL let a user buy an unowned active accessory or special color wit
 
 - **GIVEN** 儲值與兌換尚未上線；荷包蛋 260，未擁有耳罩（300）
 - **WHEN** 在商店點耳罩
-- **THEN** 顯示「還差 40 個」與運動可獲得荷包蛋的說明；沒有兌換與儲值入口
+- **THEN** 顯示「還差 40 個荷包蛋」，不能購買；沒有兌換與儲值入口
 
 ### Requirement: New activities earn daily exercise and goal coins
 

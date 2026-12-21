@@ -404,3 +404,103 @@ $$;
 
 revoke all on function public.grant_activity_coins(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.grant_activity_coins(uuid, uuid) to service_role;
+
+-- ---------- 目標款的進度（coins.md「條件的定義」；第一階段只顯示，不自動發放） ----------
+-- 只算新增時 localDate 在最近 7 天內（含當天）、目前沒有隱藏也沒有刪除的紀錄（FR-COIN-16）。
+-- 連續運動週數依個人資料目前的每週目標天數判斷（FR-TRD-06 的切法），本週還沒達成不算中斷。
+-- 回傳 { metric: 目前數值 }。
+create function internal.character_progress(p_user_id uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  with profile as (
+    select (now() at time zone p.timezone)::date as today, p.weekly_goal_count
+    from public.profiles p
+    where p.id = p_user_id
+  ),
+  counted as (
+    select a.type, a.local_date, (a.started_at at time zone a.timezone) as local_start
+    from public.activities a
+    where a.user_id = p_user_id
+      and not a.hidden
+      and a.deleted_at is null
+      and a.status <> 'recording'
+      and a.local_date >= (a.created_at at time zone a.timezone)::date - 6
+  ),
+  goal_days as (
+    select g.local_date,
+      g.local_date - (row_number() over (order by g.local_date))::integer as island
+    from public.coin_grants g
+    where g.user_id = p_user_id and g.type = 'daily_goal'
+  ),
+  goal_streak as (
+    select count(*) as days, max(local_date) as last_day
+    from goal_days
+    group by island
+    order by max(local_date) desc
+    limit 1
+  ),
+  met_weeks as (
+    select date_trunc('week', c.local_date)::date as week
+    from counted c
+    group by 1
+    having count(distinct c.local_date) >= (select weekly_goal_count from profile)
+  ),
+  week_islands as (
+    select week, week - (row_number() over (order by week))::integer * 7 as island
+    from met_weeks
+  ),
+  week_streak as (
+    select count(*) as weeks, max(week) as last_week
+    from week_islands
+    group by island
+    order by max(week) desc
+    limit 1
+  )
+  select jsonb_build_object(
+    'activity_count', (select count(*) from counted),
+    'walk_count', (select count(*) from counted where type = 'walk'),
+    'run_count', (select count(*) from counted where type = 'run'),
+    'winter_activity_count',
+      (select count(*) from counted where extract(month from local_date) in (11, 12, 1)),
+    'summer_activity_count',
+      (select count(*) from counted where extract(month from local_date) in (6, 7, 8)),
+    'night_activity_count',
+      (select count(*) from counted
+        where extract(hour from local_start) >= 19 or extract(hour from local_start) < 5),
+    'goal_met_count', (select count(*) from goal_days),
+    -- 今天或昨天還有目標獎勵才算連續中
+    'goal_streak_days', coalesce((
+      select s.days from goal_streak s, profile p where s.last_day >= p.today - 1
+    ), 0),
+    'badge_count', (
+      select count(*) from public.user_badges b
+      where b.user_id = p_user_id and b.granted_at is not null and b.revoked_at is null
+    ),
+    -- 本週還沒達成不算中斷：最後達成的是本週或上週才算連續中
+    'week_streak', coalesce((
+      select s.weeks from week_streak s, profile p
+      where s.last_week >= date_trunc('week', p.today)::date - 7
+    ), 0)
+  );
+$$;
+
+revoke all on function internal.character_progress(uuid) from public, anon, authenticated;
+grant execute on function internal.character_progress(uuid) to service_role;
+
+-- 前端呼叫：只回傳登入者自己的進度。authenticated 讀不到 internal，所以用 security definer 代為呼叫
+create function public.get_character_progress()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when (select auth.uid()) is null then '{}'::jsonb
+    else internal.character_progress((select auth.uid())) end;
+$$;
+
+revoke all on function public.get_character_progress() from public, anon;
+grant execute on function public.get_character_progress() to authenticated, service_role;

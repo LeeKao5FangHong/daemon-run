@@ -25,7 +25,6 @@ export type AcquireMode = 'basic' | 'goal';
 export type Currency = 'coin' | 'gem';
 
 // 顏色（CharacterColor），加上本人的擁有狀態（UserColor）。彩虹的 hex 是 RAINBOW_COLOR。
-// 目標款只顯示條件，不顯示進度（第一階段）
 export type ColorEntry = {
   id: string;
   name: string;
@@ -34,6 +33,8 @@ export type ColorEntry = {
   // 荷包蛋價格；預設色不販售
   price: number | null;
   unlockRule: UnlockRule | null;
+  // 目標款條件的目前數值（顯示「12 / 15」）；沒有條件或讀不到時為 null
+  progress: number | null;
   sortOrder: number;
   isOwned: boolean;
 };
@@ -47,6 +48,8 @@ export type AccessoryEntry = {
   price: number;
   // 目標款的免費獲得條件；基本款是 null
   unlockRule: UnlockRule | null;
+  // 目標款條件的目前數值（顯示「12 / 15」）；沒有條件或讀不到時為 null
+  progress: number | null;
   sortOrder: number;
   isOwned: boolean;
 };

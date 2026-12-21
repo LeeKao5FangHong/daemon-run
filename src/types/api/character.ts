@@ -60,6 +60,13 @@ export const colorEntrySchema = z.object({
   acquire: z.enum(['default', 'goal']).describe('default：每個人都有；goal：目標款'),
   price: z.number().int().nullable().describe('荷包蛋價格；預設色不販售，為 null'),
   unlockRule: unlockRuleSchema.nullable(),
+  progress: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      '目標款條件的目前數值（FR-COIN-16 的計算方式），例如 12 表示「12 / 15」；沒有條件時為 null',
+    ),
   sortOrder: z.number().int(),
   isOwned: z.boolean(),
 });
@@ -72,6 +79,13 @@ export const accessoryEntrySchema = z.object({
   acquire: z.enum(['basic', 'goal']).describe('basic：基本款；goal：目標款（也能用荷包蛋購買）'),
   price: z.number().int().describe('荷包蛋價格'),
   unlockRule: unlockRuleSchema.nullable(),
+  progress: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      '目標款條件的目前數值（FR-COIN-16 的計算方式），例如 12 表示「12 / 15」；沒有條件時為 null',
+    ),
   sortOrder: z.number().int(),
   isOwned: z.boolean(),
 });

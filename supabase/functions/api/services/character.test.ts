@@ -19,8 +19,9 @@ import {
 } from './character.ts';
 
 // 只做出這些函式用到的查詢鏈；maybeSingle 回傳表格的第一列
-function fakeDb(tables: Record<string, unknown[]>) {
+function fakeDb(tables: Record<string, unknown[]>, progress: unknown = {}) {
   return {
+    rpc: async () => ({ data: progress, error: null }),
     from: (table: string) => {
       const result = { data: tables[table] ?? [], error: null };
       const builder = {
@@ -147,6 +148,12 @@ describe('listColors', () => {
       price: 300,
       unlockRule: { metric: 'activity_count', threshold: 10 },
     });
+  });
+
+  it('AC-CHAR-07 目標款附上本人目前的進度，沒有條件的為 null', async () => {
+    const result = await listColors(fakeDb({ character_colors: colors }, { activity_count: 7 }));
+
+    expect(result.items.map((item) => item.progress)).toEqual([null, 7, 0]);
   });
 
   it('條件格式不對時當成沒有條件，不讓列表失敗', async () => {

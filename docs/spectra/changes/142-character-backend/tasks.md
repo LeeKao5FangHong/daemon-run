@@ -16,7 +16,7 @@
 
 - [x] 3.1 型別照規格：`acquire` 改 `basic`／`goal`、拿掉 `priceCurrency`、`ColorEntry` 加 `price`、`PurchaseItemInput` 加 `itemKind`；名稱維持介面現有的（範例資料的價格與取得方式照規格同步）
 - [x] 3.2 `api.http.ts`：`characterApi` 與 `shopApi.getWallet`、`purchaseItem` 改接後端；`buyGems`、`exchangeGems`、`claimWeeklyReward` 維持範例實作
-- [x] 3.3 商店與衣櫃：目標款顯示條件不顯示進度；餘額不足只顯示「還差 N 個」與運動可獲得荷包蛋；拿掉兌換入口、鹹酥雞「+」與購買鹹酥雞分頁（AC-SHOP-01、02、06、AC-COIN-37）
+- [x] 3.3 商店與衣櫃：目標款顯示條件，購買視窗顯示進度並分成兩步；餘額不足只顯示「還差 N 個」；拿掉兌換入口、鹹酥雞「+」與購買鹹酥雞分頁（AC-SHOP-01、02、06、AC-COIN-37）
 - [x] 3.4 衣櫃的特殊顏色：未擁有時顯示條件、價格與「購買」，用 `PurchaseConfirmModal` 購買
 - [x] 3.5 `CoinRewardSummary`：結果畫面顯示獲得的荷包蛋與明細、超過 7 天的說明（AC-COIN-12）
 - [x] 3.6 拿掉首頁「送服裝」測試鈕與 `setSampleOwner`；前端測試改用 `vi.spyOn(characterApi／shopApi)`

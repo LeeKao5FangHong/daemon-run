@@ -181,17 +181,20 @@ export const zhTW = {
       buyInWardrobe: '可在角色衣櫃購買',
     },
     confirm: {
+      // 第一步標題是物品名稱，按「購買」後才顯示「確認購買？」與購買後餘額
       title: '確認購買？',
+      buy: '購買',
       price: '價格',
       balanceAfter: '購買後餘額',
       confirm: '確認購買',
       buying: '購買中',
       cancel: '取消',
-      // 目標款：免費獲得的條件（FR-COIN-11；第一階段不顯示進度）
+      // 目標款：免費獲得的條件與目前進度（FR-COIN-11）
       condition: '免費獲得',
-      // 餘額不足（FR-SHOP-05、FR-COIN-18）：儲值與兌換上線前只顯示差額與運動可獲得荷包蛋
+      progress: (current: number, target: number) =>
+        `${current.toLocaleString('en-US')} / ${target.toLocaleString('en-US')}`,
+      // 餘額不足（FR-SHOP-05、FR-COIN-18）：儲值與兌換上線前只顯示差額
       shortfall: (n: number) => `還差 ${n.toLocaleString('en-US')} 個荷包蛋`,
-      earnHint: '每天運動滿 10 分鐘可以獲得荷包蛋，達成每日目標還能多得',
       // 兌換視窗用（兌換上線前入口隱藏）
       shortGem: '鹹酥雞不足',
       failed: '購買失敗，請稍後再試',

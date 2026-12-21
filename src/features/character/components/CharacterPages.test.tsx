@@ -238,8 +238,10 @@ describe('角色衣櫃', () => {
     await openTab(user, text.wardrobe.tabs.color);
     await user.click(await screen.findByRole('button', { name: /天空藍/ }));
     await user.click(screen.getByRole('button', { name: text.wardrobe.buyColor('天空藍') }));
+    const detail = await screen.findByRole('dialog', { name: '天空藍' });
+    expect(detail).toHaveTextContent('累積運動 10 次');
+    await user.click(within(detail).getByRole('button', { name: shop.confirm.buy }));
     const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
-    expect(dialog).toHaveTextContent('累積運動 10 次');
     expect(dialog).toHaveTextContent('980 荷包蛋');
     await user.click(within(dialog).getByRole('button', { name: shop.confirm.confirm }));
 
@@ -453,12 +455,15 @@ describe('商店', () => {
     expect(dialog).toHaveTextContent(shop.card.buyInWardrobe);
   });
 
-  it('FR-COIN-10、11：目標款也能購買，確認視窗顯示免費獲得的條件', async () => {
+  it('FR-COIN-10、11：目標款也能購買，購買視窗顯示免費獲得的條件與目前進度', async () => {
     const user = userEvent.setup();
     renderAt('/shop');
     await user.click(await screen.findByRole('button', { name: /毛帽/ }));
+    const detail = await screen.findByRole('dialog', { name: '毛帽' });
+    expect(detail).toHaveTextContent('冬季運動 5 次');
+    expect(within(detail).getByRole('progressbar', { name: '2 / 5' })).toHaveValue(2);
+    await user.click(within(detail).getByRole('button', { name: shop.confirm.buy }));
     const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
-    expect(dialog).toHaveTextContent('冬季運動 5 次');
     await user.click(within(dialog).getByRole('button', { name: shop.confirm.confirm }));
     await waitFor(async () => expect((await shopApi.getWallet()).coinBalance).toBe(1130));
   });
@@ -468,24 +473,28 @@ describe('商店', () => {
     dismissToast();
     renderAt('/shop');
     await user.click(await screen.findByRole('button', { name: /棒球帽/ }));
-    // 確認視窗：還沒按確認前不會扣款
-    expect(await screen.findByText(shop.confirm.title)).toBeInTheDocument();
+    // 第一步是物品：標題是名稱，不顯示購買後餘額
+    const detail = await screen.findByRole('dialog', { name: '棒球帽' });
+    expect(detail).not.toHaveTextContent(shop.confirm.balanceAfter);
+    await user.click(within(detail).getByRole('button', { name: shop.confirm.buy }));
+    // 第二步：確認購買？與購買後餘額，還沒按確認前不會扣款
+    const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
+    expect(dialog).toHaveTextContent('1,190 荷包蛋');
     expect((await shopApi.getWallet()).coinBalance).toBe(1280);
-    await user.click(screen.getByRole('button', { name: shop.confirm.confirm }));
+    await user.click(within(dialog).getByRole('button', { name: shop.confirm.confirm }));
     await waitFor(() => expect(getToast()).toBe(shop.success.title));
     expect((await shopApi.getWallet()).coinBalance).toBe(1190);
     expect(screen.queryByRole('button', { name: /購買 棒球帽/ })).not.toBeInTheDocument();
   });
 
-  it('AC-SHOP-06、AC-COIN-37：荷包蛋不足時不能購買，顯示差額與運動可獲得荷包蛋，沒有兌換與儲值入口', async () => {
+  it('AC-SHOP-06、AC-COIN-37：荷包蛋不足時不能購買，名稱下方顯示差額，沒有兌換與儲值入口', async () => {
     resetSampleCharacter({ wallet: { coinBalance: 50, gemBalance: 12 } });
     const user = userEvent.setup();
     renderAt('/shop');
     await user.click(await screen.findByRole('button', { name: /圓框眼鏡/ }));
-    const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
-    expect(dialog).toHaveTextContent(shop.confirm.shortfall(40));
-    expect(dialog).toHaveTextContent(shop.confirm.earnHint);
-    expect(within(dialog).getByRole('button', { name: shop.confirm.confirm })).toBeDisabled();
+    const dialog = await screen.findByRole('dialog', { name: '圓框眼鏡' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(shop.confirm.shortfall(40));
+    expect(within(dialog).getByRole('button', { name: shop.confirm.buy })).toBeDisabled();
     expect(within(dialog).getAllByRole('button')).toHaveLength(2);
     expect((await shopApi.getWallet()).coinBalance).toBe(50);
   });
@@ -495,6 +504,7 @@ describe('商店', () => {
     const buy = vi.spyOn(shopApi, 'purchaseItem');
     renderAt('/shop');
     await user.click(await screen.findByRole('button', { name: /棒球帽/ }));
+    await user.click(await screen.findByRole('button', { name: shop.confirm.buy }));
     const confirm = await screen.findByRole('button', { name: shop.confirm.confirm });
     await user.dblClick(confirm);
     await waitFor(() => expect(getToast()).toBe(shop.success.title));

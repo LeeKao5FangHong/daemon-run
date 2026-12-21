@@ -13,6 +13,7 @@ import {
   type PurchaseRequest,
   type PurchaseResponse,
   type SaveLookRequest,
+  type UnlockMetric,
   type UnlockRule,
   type WalletResponse,
 } from '../../../../src/types/api/character.ts';
@@ -49,6 +50,21 @@ const toUnlockRule = (value: unknown): UnlockRule | null => {
   const parsed = unlockRuleSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 };
+
+type Progress = Partial<Record<UnlockMetric, number>>;
+
+/** 目標款的進度（資料庫函式只回傳本人的）；讀不到時回傳 null，前端不顯示進度，不讓目錄讀取失敗 */
+async function getProgress(db: SupabaseClient): Promise<Progress | null> {
+  const { data, error } = await db.rpc('get_character_progress');
+  if (error) {
+    console.error('get_character_progress failed', error);
+    return null;
+  }
+  return (data ?? {}) as Progress;
+}
+
+const progressOf = (rule: UnlockRule | null, progress: Progress | null): number | null =>
+  rule && progress ? (progress[rule.metric] ?? 0) : null;
 
 export async function getLook(db: SupabaseClient): Promise<CharacterLookResponse> {
   const { data, error } = await db
@@ -88,7 +104,7 @@ interface ColorRow {
 }
 
 export async function listColors(db: SupabaseClient): Promise<ColorListResponse> {
-  const [colors, owned] = await Promise.all([
+  const [colors, owned, progress] = await Promise.all([
     db
       .from('character_colors')
       .select('id, name, hex, acquire, price, unlock_rule, sort_order')
@@ -96,21 +112,26 @@ export async function listColors(db: SupabaseClient): Promise<ColorListResponse>
       .order('sort_order')
       .returns<ColorRow[]>(),
     db.from('user_colors').select('color_id').returns<{ color_id: string }[]>(),
+    getProgress(db),
   ]);
   if (colors.error) throw colors.error;
   if (owned.error) throw owned.error;
   const ownedIds = new Set(owned.data.map((row) => row.color_id));
   return {
-    items: colors.data.map((row) => ({
-      id: row.id,
-      name: row.name,
-      hex: row.hex,
-      acquire: row.acquire,
-      price: row.price,
-      unlockRule: toUnlockRule(row.unlock_rule),
-      sortOrder: row.sort_order,
-      isOwned: row.acquire === 'default' || ownedIds.has(row.id),
-    })),
+    items: colors.data.map((row) => {
+      const unlockRule = toUnlockRule(row.unlock_rule);
+      return {
+        id: row.id,
+        name: row.name,
+        hex: row.hex,
+        acquire: row.acquire,
+        price: row.price,
+        unlockRule,
+        progress: progressOf(unlockRule, progress),
+        sortOrder: row.sort_order,
+        isOwned: row.acquire === 'default' || ownedIds.has(row.id),
+      };
+    }),
   };
 }
 
@@ -125,7 +146,7 @@ interface AccessoryRow {
 }
 
 export async function listAccessories(db: SupabaseClient): Promise<AccessoryListResponse> {
-  const [accessories, owned] = await Promise.all([
+  const [accessories, owned, progress] = await Promise.all([
     db
       .from('accessories')
       .select('id, name, category, acquire, price, unlock_rule, sort_order')
@@ -134,21 +155,26 @@ export async function listAccessories(db: SupabaseClient): Promise<AccessoryList
       .order('sort_order')
       .returns<AccessoryRow[]>(),
     db.from('user_accessories').select('accessory_id').returns<{ accessory_id: string }[]>(),
+    getProgress(db),
   ]);
   if (accessories.error) throw accessories.error;
   if (owned.error) throw owned.error;
   const ownedIds = new Set(owned.data.map((row) => row.accessory_id));
   return {
-    items: accessories.data.map((row) => ({
-      id: row.id,
-      name: row.name,
-      category: row.category,
-      acquire: row.acquire,
-      price: row.price,
-      unlockRule: toUnlockRule(row.unlock_rule),
-      sortOrder: row.sort_order,
-      isOwned: ownedIds.has(row.id),
-    })),
+    items: accessories.data.map((row) => {
+      const unlockRule = toUnlockRule(row.unlock_rule);
+      return {
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        acquire: row.acquire,
+        price: row.price,
+        unlockRule,
+        progress: progressOf(unlockRule, progress),
+        sortOrder: row.sort_order,
+        isOwned: ownedIds.has(row.id),
+      };
+    }),
   };
 }
 

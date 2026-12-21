@@ -229,3 +229,37 @@ describe('不重複發放（NFR-COIN-01）', () => {
     expect(ledger?.every((row) => row.reason === 'earn')).toBe(true);
   });
 });
+
+describe('目標款進度（FR-COIN-16）', () => {
+  const skyProgress = async (user: TestUser) => {
+    const response = await callApi<{ items: { id: string; progress: number | null }[] }>(
+      'GET /character/colors',
+      { user },
+    );
+    return response.body.items.find((item) => item.id === 'sky')?.progress;
+  };
+
+  it('AC-COIN-28 天空藍（累積運動 10 次）的進度隨紀錄增加，隱藏一筆後減少', async () => {
+    const user = await newUser(null);
+    expect(await skyProgress(user)).toBe(0);
+    const first = await addRecord(user, { minutes: 10 });
+    await addRecord(user, { minutes: 10, daysAgo: 2 });
+    expect(await skyProgress(user)).toBe(2);
+
+    await callEndpoint(setActivityState, user, {
+      activityId: first.activityId,
+      version: first.version,
+      action: 'hide',
+    });
+
+    expect(await skyProgress(user)).toBe(1);
+  });
+
+  it('AC-COIN-27 補登超過 7 天的紀錄不計入進度', async () => {
+    const user = await newUser(null);
+
+    await addRecord(user, { minutes: 10, daysAgo: 8 });
+
+    expect(await skyProgress(user)).toBe(0);
+  });
+});
