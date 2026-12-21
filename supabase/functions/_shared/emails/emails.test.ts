@@ -46,6 +46,18 @@ describe('AccountSecurityEmail', () => {
     }
   });
 
+  it('shows the app icon from a public URL that serves it', () => {
+    const email = accountSecurityEmail({
+      kind: 'password_changed',
+      nickname: '小明',
+      occurredAt: 0,
+      timeZone: 'UTC',
+      siteUrl: site,
+    });
+
+    expect(email.html).toContain('src="https://beta.daemon-run.app/email/app-icon.png"');
+  });
+
   it('escapes the nickname in HTML', () => {
     const email = accountSecurityEmail({
       kind: 'password_changed',

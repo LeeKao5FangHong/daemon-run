@@ -60,6 +60,12 @@ export interface EmailBlock {
 }
 
 const FONT = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', sans-serif";
+/**
+ * 頁首的 App 圖示。要用完整的公開網址；與 supabase/templates/confirmation.html 相同。
+ * public/email/app-icon.png 目前只部署在測試站（2026-12-21 實測正式站與 daemon-run.vercel.app 都是 404），
+ * 正式站上線這張圖後改回正式站。
+ */
+const APP_ICON_URL = 'https://beta.daemon-run.app/email/app-icon.png';
 const INK = '#0a3f77';
 
 function blockHtml(block: EmailBlock): string {
@@ -98,7 +104,10 @@ export function renderEmail(content: EmailContent): RenderedEmail {
 <div style="display: none; max-height: 0; overflow: hidden; font-size: 1px; line-height: 1px; color: #faf8ef">${escapeHtml(content.preview)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #faf8ef"><tr><td align="center" style="padding: 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; background-color: #ffffff; font-family: ${FONT}; color: ${INK}">
-<tr><td style="background-color: ${INK}; padding: 14px 24px; font-size: 26px; line-height: 30px; font-weight: 700; color: #faf8ef">daemon run</td></tr>
+<tr><td style="background-color: ${INK}; padding: 14px 24px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding: 0 12px 0 0; vertical-align: middle"><img src="${APP_ICON_URL}" width="48" height="48" alt="" style="display: block; width: 48px; height: 48px; border: 0" /></td>
+<td style="vertical-align: middle; font-size: 26px; line-height: 30px; font-weight: 700; color: #faf8ef">daemon run</td>
+</tr></table></td></tr>
 <tr><td style="padding: 32px 24px 0 24px; font-size: 22px; line-height: 30px; font-weight: 700; color: ${INK}">${escapeHtml(content.heading)}</td></tr>
 ${content.blocks.map(blockHtml).join('\n')}
 <tr><td style="padding: 32px 24px 24px 24px; font-size: 12px; line-height: 20px; color: #5b7393">${escapeHtml(content.footer.text)}${footerLink}</td></tr>

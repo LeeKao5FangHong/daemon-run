@@ -21,7 +21,7 @@
 
 - [x] 4.1 （設計「排程入口」）在 `api` Edge Function 新增 `POST /internal/jobs/dispatch-emails` 與 `POST /internal/jobs/weekly-summaries`，要求 `Authorization: Bearer <JOBS_SECRET>`，錯誤密鑰回 401，不列入 OpenAPI。supabase/functions/api/app.test.ts 驗證 401 與正確密鑰會呼叫對應流程；openapi.test.ts 的路由清單不含 /internal，npm run test 通過 [after: 2.3, 3.5]
 - [x] 4.2 （設計「退訂」）新增免登入 `POST /api/v1/unsubscribe`，request／response schema 放 src/types/api/notifications.ts；成功回傳遮罩信箱，無效、已用、過期一律 410 `unsubscribe_link_invalid`。openapi.test.ts 加入新路由，路由測試名稱帶 AC-NOTI-06，npm run test 通過 [after: 1.2]
-- [ ] 4.3 新增 migration：pg_cron 以 pg_net 每 5 分鐘呼叫 dispatch-emails、每小時整點呼叫 weekly-summaries，網址與 `JOBS_SECRET` 從 Vault 讀取；supabase/README.md 補上各環境設定 Vault 與 secrets 的步驟。經使用者同意後套用到驗證用專案，以 `select * from cron.job` 確認兩個排程存在 [after: 4.1]
+- [x] 4.3 新增 migration：pg_cron 以 pg_net 每 5 分鐘呼叫 dispatch-emails、每小時整點呼叫 weekly-summaries，網址與 `JOBS_SECRET` 從 Vault 讀取；supabase/README.md 補上各環境設定 Vault 與 secrets 的步驟。經使用者同意後套用到驗證用專案，以 `select * from cron.job` 確認兩個排程存在 [after: 4.1]
 
 ## 5. 前端
 
@@ -30,5 +30,5 @@
 
 ## 6. 收尾
 
-- [ ] 6.1 NFR-COM 檢查：退訂頁在 360 px 與桌機版面正常（NFR-COM-05）、鍵盤可操作且狀態變化有 `aria-live`（NFR-COM-06）、載入中與錯誤有提示（NFR-COM-08）、信中時間依使用者時區（NFR-COM-10）、信件與頁面文字為繁體中文（NFR-COM-11）；npm run lint、npm run format:check、npm run typecheck、npm run test 通過 [after: 3.1, 3.2, 4.3, 5.1, 5.2]
+- [x] 6.1 NFR-COM 檢查：退訂頁在 360 px 與桌機版面正常（NFR-COM-05）、鍵盤可操作且狀態變化有 `aria-live`（NFR-COM-06）、載入中與錯誤有提示（NFR-COM-08）、信中時間依使用者時區（NFR-COM-10）、信件與頁面文字為繁體中文（NFR-COM-11）；npm run lint、npm run format:check、npm run typecheck、npm run test 通過 [after: 3.1, 3.2, 4.3, 5.1, 5.2]
 - [ ] 6.2 在 dev 專案實際走一次：新增破紀錄的紀錄看到通知並點開詳情、修改密碼收到帳號安全信、開啟每週摘要信後手動觸發 weekly-summaries 收到摘要信並點退訂；結果（送達時間、SPF／DKIM／DMARC）回報在 #40 [after: 6.1]
