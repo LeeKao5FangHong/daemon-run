@@ -22,55 +22,52 @@ export function KcalBreakdownTable({ activity }: KcalBreakdownTableProps) {
   const text = zhTW.detail.breakdown;
 
   return (
-    <section className="w-full">
-      <h2 id="kcal-breakdown-title" className="pb-2 text-body">
+    <section className="w-full overflow-hidden rounded-card border-2 border-primary bg-surface py-2 shadow-card">
+      <h2 id="kcal-breakdown-title" className="px-2 py-2 text-body font-bold">
         {text.title}
       </h2>
-      {/* 圓角與外框放在外層，表格邊框不會切到圓角 */}
-      <div className="overflow-hidden rounded-card border-2 border-primary bg-surface py-2 shadow-card">
-        <table aria-labelledby="kcal-breakdown-title" className="w-full text-body">
-          <thead className="text-small text-muted">
-            <tr>
-              <th scope="col" className="px-2 py-2 text-left font-normal">
-                {text.band}
+      <table aria-labelledby="kcal-breakdown-title" className="w-full text-body">
+        <thead className="text-small text-muted">
+          <tr>
+            <th scope="col" className="px-2 py-2 text-left font-normal">
+              {text.band}
+            </th>
+            <th scope="col" className={`${CELL} font-normal`}>
+              {text.minutes}
+            </th>
+            <th scope="col" className={`${CELL} font-normal`}>
+              {text.met}
+            </th>
+            <th scope="col" className={`${CELL} font-normal`}>
+              {text.kcal}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {activity.kcalBreakdown.map((row) => (
+            <tr key={`${row.minKmh}-${row.maxKmh}`} className="border-t border-line">
+              <th scope="row" className="px-2 py-2 text-left font-normal">
+                {bandText(row.minKmh, row.maxKmh)}
               </th>
-              <th scope="col" className={`${CELL} font-normal`}>
-                {text.minutes}
-              </th>
-              <th scope="col" className={`${CELL} font-normal`}>
-                {text.met}
-              </th>
-              <th scope="col" className={`${CELL} font-normal`}>
-                {text.kcal}
-              </th>
+              <td className={CELL}>{formatMinutes(row.durationSec)}</td>
+              <td className={CELL}>{row.met}</td>
+              <td className={CELL}>{formatKcal(row.kcal)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {activity.kcalBreakdown.map((row) => (
-              <tr key={`${row.minKmh}-${row.maxKmh}`} className="border-t border-line">
-                <th scope="row" className="px-2 py-2 text-left font-normal">
-                  {bandText(row.minKmh, row.maxKmh)}
-                </th>
-                <td className={CELL}>{formatMinutes(row.durationSec)}</td>
-                <td className={CELL}>{row.met}</td>
-                <td className={CELL}>{formatKcal(row.kcal)}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-line">
-              <th scope="row" colSpan={3} className="px-2 py-2 text-left font-normal">
-                {text.weight}
-              </th>
-              <td className={CELL}>{`${activity.weightKg} ${zhTW.unit.kg}`}</td>
-            </tr>
-            <tr className="border-t-2 border-primary font-bold">
-              <th scope="row" colSpan={3} className="px-2 py-2 text-left">
-                {text.total}
-              </th>
-              <td className={CELL}>{formatKcal(activity.kcal)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+          ))}
+          <tr className="border-t border-line">
+            <th scope="row" colSpan={3} className="px-2 py-2 text-left font-normal">
+              {text.weight}
+            </th>
+            <td className={CELL}>{`${activity.weightKg} ${zhTW.unit.kg}`}</td>
+          </tr>
+          <tr className="border-t-2 border-primary font-bold">
+            <th scope="row" colSpan={3} className="px-2 py-2 text-left">
+              {text.total}
+            </th>
+            <td className={CELL}>{formatKcal(activity.kcal)}</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   );
 }
