@@ -89,6 +89,8 @@ export function HomeTestButton({
             badges={outfit}
             texts={copy.outfitOverlay}
             motion="rise"
+            // 服裝不是徽章，沒有徽章音效
+            hasSound={false}
             onClose={() => setOutfit(null)}
           />,
           document.body,

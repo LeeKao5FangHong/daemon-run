@@ -1,3 +1,4 @@
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { zhTW } from '@/locales/zh-TW';
 
 import { Button } from './Button';
@@ -15,6 +16,8 @@ export function ErrorState({
   description = zhTW.state.errorDescription,
   onRetry,
 }: ErrorStateProps) {
+  useErrorSfx(title);
+
   return (
     <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
       <StatusIcon tone="error" />

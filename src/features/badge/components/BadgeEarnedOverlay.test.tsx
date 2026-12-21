@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setSfxEnabled } from '@/lib/soundPrefs';
 import { zhTW } from '@/locales/zh-TW';
+import { flushAudio, installFakeAudio, uninstallFakeAudio } from '@/test/fakeAudio';
 
 import type { Badge } from '../types';
 import { BadgeEarnedOverlay } from './BadgeEarnedOverlay';
@@ -49,6 +51,65 @@ function renderStage(ui: ReactElement) {
   act(() => vi.advanceTimersByTime(2000));
   return result;
 }
+
+// 推進時間，並等音效載入完
+const advance = (ms: number) =>
+  act(async () => {
+    vi.advanceTimersByTime(ms);
+    await flushAudio();
+  });
+
+describe('徽章音效', () => {
+  const two = [badge('run', '第一次跑步'), badge('walk', '第一次健走')];
+
+  afterEach(() => {
+    uninstallFakeAudio();
+    localStorage.clear();
+  });
+
+  it('AC-SND-11 第一個徽章在音效開始後 0.8 秒出現，第二個徽章顯示時沒有音效', async () => {
+    const audio = installFakeAudio();
+    vi.useFakeTimers();
+    render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
+
+    await advance(1199);
+    expect(audio.played('badge')).toHaveLength(0);
+    await advance(1);
+    expect(audio.played('badge')).toHaveLength(1);
+    await advance(799);
+    expect(screen.queryByText('第一次跑步')).not.toBeInTheDocument();
+    await advance(1);
+    expect(screen.getByText('第一次跑步')).toBeInTheDocument();
+
+    await advance(3000);
+    expect(screen.getByText('第一次健走')).toBeInTheDocument();
+    expect(audio.played('badge')).toHaveLength(1);
+  });
+
+  it('AC-SND-12 系統開啟「減少動態」時徽章淡入，音效照常播放', async () => {
+    const audio = installFakeAudio();
+    mockReducedMotion(true);
+    vi.useFakeTimers();
+    const { container } = render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
+
+    await advance(1200);
+    await advance(800);
+    expect(container.querySelector('.badge-earned-fade')).not.toBeNull();
+    expect(audio.played('badge')).toHaveLength(1);
+  });
+
+  it('AC-SND-13 音效關閉時沒有聲音，動畫照常顯示', async () => {
+    setSfxEnabled(false);
+    const audio = installFakeAudio();
+    vi.useFakeTimers();
+    render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
+
+    await advance(1200);
+    await advance(800);
+    expect(audio.sources).toHaveLength(0);
+    expect(screen.getByText('第一次跑步')).toBeInTheDocument();
+  });
+});
 
 describe('獲得徽章動畫', () => {
   it('先顯示發光的「獲得新徽章！」與閃光 2 秒，才開始播徽章', () => {

@@ -142,6 +142,7 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
               {!isDeletedView && (
                 <Link
                   to="/history/deleted"
+                  data-sfx="button"
                   className="focus-ring press-bounce pointer-events-auto hidden h-11 items-center justify-center rounded-full bg-surface px-5 text-body shadow-chip hover:shadow-hover lg:inline-flex"
                 >
                   {zhTW.history.recentlyDeleted}
