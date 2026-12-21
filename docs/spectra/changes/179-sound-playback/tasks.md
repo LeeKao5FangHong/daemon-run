@@ -2,7 +2,7 @@
 
 ## 1. 偏好與開關
 
-- [x] 1.1 （Sound switches in personal preferences）`soundPrefs` 與 `useSoundPrefs` 提供兩個獨立偏好：音樂預設關閉、音效預設開啟，存在這台裝置，無法寫入時只在這次生效（設計決定：開關沿用裝置偏好的既有做法、聲音程式放在共用層）；驗證：`soundPrefs.test.ts` 的 AC-SND-01、AC-SND-02 測試
+- [x] 1.1 （Sound switches in personal preferences）`soundPrefs` 與 `useSoundPrefs` 提供兩個獨立偏好：兩者預設都開啟（#196 前為音樂關閉），存在這台裝置，無法寫入時只在這次生效（設計決定：開關沿用裝置偏好的既有做法、聲音程式放在共用層）；驗證：`soundPrefs.test.ts` 的 AC-SND-01、AC-SND-02 測試
 - [x] 1.2 （Sound switches in personal preferences）個人偏好設定在「深色模式」下方顯示 `SoundSettings` 的「背景音樂」與「音效」開關，文字放 `src/locales/zh-TW.ts`，其他畫面沒有音樂按鈕；驗證：`SoundSettings.test.tsx` 的 AC-SND-01、AC-SND-02 測試
 
 ## 2. 播放引擎 [after: 1.1]
@@ -25,7 +25,15 @@
 - [x] 4.3 （Badge sound）獲得徽章時在開場第 1.2 秒播放徽章音效，徽章在音效開始後 0.8 秒出現，第二個徽章不播，減少動態時照常播放（設計決定：徽章音效接在開場動畫裡）；驗證：`BadgeEarnedOverlay` 的 AC-SND-11、AC-SND-12 測試
 - [x] 4.4 （Sound switches in personal preferences）音效關閉時按鈕、錯誤與徽章都沒有聲音，提示與動畫照常顯示；驗證：AC-SND-13 測試
 
-## 5. 收尾檢查 [after: 1.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4]
+## 6. 試聽後的調整（#196）[after: 3.2, 4.1, 4.3]
+
+- [x] 6.1 （Sound switches in personal preferences）背景音樂預設改為開啟；驗證：`soundPrefs.test.ts`、`SoundSettings.test.tsx` 的 AC-SND-01、AC-SND-02 測試，`SoundHost.test.tsx` 的 AC-SND-04 改為先關閉音樂
+- [x] 6.2 （Login music）忘記密碼流程與首頁也播登入音樂，登入後進首頁接續；驗證：`SoundHost.test.tsx` 的 AC-SND-03、AC-SND-15 測試
+- [x] 6.3 （Shop music）商店、我的角色、衣櫃播放商店音樂並互相接續，加入 `public/sounds/03-shop.m4a`；驗證：`SoundHost.test.tsx` 的 AC-SND-06、AC-SND-16 測試
+- [x] 6.4 （Music pauses during reward animations）獲得徽章或配件的動畫顯示時暫停音樂，關閉後接續；驗證：`BadgeEarnedOverlay.test.tsx` 的 AC-SND-17 與 `bgmPlayer.test.ts` 的 FR-SND-11 測試
+- [x] 6.5 （Button sound）音樂音量 0.35、漢堡選單項目有按鈕音效；驗證：`bgmPlayer.test.ts` 的 NFR-SND-05 與 `SoundHost.test.tsx` 的 AC-SND-18 測試
+
+## 5. 收尾檢查 [after: 1.2, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 6.1, 6.2, 6.3, 6.4, 6.5]
 
 - [ ] 5.1 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build` 與全部測試通過
 - [ ] 5.2 NFR-SND-01：PR #180 合併後確認每首音樂不超過 700 KB、三個音效合計不超過 500 KB；NFR-SND-04：PR 說明記錄音檔為團隊以程式合成

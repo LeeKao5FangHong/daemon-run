@@ -1,13 +1,16 @@
 import { getAudioContext, loadSound } from './audioEngine';
 import { isMusicEnabled } from './soundPrefs';
 
-export type BgmTrack = 'login' | 'workout';
+export type BgmTrack = 'login' | 'workout' | 'shop';
 
 const URLS: Record<BgmTrack, string> = {
   login: '/sounds/01-login.m4a',
   workout: '/sounds/02-workout.m4a',
+  shop: '/sounds/03-shop.m4a',
 };
 const FADE_SEC = 1;
+// 音樂比音效小聲約 9 dB，按鈕音效才不會被蓋掉
+const VOLUME = 0.35;
 
 type Playback = {
   track: BgmTrack;
@@ -23,6 +26,8 @@ let wanted: { track: BgmTrack; isPaused: boolean } | null = null;
 let current: Playback | null = null;
 let fading: { playback: Playback; timer: ReturnType<typeof setTimeout> } | null = null;
 let isSyncQueued = false;
+// 獲得徽章或配件的動畫顯示中：音樂先停，關掉後接續
+const mutes = new Set<symbol>();
 
 // 畫面宣告現在要哪一首。同一次畫面更新裡的多次宣告只處理最後的結果，換頁時才不會中斷
 export function setBgm(track: BgmTrack | null, { isPaused = false } = {}) {
@@ -46,7 +51,7 @@ export function syncBgm() {
   if (!wanted) return;
   if (!current) current = takeBackFading(wanted.track) ?? load(wanted.track);
   if (!current) return;
-  if (wanted.isPaused || document.hidden) pause(current);
+  if (wanted.isPaused || document.hidden || mutes.size > 0) pause(current);
   else play(current);
 }
 
@@ -54,6 +59,7 @@ function load(track: BgmTrack): Playback | null {
   const audio = getAudioContext();
   if (!audio) return null;
   const gain = audio.createGain();
+  gain.gain.setValueAtTime(VOLUME, audio.currentTime);
   gain.connect(audio.destination);
   const playback: Playback = {
     track,
@@ -108,7 +114,7 @@ function fadeOut(playback: Playback) {
     return;
   }
   const { gain } = playback.gain;
-  gain.setValueAtTime(1, audio.currentTime);
+  gain.setValueAtTime(VOLUME, audio.currentTime);
   gain.linearRampToValueAtTime(0, audio.currentTime + FADE_SEC);
   fading = { playback, timer: setTimeout(endFade, FADE_SEC * 1000) };
 }
@@ -129,7 +135,7 @@ function takeBackFading(track: BgmTrack): Playback | null {
   clearTimeout(timer);
   fading = null;
   playback.gain.gain.cancelScheduledValues(audio.currentTime);
-  playback.gain.gain.setValueAtTime(1, audio.currentTime);
+  playback.gain.gain.setValueAtTime(VOLUME, audio.currentTime);
   return playback;
 }
 
@@ -141,8 +147,20 @@ function stopNow() {
   current = null;
 }
 
+// 暫停背景音樂，回傳恢復用的函式；多個同時暫停時，全部恢復才接續播放
+export function muteBgm() {
+  const mute = Symbol('mute');
+  mutes.add(mute);
+  syncBgm();
+  return () => {
+    if (!mutes.delete(mute)) return;
+    syncBgm();
+  };
+}
+
 // 測試用
 export function resetBgm() {
   wanted = null;
+  mutes.clear();
   stopNow();
 }

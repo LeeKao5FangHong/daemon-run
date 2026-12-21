@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { flushAudio, installFakeAudio, setPageHidden, uninstallFakeAudio } from '@/test/fakeAudio';
 
-import { setBgm, syncBgm } from './bgmPlayer';
+import { muteBgm, resetBgm, setBgm, syncBgm } from './bgmPlayer';
 import { setMusicEnabled } from './soundPrefs';
 
 beforeEach(() => {
@@ -14,6 +14,7 @@ beforeEach(() => {
 afterEach(() => {
   document.removeEventListener('visibilitychange', syncBgm);
   setPageHidden(false);
+  resetBgm();
   uninstallFakeAudio();
   localStorage.clear();
   vi.useRealTimers();
@@ -133,4 +134,37 @@ it('NFR-SND-03 音樂檔載入失敗時不拋出例外', async () => {
   await flushAudio();
 
   expect(audio.sources).toHaveLength(0);
+});
+
+it('NFR-SND-05 背景音樂的音量約為音效的 1/3，淡出也從這個音量開始', async () => {
+  const audio = installFakeAudio();
+  setBgm('login');
+  await flushAudio();
+  expect(audio.gains[0]?.value).toBe(0.35);
+
+  setBgm(null);
+  await flushAudio();
+  expect(audio.gains[0]?.value).toBe(0.35);
+  expect(audio.gains[0]?.ramps).toEqual([[0, 1]]);
+});
+
+it('FR-SND-11 獲得動畫顯示時音樂暫停，全部關閉後從暫停的地方接續', async () => {
+  const audio = installFakeAudio();
+  setBgm('shop');
+  await flushAudio();
+  expect(audio.isPlaying('shop')).toBe(true);
+
+  audio.now = 10;
+  const closeFirst = muteBgm();
+  const closeSecond = muteBgm();
+  expect(audio.isPlaying('shop')).toBe(false);
+
+  audio.now = 30;
+  closeFirst();
+  closeFirst();
+  expect(audio.isPlaying('shop')).toBe(false);
+
+  closeSecond();
+  expect(audio.sources.at(-1)).toMatchObject({ url: '/sounds/03-shop.m4a', offsetSec: 10 });
+  expect(audio.isPlaying('shop')).toBe(true);
 });

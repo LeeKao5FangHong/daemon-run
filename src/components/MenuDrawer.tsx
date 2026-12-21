@@ -68,6 +68,7 @@ function ProfileHead({ profile, onClose }: { profile: MenuProfile; onClose: () =
   return (
     <Link
       to={profile.to}
+      data-sfx="button"
       // 吉祥物對螢幕閱讀器隱藏；沒有名稱時連結沒有文字，改用固定的用途說明（NFR-COM-06）
       aria-label={profile.name ? undefined : zhTW.nav.profile}
       className={`focus-ring press-bounce rounded-card ${className}`}
@@ -143,12 +144,14 @@ export function MenuDrawer({
           <div aria-hidden="true" className="mt-5 border-t border-line" />
         </div>
       )}
+      {/* 選單裡的項目都播按鈕音效（data-sfx，見 SoundHost） */}
       <nav aria-label={zhTW.nav.main} className={`flex flex-col gap-2.5 ${ICON_STROKE}`}>
         {items.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.to === '/'}
+            data-sfx="button"
             onClick={(event) => {
               if (item.onSelect) {
                 event.preventDefault();
@@ -185,6 +188,7 @@ export function MenuDrawer({
               key={item.to}
               to={item.to}
               onClick={onClose}
+              data-sfx="button"
               // 帶查詢字串的項目是開啟面板，不是換頁，不標示為目前頁面
               className={({ isActive }) =>
                 menuLinkClass({ isActive: isActive && !item.to.includes('?') })

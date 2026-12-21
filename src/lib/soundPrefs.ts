@@ -29,7 +29,7 @@ function write(key: Key, isOn: boolean) {
 }
 
 // 使用者運動時可能在聽自己的音樂，所以背景音樂預設關閉
-export const isMusicEnabled = () => read(MUSIC_KEY, false);
+export const isMusicEnabled = () => read(MUSIC_KEY, true);
 export const isSfxEnabled = () => read(SFX_KEY, true);
 export const setMusicEnabled = (isOn: boolean) => write(MUSIC_KEY, isOn);
 export const setSfxEnabled = (isOn: boolean) => write(SFX_KEY, isOn);

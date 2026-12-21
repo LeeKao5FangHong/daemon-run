@@ -1,3 +1,4 @@
+import { useBgm } from '@/hooks/useBgm';
 import { ShopBagIcon } from '@/components/icons/ShopBagIcon';
 import { use } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -42,6 +43,7 @@ const ONE_ROW_IN_PAGE = {
 
 // 我的角色（FR-CHAR-03）：穿著目前造型的吉祥物，可進入角色衣櫃；右上角有「商店」入口（FR-CHAR-02）
 export function MyCharacterPage() {
+  useBgm('shop');
   const navigate = useNavigate();
   // 上一頁固定是首頁（不管從衣櫃或商店回來）；電腦版視窗沒有上一頁
   const isInDialog = use(DialogFrameContext) !== null;

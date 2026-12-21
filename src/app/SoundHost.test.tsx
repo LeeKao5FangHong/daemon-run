@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -37,8 +37,29 @@ async function renderSignedOut(path: string) {
   return router;
 }
 
+const USER = {
+  id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
+  email: 'ming@example.com',
+  emailVerified: true,
+  hasProfile: true,
+};
+
+async function renderSignedIn(path: string) {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+      <SoundHost />
+    </Providers>,
+  );
+  await screen.findAllByRole('button', { name: zhTW.nav.openMenu }, { timeout: SLOW_RENDER_MS });
+  await act(flushAudio);
+  return router;
+}
+
 describe('登入音樂', () => {
-  it('AC-SND-03 從登入頁切換到註冊頁時接續播放，到忘記密碼頁才淡出', async () => {
+  it('AC-SND-03 從登入頁切換到註冊頁、忘記密碼頁時接續播放，到歡迎頁才淡出', async () => {
     setMusicEnabled(true);
     const audio = installFakeAudio();
     const router = await renderSignedOut('/login');
@@ -54,10 +75,16 @@ describe('登入音樂', () => {
 
     await act(() => router.navigate('/forgot-password'));
     await act(flushAudio);
+    expect(audio.played('login')).toHaveLength(1);
+    expect(audio.gains[0]?.ramps).toEqual([]);
+
+    await act(() => router.navigate('/welcome'));
+    await act(flushAudio);
     expect(audio.gains[0]?.ramps).toHaveLength(1);
   });
 
   it('AC-SND-04 背景音樂關閉時，登入頁沒有音樂，也沒有下載音樂檔', async () => {
+    setMusicEnabled(false);
     const audio = installFakeAudio();
     await renderSignedOut('/login');
     await userEvent.click(document.body);
@@ -65,6 +92,28 @@ describe('登入音樂', () => {
 
     expect(audio.played('login')).toHaveLength(0);
     expect(audio.requests.filter((url) => url.endsWith('.m4a'))).toHaveLength(0);
+  });
+
+  it('AC-SND-15 登入成功進入首頁時，登入音樂接續播放，不從頭開始', async () => {
+    const audio = installFakeAudio();
+    vi.spyOn(authService, 'login').mockResolvedValue(USER);
+    await renderSignedOut('/login');
+    await userEvent.click(document.body);
+    expect(audio.played('login')).toHaveLength(1);
+
+    await userEvent.type(screen.getByLabelText(zhTW.auth.fields.email), USER.email);
+    await userEvent.type(screen.getByLabelText(zhTW.auth.fields.password), 'abc12345');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.auth.login.submit }));
+    await screen.findByRole(
+      'link',
+      { name: zhTW.home.links.overview },
+      { timeout: SLOW_RENDER_MS },
+    );
+    await act(flushAudio);
+
+    expect(audio.played('login')).toHaveLength(1);
+    expect(audio.isPlaying('login')).toBe(true);
+    expect(audio.gains[0]?.ramps).toEqual([]);
   });
 
   it('AC-SND-08 擋下自動播放時沒有錯誤訊息，點擊畫面後開始播放', async () => {
@@ -157,5 +206,48 @@ describe('按鈕音效', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(audio.sources).toHaveLength(0);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('商店音樂', () => {
+  it('AC-SND-16 從商店進入衣櫃時，商店音樂接續播放，不從頭開始', async () => {
+    const audio = installFakeAudio();
+    const router = await renderSignedIn('/shop');
+    await userEvent.click(document.body);
+    await act(flushAudio);
+    expect(audio.played('shop')).toHaveLength(1);
+
+    await act(() => router.navigate('/character/wardrobe'));
+    await act(flushAudio);
+    expect(audio.played('shop')).toHaveLength(1);
+    expect(audio.isPlaying('shop')).toBe(true);
+    expect(audio.gains[0]?.ramps).toEqual([]);
+  });
+
+  it('AC-SND-06 從商店回到首頁時，商店音樂淡出，改播登入音樂', async () => {
+    const audio = installFakeAudio();
+    const router = await renderSignedIn('/shop');
+    await userEvent.click(document.body);
+    await act(flushAudio);
+
+    await act(() => router.navigate('/'));
+    await act(flushAudio);
+    expect(audio.gains[0]?.ramps).toHaveLength(1);
+    expect(audio.played('login')).toHaveLength(1);
+  });
+});
+
+describe('漢堡選單', () => {
+  it('AC-SND-18 點選單裡的項目播放一次按鈕音效', async () => {
+    const audio = installFakeAudio();
+    await renderSignedIn('/');
+
+    const [openMenu] = screen.getAllByRole('button', { name: zhTW.nav.openMenu });
+    await userEvent.click(openMenu!);
+    const before = audio.played('button').length;
+    const menu = screen.getByRole('navigation', { name: zhTW.nav.main, hidden: true });
+    const [item] = within(menu).getAllByRole('link', { hidden: true });
+    await userEvent.click(item!);
+    expect(audio.played('button')).toHaveLength(before + 1);
   });
 });

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { resetBgm, setBgm } from '@/lib/bgmPlayer';
 import { setSfxEnabled } from '@/lib/soundPrefs';
 import { zhTW } from '@/locales/zh-TW';
 import { flushAudio, installFakeAudio, uninstallFakeAudio } from '@/test/fakeAudio';
@@ -63,6 +64,7 @@ describe('徽章音效', () => {
   const two = [badge('run', '第一次跑步'), badge('walk', '第一次健走')];
 
   afterEach(() => {
+    resetBgm();
     uninstallFakeAudio();
     localStorage.clear();
   });
@@ -108,6 +110,27 @@ describe('徽章音效', () => {
     await advance(800);
     expect(audio.sources).toHaveLength(0);
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();
+  });
+
+  it('AC-SND-17 獲得動畫顯示時背景音樂暫停，只有徽章音效；關閉後從暫停的地方接續', async () => {
+    const audio = installFakeAudio();
+    vi.useFakeTimers();
+    setBgm('login');
+    await advance(0);
+    expect(audio.isPlaying('login')).toBe(true);
+
+    audio.now = 12;
+    const overlay = render(
+      <BadgeEarnedOverlay badges={two} motion="rise" onClose={() => undefined} />,
+    );
+    await advance(1200);
+    expect(audio.isPlaying('login')).toBe(false);
+    expect(audio.played('badge')).toHaveLength(1);
+
+    overlay.unmount();
+    await advance(0);
+    expect(audio.isPlaying('login')).toBe(true);
+    expect(audio.sources.at(-1)).toMatchObject({ url: '/sounds/01-login.m4a', offsetSec: 12 });
   });
 
   it('獲得新服裝也播徽章音效', async () => {

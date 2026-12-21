@@ -5,12 +5,12 @@ Plays background music and sound effects as optional feedback, controlled by two
 ## ADDED Requirements
 
 ### Requirement: Sound switches in personal preferences
-The personal preferences section of the settings SHALL have two independent switches, 「背景音樂」 and 「音效」, that take effect immediately (FR-SND-01). 「背景音樂」 SHALL default to off and 「音效」 SHALL default to on. Both SHALL be stored on this device only. No other screen SHALL show a sound switch. When 「音效」 is off, no sound effect SHALL play.
+The personal preferences section of the settings SHALL have two independent switches, 「背景音樂」 and 「音效」, that take effect immediately (FR-SND-01). 「背景音樂」 and 「音效」 SHALL both default to on. Both SHALL be stored on this device only. No other screen SHALL show a sound switch. When 「音效」 is off, no sound effect SHALL play.
 
 #### Scenario: AC-SND-01 defaults on a new device
 - **GIVEN** the device is used for the first time and the user is signed in
 - **WHEN** the user opens the personal preferences
-- **THEN** 「背景音樂」 is off and 「音效」 is on
+- **THEN** 「背景音樂」 and 「音效」 are both on
 
 #### Scenario: AC-SND-02 the choice survives a reload
 - **GIVEN** the user is in the personal preferences
@@ -23,12 +23,38 @@ The personal preferences section of the settings SHALL have two independent swit
 - **THEN** none of them makes a sound, and the on-screen messages and animations are shown as usual
 
 ### Requirement: Login music
-When background music is on, the login page and the registration flow SHALL loop the login music, and moving between these pages SHALL NOT restart it (FR-SND-02).
+When background music is on, the login page, the registration flow, the forgot-password flow and the home page SHALL loop the login music, and moving between these pages, including entering the home page after signing in, SHALL NOT restart it (FR-SND-02).
 
 #### Scenario: AC-SND-03 music continues from login to registration
 - **GIVEN** background music is on for this device and the user is signed out
 - **WHEN** the user clicks the login page and then switches to the registration page
 - **THEN** the login music plays and continues after the switch without starting over
+
+#### Scenario: AC-SND-15 music continues from login to the home page
+- **GIVEN** background music is on and the login page is playing the login music
+- **WHEN** the user signs in and enters the home page
+- **THEN** the login music continues without starting over
+
+### Requirement: Shop music
+When background music is on, the shop, my character and wardrobe pages SHALL loop the shop music, and moving between these pages SHALL NOT restart it (FR-SND-04).
+
+#### Scenario: AC-SND-06 shop music fades when going home
+- **GIVEN** background music is on and the user is on the home page
+- **WHEN** the user enters the shop and then returns to the home page
+- **THEN** the shop music plays on entering; after returning, the shop music fades out and the login music plays
+
+#### Scenario: AC-SND-16 music continues from the shop to the wardrobe
+- **GIVEN** background music is on and the shop is playing the shop music
+- **WHEN** the user enters the wardrobe
+- **THEN** the shop music continues without starting over
+
+### Requirement: Music pauses during reward animations
+When the animation for an earned badge or a new accessory is shown, the background music SHALL pause, and after the animation is closed it SHALL continue from where it paused (FR-SND-11).
+
+#### Scenario: AC-SND-17 reward animation over music
+- **GIVEN** background music is on and the screen is playing background music
+- **WHEN** the animation for a new accessory appears and is then closed
+- **THEN** the music pauses while the animation is shown, only the badge sound plays, and the music continues from where it paused after closing
 
 ### Requirement: Workout music
 When background music is on, the recording screen SHALL loop the workout music while a workout is being timed, with GPS recording or with the timer only, by day and by night. Pausing the workout SHALL pause the music and resuming SHALL continue it (FR-SND-03).
@@ -69,12 +95,17 @@ When the browser blocks autoplay, the app SHALL NOT show an error and SHALL star
 - **THEN** there is no sound and no error message on opening, and the music starts after the click
 
 ### Requirement: Button sound
-When sound effects are on, pressing an enabled button SHALL play the button sound (FR-SND-07). Disabled buttons, tabs, switches, text links and input fields SHALL NOT make a sound. The sound SHALL start within 100 ms of the press (NFR-SND-02).
+When sound effects are on, pressing an enabled button SHALL play the button sound (FR-SND-07). Items in the hamburger menu SHALL count as buttons. Disabled buttons, tabs, switches, other text links and input fields SHALL NOT make a sound. Background music SHALL play at about one third of the sound effect volume so the button sound is not masked (NFR-SND-05). The sound SHALL start within 100 ms of the press (NFR-SND-02).
 
 #### Scenario: AC-SND-09 enabled and disabled buttons
 - **GIVEN** sound effects are on
 - **WHEN** the user presses one enabled button and one disabled button
 - **THEN** the enabled button plays the button sound once and the disabled button makes no sound
+
+#### Scenario: AC-SND-18 hamburger menu item
+- **GIVEN** sound effects are on
+- **WHEN** the user opens the hamburger menu and selects one of its items
+- **THEN** the button sound plays once
 
 ### Requirement: Error sound
 When sound effects are on, showing an error message SHALL play the error sound, and several errors shown at the same time SHALL play it once (FR-SND-08). Every result expressed by sound SHALL also be shown as text or an icon (FR-SND-10).
@@ -85,7 +116,7 @@ When sound effects are on, showing an error message SHALL play the error sound, 
 - **THEN** both fields show their error text and the error sound plays once
 
 ### Requirement: Badge sound
-When sound effects are on, showing earned badges on the result screen SHALL play the badge sound, and the badge SHALL appear 0.8 seconds after the sound starts. With several badges only the first SHALL play the sound (FR-SND-09). With reduced motion the badge SHALL fade in and the sound SHALL still play.
+When sound effects are on, showing earned badges on the result screen, or the prompt for a new accessory, SHALL play the badge sound, and the badge or accessory SHALL appear 0.8 seconds after the sound starts. With several only the first SHALL play the sound (FR-SND-09). With reduced motion the badge or accessory SHALL fade in and the sound SHALL still play.
 
 #### Scenario: AC-SND-11 two badges from one record
 - **GIVEN** sound effects are on and one record earns two badges

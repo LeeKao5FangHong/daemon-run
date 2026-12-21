@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { muteBgm } from '@/lib/bgmPlayer';
 import { useMotionOff } from '@/lib/motion';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { SkipToLastIcon } from '@/components/icons/SkipToLastIcon';
@@ -71,6 +72,9 @@ export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
     const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  // 動畫顯示中先停背景音樂，關掉後接續
+  useEffect(() => (hasBadges ? muteBgm() : undefined), [hasBadges]);
 
   // 只在開場播一次，換下一批徽章時不播
   useEffect(() => {

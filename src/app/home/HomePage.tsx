@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { useBgm } from '@/hooks/useBgm';
 import { ErrorState } from '@/components/ErrorState';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { Mascot } from '@/components/Mascot';
@@ -327,6 +328,7 @@ function HomeContent({ data }: { data: HomeData }) {
 }
 
 export function HomePage({ load = loadSampleHome }: { load?: () => Promise<HomeData> }) {
+  useBgm('login');
   const { data, isError, refetch } = useQuery({ queryKey: ['home'], queryFn: load });
 
   if (data) return <HomeContent data={data} />;

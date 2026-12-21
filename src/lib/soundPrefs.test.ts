@@ -16,8 +16,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('AC-SND-01 第一次使用的裝置：背景音樂關閉、音效開啟', () => {
-  expect(isMusicEnabled()).toBe(false);
+it('AC-SND-01 第一次使用的裝置：背景音樂與音效都開啟', () => {
+  expect(isMusicEnabled()).toBe(true);
   expect(isSfxEnabled()).toBe(true);
 });
 
