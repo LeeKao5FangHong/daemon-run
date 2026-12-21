@@ -33,6 +33,10 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
+export function getTour() {
+  return tour;
+}
+
 export function useTour() {
   return useSyncExternalStore(subscribe, () => tour);
 }
@@ -88,6 +92,19 @@ export function markWorkoutDone(userId: string) {
   } catch {
     // 寫不進去就只記在記憶體
   }
+}
+
+// 首頁是否已處理完「獎勵視窗」：目標設定導覽要等它，先讓使用者看到獎勵再接導覽
+let isHomeSettled = false;
+
+export function setHomeSettled(next: boolean) {
+  if (isHomeSettled === next) return;
+  isHomeSettled = next;
+  listeners.forEach((listener) => listener());
+}
+
+export function useHomeSettled() {
+  return useSyncExternalStore(subscribe, () => isHomeSettled);
 }
 
 export function isTourAutoStartOn() {

@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { clearSeenTours, getTour, markTourSeen, setTour, setTourAutoStart } from '@/lib/tourStore';
 import { ApiError } from '@/lib/apiError';
 import type { Profile } from '@/types/api/account';
 
@@ -25,6 +26,9 @@ const PROFILE: Profile = {
 };
 
 afterEach(() => {
+  setTour(null);
+  setTourAutoStart(false);
+  clearSeenTours();
   localStorage.clear();
   vi.restoreAllMocks();
 });
@@ -169,6 +173,21 @@ it('還沒設定每日目標前，每週運動次數的編輯鈕停用', async (
   await field();
   expect(screen.getByRole('button', { name: '編輯每週運動次數' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '編輯每日運動目標' })).toBeEnabled();
+});
+
+it('自己點進設定目標、還沒看過目標導覽：自動播，從第二步開始', async () => {
+  setTourAutoStart(true);
+  renderGoal({ ...PROFILE, id: 'u9' });
+  await field();
+  expect(getTour()).toEqual({ kind: 'goal', index: 1 });
+});
+
+it('看過目標導覽就不會再自動播', async () => {
+  setTourAutoStart(true);
+  markTourSeen('u9', 'goal');
+  renderGoal({ ...PROFILE, id: 'u9' });
+  await field();
+  expect(getTour()).toBeNull();
 });
 
 it('按「儲存目標」會先跳確認框，按「再想想」不儲存', async () => {

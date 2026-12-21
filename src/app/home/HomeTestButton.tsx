@@ -5,7 +5,7 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
 import { BadgeEarnedOverlay, useTestBadgeGrant, type OverlayItem } from '@/features/badge';
-import { useClearTestOwned, useGrantTestOutfit } from '@/features/character';
+import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
 import { showToast } from '@/lib/toastStore';
 import { clearDailyGoalCycles, clearWeeklyGoalCycles, useProfile } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
@@ -28,6 +28,7 @@ export function HomeTestButton({
   const { play, overlay } = useTestBadgeGrant();
   const grantOutfit = useGrantTestOutfit();
   const clearOwned = useClearTestOwned();
+  const resetDailyReward = useResetDailyReward();
   const { updateProfile } = useProfile();
   const [outfit, setOutfit] = useState<OverlayItem[] | null>(null);
 
@@ -110,6 +111,16 @@ export function HomeTestButton({
           }}
         >
           {copy.clearGoalCycles}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            resetDailyReward();
+            showToast(copy.dailyRewardReset);
+          }}
+        >
+          {copy.resetDailyReward}
         </Button>
         <Button
           variant="white"

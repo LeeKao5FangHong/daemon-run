@@ -58,6 +58,8 @@ export const zhTW = {
       tour: '導覽測試',
       clearTours: '清除導覽紀錄',
       clearGoalCycles: '清除目標設定週期',
+      resetDailyReward: '重置今日獎勵領取',
+      dailyRewardReset: '已重置，今天達標後回首頁可再領一次獎勵',
       goalCyclesCleared: '已清除每日、每週目標與設定週期',
       goalCyclesFailed: '清除每日目標失敗，請稍後再試',
       toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
@@ -156,6 +158,14 @@ export const zhTW = {
   },
   shop: {
     weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
+    dailyReward: {
+      title: '每日任務完成！',
+      // 荷包蛋插圖放在數量前：「已獲得 [蛋] 10 荷包蛋！」
+      bodyBefore: '已獲得',
+      bodyAfter: (amount: number) => `${amount} 荷包蛋！`,
+      confirm: '開心收下',
+      received: (amount: number) => `已收下 ${amount} 荷包蛋`,
+    },
     balanceLabel: '餘額',
     title: '商店',
     currency: { coin: '荷包蛋', gem: '鹹酥雞' },
@@ -760,6 +770,12 @@ export const zhTW = {
     rewards: '獲得獎勵',
     // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
     brokenRecordsTitle: '破個人紀錄',
+    // 完成冒險畫面的「運動目標達成進度」卡片：今日累積（含這次）對每日目標
+    goalProgressTitle: '今日運動目標',
+    goalProgressValue: (done: number, target: number) => `今日 ${done} / ${target} 分鐘`,
+    // 達標後不寫「今日」，和首頁今日運動目標一樣
+    goalProgressAchieved: (target: number) => `已達成 / ${target} 分鐘`,
+    goalProgressDone: '今日目標已達成！',
     vitality: '活力',
     stamina: '體力',
     shard: '碎片',

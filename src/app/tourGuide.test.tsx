@@ -10,11 +10,13 @@ import { HomePage } from './home/HomePage';
 import { CreateRecordPage } from '@/features/record';
 import { activityApi } from '@/features/history/api';
 import { isTourDemoOn } from '@/features/history';
+import { resetSampleCharacter } from '@/features/character/api.sample';
 import { userApi } from '@/features/user/api';
 import { ProfilePage } from '@/features/user';
 import {
   setTour,
   setTourAutoStart,
+  setHomeSettled,
   clearSeenTours,
   markWorkoutDone,
   markTourSeen,
@@ -138,6 +140,8 @@ async function walkToSelect() {
 
 beforeEach(() => {
   setTourAutoStart(true);
+  // 這裡沒有真的首頁，視為獎勵視窗已處理完
+  setHomeSettled(true);
   // jsdom 沒有版面，量到的大小都是 0，導覽會找不到目標
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(10, 10, 100, 40),
@@ -146,6 +150,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setTour(null);
+  setHomeSettled(false);
   setTourAutoStart(false);
   clearSeenTours();
   localStorage.clear();
@@ -305,6 +310,62 @@ describe('逐步導覽', () => {
     await router.navigate('/');
     expect(await step(tour.welcome.title)).toBeInTheDocument();
   });
+
+  it(
+    '第一次運動就達成目標：先跳獎勵視窗，按掉之後才接目標設定導覽',
+    { timeout: 30000 },
+    async () => {
+      vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+        id: 'u1',
+        email: 'ming@example.com',
+        nickname: '阿明',
+        gender: 'male',
+        heightCm: 172,
+        weightKg: 70,
+        timezone: 'Asia/Taipei',
+        unitSystem: 'metric',
+        defaultActivityType: 'run',
+        dailyGoalMinutes: 30,
+        deletionRequestedAt: null,
+      });
+      resetSampleCharacter();
+      markTourSeen('u1', 'home');
+      markWorkoutDone('u1');
+      // 首頁開始時還沒處理完獎勵視窗（真的首頁會在處理完後才設為 true）
+      setHomeSettled(false);
+      // AppLayout 自己會畫首頁（用預設的讀取），所以改讓「本週紀錄」讀到一筆今天 40 分鐘的紀錄
+      const started = Date.now();
+      vi.spyOn(activityApi, 'getActivities').mockResolvedValue({
+        items: [
+          {
+            id: 'today-1',
+            type: 'run',
+            startedAt: started,
+            endedAt: started + 40 * 60_000,
+            distanceM: 4000,
+            avgSpeedMps: 1.6,
+            kcal: 300,
+            isHidden: false,
+            title: '晨跑',
+            mood: null,
+          },
+        ],
+        nextCursor: null,
+      });
+      renderHome(<HomePage />);
+
+      const reward = await screen.findByRole(
+        'dialog',
+        { name: zhTW.shop.dailyReward.title },
+        { timeout: 8000 },
+      );
+      expect(screen.queryByText(tour.goalEnter.title)).not.toBeInTheDocument();
+      await userEvent.click(
+        within(reward).getByRole('button', { name: zhTW.shop.dailyReward.confirm }),
+      );
+      expect(await step(tour.goalEnter.title)).toBeInTheDocument();
+    },
+  );
 
   it('「清除導覽紀錄」連做過運動的紀錄一起清掉', { timeout: 20000 }, async () => {
     markTourSeen('u1', 'home');

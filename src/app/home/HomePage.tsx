@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ErrorState } from '@/components/ErrorState';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { Mascot } from '@/components/Mascot';
 import {
+  DailyRewardDialog,
   HomeCharacterButton,
   HomeCharacterTile,
   HomeShopButton,
@@ -29,6 +30,8 @@ import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
 import { SettingsDialog, useDailyGoal, useProfile, useWeeklyGoal } from '@/features/user';
+import { toParts } from '@/lib/taipeiTime';
+import { setHomeSettled } from '@/lib/tourStore';
 import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
@@ -67,6 +70,12 @@ function DayMark({ day }: { day?: AchievedDay }) {
   );
 }
 
+// 台灣時間的日期 YYYY-MM-DD
+function todayDate(at: number) {
+  const { year, month, day } = toParts(at);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function HomeContent({ data }: { data: HomeData }) {
   const [now] = useState(Date.now);
   const navigate = useNavigate();
@@ -77,7 +86,7 @@ function HomeContent({ data }: { data: HomeData }) {
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
   const { activities } = data;
-  const { profile } = useProfile();
+  const { profile, isLoading: isProfileLoading } = useProfile();
   const weeklyGoal = useWeeklyGoal(profile?.id, now);
   // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
   const nickname = profile?.nickname ?? '';
@@ -98,6 +107,10 @@ function HomeContent({ data }: { data: HomeData }) {
     profile !== undefined &&
     (weekTarget ? days.length >= weekTarget : getWeekProgress(activities, null, now).length > 0);
   useWeeklyReward(weekStartOf(now), isWeekRewarded);
+  // 離開首頁就重設，下次回來再等一次獎勵視窗
+  useEffect(() => () => setHomeSettled(false), []);
+  // 設了每日目標且今天達標：領獎勵並跳出提示窗
+  const isDailyAchieved = profile !== undefined && !isGoalUnset && today.percent >= 100;
   const weekTitle = weekTarget ? copy.weekTitle : copy.weekTitleUnset;
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
   const done =
@@ -114,6 +127,12 @@ function HomeContent({ data }: { data: HomeData }) {
   return (
     // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
     <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+      <DailyRewardDialog
+        day={todayDate(now)}
+        isAchieved={isDailyAchieved}
+        isReady={!isProfileLoading}
+        onSettled={() => setHomeSettled(true)}
+      />
       {!isDesktop && (
         <HomeTestButton
           isRound

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -10,6 +10,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { Toast } from '@/components/Toast';
 import { useProfile } from '@/features/user/hooks/useProfile';
 import { showToast } from '@/lib/toastStore';
+import { getTour, hasSeenTour, isTourAutoStartOn, setTour } from '@/lib/tourStore';
 import { recordDailyGoalChange, useDailyGoal } from '@/features/user/dailyGoal';
 import {
   setWeeklyGoal,
@@ -32,6 +33,13 @@ export function GoalSettings() {
   const weeklyGoal = useWeeklyGoal(profile?.id);
   const dailyState = useDailyGoal(profile?.id, profile?.dailyGoalMinutes ?? null);
   const close = () => setEditing(undefined);
+  // 自己點進設定目標、又沒看過目標設定導覽：自動播，從第二步開始（第一步是帶你點進來的）
+  const userId = profile?.id;
+  useEffect(() => {
+    if (userId && !hasSeenTour(userId, 'goal') && isTourAutoStartOn() && !getTour()) {
+      setTour({ kind: 'goal', index: 1 });
+    }
+  }, [userId]);
 
   if (isLoading) return <LoadingState />;
   if (!profile) return <ErrorState onRetry={() => void refetch()} />;

@@ -15,6 +15,7 @@ import {
   markTourSeen,
   markWorkoutDone,
   setTour,
+  useHomeSettled,
   useTour,
   type TourKind,
 } from '@/lib/tourStore';
@@ -319,6 +320,7 @@ export function TourGuide() {
   const isWorkoutResult = isWorkoutDone(pathname, state);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const { user } = useAuth();
+  const isHomeSettled = useHomeSettled();
   // 還沒建立角色的帳號會被導去建立角色，不在這時播
   const userId = user?.hasProfile ? user.id : undefined;
   const kind = tour?.kind;
@@ -351,8 +353,10 @@ export function TourGuide() {
   useEffect(() => {
     if (tour || !userId || !isTourAutoStartOn()) return;
     const next = tourFor(pathname, userId);
+    // 目標設定導覽要等首頁的獎勵視窗看完（沒有獎勵時馬上就算處理完）
+    if (next === 'goal' && !isHomeSettled) return;
     if (next) setTour({ kind: next, index: 0 });
-  }, [tour, userId, pathname]);
+  }, [tour, userId, pathname, isHomeSettled]);
 
   // 一播放就算看過
   useEffect(() => {
