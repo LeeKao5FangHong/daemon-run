@@ -201,7 +201,9 @@ function HomeContent({ data }: { data: HomeData }) {
             ) : (
               <>
                 <p className="pt-4 text-stat">
-                  {`${isDailyDone ? copy.dailyDone : done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
+                  {isDailyDone
+                    ? `${copy.dailyDone} ${done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`
+                    : `${done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
                 </p>
                 {/* 內陰影蓋在整條進度條（軌道與綠色進度）上面，所以疊一層不擋操作的外框 */}
                 <div className="relative mt-2">

@@ -774,7 +774,7 @@ export const zhTW = {
     goalProgressTitle: '今日運動目標',
     goalProgressValue: (done: number, target: number) => `今日 ${done} / ${target} 分鐘`,
     // 達標後不寫「今日」，和首頁今日運動目標一樣
-    goalProgressAchieved: (target: number) => `已達成 / ${target} 分鐘`,
+    goalProgressAchieved: (done: number, target: number) => `已達成 ${done} / ${target} 分鐘`,
     goalProgressDone: '今日目標已達成！',
     vitality: '活力',
     stamina: '體力',

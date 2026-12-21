@@ -65,7 +65,9 @@ export function GoalProgressCard({ startedAt, durationSec, className }: GoalProg
         <span className="rounded-full bg-lime px-3 text-button">{percent}%</span>
       </div>
       <p className="pt-3 text-stat">
-        {percent >= 100 ? copy.goalProgressAchieved(target) : copy.goalProgressValue(done, target)}
+        {percent >= 100
+          ? copy.goalProgressAchieved(done, target)
+          : copy.goalProgressValue(done, target)}
       </p>
       <progress
         aria-label={copy.goalProgressTitle}

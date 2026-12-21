@@ -68,8 +68,8 @@ describe('完成冒險的運動目標達成進度', () => {
     savedToday([]);
     renderCard(45 * 60);
 
-    // 達標時數字改寫「已達成」，和首頁的今日運動目標一致
-    expect(await screen.findByText('已達成 / 30 分鐘')).toBeInTheDocument();
+    // 達標時寫「已達成 累積 / 目標 分鐘」，和首頁的今日運動目標一致
+    expect(await screen.findByText('已達成 45 / 30 分鐘')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     // 只寫「今日目標已達成！」，不寫獎勵
     const line = screen.getByText(copy.goalProgressDone);

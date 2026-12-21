@@ -226,7 +226,7 @@ describe('首頁（#68）', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
-  it('今日目標達成後，百分比最多 100%，左邊的完成量改顯示「已達成」', async () => {
+  it('今日目標達成後，百分比最多 100%，完成量後面加「已達成」', async () => {
     const now = Date.now();
     renderPage(() =>
       Promise.resolve(
@@ -234,7 +234,8 @@ describe('首頁（#68）', () => {
       ),
     );
 
-    expect(await screen.findByText('已達成 / 30 分鐘')).toBeInTheDocument();
+    // 達標後寫「已達成 累積 / 目標 單位」
+    expect(await screen.findByText('已達成 45 / 30 分鐘')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.queryByText('150%')).not.toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: copy.dailyTitle })).toHaveValue(100);
