@@ -6,6 +6,7 @@ import { badgeApi } from '@/features/badge/api';
 import { sampleBadgeApi } from '@/features/badge/api.sample';
 import { activityApi, type ActivityApi } from '@/features/history/api';
 import { sampleActivityApi } from '@/features/history/api.sample';
+import { setTourAutoStart } from '@/lib/tourStore';
 
 import { installIntersectionObserver, resetIntersectionObservers } from './intersection';
 
@@ -16,6 +17,9 @@ afterEach(() => {
 });
 
 installIntersectionObserver();
+
+// 其他畫面的測試不跳第一次進入的導覽；導覽自己的測試再打開
+setTourAutoStart(false);
 
 // activityApi 接的是後端；元件測試預設改用範例實作，不發出 fetch。
 // 測試裡再 vi.spyOn 同一個方法即可改成自己的回應。先複製一份，避免 spy 呼叫到自己

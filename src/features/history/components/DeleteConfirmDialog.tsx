@@ -46,7 +46,13 @@ export function DeleteConfirmDialog({
       <Button size="dialog" variant="white" onClick={onCancel}>
         {zhTW.history.cancel}
       </Button>
-      <Button size="dialog" variant="danger" disabled={isDeleting} onClick={onConfirm}>
+      <Button
+        size="dialog"
+        variant="danger"
+        data-tour="confirm-delete"
+        disabled={isDeleting}
+        onClick={onConfirm}
+      >
         {zhTW.history.delete}
       </Button>
     </Dialog>

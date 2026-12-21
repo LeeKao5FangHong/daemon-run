@@ -115,12 +115,13 @@ function CreateRecordForm() {
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-sky-morning lg:hidden">
         <HeaderScenery />
       </div>
-      <header className="relative mx-auto w-full max-w-240 shrink-0 px-6">
+      <header data-tour="record-header" className="relative mx-auto w-full max-w-240 shrink-0 px-6">
         <PageTitleRow
           title={zhTW.record.createTitle}
           onBack={leave}
+          // 手機版高度和運動紀錄列表一樣，返回鈕與標題位置才對得上
           // 寬版和紀錄詳情一樣用分隔線，不用卡片框
-          className="wide:border-b-2 wide:border-primary/30"
+          className="max-lg:h-18 wide:border-b-2 wide:border-primary/30"
         />
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">

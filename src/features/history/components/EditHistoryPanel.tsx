@@ -43,29 +43,31 @@ export function EditHistorySheet({
       closeLabel={zhTW.detail.editHistoryClose}
       onCancel={onClose}
     >
-      {edits.length === 0 ? (
-        <p className="py-6 text-center text-body text-muted">{zhTW.detail.noEdits}</p>
-      ) : (
-        <ol className="mt-2 flex flex-col gap-3">
-          {edits.map((edit) => (
-            <li
-              key={edit.id}
-              className="rounded-card bg-surface px-4 py-3 text-small shadow-card night:bg-surface-hover"
-            >
-              <p className="font-bold">{formatDateTime(edit.editedAt)}</p>
-              <ul className="mt-1">
-                {edit.changes.map((change) => (
-                  <li key={change.field}>
-                    {zhTW.detail.editFields[change.field] ?? change.field}：
-                    {formatValue(change.field, change.before)} →{' '}
-                    {formatValue(change.field, change.after)}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      )}
+      <div data-tour="edit-history-panel">
+        {edits.length === 0 ? (
+          <p className="py-6 text-center text-body text-muted">{zhTW.detail.noEdits}</p>
+        ) : (
+          <ol className="mt-2 flex flex-col gap-3">
+            {edits.map((edit) => (
+              <li
+                key={edit.id}
+                className="rounded-card bg-surface px-4 py-3 text-small shadow-card night:bg-surface-hover"
+              >
+                <p className="font-bold">{formatDateTime(edit.editedAt)}</p>
+                <ul className="mt-1">
+                  {edit.changes.map((change) => (
+                    <li key={change.field}>
+                      {zhTW.detail.editFields[change.field] ?? change.field}：
+                      {formatValue(change.field, change.before)} →{' '}
+                      {formatValue(change.field, change.after)}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </BottomSheet>
   );
 }

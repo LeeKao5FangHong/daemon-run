@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { activityApi, useUpdateActivity, type ActivityDetail } from '@/features/history';
 import { ApiError } from '@/lib/apiError';
+import { requestEntryGuide } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -41,6 +42,7 @@ export function EditRecordForm({ activity, onSaved }: EditRecordFormProps) {
           {
             onSuccess: () => {
               showToast(zhTW.toast.saved);
+              requestEntryGuide('editHistory');
               onSaved();
             },
           },
