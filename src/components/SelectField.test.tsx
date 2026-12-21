@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,7 +32,7 @@ describe('SelectField 展開高度', () => {
 
     expect(list).toHaveClass('overflow-y-auto');
     expect(list.parentElement).toHaveStyle({
-      top: '100px',
+      top: '0px',
       maxHeight: `${window.innerHeight - 100 - 16}px`,
     });
   });
@@ -42,20 +42,8 @@ describe('SelectField 展開高度', () => {
 
     expect(list.parentElement).toHaveClass('flex-col-reverse');
     expect(list.parentElement).toHaveStyle({
-      bottom: `${window.innerHeight - 652}px`,
+      bottom: '0px',
       maxHeight: `${652 - 16}px`,
     });
-  });
-
-  it('開著時畫面大小改變（手機鍵盤收起）會重新決定位置', async () => {
-    const list = await openAt(600);
-    const originalHeight = window.innerHeight;
-
-    window.innerHeight = 1400;
-    fireEvent(window, new Event('resize'));
-
-    expect(list.parentElement).not.toHaveClass('flex-col-reverse');
-    expect(list.parentElement).toHaveStyle({ top: '600px' });
-    window.innerHeight = originalHeight;
   });
 });

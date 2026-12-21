@@ -42,31 +42,25 @@ const LIST_EXTRA_PX = 12;
 
 type Drop = {
   isUpward: boolean;
-  // 往下開時是上緣位置，往上開時是距畫面底部的距離
-  offset: number;
-  left: number;
-  width: number;
   height: number;
 };
 
-// 展開的範圍：所在視窗（沒有就是整個畫面）內縮 16 px。往上能顯示更多就往上開
+// 展開的範圍：畫面、所在視窗與捲動區的交集內縮 16 px。往上能顯示更多就往上開。
+// 這裡只決定方向與高度；清單本身貼著欄位定位，不用畫面座標（iOS 鍵盤收起後畫面座標會偏掉）
 function placeDrop(field: HTMLElement, optionCount: number): Drop {
   const rect = field.getBoundingClientRect();
-  const dialog = field.closest('dialog')?.getBoundingClientRect();
-  const top = Math.max(dialog?.height ? dialog.top : 0, 0) + EDGE_PX;
-  const bottom =
-    Math.min(dialog?.height ? dialog.bottom : window.innerHeight, window.innerHeight) - EDGE_PX;
+  // 鍵盤開著時 innerHeight 會變小，取較大的值才是鍵盤收起後的畫面高度
+  const viewport = Math.max(window.innerHeight, document.documentElement.clientHeight);
+  const areas = [field.closest('dialog'), findScroller(field)]
+    .map((element) => element?.getBoundingClientRect())
+    .filter((area) => area !== undefined && area.height > 0) as DOMRect[];
+  const top = Math.max(0, ...areas.map((area) => area.top)) + EDGE_PX;
+  const bottom = Math.min(viewport, ...areas.map((area) => area.bottom)) - EDGE_PX;
   const natural = rect.height + optionCount * OPTION_PX + LIST_EXTRA_PX;
   const below = bottom - rect.top;
   const above = rect.bottom - top;
   const isUpward = natural > below && above > below;
-  return {
-    isUpward,
-    offset: isUpward ? window.innerHeight - rect.bottom : rect.top,
-    left: rect.left,
-    width: rect.width,
-    height: Math.min(natural, isUpward ? above : below),
-  };
+  return { isUpward, height: Math.min(natural, isUpward ? above : below) };
 }
 
 // 與排序選單相同的樣式：點開後同一張白色圓角卡向下展開其餘選項
@@ -93,14 +87,13 @@ export function SelectField({
   const errorId = `${selectId}-error`;
   const [innerValue, setInnerValue] = useState(defaultValue);
   const [isOpen, setIsOpen] = useState(false);
-  // 展開時的位置與高度（固定定位，才不會被捲動區裁掉），選項超過就在清單裡捲動
+  // 展開時的方向與高度，選項超過就在清單裡捲動
   const [drop, setDrop] = useState<Drop>();
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const current = value ?? innerValue;
   const selected = options.find((option) => option.value === current);
-  const listCount = options.filter((option) => option.value !== current).length;
 
   // 清單開著時，後面的畫面不能捲動
   useEffect(() => {
@@ -113,21 +106,6 @@ export function SelectField({
       scroller.style.overflowY = overflowY;
     };
   }, [isOpen]);
-
-  // 手機鍵盤收起或畫面大小改變後欄位會移動，固定定位的清單要跟著重算
-  useEffect(() => {
-    if (!isOpen) return;
-    const reposition = () => {
-      if (ref.current) setDrop(placeDrop(ref.current, listCount));
-    };
-    const targets = [window, window.visualViewport];
-    targets.forEach((target) => target?.addEventListener('resize', reposition));
-    window.visualViewport?.addEventListener('scroll', reposition);
-    return () => {
-      targets.forEach((target) => target?.removeEventListener('resize', reposition));
-      window.visualViewport?.removeEventListener('scroll', reposition);
-    };
-  }, [isOpen, listCount]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -149,7 +127,8 @@ export function SelectField({
 
   function toggle() {
     if (!isOpen && ref.current) {
-      setDrop(placeDrop(ref.current, listCount));
+      const count = options.filter((option) => option.value !== current).length;
+      setDrop(placeDrop(ref.current, count));
     }
     setIsOpen((open) => !open);
   }
@@ -198,15 +177,10 @@ export function SelectField({
         <div
           style={
             isOpen && drop
-              ? {
-                  [drop.isUpward ? 'bottom' : 'top']: drop.offset,
-                  left: drop.left,
-                  width: drop.width,
-                  maxHeight: drop.height,
-                }
+              ? { [drop.isUpward ? 'bottom' : 'top']: 0, maxHeight: drop.height }
               : undefined
           }
-          className={`flex ${isOpen && drop?.isUpward ? 'flex-col-reverse' : 'flex-col'} ${isOpen ? 'fixed' : 'absolute inset-x-0 top-0'} ${isOpen ? 'z-20' : 'z-10'} overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[26px]'} ${frameClass} ${floatingFrameClass} ${isOpen ? 'shadow-dialog' : disabled || compact || floatingLabel ? '' : 'shadow-chip'}`}
+          className={`flex ${isOpen && drop?.isUpward ? 'flex-col-reverse' : 'flex-col'} absolute inset-x-0 ${isOpen ? '' : 'top-0'} ${isOpen ? 'z-20' : 'z-10'} overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[26px]'} ${frameClass} ${floatingFrameClass} ${isOpen ? 'shadow-dialog' : disabled || compact || floatingLabel ? '' : 'shadow-chip'}`}
         >
           <button
             ref={buttonRef}
