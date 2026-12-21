@@ -155,7 +155,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           </div>
         </div>
         {/* 寬到放得下兩欄（或列印）時分左右兩欄：左邊地圖與必填資料，右邊其餘資訊；窄螢幕維持單欄 */}
-        <div className="contents wide:flex wide:flex-col wide:gap-2">
+        <div className="contents wide:flex wide:flex-col wide:gap-2 wide:self-stretch">
           {activity.route && (
             <Suspense fallback={<Skeleton className="h-44 rounded-card" />}>
               <RouteMap route={activity.route} />
@@ -182,7 +182,8 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
               <p className="text-body">{activity.note}</p>
             </section>
           )}
-
+        </div>
+        <div className="wide:col-span-2">
           <SegmentNotes activity={activity} />
         </div>
         <p className="text-small text-muted wide:col-span-2">

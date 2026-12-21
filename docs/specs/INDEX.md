@@ -21,9 +21,9 @@ status: draft
 
 | 檔案                                         | 涵蓋內容                                                  | 編號範圍                                        | 相依                                   | 何時讀               |
 | -------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------- | -------------------------------------- | -------------------- |
-| [01-member/README.md](01-member/README.md)   | 模組概述、User、UserSession、參數、MVP                    | —                                               | shared/data-conventions                | 做任何會員功能前     |
+| [01-member/README.md](01-member/README.md)   | 模組概述、User、UserSession、DailyGoalChange、WeeklyGoalChange、參數、MVP  | —                                               | shared/data-conventions                | 做任何會員功能前     |
 | [01-member/auth.md](01-member/auth.md)       | 註冊、登入、信箱驗證、忘記密碼                            | FR-AUTH-01..15、NFR-AUTH-01..06、AC-AUTH-01..20 | 01-member/README                       | 做註冊、登入、驗證信 |
-| [01-member/profile.md](01-member/profile.md) | 個人資料、體重、時區、單位、預設活動、每日目標            | FR-PROF-01..06、NFR-PROF-01、AC-PROF-01..06     | 01-member/README、02-activity/calories | 做個人資料或偏好設定 |
+| [01-member/profile.md](01-member/profile.md) | 個人資料、體重、時區、單位、預設活動、每日目標、每週目標  | FR-PROF-01..08、NFR-PROF-01、AC-PROF-01..12     | 01-member/README、02-activity/calories | 做個人資料或偏好設定 |
 | [01-member/account.md](01-member/account.md) | 修改密碼、刪除帳號（30 天待刪除期）、資料匯出（第二階段） | FR-ACC-01..05、NFR-ACC-01..04、AC-ACC-01..05    | 01-member/README                       | 做帳號設定           |
 
 ## 02 運動紀錄
@@ -31,7 +31,7 @@ status: draft
 | 檔案                                                 | 涵蓋內容                                                                                               | 編號範圍                                        | 相依                                           | 何時讀                 |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------- | ---------------------- |
 | [02-activity/README.md](02-activity/README.md)       | Activity、TrackPoint、Segment、EffortSnapshot、Tag、ActivityTag、參數、預設標題、MVP、待討論           | —                                               | shared/data-conventions、shared/import-mapping | 做任何紀錄、計算功能前 |
-| [02-activity/recording.md](02-activity/recording.md) | 手動輸入、GPX 匯入、標題、心情、標籤、GPS 即時紀錄、暫停、訊號中斷、閒置偵測、上傳與手機暫存、結果畫面 | FR-REC-01..24、NFR-REC-01..06、AC-REC-01..28    | 02-activity/README、calories、effort           | 做紀錄流程或匯入       |
+| [02-activity/recording.md](02-activity/recording.md) | 手動輸入、GPX 匯入、標題、心情、標籤、GPS 即時紀錄、暫停、訊號中斷、閒置偵測、上傳與手機暫存、結果畫面 | FR-REC-01..25、NFR-REC-01..06、AC-REC-01..32    | 02-activity/README、calories、effort           | 做紀錄流程或匯入       |
 | [02-activity/calories.md](02-activity/calories.md)   | 熱量計算、MET 表、訊號中斷區段                                                                         | FR-KCAL-01..08、NFR-KCAL-01..03、AC-KCAL-01..09 | 02-activity/README                             | 做熱量計算或顯示       |
 | [02-activity/effort.md](02-activity/effort.md)       | 努力值（只在後台）、係數、每日軟上限                                                                   | FR-EFF-01..07、NFR-EFF-01..03、AC-EFF-01..07    | 02-activity/README                             | 做後台計算             |
 
@@ -41,7 +41,8 @@ status: draft
 | ------------------------------------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------- |
 | [03-record-view/README.md](03-record-view/README.md)   | 模組概述、DailySummary、參數、MVP                                          | —                                                                             | 02-activity/README                                          | 做任何查閱功能前 |
 | [03-record-view/history.md](03-record-view/history.md) | 歷史列表、搜尋、篩選（類型、標籤、心情、距離、日期）、排序、月曆、紀錄詳情 | FR-HIST-01..17、FR-DTL-01..06、NFR-HIST-01..02、AC-HIST-01..17、AC-DTL-01..05 | 03-record-view/README、02-activity/calories、04-record-edit | 做列表或詳情頁   |
-| [03-record-view/trends.md](03-record-view/trends.md)   | 週、月、年趨勢、個人紀錄                                                   | FR-TRD-01..08、NFR-TRD-01..03、AC-TRD-01..09、AC-TRD-11                       | 03-record-view/README                                       | 做趨勢圖表       |
+| [03-record-view/trends.md](03-record-view/trends.md)   | 週、月、年趨勢、個人紀錄                                                   | FR-TRD-01..08、NFR-TRD-01..03、AC-TRD-01..12                       | 03-record-view/README                                       | 做趨勢圖表       |
+| [03-record-view/home.md](03-record-view/home.md)       | 首頁：招呼語、今日運動、本週運動進度、開始運動、功能捷徑 | FR-HOME-01..07、AC-HOME-01..08 | 01-member/profile、06-badge | 做首頁 |
 
 ## 04 紀錄編修
 

@@ -26,8 +26,8 @@ const IDLE_ASK_MS = 30 * 60_000;
 const IDLE_END_MS = 60 * 60_000;
 export const MAX_DURATION_MS = 12 * 60 * 60_000;
 export const POOR_ACCURACY_M = 50;
-// 爬升門檻：高度變化小於這個值當作雜訊
-const ASCENT_STEP_M = 3;
+// 爬升門檻（FR-REC-25）：高度相對參考高度變化滿這個值才計入，與後端 ParamSet 的 ascentStepM 相同
+const ASCENT_STEP_M = 10;
 const EARTH_RADIUS_M = 6_371_008.8;
 
 const round = (value: number | null, digits: number) =>
@@ -99,9 +99,9 @@ export function addFix(track: LiveTrack, raw: GeoFix): LiveTrack {
   return { points, distanceM: track.distanceM + step, ascentM, altRef, legEnd: fix, idleSince };
 }
 
-// 暫停時呼叫：下一點不和前面相連（FR-REC-17），閒置重新計算
+// 暫停時呼叫：下一點不和前面相連（FR-REC-17），閒置與爬升參考高度重新計算（FR-REC-25）
 export function startNewLeg(track: LiveTrack): LiveTrack {
-  return { ...track, legEnd: null, idleSince: null };
+  return { ...track, legEnd: null, idleSince: null, altRef: null };
 }
 
 // nowT 用 max(最後一點的 t, 現在時間)：重播加速時以 t 為準，收不到定位時也會到上限
