@@ -13,8 +13,12 @@ const text = zhTW.trends;
 const ALL_TYPES = activityTypeSchema.options;
 // 座標軸的數字：淺色模式維持 recharts 預設的灰，深色模式由 index.css 的 --chart-axis-text 改淺
 const AXIS_TEXT_COLOR = 'var(--chart-axis-text, #666)';
-// 選到的週改用這組顏色（依序、深淺交錯）；第一個是首頁「開始運動」的顏色
-const SELECTED_COLORS = ['var(--color-lime)', 'var(--color-green-deep)', 'var(--color-green)'];
+// 選到的週換色：自行車用跑步色、跑步用健走色、健走用自行車色
+const SELECTED_COLORS: Record<ActivityType, string> = {
+  walk: 'var(--color-activity-ride)',
+  run: 'var(--color-activity-walk)',
+  ride: 'var(--color-activity-run)',
+};
 
 type WeeklyKcalBarChartProps = {
   weeks: WeeklyKcalResponse['weeks'];
@@ -57,13 +61,11 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
   const [selected, setSelected] = useState<string>();
   const week = weeks.find((item) => item.weekStart === selected) ?? weeks.at(-1);
   const selectedIndex = week ? weeks.indexOf(week) : -1;
-  // 選到的週實際有熱量的類型，顏色照這個順序分配
-  const activeTypes = types.filter((type) => (week?.kcalByType[type] ?? 0) > 0);
-  // 圖例圓點和選到的長條同色；那週沒有的類型用灰色，整週都沒有時維持原本三色
-  const legendColor = (type: ActivityType) => {
-    if (activeTypes.length === 0) return `var(--color-activity-${type})`;
-    return SELECTED_COLORS[activeTypes.indexOf(type)] ?? 'var(--color-disabled-line)';
-  };
+  // 圖例圓點和選到的長條同色；那週沒有熱量時維持原本顏色
+  const legendColor = (type: ActivityType) =>
+    types.some((item) => (week?.kcalByType[item] ?? 0) > 0)
+      ? SELECTED_COLORS[type]
+      : `var(--color-activity-${type})`;
   const data = weeks.map((item) => ({
     weekStart: item.weekStart,
     label: shortDate(item.weekStart),
@@ -124,7 +126,7 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                   <Cell
                     key={item.weekStart}
                     {...(index === selectedIndex
-                      ? { fill: legendColor(type), stroke: 'var(--color-primary)' }
+                      ? { fill: SELECTED_COLORS[type], stroke: 'var(--color-primary)' }
                       : { fillOpacity: 0.45 })}
                   />
                 ))}
