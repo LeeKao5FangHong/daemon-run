@@ -105,7 +105,7 @@ export function createElevationAccumulator(stepM: number): ElevationAccumulator;
 
 ## Migration Plan
 
-1. 部署 migration `20261219010000_add_ascent_step_param.sql` 新增 ParamSet `2026-12-19.1`，之後的新紀錄自動套用。
+1. 部署 migration `20261219020000_add_ascent_step_param.sql` 新增 ParamSet `2026-12-19.1`，之後的新紀錄自動套用。
 2. Edge Function 部署後新程式讀取 `ascentStepM`、`gpxAscentStepM`；在 migration 之前部署也安全（舊版本沒有鍵，門檻為 0，結果與現在相同）。
 3. 回復：刪除 `2026-12-19.1` 這筆 ParamSet 即回到逐點加總；已用新版本建立的紀錄保留濾波後的值。
 

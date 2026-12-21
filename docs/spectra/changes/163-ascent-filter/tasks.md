@@ -4,7 +4,7 @@
 
 ## 2. ParamSet
 
-- [x] 2.1 ParamSet 新增 ascentStepM 版本 2026-12-19.1：新增 migration `supabase/migrations/20261219010000_add_ascent_step_param.sql`，以 `2026-12-10.1` 的 params 加上 `"ascentStepM": 10, "gpxAscentStepM": 2` 寫入新版本；`supabase/seed.sql` 寫入同一筆；`Params` 型別加上選填 `ascentStepM`、`gpxAscentStepM`；`supabase/tests/helpers/params.ts` 新增 `PARAMS_2026_12_19` 並設為 `LATEST_PARAMS`。驗證：`npm run typecheck` 通過；本機 Supabase（Docker）可用時，`npx supabase db reset` 後 `select params->'ascentStepM' from internal.param_sets order by created_at desc limit 1` 回傳 10，不可用時在 PR 註明 migration 未在本機套用
+- [x] 2.1 ParamSet 新增 ascentStepM 版本 2026-12-19.1：新增 migration `supabase/migrations/20261219020000_add_ascent_step_param.sql`，以 `2026-12-10.1` 的 params 加上 `"ascentStepM": 10, "gpxAscentStepM": 2` 寫入新版本；`supabase/seed.sql` 寫入同一筆；`Params` 型別加上選填 `ascentStepM`、`gpxAscentStepM`；`supabase/tests/helpers/params.ts` 新增 `PARAMS_2026_12_19` 並設為 `LATEST_PARAMS`。驗證：`npm run typecheck` 通過；本機 Supabase（Docker）可用時，`npx supabase db reset` 後 `select params->'ascentStepM' from internal.param_sets order by created_at desc limit 1` 回傳 10，不可用時在 PR 註明 migration 未在本機套用
 
 ## 3. 後端改用共用函式
 

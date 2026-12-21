@@ -51,5 +51,5 @@ GPS 高度的雜訊常有數公尺，平地上下抖動也會被逐點加總。�
   - 紀錄查閱：詳情的爬升、「最大爬升」個人紀錄改用新值；舊的偏高紀錄在決定重算前會讓新紀錄難以打破。
   - 紀錄編修、會員、通知、徽章：無。
 - Affected code:
-  - New: supabase/functions/_shared/elevation.ts, supabase/functions/_shared/elevation.test.ts, supabase/migrations/20261219010000_add_ascent_step_param.sql
+  - New: supabase/functions/_shared/elevation.ts, supabase/functions/_shared/elevation.test.ts, supabase/migrations/20261219020000_add_ascent_step_param.sql
   - Modified: supabase/functions/_shared/gpsUpload.ts, supabase/functions/_shared/gpx.ts, supabase/functions/_shared/compute.ts, supabase/functions/api/services/activityWrites.ts, supabase/seed.sql, supabase/tests/helpers/params.ts, supabase/functions/_shared/gpsUpload.test.ts, supabase/functions/_shared/gpx.test.ts, src/features/record/liveTrack.ts, src/features/record/liveTrack.test.ts
