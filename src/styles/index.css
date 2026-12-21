@@ -271,6 +271,8 @@ html[data-theme='dark'] {
   --color-error-soft: #4a2230;
   /* 圖表座標軸的數字 */
   --chart-axis-text: #d6e4f3;
+  /* 圖表選取週的外框：深色下白框和藍色長條分不清 */
+  --chart-selected-outline: var(--color-pink);
 }
 /* 放在 @layer base：元件自己的 text-* 工具類別（例如停用時的 night:disabled:text-white）才蓋得過去 */
 @layer base {

@@ -13,12 +13,6 @@ const text = zhTW.trends;
 const ALL_TYPES = activityTypeSchema.options;
 // 座標軸的數字：淺色模式維持 recharts 預設的灰，深色模式由 index.css 的 --chart-axis-text 改淺
 const AXIS_TEXT_COLOR = 'var(--chart-axis-text, #666)';
-// 選到的週換色：自行車用跑步色、跑步用健走色、健走用自行車色
-const SELECTED_COLORS: Record<ActivityType, string> = {
-  walk: 'var(--color-activity-ride)',
-  run: 'var(--color-activity-walk)',
-  ride: 'var(--color-activity-run)',
-};
 
 type WeeklyKcalBarChartProps = {
   weeks: WeeklyKcalResponse['weeks'];
@@ -61,11 +55,6 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
   const [selected, setSelected] = useState<string>();
   const week = weeks.find((item) => item.weekStart === selected) ?? weeks.at(-1);
   const selectedIndex = week ? weeks.indexOf(week) : -1;
-  // 圖例圓點和選到的長條同色；那週沒有熱量時維持原本顏色
-  const legendColor = (type: ActivityType) =>
-    types.some((item) => (week?.kcalByType[item] ?? 0) > 0)
-      ? SELECTED_COLORS[type]
-      : `var(--color-activity-${type})`;
   const data = weeks.map((item) => ({
     weekStart: item.weekStart,
     label: shortDate(item.weekStart),
@@ -121,13 +110,16 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                 isAnimationActive={false}
                 onClick={(_, index) => setSelected(data[index]?.weekStart)}
               >
-                {/* 沒選到的週維持類型顏色但調淡 */}
+                {/* 選到的週加外框（淺色深藍、深色粉紅），長條顏色不變 */}
                 {data.map((item, index) => (
                   <Cell
                     key={item.weekStart}
                     {...(index === selectedIndex
-                      ? { fill: SELECTED_COLORS[type], stroke: 'var(--color-primary)' }
-                      : { fillOpacity: 0.45 })}
+                      ? {
+                          stroke: 'var(--chart-selected-outline, var(--color-primary))',
+                          strokeWidth: 3,
+                        }
+                      : {})}
                   />
                 ))}
               </Bar>
@@ -176,8 +168,8 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                 className="size-3 rounded-full border-thin border-primary night:border-(--dot)"
                 style={
                   {
-                    background: legendColor(type),
-                    '--dot': legendColor(type),
+                    background: `var(--color-activity-${type})`,
+                    '--dot': `var(--color-activity-${type})`,
                   } as CSSProperties
                 }
               />
