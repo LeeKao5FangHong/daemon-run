@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -19,6 +19,17 @@ function isMobileBrowser() {
   return !isStandalone && /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
 }
 
+// 橫幅在畫面時，把底部的提示條（Toast）往上抬，不然提示條會蓋住橫幅
+function LiftToasts() {
+  useEffect(() => {
+    document.documentElement.style.setProperty('--toast-lift', '6.5rem');
+    return () => {
+      document.documentElement.style.removeProperty('--toast-lift');
+    };
+  }, []);
+  return null;
+}
+
 // 首頁底部橫幅：還用瀏覽器開啟時提示加到主畫面，關掉後這台裝置不再顯示。
 // 只放首頁，避免蓋到紀錄中的按鈕
 export function AddToHomeBanner() {
@@ -36,6 +47,7 @@ export function AddToHomeBanner() {
 
   return (
     <>
+      <LiftToasts />
       {/* 橫幅固定在底部；墊高頁面，捲到底時最後一排按鈕不被蓋住 */}
       <div aria-hidden="true" className="h-28 print:hidden" />
       <aside

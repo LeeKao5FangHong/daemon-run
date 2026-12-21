@@ -43,6 +43,14 @@ describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
     expect(banner()).not.toBeInTheDocument();
   });
 
+  it('橫幅在畫面時抬高底部提示條，關掉後還原', async () => {
+    renderAt();
+    expect(document.documentElement.style.getPropertyValue('--toast-lift')).not.toBe('');
+
+    await userEvent.click(screen.getByRole('button', { name: text.bannerClose }));
+    expect(document.documentElement.style.getPropertyValue('--toast-lift')).toBe('');
+  });
+
   it('電腦、其他頁面、從主畫面開啟時不顯示', () => {
     renderAt('/', 'Macintosh').unmount();
     expect(banner()).not.toBeInTheDocument();
