@@ -3,16 +3,15 @@ import { useState } from 'react';
 import { BadgeProgressBar } from '@/components/BadgeProgressBar';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
-import { FriedEgg } from '@/components/FriedEgg';
 import { cssColor } from '@/components/mascotLook';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryEntry, ColorEntry, Wallet } from '../types';
 import { unlockConditionText } from '../unlockText';
+import { CoinAmount } from './CoinAmount';
 import { AccessoryThumb } from './AccessoryThumb';
 
 const text = zhTW.shop.confirm;
-const unit = zhTW.shop.currency.coin;
 
 type PurchaseConfirmModalProps = {
   // 要購買的配件或特殊顏色；null 是關閉
@@ -30,9 +29,7 @@ function CoinRow({ label, amount }: { label: string; amount: number }) {
     <>
       <dt className="text-muted">{label}</dt>
       <dd className="flex items-center justify-center gap-1 text-button font-bold tabular-nums">
-        <FriedEgg className="size-6" />
-        {amount.toLocaleString('en-US')}
-        <span className="sr-only"> {unit}</span>
+        <CoinAmount amount={amount} />
       </dd>
     </>
   );

@@ -7,6 +7,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useSeenOnNextPick } from '../hooks/useNewOutfitSeen';
 import type { AccessoryEntry } from '../types';
+import { CoinAmount } from './CoinAmount';
 import { AccessoryThumb } from './AccessoryThumb';
 import { WardrobeStrip } from './WardrobeStrip';
 import { LockedDetail } from './LockedDetail';
@@ -30,7 +31,7 @@ type AccessoryGridProps = {
 
 type AccessoryCardProps = {
   name: string;
-  status: string;
+  status: ReactNode;
   isSelected: boolean;
   isTryingOn?: boolean;
   isLocked?: boolean;
@@ -132,13 +133,15 @@ export function AccessoryGrid({
           .map((item) => {
             const isSelected = item.id === selectedId;
             const isTryingOn = !isSelected && item.id === tryOnId;
-            const status = isSelected
-              ? text.wardrobe.selected
-              : isTryingOn
-                ? text.wardrobe.tryingOn
-                : item.isOwned
-                  ? text.wardrobe.owned
-                  : text.price(item.price);
+            const status = isSelected ? (
+              text.wardrobe.selected
+            ) : isTryingOn ? (
+              text.wardrobe.tryingOn
+            ) : item.isOwned ? (
+              text.wardrobe.owned
+            ) : (
+              <CoinAmount amount={item.price} iconClassName="size-4" />
+            );
             return (
               <li key={item.id}>
                 <AccessoryCard

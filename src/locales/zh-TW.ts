@@ -132,8 +132,6 @@ export const zhTW = {
       week_streak: (n: number) => `連續運動 ${n} 週`,
       condition: (text: string) => `${text}免費獲得`,
     },
-    // 所有道具只用荷包蛋標價（FR-COIN-10）
-    price: (amount: number) => `${amount.toLocaleString('en-US')} 荷包蛋`,
     // 解鎖型配件與特殊顏色解鎖時的提示（FR-CHAR-13，由後端判斷；暫定）
     unlockedToast: (name: string) => `解鎖了「${name}」`,
   },

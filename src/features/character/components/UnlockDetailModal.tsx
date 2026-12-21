@@ -1,9 +1,11 @@
+import { BadgeProgressBar } from '@/components/BadgeProgressBar';
 import { BottomSheet } from '@/components/BottomSheet';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { UnlockRule } from '../types';
 import { unlockConditionText } from '../unlockText';
+import { CoinAmount } from './CoinAmount';
 
 const copy = zhTW.badge.detail;
 
@@ -12,17 +14,20 @@ type UnlockDetailModalProps = {
   // 大圖（單品圖或色票）
   picture: React.ReactNode;
   unlockRule: UnlockRule | null;
+  // 條件的目前數值；null 時不顯示進度
+  progress: number | null;
   // 價格下方的補充說明（例如顏色要到衣櫃購買）
   price: number | null;
   note?: string;
   onClose: () => void;
 };
 
-// 未擁有物品的取得方式（條件與價格；第一階段不顯示進度），版面比照徽章詳情（BadgeDetailModal）；最寬 329px（393 寬手機上的寬度）
+// 未擁有物品的取得方式（條件、進度與價格），版面比照徽章詳情（BadgeDetailModal）；最寬 329px（393 寬手機上的寬度）
 export function UnlockDetailModal({
   name,
   picture,
   unlockRule,
+  progress,
   price,
   note,
   onClose,
@@ -57,10 +62,25 @@ export function UnlockDetailModal({
               <dd className="mb-3 text-body">{unlockConditionText(unlockRule)}</dd>
             </>
           )}
+          {unlockRule && progress !== null && (
+            <>
+              <dt className="text-small font-bold text-primary/50">{copy.progress}</dt>
+              <dd className="mb-3 flex flex-col gap-1.5 text-body tabular-nums">
+                <span>{zhTW.shop.confirm.progress(progress, unlockRule.threshold)}</span>
+                <BadgeProgressBar
+                  current={progress}
+                  target={unlockRule.threshold}
+                  label={zhTW.shop.confirm.progress(progress, unlockRule.threshold)}
+                />
+              </dd>
+            </>
+          )}
           {price !== null && (
             <>
               <dt className="text-small font-bold text-primary/50">{zhTW.shop.confirm.price}</dt>
-              <dd className="text-body tabular-nums">{zhTW.character.price(price)}</dd>
+              <dd className="text-body">
+                <CoinAmount amount={price} />
+              </dd>
             </>
           )}
           {note && <dd className="mt-1 text-small text-muted">{note}</dd>}

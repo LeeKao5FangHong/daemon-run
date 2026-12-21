@@ -1,13 +1,13 @@
 import { useState } from 'react';
 
 import { CheckIcon } from '@/components/icons/CheckIcon';
-import { FriedEgg } from '@/components/FriedEgg';
 import { LockIcon } from '@/components/icons/LockIcon';
 import { cssColor } from '@/components/mascotLook';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryEntry, ColorEntry } from '../types';
 import { unlockConditionText } from '../unlockText';
+import { CoinAmount } from './CoinAmount';
 import { AccessoryThumb } from './AccessoryThumb';
 import { UnlockDetailModal } from './UnlockDetailModal';
 
@@ -53,7 +53,7 @@ const actionRow = <span aria-hidden="true" className="h-8 shrink-0" />;
 const frame =
   'flex w-full flex-col items-center gap-1 rounded-card border-2 bg-surface p-3 shadow-card';
 
-// 未擁有的特殊顏色：卡片只寫「未獲得」，條件與價格按「查看條件」才看（在角色衣櫃購買）
+// 未擁有的特殊顏色：卡片顯示價格，條件與進度按「查看條件」才看（在角色衣櫃購買）
 function LockedCard({ item }: { item: ColorEntry }) {
   const [isOpen, setOpen] = useState(false);
 
@@ -64,7 +64,10 @@ function LockedCard({ item }: { item: ColorEntry }) {
         <LockIcon className="absolute size-7" />
       </div>
       <p className={nameRow}>{item.name}</p>
-      <p className={`${infoRow} text-caption text-muted`}>{text.locked}</p>
+      {/* 價格跟配件卡片一樣用荷包蛋圖示加數字 */}
+      <p className={`${infoRow} text-small`}>
+        {item.price !== null ? <CoinAmount amount={item.price} /> : text.locked}
+      </p>
       <button
         type="button"
         aria-label={`${text.viewCondition} ${item.name}`}
@@ -78,6 +81,7 @@ function LockedCard({ item }: { item: ColorEntry }) {
           name={item.name}
           picture={<ItemThumb item={item} isLarge />}
           unlockRule={item.unlockRule}
+          progress={item.progress}
           price={item.price}
           note={text.buyInWardrobe}
           onClose={() => setOpen(false)}
@@ -120,9 +124,7 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
       <ItemThumb item={item} />
       <span className={nameRow}>{item.name}</span>
       <span className={`${infoRow} text-small font-bold tabular-nums`}>
-        <FriedEgg className="size-5" />
-        {item.price.toLocaleString('en-US')}
-        <span className="sr-only">{zhTW.shop.currency.coin}</span>
+        <CoinAmount amount={item.price} />
       </span>
       {/* 目標款：免費獲得的條件（第一階段不顯示進度）；基本款留空 */}
       {item.unlockRule ? (

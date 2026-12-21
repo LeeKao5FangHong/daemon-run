@@ -8,6 +8,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useSeenOnNextPick } from '../hooks/useNewOutfitSeen';
 import type { ColorEntry } from '../types';
+import { CoinAmount } from './CoinAmount';
 import { LockedDetail } from './LockedDetail';
 import { WardrobeStrip } from './WardrobeStrip';
 
@@ -97,15 +98,17 @@ export function ColorSwatchList({
                   <span className="text-small font-bold">{color.name}</span>
                   {/* 狀態用文字，不只靠顏色（NFR-COM-06） */}
                   <span className="min-h-5 text-center text-caption text-muted">
-                    {isSelected
-                      ? text.selected
-                      : isTryingOn
-                        ? text.tryingOn
-                        : color.isOwned
-                          ? text.owned
-                          : color.price !== null
-                            ? zhTW.character.price(color.price)
-                            : text.locked}
+                    {isSelected ? (
+                      text.selected
+                    ) : isTryingOn ? (
+                      text.tryingOn
+                    ) : color.isOwned ? (
+                      text.owned
+                    ) : color.price !== null ? (
+                      <CoinAmount amount={color.price} iconClassName="size-4" />
+                    ) : (
+                      text.locked
+                    )}
                   </span>
                 </button>
               </li>

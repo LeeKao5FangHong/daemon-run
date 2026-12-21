@@ -4,6 +4,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryEntry, ColorEntry } from '../types';
 import { unlockConditionText } from '../unlockText';
+import { CoinAmount } from './CoinAmount';
 
 const text = zhTW.character;
 
@@ -29,9 +30,11 @@ export function LockedDetail({ name, item, onBuy }: LockedDetailProps) {
         <p className="line-clamp-2 text-small leading-tight text-ink/70">
           {/* 價格放前面：360 px 寬放不下時截掉的是條件，條件在購買確認視窗看得到 */}
           {item.price !== null && (
-            <span className="font-bold whitespace-nowrap tabular-nums">
-              {text.price(item.price)}
-            </span>
+            <CoinAmount
+              amount={item.price}
+              iconClassName="size-4"
+              className="align-middle whitespace-nowrap"
+            />
           )}
           {item.unlockRule && (
             <>
