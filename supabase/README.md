@@ -208,7 +208,7 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
 ### 轉發
 
 - 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
-- Vercel（<https://daemon-run.vercel.app>，部署 `dev` 分支）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
+- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
 
   Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 

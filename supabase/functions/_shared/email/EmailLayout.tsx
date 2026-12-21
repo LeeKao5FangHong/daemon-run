@@ -17,8 +17,8 @@ import type { ReactNode } from 'react';
 
 import { colors } from './emailStyles.ts';
 
-/** 圖片要用公開網址：信件裡不能用相對路徑，也不能是 Supabase 網域（與 Auth 的信相同） */
-const APP_ICON_URL = 'https://daemon-run.vercel.app/email/app-icon.png';
+/** 圖片要用公開網址：信件裡不能用相對路徑，也不能是 Supabase 網域。用 beta 站：daemon-run.vercel.app 停在舊版，沒有這張圖 */
+const APP_ICON_URL = 'https://beta.daemon-run.app/email/app-icon.png';
 
 const fontFamily = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', sans-serif";
 
