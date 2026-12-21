@@ -60,8 +60,10 @@ function LockedCard({ item }: { item: ColorEntry }) {
   return (
     <div className={`${frame} border-line`}>
       <div className="relative flex h-16 shrink-0 items-center justify-center">
-        <ItemThumb item={item} className="opacity-40" />
-        <LockIcon className="absolute size-7" />
+        {/* 深色模式也跟淺色一樣：半透明色票墊白底、深藍框線與鎖頭，色調才不會變灰 */}
+        <span aria-hidden="true" className="absolute size-12 rounded-full bg-white" />
+        <ItemThumb item={item} className="relative opacity-40 night:border-ink" />
+        <LockIcon className="absolute size-7 night:text-ink" />
       </div>
       <p className={nameRow}>{item.name}</p>
       {/* 價格跟配件卡片一樣用荷包蛋圖示加數字 */}
