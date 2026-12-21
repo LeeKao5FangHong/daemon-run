@@ -462,7 +462,9 @@ export const sampleActivityApi: ActivityApi = {
       badgeId,
       action: 'grant' as const,
     }));
-    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges };
+    // 荷包蛋由後端判斷，範例不發
+    const coins = { items: [], isTooOld: false };
+    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges, coins };
   },
   async getTags() {
     return TAGS;

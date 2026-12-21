@@ -1,20 +1,10 @@
-// 資料模型照 docs/specs/07-character/README.md（PR #149）。時間一律是 epoch 毫秒
+// 資料模型照 docs/specs/07-character/README.md 與 coins.md。時間一律是 epoch 毫秒
+import type { UnlockMetric as ApiUnlockMetric } from '@/types/api/character';
 
 export type AccessoryCategory = 'face' | 'hat' | 'accessory';
 
-// 解鎖條件：metric 對應 zh-TW 的條件文字，threshold 是門檻
-export type UnlockMetric =
-  | 'winter_activity_count'
-  | 'summer_activity_count'
-  | 'night_activity_count'
-  | 'activity_count'
-  | 'walk_count'
-  | 'goal_met_count'
-  | 'goal_streak_days'
-  | 'badge_count'
-  | 'achievement'
-  // 條件待定（運動眼鏡、愛心眼鏡、特殊顏色）
-  | 'tbd';
+// 目標款免費獲得的條件（coins.md「條件的定義」）：metric 對應 zh-TW 的條件文字，threshold 是門檻
+export type UnlockMetric = ApiUnlockMetric;
 
 export type UnlockRule = { metric: UnlockMetric; threshold: number };
 
@@ -30,37 +20,35 @@ export type CharacterLook = {
 // 儲存造型的內容（不含 updatedAt）
 export type SaveLookInput = Pick<CharacterLook, 'colorId' | 'faceId' | 'hatId' | 'accessoryId'>;
 
-export type AcquireMode = 'purchase' | 'unlock';
+// 基本款只能購買；目標款可以達成條件免費獲得，也能用荷包蛋購買（FR-COIN-10）
+export type AcquireMode = 'basic' | 'goal';
 export type Currency = 'coin' | 'gem';
 
-// 解鎖進度；沒有進度資料的條件（待定）是 null
-export type UnlockProgress = { current: number; target: number };
-
-// 顏色（CharacterColor），加上本人的擁有狀態（UserColor）
+// 顏色（CharacterColor），加上本人的擁有狀態（UserColor）。彩虹的 hex 是 RAINBOW_COLOR。
+// 目標款只顯示條件，不顯示進度（第一階段）
 export type ColorEntry = {
   id: string;
   name: string;
   hex: string;
-  acquire: 'default' | 'unlock';
+  acquire: 'default' | 'goal';
+  // 荷包蛋價格；預設色不販售
+  price: number | null;
   unlockRule: UnlockRule | null;
   sortOrder: number;
   isOwned: boolean;
-  progress: UnlockProgress | null;
 };
 
-// 配件（Accessory），加上本人的擁有狀態（UserAccessory）。
-// art 是正面站姿的穿戴圖與單品圖；artByPose 之後改成後端網址時只換來源（暫定，見 design.md）
+// 配件（Accessory），加上本人的擁有狀態（UserAccessory）。所有道具只用荷包蛋標價（FR-COIN-10）
 export type AccessoryEntry = {
   id: string;
   name: string;
   category: AccessoryCategory;
   acquire: AcquireMode;
-  priceCurrency: Currency | null;
-  price: number | null;
+  price: number;
+  // 目標款的免費獲得條件；基本款是 null
   unlockRule: UnlockRule | null;
   sortOrder: number;
   isOwned: boolean;
-  progress: UnlockProgress | null;
 };
 
 export type Wallet = { coinBalance: number; gemBalance: number };
@@ -75,13 +63,16 @@ export const GEM_PACKS: readonly { gems: GemPack; amountTwd: number }[] = [
   { gems: 30, amountTwd: 300 },
 ];
 
+export type ItemKind = 'accessory' | 'color';
+
 export type PurchaseItemInput = {
-  accessoryId: string;
+  itemKind: ItemKind;
+  itemId: string;
   // 同一個請求重送只處理一次（NFR-SHOP-02）
   requestId: string;
 };
 
-export type PurchaseItemResult = { wallet: Wallet; accessoryId: string };
+export type PurchaseItemResult = { wallet: Wallet; itemKind: ItemKind; itemId: string };
 
 export type BuyGemsInput = { gems: GemPack; requestId: string };
 export type BuyGemsResult = { wallet: Wallet };

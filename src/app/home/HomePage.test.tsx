@@ -4,7 +4,6 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
-import { characterApi } from '@/features/character/api';
 import { shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
 import { userApi, type Profile } from '@/features/user/api';
@@ -76,34 +75,11 @@ describe('首頁（#68）', () => {
     ).toBeInTheDocument();
   }, 10000);
 
-  it('按「測試」選「獲得服裝」，播獲得服裝動畫（文字是服裝版），關掉後衣櫃多一件', async () => {
-    resetSampleCharacter();
-    renderPage(() => Promise.resolve(data()));
-    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
-    expect(screen.getByRole('button', { name: zhTW.home.testDialog.badge })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
-    expect(
-      await screen.findByRole('dialog', { name: zhTW.home.testDialog.outfitOverlay.intro }),
-    ).toBeInTheDocument();
-  });
-
   it('「測試」的選擇視窗有關閉鈕，按了就關掉', async () => {
     renderPage(() => Promise.resolve(data()));
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.close }));
     expect(screen.queryByRole('button', { name: zhTW.home.testDialog.badge })).toBeNull();
-  });
-
-  it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
-    resetSampleCharacter();
-    renderPage(() => Promise.resolve(data()));
-    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
-    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
-    await waitFor(async () => {
-      const items = await characterApi.getAccessories();
-      expect(items.some((item) => item.isOwned)).toBe(false);
-    });
-    expect((await characterApi.getLook()).colorId).toBe('default');
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {

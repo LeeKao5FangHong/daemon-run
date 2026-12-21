@@ -8,7 +8,6 @@ export {
   HomeShopTile,
   HomeShopButton,
 } from './components/HomeCharacterButton';
-export { useClearTestOwned, useGrantTestOutfit } from './hooks/useGrantTestOutfit';
 export { MyCharacterPage } from './components/MyCharacterPage';
 export { ShopPage } from './components/ShopPage';
 export { WardrobePage } from './components/WardrobePage';

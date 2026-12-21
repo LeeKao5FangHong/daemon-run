@@ -1,18 +1,15 @@
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { BadgeEarnedOverlay, useTestBadgeGrant, type OverlayItem } from '@/features/badge';
-import { useClearTestOwned, useGrantTestOutfit } from '@/features/character';
-import { showToast } from '@/lib/toastStore';
+import { useTestBadgeGrant } from '@/features/badge';
 import { zhTW } from '@/locales/zh-TW';
 
 const copy = zhTW.home.testDialog;
 
-// 暫時：首頁捷徑裡的「測試」鈕。按下後選要模擬「獲得徽章」或「獲得服裝」；
-// 獲得動畫接上紀錄結果畫面、後端（#142）完成後移除
+// 暫時：首頁捷徑裡的「測試」鈕，模擬「獲得徽章」的動畫。
+// 原本的「獲得服裝」「清除已擁有」在角色系統接上後端（#142）時移除，服裝改由購買或達成條件取得
 export function HomeTestButton({
   className,
   isRound = false,
@@ -23,9 +20,6 @@ export function HomeTestButton({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { play, overlay } = useTestBadgeGrant();
-  const grantOutfit = useGrantTestOutfit();
-  const clearOwned = useClearTestOwned();
-  const [outfit, setOutfit] = useState<OverlayItem[] | null>(null);
 
   return (
     <>
@@ -60,39 +54,8 @@ export function HomeTestButton({
         >
           {copy.badge}
         </Button>
-        <Button
-          onClick={() => {
-            setIsOpen(false);
-            void grantOutfit().then((granted) => {
-              if (granted) setOutfit([granted]);
-              else showToast(copy.outfitNone);
-            });
-          }}
-        >
-          {copy.outfit}
-        </Button>
-        <Button
-          variant="white"
-          onClick={() => {
-            setIsOpen(false);
-            void clearOwned().then(() => showToast(copy.cleared));
-          }}
-        >
-          {copy.clear}
-        </Button>
       </Dialog>
       {overlay}
-      {/* 放到 body 底下，才會蓋住頁首的通知與選單鈕（同徽章動畫） */}
-      {outfit &&
-        createPortal(
-          <BadgeEarnedOverlay
-            badges={outfit}
-            texts={copy.outfitOverlay}
-            motion="rise"
-            onClose={() => setOutfit(null)}
-          />,
-          document.body,
-        )}
     </>
   );
 }

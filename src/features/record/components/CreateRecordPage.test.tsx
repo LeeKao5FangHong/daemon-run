@@ -34,6 +34,7 @@ function renderPage(
 }
 
 const { fields } = zhTW.record;
+const NO_COINS = { items: [], isTooOld: false };
 
 beforeEach(() => {
   // 台灣時間 2026-12-10 07:46
@@ -265,12 +266,51 @@ describe('建立紀錄頁', () => {
     );
   });
 
+  it('從列表新增：獲得的荷包蛋接在建立成功的提示後面（FR-COIN-07）', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: { items: [{ type: 'activity', amount: 10 }], isTooOld: false },
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(`${zhTW.toast.created}，${zhTW.workout.coins.earned(10)}`);
+  });
+
+  it('AC-COIN-25 從列表新增超過 7 天的紀錄：提示不會獲得荷包蛋', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: { items: [], isTooOld: true },
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(`${zhTW.toast.created}，${zhTW.workout.coins.tooOld}`);
+  });
+
   it('標籤可用逗號、頓號、空格或 # 分隔，重複的只算一個', async () => {
     const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
       activityId: 'new',
       kcal: 294,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage();
     await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
@@ -740,7 +780,13 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     const create = vi
       .spyOn(activityApi, 'createActivity')
       .mockRejectedValueOnce(new ApiError(409, 'possible_duplicate'))
-      .mockResolvedValue({ activityId: 'a1', kcal: 100, brokenRecords: [], badges: [] });
+      .mockResolvedValue({
+        activityId: 'a1',
+        kcal: 100,
+        brokenRecords: [],
+        badges: [],
+        coins: NO_COINS,
+      });
     await submitGpx();
 
     const dialog = await screen.findByRole('dialog');
@@ -849,6 +895,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
         { badgeId: 'run-100km', action: 'grant' },
         { badgeId: 'calories-300', action: 'revoke' },
       ],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -871,6 +918,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       kcal: 258,
       brokenRecords: ['longestDistance', 'fastest5kRun'],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -893,6 +941,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       kcal: 258,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -903,6 +952,57 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
 
     expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
     expect(screen.queryByText(zhTW.workout.brokenRecordsTitle)).not.toBeInTheDocument();
+  });
+
+  it('AC-COIN-12 計時帶入後建立：結算頁顯示獲得 15 個與運動獎勵 10、目標獎勵 5', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: {
+        items: [
+          { type: 'activity', amount: 10 },
+          { type: 'daily_goal', amount: 5 },
+        ],
+        isTooOld: false,
+      },
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    const coins = zhTW.workout.coins;
+    const section = (await screen.findByText(coins.earned(15))).closest('section')!;
+    expect(within(section).getByText(coins.reasons.activity).parentElement).toHaveTextContent(
+      '+10',
+    );
+    expect(within(section).getByText(coins.reasons.daily_goal).parentElement).toHaveTextContent(
+      '+5',
+    );
+  });
+
+  it('計時帶入後建立：沒有獲得荷包蛋時結算頁不顯示荷包蛋', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: NO_COINS,
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(zhTW.workout.coins.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(/荷包蛋/)).not.toBeInTheDocument();
   });
 
   it('計時帶入後按取消，回到選擇運動頁', async () => {

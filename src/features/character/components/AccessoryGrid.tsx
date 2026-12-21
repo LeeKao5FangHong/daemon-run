@@ -90,7 +90,7 @@ export function AccessoryGrid({
 
   return (
     <div className="flex flex-col gap-1">
-      {/* 解鎖條件在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
+      {/* 取得方式在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
       <div className="h-10">
         {inspected && <LockedDetail name={inspected.name} item={inspected} />}
       </div>
@@ -138,11 +138,7 @@ export function AccessoryGrid({
                 ? text.wardrobe.tryingOn
                 : item.isOwned
                   ? text.wardrobe.owned
-                  : item.acquire === 'purchase' &&
-                      item.price !== null &&
-                      item.priceCurrency !== null
-                    ? text.price(item.price, item.priceCurrency)
-                    : text.wardrobe.locked;
+                  : text.price(item.price);
             return (
               <li key={item.id}>
                 <AccessoryCard

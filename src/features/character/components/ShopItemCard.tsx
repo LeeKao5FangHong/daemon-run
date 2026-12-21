@@ -4,17 +4,17 @@ import { CheckIcon } from '@/components/icons/CheckIcon';
 import { FriedEgg } from '@/components/FriedEgg';
 import { LockIcon } from '@/components/icons/LockIcon';
 import { cssColor } from '@/components/mascotLook';
-import { PopcornChicken } from '@/components/PopcornChicken';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryEntry, ColorEntry } from '../types';
+import { unlockConditionText } from '../unlockText';
 import { AccessoryThumb } from './AccessoryThumb';
 import { UnlockDetailModal } from './UnlockDetailModal';
 
 const text = zhTW.shop.card;
 
 type ShopItemCardProps = {
-  // 顏色只能解鎖不能購買，和配件共用同一種卡片
+  // 顏色和配件共用同一種卡片；顏色在角色衣櫃購買，商店只顯示取得方式
   item: AccessoryEntry | ColorEntry;
   onBuy: (item: AccessoryEntry) => void;
 };
@@ -53,8 +53,8 @@ const actionRow = <span aria-hidden="true" className="h-8 shrink-0" />;
 const frame =
   'flex w-full flex-col items-center gap-1 rounded-card border-2 bg-surface p-3 shadow-card';
 
-// 要達成條件才能獲得的物品：卡片只寫「未獲得」，條件與進度按「查看條件」才看
-function LockedCard({ item }: { item: ShopItemCardProps['item'] }) {
+// 未擁有的特殊顏色：卡片只寫「未獲得」，條件與價格按「查看條件」才看（在角色衣櫃購買）
+function LockedCard({ item }: { item: ColorEntry }) {
   const [isOpen, setOpen] = useState(false);
 
   return (
@@ -78,7 +78,8 @@ function LockedCard({ item }: { item: ShopItemCardProps['item'] }) {
           name={item.name}
           picture={<ItemThumb item={item} isLarge />}
           unlockRule={item.unlockRule}
-          progress={item.progress}
+          price={item.price}
+          note={text.buyInWardrobe}
           onClose={() => setOpen(false)}
         />
       )}
@@ -86,7 +87,8 @@ function LockedCard({ item }: { item: ShopItemCardProps['item'] }) {
   );
 }
 
-// 單一商品（FR-SHOP-03）：可購買、已擁有、未解鎖三種狀態。狀態都有文字，不只靠顏色（NFR-COM-06）
+// 單一商品（FR-SHOP-03）：可購買（荷包蛋價格，目標款另標示免費獲得的條件）、已擁有兩種狀態；
+// 顏色在角色衣櫃購買。狀態都有文字，不只靠顏色（NFR-COM-06）
 export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
   if (item.isOwned) {
     // 已擁有：整張卡片停用，蓋上一層灰色遮罩，「已擁有」標籤在最上層
@@ -106,8 +108,7 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
     );
   }
 
-  // 預設顏色一定是已擁有，走不到下面的購買
-  if (item.acquire === 'unlock' || 'hex' in item) return <LockedCard item={item} />;
+  if ('hex' in item) return <LockedCard item={item} />;
 
   return (
     <button
@@ -119,17 +120,20 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
       <ItemThumb item={item} />
       <span className={nameRow}>{item.name}</span>
       <span className={`${infoRow} text-small font-bold tabular-nums`}>
-        {item.priceCurrency === 'gem' ? (
-          <PopcornChicken className="h-6" />
-        ) : (
-          <FriedEgg className="size-5" />
-        )}
-        {item.price?.toLocaleString('en-US')}
-        <span className="sr-only">
-          {item.priceCurrency === 'gem' ? zhTW.shop.currency.gem : zhTW.shop.currency.coin}
-        </span>
+        <FriedEgg className="size-5" />
+        {item.price.toLocaleString('en-US')}
+        <span className="sr-only">{zhTW.shop.currency.coin}</span>
       </span>
-      {actionRow}
+      {/* 目標款：免費獲得的條件（第一階段不顯示進度）；基本款留空 */}
+      {item.unlockRule ? (
+        <span className="flex h-8 w-full shrink-0 items-center justify-center text-center text-caption leading-tight text-muted">
+          <span className="line-clamp-2">
+            {zhTW.character.unlock.condition(unlockConditionText(item.unlockRule))}
+          </span>
+        </span>
+      ) : (
+        actionRow
+      )}
     </button>
   );
 }

@@ -51,22 +51,9 @@ export const zhTW = {
     // 暫時的「測試」鈕：選要測哪一種獲得
     testDialog: {
       title: '測試',
-      description: '此次測試包含\n播放動畫並獲得該物品/徽章',
+      description: '此次測試包含\n播放動畫並獲得徽章',
       close: '關閉',
       badge: '獲得徽章',
-      outfit: '獲得服裝',
-      clear: '清除所有已擁有物品',
-      cleared: '已清除所有已擁有物品',
-      outfitNone: '所有服裝都已擁有',
-      // 獲得服裝動畫：和獲得徽章同一套，只換文字
-      outfitOverlay: {
-        intro: '獲得新服裝！',
-        label: '新獲得',
-        close: '關閉',
-        next: '下一件服裝',
-        skipToLast: '跳到最後一件服裝',
-        newMark: 'NEW',
-      },
     },
     dailyDone: '已達成',
     unit: { distance: 'km', calories: '大卡', minutes: '分鐘' },
@@ -121,6 +108,9 @@ export const zhTW = {
       owned: '已擁有',
       locked: '未解鎖',
       goShop: '前往商店',
+      // 特殊顏色在衣櫃購買
+      buy: '購買',
+      buyColor: (name: string) => `購買 ${name}`,
       // 暫定
       leaveTitle: '放棄未儲存的變更？',
       leaveDescription: '你更換的造型還沒有儲存，離開後會恢復成原本的造型',
@@ -128,23 +118,22 @@ export const zhTW = {
       leaveStay: '繼續編輯',
       loadFailedTitle: '角色資料載入失敗',
     },
-    // 解鎖條件與進度（FR-CHAR-08）
+    // 目標款免費獲得的條件（FR-CHAR-08、coins.md「道具取得方式與價格」）；第一階段只顯示條件，不顯示進度
     unlock: {
       winter_activity_count: (n: number) => `冬季運動 ${n} 次`,
       summer_activity_count: (n: number) => `夏季運動 ${n} 次`,
       night_activity_count: (n: number) => `夜間運動 ${n} 次`,
       activity_count: (n: number) => `累積運動 ${n} 次`,
       walk_count: (n: number) => `健走 ${n} 次`,
-      goal_met_count: (n: number) => `達標 ${n} 次`,
-      goal_streak_days: (n: number) => `連續 ${n} 天完成每日目標`,
+      run_count: (n: number) => `跑步 ${n} 次`,
+      goal_met_count: (n: number) => `達成每日目標 ${n} 次`,
+      goal_streak_days: (n: number) => `連續 ${n} 天達成每日目標`,
       badge_count: (n: number) => `集滿 ${n} 枚徽章`,
-      achievement: () => '完成指定成就',
-      tbd: () => '解鎖條件待定',
-      condition: (text: string) => `解鎖條件：${text}`,
-      progress: (current: number, target: number) => `${current} / ${target}`,
+      week_streak: (n: number) => `連續運動 ${n} 週`,
+      condition: (text: string) => `${text}免費獲得`,
     },
-    price: (amount: number, currency: 'coin' | 'gem') =>
-      `${amount.toLocaleString('en-US')} ${currency === 'coin' ? '荷包蛋' : '鹹酥雞'}`,
+    // 所有道具只用荷包蛋標價（FR-COIN-10）
+    price: (amount: number) => `${amount.toLocaleString('en-US')} 荷包蛋`,
     // 解鎖型配件與特殊顏色解鎖時的提示（FR-CHAR-13，由後端判斷；暫定）
     unlockedToast: (name: string) => `解鎖了「${name}」`,
   },
@@ -188,6 +177,8 @@ export const zhTW = {
       locked: '未獲得',
       viewCondition: '查看條件',
       buy: '購買',
+      // 顏色在角色衣櫃購買
+      buyInWardrobe: '可在角色衣櫃購買',
     },
     confirm: {
       title: '確認購買？',
@@ -196,10 +187,13 @@ export const zhTW = {
       confirm: '確認購買',
       buying: '購買中',
       cancel: '取消',
-      // 餘額不足（FR-SHOP-05）
-      shortCoin: '荷包蛋不足，多運動、多累積荷包蛋吧',
+      // 目標款：免費獲得的條件（FR-COIN-11；第一階段不顯示進度）
+      condition: '免費獲得',
+      // 餘額不足（FR-SHOP-05、FR-COIN-18）：儲值與兌換上線前只顯示差額與運動可獲得荷包蛋
+      shortfall: (n: number) => `還差 ${n.toLocaleString('en-US')} 個荷包蛋`,
+      earnHint: '每天運動滿 10 分鐘可以獲得荷包蛋，達成每日目標還能多得',
+      // 兌換視窗用（兌換上線前入口隱藏）
       shortGem: '鹹酥雞不足',
-      goBuyGems: '前往購買鹹酥雞',
       failed: '購買失敗，請稍後再試',
       alreadyOwned: '你已經擁有這件商品',
     },
@@ -540,6 +534,13 @@ export const zhTW = {
     rewards: '獲得獎勵',
     // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
     brokenRecordsTitle: '破個人紀錄',
+    // 這筆紀錄獲得的荷包蛋（FR-COIN-07）
+    coins: {
+      title: '荷包蛋',
+      earned: (n: number) => `獲得 ${n} 個荷包蛋`,
+      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵' },
+      tooOld: '超過 7 天的紀錄不會獲得荷包蛋',
+    },
     vitality: '活力',
     stamina: '體力',
     shard: '碎片',

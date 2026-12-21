@@ -217,15 +217,41 @@ describe('角色衣櫃', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('AC-CHAR-02：未解鎖的顏色點了不會選取，顯示解鎖條件', async () => {
+  it('AC-CHAR-02：未擁有的顏色點了不會選取，顯示免費獲得的條件與價格（不顯示進度）', async () => {
     const user = userEvent.setup();
     renderAt('/character/wardrobe');
     await openTab(user, text.wardrobe.tabs.color);
     const locked = await screen.findByRole('button', { name: /天空藍/ });
     await user.click(locked);
     expect(locked).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('4 / 10')).toBeInTheDocument();
+    const detail = screen.getByRole('status');
+    expect(detail).toHaveTextContent('累積運動 10 次免費獲得');
+    expect(detail).toHaveTextContent('300 荷包蛋');
+    expect(detail).not.toHaveTextContent('/ 10');
     expect(screen.getByRole('button', { name: text.wardrobe.save })).toBeDisabled();
+  });
+
+  it('FR-COIN-10：在衣櫃用荷包蛋購買特殊顏色，買到後直接換上，按儲存才寫入', async () => {
+    const user = userEvent.setup();
+    dismissToast();
+    renderAt('/character/wardrobe');
+    await openTab(user, text.wardrobe.tabs.color);
+    await user.click(await screen.findByRole('button', { name: /天空藍/ }));
+    await user.click(screen.getByRole('button', { name: text.wardrobe.buyColor('天空藍') }));
+    const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
+    expect(dialog).toHaveTextContent('累積運動 10 次');
+    expect(dialog).toHaveTextContent('980 荷包蛋');
+    await user.click(within(dialog).getByRole('button', { name: shop.confirm.confirm }));
+
+    await waitFor(() => expect(getToast()).toBe(shop.success.title));
+    expect((await shopApi.getWallet()).coinBalance).toBe(980);
+    expect(await screen.findByRole('button', { name: /天空藍/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect((await characterApi.getLook()).colorId).toBe('default');
+    await user.click(screen.getByRole('button', { name: text.wardrobe.save }));
+    await waitFor(async () => expect((await characterApi.getLook()).colorId).toBe('sky'));
   });
 
   it('AC-CHAR-02：儲存失敗時保留選擇，可以再按一次儲存', async () => {
@@ -278,13 +304,15 @@ describe('角色衣櫃', () => {
     expect((await characterApi.getLook()).hatId).toBeNull();
   });
 
-  it('AC-CHAR-07：未解鎖的解鎖型配件顯示條件與進度', async () => {
+  it('AC-CHAR-07：未擁有的目標款配件顯示條件與價格，可前往商店購買', async () => {
     const user = userEvent.setup();
     renderAt('/character/wardrobe');
     await openTab(user, text.wardrobe.tabs.hat);
     await user.click(await screen.findByRole('button', { name: /毛帽/ }));
-    expect(await screen.findByText(/冬季運動 5 次/)).toBeInTheDocument();
-    expect(screen.getByText('2 / 5')).toBeInTheDocument();
+    const detail = await screen.findByRole('status');
+    expect(detail).toHaveTextContent('冬季運動 5 次免費獲得');
+    expect(detail).toHaveTextContent('150 荷包蛋');
+    expect(within(detail).getByRole('link', { name: text.wardrobe.goShop })).toBeInTheDocument();
   });
 
   it('AC-CHAR-07：未擁有的配件可以試穿，但不會變成已選擇、也不能儲存', async () => {
@@ -325,8 +353,7 @@ describe('角色衣櫃', () => {
 });
 
 describe('商店', () => {
-  it('AC-SHOP-01：顯示兩種餘額與兩個分頁，「+」進入鹹酥雞分頁', async () => {
-    const user = userEvent.setup();
+  it('AC-SHOP-01、AC-COIN-37：顯示兩種餘額；儲值與兌換上線前沒有「+」與鹹酥雞分頁', async () => {
     renderAt('/shop');
     expect(await screen.findByText('1,280')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
@@ -334,11 +361,9 @@ describe('商店', () => {
       'aria-selected',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: shop.addGems }));
-    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.queryByRole('tab', { name: shop.tabs.gem })).toBeNull();
+    expect(screen.queryByRole('button', { name: shop.addGems })).toBeNull();
+    expect(screen.queryByRole('button', { name: shop.addCoins })).toBeNull();
   });
 
   it('AC-SHOP-02：類別篩選只顯示該類商品', async () => {
@@ -406,52 +431,39 @@ describe('商店', () => {
     expect(all).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('AC-SHOP-01：按荷包蛋旁的「+」可以用鹹酥雞換荷包蛋', async () => {
-    const user = userEvent.setup();
-    dismissToast();
-    renderAt('/shop');
-    await user.click(await screen.findByRole('button', { name: shop.addCoins }));
-    const dialog = screen.getByRole('dialog', { name: shop.exchange.title });
-    // 預設 1 換 1，已是最小值
-    expect(dialog).toHaveTextContent(shop.exchange.summary(1, 1).join(''));
-    expect(screen.getByRole('button', { name: shop.exchange.min })).toBeDisabled();
-
-    await user.click(screen.getByRole('button', { name: shop.exchange.max }));
-    expect(dialog).toHaveTextContent(shop.exchange.summary(12, 12).join(''));
-    expect(screen.getByRole('button', { name: shop.exchange.increase })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: shop.exchange.decrease }));
-    await user.click(screen.getByRole('button', { name: shop.exchange.submit }));
-    // 再跳一次確認視窗，按了才扣款
-    const confirmDialog = screen.getByRole('dialog', { name: shop.exchange.confirmTitle });
-    expect(confirmDialog).toHaveTextContent(shop.exchange.summary(11, 11).join(''));
-    // 取消在左、確認在右
-    expect(
-      within(confirmDialog)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual([shop.exchange.cancel, shop.exchange.confirm]);
-    expect((await shopApi.getWallet()).gemBalance).toBe(12);
-    await user.click(within(confirmDialog).getByRole('button', { name: shop.exchange.confirm }));
-
-    await waitFor(() => expect(getToast()).toBe(shop.exchange.success));
-    expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
-  });
-
-  it('AC-SHOP-03：卡片有可購買、已擁有、未解鎖三種狀態', async () => {
+  it('AC-SHOP-03：已擁有顯示「已擁有」；目標款顯示價格與免費獲得的條件（不顯示進度）', async () => {
     renderAt('/shop');
     expect(await screen.findByRole('button', { name: /棒球帽/ })).toBeEnabled();
-    expect(screen.getAllByText(shop.card.owned).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(shop.card.locked).length).toBeGreaterThan(0);
-
-    // 條件與進度按「查看條件」才顯示
-    await userEvent.click(screen.getByRole('button', { name: `${shop.card.viewCondition} 毛帽` }));
-    const dialog = screen.getByRole('dialog', { name: '毛帽' });
-    expect(dialog).toHaveTextContent('冬季運動 5 次');
-    expect(dialog).toHaveTextContent('2 / 5');
-    expect(dialog).toHaveTextContent(zhTW.badge.detail.condition);
+    expect(screen.getByText('墨鏡').closest('[aria-disabled]')).toHaveTextContent(shop.card.owned);
+    const beanie = screen.getByRole('button', { name: /毛帽/ });
+    expect(beanie).toBeEnabled();
+    expect(beanie).toHaveTextContent('150');
+    expect(beanie).toHaveTextContent('冬季運動 5 次免費獲得');
+    expect(beanie).not.toHaveTextContent('/ 5');
   });
 
-  it('AC-SHOP-04：購買要先確認，成功後扣款、跳「購買成功」小提示且商品變成已擁有', async () => {
+  it('顏色在角色衣櫃購買：商店的顏色卡片只顯示條件與價格', async () => {
+    renderAt('/shop');
+    await userEvent.click(
+      await screen.findByRole('button', { name: `${shop.card.viewCondition} 天空藍` }),
+    );
+    const dialog = screen.getByRole('dialog', { name: '天空藍' });
+    expect(dialog).toHaveTextContent('累積運動 10 次');
+    expect(dialog).toHaveTextContent('300 荷包蛋');
+    expect(dialog).toHaveTextContent(shop.card.buyInWardrobe);
+  });
+
+  it('FR-COIN-10、11：目標款也能購買，確認視窗顯示免費獲得的條件', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: /毛帽/ }));
+    const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
+    expect(dialog).toHaveTextContent('冬季運動 5 次');
+    await user.click(within(dialog).getByRole('button', { name: shop.confirm.confirm }));
+    await waitFor(async () => expect((await shopApi.getWallet()).coinBalance).toBe(1130));
+  });
+
+  it('AC-SHOP-04：購買要先確認（1,280 買 90 的棒球帽），成功後扣款、跳「購買成功」小提示且商品變成已擁有', async () => {
     const user = userEvent.setup();
     dismissToast();
     renderAt('/shop');
@@ -461,30 +473,21 @@ describe('商店', () => {
     expect((await shopApi.getWallet()).coinBalance).toBe(1280);
     await user.click(screen.getByRole('button', { name: shop.confirm.confirm }));
     await waitFor(() => expect(getToast()).toBe(shop.success.title));
-    expect((await shopApi.getWallet()).coinBalance).toBe(980);
+    expect((await shopApi.getWallet()).coinBalance).toBe(1190);
     expect(screen.queryByRole('button', { name: /購買 棒球帽/ })).not.toBeInTheDocument();
   });
 
-  it('AC-SHOP-06：荷包蛋不足時不能購買並說明原因', async () => {
-    resetSampleCharacter({ wallet: { coinBalance: 10, gemBalance: 12 } });
+  it('AC-SHOP-06、AC-COIN-37：荷包蛋不足時不能購買，顯示差額與運動可獲得荷包蛋，沒有兌換與儲值入口', async () => {
+    resetSampleCharacter({ wallet: { coinBalance: 50, gemBalance: 12 } });
     const user = userEvent.setup();
     renderAt('/shop');
-    await user.click(await screen.findByRole('button', { name: /棒球帽/ }));
-    expect(await screen.findByText(shop.confirm.shortCoin)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: shop.confirm.confirm })).toBeDisabled();
-  });
-
-  it('AC-SHOP-07：鹹酥雞不足時可前往購買鹹酥雞', async () => {
-    resetSampleCharacter({ wallet: { coinBalance: 1280, gemBalance: 0 } });
-    const user = userEvent.setup();
-    renderAt('/shop');
-    await user.click(await screen.findByRole('button', { name: /運動頭帶/ }));
-    expect(await screen.findByText(shop.confirm.shortGem)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: shop.confirm.goBuyGems }));
-    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await user.click(await screen.findByRole('button', { name: /圓框眼鏡/ }));
+    const dialog = await screen.findByRole('dialog', { name: shop.confirm.title });
+    expect(dialog).toHaveTextContent(shop.confirm.shortfall(40));
+    expect(dialog).toHaveTextContent(shop.confirm.earnHint);
+    expect(within(dialog).getByRole('button', { name: shop.confirm.confirm })).toBeDisabled();
+    expect(within(dialog).getAllByRole('button')).toHaveLength(2);
+    expect((await shopApi.getWallet()).coinBalance).toBe(50);
   });
 
   it('AC-SHOP-08：連按兩次確認只購買一次', async () => {
@@ -496,23 +499,6 @@ describe('商店', () => {
     await user.dblClick(confirm);
     await waitFor(() => expect(getToast()).toBe(shop.success.title));
     expect(buy).toHaveBeenCalledTimes(1);
-    expect((await shopApi.getWallet()).coinBalance).toBe(980);
-  });
-
-  it('AC-SHOP-10：鹹酥雞有四種數量', async () => {
-    renderAt('/shop?tab=gem');
-    expect(await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ })).toHaveLength(4);
-  });
-
-  it('AC-SHOP-11：購買鹹酥雞後餘額增加（暫代付款）', async () => {
-    const user = userEvent.setup();
-    renderAt('/shop?tab=gem');
-    await user.click((await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ }))[0]);
-    // 先跳確認視窗，還沒確認前不入帳
-    expect((await shopApi.getWallet()).gemBalance).toBe(12);
-    await user.click(await screen.findByRole('button', { name: shop.gem.confirm.confirm }));
-    await waitFor(() => expect(getToast()).toBe(shop.success.title));
-    expect((await shopApi.getWallet()).gemBalance).toBe(15);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect((await shopApi.getWallet()).coinBalance).toBe(1190);
   });
 });
