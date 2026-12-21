@@ -9,6 +9,7 @@ import { HistoryPage } from '@/features/history';
 import { HomePage } from './home/HomePage';
 import { CreateRecordPage } from '@/features/record';
 import { activityApi } from '@/features/history/api';
+import { isTourDemoOn } from '@/features/history';
 import { userApi } from '@/features/user/api';
 import { ProfilePage } from '@/features/user';
 import {
@@ -32,7 +33,7 @@ vi.mock('@/features/user/hooks/useAuth', () => ({
 
 const { tour } = zhTW;
 // 整套測試一起跑時，換頁和載入比較慢
-const SLOW = { timeout: 5000 };
+const SLOW = { timeout: 10000 };
 const HOME_STEPS = [tour.trends, tour.badges, tour.notifications, tour.character, tour.shop];
 const DETAIL_STEPS = [
   tour.openRecord,
@@ -179,6 +180,10 @@ describe('逐步導覽', () => {
       await next(tour.menuNav);
       await next(tour.deleted);
       for (const text of RESTORE_STEPS) await next(text);
+      // 有紀錄的使用者也一樣：導覽只動範例紀錄，不碰真正的紀錄
+      expect(activityApi.setHidden).not.toHaveBeenCalled();
+      expect(activityApi.deleteActivities).not.toHaveBeenCalled();
+      expect(activityApi.restoreActivities).not.toHaveBeenCalled();
       expect(router.state.location.pathname).toBe('/history/deleted');
       stepGone(tour.restored.title);
 
@@ -207,20 +212,37 @@ describe('逐步導覽', () => {
     stepGone(tour.restored.title);
   });
 
-  it('沒有任何紀錄時跳過詳情、刪除與還原', { timeout: 60000 }, async () => {
+  it('沒有任何紀錄的使用者也能走完整個導覽，結束後移除範例紀錄', { timeout: 60000 }, async () => {
+    vi.spyOn(activityApi, 'getActivities').mockResolvedValue({ items: [], nextCursor: null });
+    const router = renderHome();
+    await router.navigate('/history');
+    expect(await step(tour.list.title)).toHaveTextContent('1 / 33');
+    await next(tour.list);
+    expect(isTourDemoOn()).toBe(true);
+    for (const text of DETAIL_STEPS) await next(text);
+    await next(tour.create);
+    for (const text of FORM_STEPS) await next(text);
+    await next(tour.select);
+    for (const text of DELETE_STEPS) await next(text);
+    await next(tour.menu);
+    await next(tour.menuNav);
+    await next(tour.deleted);
+    for (const text of RESTORE_STEPS) await next(text);
+    stepGone(tour.restored.title);
+    await waitFor(() => expect(isTourDemoOn()).toBe(false));
+  });
+
+  it('範例紀錄在導覽中途略過時也會移除', { timeout: 20000 }, async () => {
     vi.spyOn(activityApi, 'getActivities').mockResolvedValue({ items: [], nextCursor: null });
     const router = renderHome();
     await router.navigate('/history');
     await next(tour.list);
-    await next(tour.create);
-    for (const text of FORM_STEPS) await next(text);
-    await next(tour.select);
-    await next(tour.menu);
-    await next(tour.menuNav);
-    await next(tour.deleted);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/history/deleted'));
-    await waitFor(() => stepGone(tour.deleted.title));
-    expect(screen.queryByRole('button', { name: tour.skip })).not.toBeInTheDocument();
+    await next(tour.openRecord);
+    const dialog = await step(tour.detail.title);
+    expect(isTourDemoOn()).toBe(true);
+    await waitFor(() => expect(dialog.querySelector('.opacity-0')).toBeNull(), SLOW);
+    await userEvent.click(within(dialog).getByRole('button', { name: tour.skip }));
+    await waitFor(() => expect(isTourDemoOn()).toBe(false));
   });
 
   it('做完第一次運動後回首頁播目標設定', { timeout: 60000 }, async () => {
@@ -257,7 +279,7 @@ describe('逐步導覽', () => {
 
   it.each([
     ['GPS 紀錄存檔', '/record/new', { gpsResult: {} }],
-    ['只計時紀錄存檔', '/record/new', { createdId: 'a1' }],
+    ['只計時紀錄存檔', '/record/new', { createdId: 'sample-1' }],
     ['計時頁直接結算', '/workout/live/run', { result: {} }],
   ])('%s後回首頁播目標設定', { timeout: 20000 }, async (_name, path, state) => {
     markTourSeen('u1', 'home');

@@ -358,9 +358,35 @@ describe('首頁（#68）', () => {
     await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
   });
 
-  it('尚無紀錄時顯示提示', async () => {
-    renderPage(() => Promise.resolve(data({ activities: [] })));
-    expect(await screen.findByText(copy.empty)).toBeInTheDocument();
+  describe('「還沒有運動紀錄」提示', () => {
+    const card = () =>
+      screen.getByRole('heading', { name: copy.dailyTitleUnset }).closest('section')!;
+
+    it('沒設定每日目標、今日時數為 0 時，提示代替時數顯示，沒有百分比', async () => {
+      profileWith(null);
+      renderPage(() => Promise.resolve(data({ activities: [] })));
+
+      expect(await screen.findByText(copy.dailyTitleUnset)).toBeInTheDocument();
+      expect(within(card()).getByText(copy.empty)).toBeInTheDocument();
+      expect(within(card()).queryByText('0 分鐘')).not.toBeInTheDocument();
+      expect(within(card()).queryByText(/%/)).not.toBeInTheDocument();
+    });
+
+    it('今日有運動時顯示時數，不顯示提示', async () => {
+      profileWith(null);
+      renderPage(() => Promise.resolve(data()));
+
+      expect(await screen.findByText('21 分鐘')).toBeInTheDocument();
+      expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
+    });
+
+    it('有設定每日目標時不顯示', async () => {
+      profileWith(30);
+      renderPage(() => Promise.resolve(data({ activities: [] })));
+
+      expect(await screen.findByText(copy.dailyTitle)).toBeInTheDocument();
+      expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
+    });
   });
 
   it('載入失敗可重試', async () => {

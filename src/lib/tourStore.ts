@@ -11,8 +11,6 @@ export type Tour = {
   index: number;
   // 導覽刪掉的那一筆（選取鈕的名稱），之後指著它還原
   picked?: string;
-  // 沒有紀錄可以刪，跳過了刪除與還原
-  hasNoRecords?: boolean;
 } | null;
 
 const PREFIX = 'daemon-run:tour:v1:';

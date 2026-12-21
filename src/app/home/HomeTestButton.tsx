@@ -7,6 +7,7 @@ import { GiftIcon } from '@/components/icons/GiftIcon';
 import { BadgeEarnedOverlay, useTestBadgeGrant, type OverlayItem } from '@/features/badge';
 import { useClearTestOwned, useGrantTestOutfit } from '@/features/character';
 import { showToast } from '@/lib/toastStore';
+import { clearDailyGoalCycles, clearWeeklyGoalCycles, useProfile } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
 import { zhTW } from '@/locales/zh-TW';
@@ -27,6 +28,7 @@ export function HomeTestButton({
   const { play, overlay } = useTestBadgeGrant();
   const grantOutfit = useGrantTestOutfit();
   const clearOwned = useClearTestOwned();
+  const { updateProfile } = useProfile();
   const [outfit, setOutfit] = useState<OverlayItem[] | null>(null);
 
   return (
@@ -93,6 +95,21 @@ export function HomeTestButton({
           }}
         >
           {copy.clearTours}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            clearDailyGoalCycles();
+            clearWeeklyGoalCycles();
+            // 每日目標的值存在個人資料，一起清成未設定，下次設定才算第一次
+            void updateProfile({ dailyGoalMinutes: null }).then(
+              () => showToast(copy.goalCyclesCleared),
+              () => showToast(copy.goalCyclesFailed),
+            );
+          }}
+        >
+          {copy.clearGoalCycles}
         </Button>
         <Button
           variant="white"

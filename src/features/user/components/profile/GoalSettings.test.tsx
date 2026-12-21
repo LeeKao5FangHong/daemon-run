@@ -47,6 +47,11 @@ const field = () => screen.findByLabelText('每日運動目標', { selector: 'in
 const openEditor = async () =>
   userEvent.click(await screen.findByRole('button', { name: '編輯每日運動目標' }));
 const dialog = () => within(screen.getByRole('dialog'));
+// 按「儲存目標」後要在確認框再按「確定設定」才會儲存
+const saveDaily = async () => {
+  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
+  await userEvent.click(screen.getByRole('button', { name: '確定設定', hidden: true }));
+};
 
 it('欄位平時鎖住，顯示已儲存的目標', async () => {
   renderGoal({ ...PROFILE, dailyGoalMinutes: 30 });
@@ -63,7 +68,7 @@ it('未設定時顯示「未設定」，設定 30 分鐘並儲存後欄位顯示
   await openEditor();
   expect(dialog().getByRole('button', { name: '儲存目標' })).toBeDisabled();
   await userEvent.click(dialog().getByRole('button', { name: '30 分' }));
-  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
+  await saveDaily();
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: 30 });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -78,13 +83,16 @@ it('30 分鐘改為 45 分鐘並儲存', async () => {
   for (let i = 0; i < 3; i++) {
     await userEvent.click(dialog().getByRole('button', { name: '增加 5 分鐘' }));
   }
-  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
+  await saveDaily();
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: 45 });
-  // 再次修改：欄位顯示新值，明天才生效
-  expect(await screen.findByText('明天起生效，今天仍是「30 分鐘」')).toBeInTheDocument();
+  // 再次修改：欄位仍是舊設定，旁邊寫生效到哪天 23:59，新設定明日 00:00 起生效
+  const pending = await screen.findByText(/^明日 00:00 起改為「/);
+  expect(pending).toHaveTextContent('明日 00:00 起改為「45 分鐘」');
+  expect(within(pending).getByText('45 分鐘').tagName).toBe('STRONG');
+  expect(screen.getByText(/^本次目標只到 \d{1,2}\/\d{1,2} 23:59$/)).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(await field()).toHaveValue('45 分鐘');
+  expect(await field()).toHaveValue('30 分鐘');
 });
 
 it('取消目標並儲存會送出 null，欄位回到未設定', async () => {
@@ -92,11 +100,13 @@ it('取消目標並儲存會送出 null，欄位回到未設定', async () => {
   await field();
   await openEditor();
   await userEvent.click(dialog().getByRole('button', { name: '取消目標' }));
-  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
+  await saveDaily();
 
   expect(update).toHaveBeenCalledWith({ dailyGoalMinutes: null });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(await field()).toHaveValue('未設定');
+  // 取消也是明日才生效，欄位仍是舊設定
+  expect(await screen.findByText(/^明日 00:00 起改為「/)).toHaveTextContent('「未設定」');
+  expect(await field()).toHaveValue('30 分鐘');
 });
 
 it('關閉面板不儲存，欄位維持原本的數字', async () => {
@@ -117,7 +127,7 @@ it('儲存失敗時顯示錯誤，視窗與調整的值留著', async () => {
   await field();
   await openEditor();
   await userEvent.click(dialog().getByRole('button', { name: '60 分' }));
-  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
+  await saveDaily();
 
   expect(await screen.findByText('儲存失敗，請稍後再試')).toBeInTheDocument();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -145,6 +155,32 @@ it('每週運動次數預設「未設置」，加減鈕限 0–7，第一次設�
   await open();
   await press('減少 1 次', 7);
   await press('儲存目標', 1);
+  await userEvent.click(screen.getByRole('button', { name: '確定設置', hidden: true }));
   expect(await weekly()).toHaveValue('7 次');
-  expect(screen.getByText(/^下週一 \d{1,2}\/\d{1,2} 00:00 起改為 未設置$/)).toBeInTheDocument();
+  const pending = screen.getByText(/^下週一 \d{1,2}\/\d{1,2} 00:00 起改為「/);
+  expect(pending).toHaveTextContent(/起改為「未設置」$/);
+  expect(within(pending).getByText('未設置').tagName).toBe('STRONG');
+  // 欄位旁寫目前的次數只到本週日 23:59
+  expect(screen.getByText(/^本次目標只到 \d{1,2}\/\d{1,2} 23:59$/)).toBeInTheDocument();
+});
+
+it('還沒設定每日目標前，每週運動次數的編輯鈕停用', async () => {
+  renderGoal(PROFILE);
+  await field();
+  expect(screen.getByRole('button', { name: '編輯每週運動次數' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '編輯每日運動目標' })).toBeEnabled();
+});
+
+it('按「儲存目標」會先跳確認框，按「再想想」不儲存', async () => {
+  const update = renderGoal({ ...PROFILE, dailyGoalMinutes: 30 });
+  await field();
+  await openEditor();
+  await userEvent.click(dialog().getByRole('button', { name: '60 分' }));
+  await userEvent.click(dialog().getByRole('button', { name: '儲存目標' }));
+
+  expect(screen.getByText('確定每日 60 分鐘嗎？')).toBeInTheDocument();
+  expect(update).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: '再想想', hidden: true }));
+  expect(update).not.toHaveBeenCalled();
+  expect(screen.queryByText('確定每日 60 分鐘嗎？')).not.toBeInTheDocument();
 });

@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { recordDailyGoalChange, useDailyGoal } from './dailyGoal';
+import { clearDailyGoalCycles, recordDailyGoalChange, useDailyGoal } from './dailyGoal';
 
 // 台灣時間 2026-12-23（週三）
 const WED = Date.parse('2026-12-23T12:00:00+08:00');
@@ -38,4 +38,23 @@ it('改回原本的值就取消待生效', () => {
   recordDailyGoalChange('u1', 45, 30, WED);
   expect(read(30, WED)).toBe(30);
   expect(read(30, THU)).toBe(30);
+});
+
+it('待生效時帶出目前設定的起訖日：從哪天開始、用到哪天 23:59', () => {
+  const MON = Date.parse('2026-12-21T09:00:00+08:00');
+  recordDailyGoalChange('u1', null, 30, MON);
+  recordDailyGoalChange('u1', 30, 45, WED);
+
+  const { result } = renderHook(() => useDailyGoal('u1', 45, WED));
+  expect(result.current).toMatchObject({ since: '2026-12-21', until: '2026-12-23' });
+  // 生效後，新設定從隔天開始
+  const next = renderHook(() => useDailyGoal('u1', 45, THU)).result.current;
+  expect(next).toMatchObject({ minutes: 45, since: '2026-12-24' });
+  expect(next.until).toBeUndefined();
+});
+
+it('清除設定週期後待生效的修改消失', () => {
+  recordDailyGoalChange('u1', 30, 45, WED);
+  clearDailyGoalCycles();
+  expect(read(45, WED)).toBe(45);
 });

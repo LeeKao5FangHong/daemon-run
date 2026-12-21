@@ -33,7 +33,7 @@ import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
-import { loadSampleHome, type HomeData } from './api';
+import { loadHome, type HomeData } from './api';
 import { HomeTestButton } from './HomeTestButton';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
 import { getTodayProgress, getWeekProgress, type AchievedDay, type DailyGoal } from './progress';
@@ -137,7 +137,6 @@ function HomeContent({ data }: { data: HomeData }) {
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {activities.length === 0 && <p className="mt-4 text-body">{copy.empty}</p>}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
@@ -174,8 +173,11 @@ function HomeContent({ data }: { data: HomeData }) {
           <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
             {isGoalUnset ? (
               // 沒設定目標：沒有進度條，今日時數靠右、字放大
-              <p className="text-right text-[2.5rem] leading-none font-bold">
-                {done} {copy.unit[dailyGoal.type]}
+              // 數字固定在右下角，距離卡片右、下邊和標題距上、左邊相同；今日還沒運動（0）時改顯示提示（1.25rem，同樣靠右下）
+              <p
+                className={`font-bold ${done === 0 ? 'text-right text-[1.25rem]' : 'text-right text-[2.5rem] leading-none'}`}
+              >
+                {done === 0 ? copy.empty : `${done} ${copy.unit[dailyGoal.type]}`}
               </p>
             ) : (
               <>
@@ -330,7 +332,7 @@ function HomeContent({ data }: { data: HomeData }) {
   );
 }
 
-export function HomePage({ load = loadSampleHome }: { load?: () => Promise<HomeData> }) {
+export function HomePage({ load = loadHome }: { load?: () => Promise<HomeData> }) {
   const { data, isError, refetch } = useQuery({ queryKey: ['home'], queryFn: load });
 
   if (data) return <HomeContent data={data} />;

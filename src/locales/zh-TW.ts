@@ -57,6 +57,9 @@ export const zhTW = {
       outfit: '獲得服裝',
       tour: '導覽測試',
       clearTours: '清除導覽紀錄',
+      clearGoalCycles: '清除目標設定週期',
+      goalCyclesCleared: '已清除每日、每週目標與設定週期',
+      goalCyclesFailed: '清除每日目標失敗，請稍後再試',
       toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
       clear: '清除所有已擁有物品',
       cleared: '已清除所有已擁有物品',
@@ -512,7 +515,12 @@ export const zhTW = {
       description: '介紹完了，讓我們回到運動紀錄列表吧！',
       action: '返回',
     },
-    select: { title: '選取', description: '可以多選並刪除。點「選取」試試看。', action: '選取' },
+    select: {
+      title: '選取',
+      description:
+        '除了在紀錄詳細頁面可以單筆刪除，在列表畫面也可以多選批量刪除，點「選取」試試看。',
+      action: '選取',
+    },
     pick: { title: '選擇紀錄', description: '點一張紀錄卡片把它選起來。', action: '選擇紀錄' },
     remove: { title: '刪除', description: '按「刪除」刪掉選到的紀錄。', action: '刪除' },
     confirm: {
@@ -1130,7 +1138,13 @@ export const zhTW = {
       unset: '未設定',
       unit: '分鐘',
       // 設計稿 70_Daily_Goal：從下方升起的面板
-      body: '設定每天想運動的時間，達成後可獲得額外獎勵',
+      intro: {
+        before: '設定每日想運動的目標，達成後可獲得獎勵，',
+        bold: '單日獲得獎勵至多15個荷包蛋。',
+        home: '設定完畢首頁將顯示目標與進度，若無設定則顯示當日累積運動時數。',
+        first: '初次設定時立即生效',
+        next: '每次設定皆為隔日 00:00 生效',
+      },
       unitPerDay: '分鐘 / 天',
       stepHint: '每按一次 ±5 分鐘',
       decrease: '減少 5 分鐘',
@@ -1139,28 +1153,65 @@ export const zhTW = {
       preset: (minutes: number) => `${minutes} 分`,
       clear: '取消目標',
       edit: '編輯每日運動目標',
-      firstHint: '第一次設定立即生效',
-      nextDayHint: '修改後明天起生效',
-      pending: (value: string) => `明天起生效，今天仍是「${value}」`,
+      // 後面接「新設定」（粗體）
+      pendingPrefix: '明日 00:00 起改為',
+      // 欄位旁的淺色小字：目前生效的設定用到哪天 23:59（M/D）
+      period: (until: string) => `本次目標只到 ${until} 23:59`,
       dialogTitle: '每日運動目標',
       close: '關閉',
       save: '儲存目標',
+      // 按「儲存目標」後的確認框；value 是新設定（null 是取消目標）
+      confirmTitle: (minutes: number | null) =>
+        minutes === null ? '確定取消每日目標嗎？' : `確定每日 ${minutes} 分鐘嗎？`,
+      // 確認框內文：粗體的重點放中間
+      confirmFirst: {
+        before: '新目標將',
+        bold: '立即生效',
+        after: '，若再次更改則為明日 00:00 才會生效。',
+        ask: '確定更改？',
+      },
+      confirmNext: {
+        before: '新目標將於',
+        bold: '明日 00:00 起生效',
+        after: '',
+        ask: '確定更改？',
+      },
+      confirm: '確定設定',
+      cancel: '再想想',
     },
     weeklyGoal: {
       label: '每週運動次數',
       unset: '未設置',
       value: (count: number) => `${count} 次`,
-      body: '設定每週想運動幾天，一天最多計一次',
-      needsDaily: '要先設定每日運動目標，首頁才會套用',
-      firstHint: '第一次設置本週就生效',
-      nextWeekHint: '修改後下週一起生效',
-      // from 是 YYYY-MM-DD
-      pending: (value: string, from: string) => {
-        const [, month, day] = from.split('-').map(Number);
-        return `下週一 ${month}/${day} 00:00 起改為 ${value}`;
+      intro: {
+        before: '設定每週想運動的次數，',
+        bold: '達成後可獲得額外獎勵，若目標愈高獎勵愈多。',
+        home: '設定完畢首頁將顯示目標與進度，若無設定則顯示當週運動日曆。',
+        first: '初次設定時立即生效',
+        next: '每次設定皆為下週一 00:00 生效',
       },
-      confirmTitle: (count: number) => `確定每週 ${count} 次嗎？`,
-      confirmBody: '本週立即生效；之後修改要到下週一才生效。',
+      needsDaily: '需先設定每日運動目標，才可設置每週運動次數',
+      // 欄位旁的淺色小字：目前生效的次數用到週日 23:59（M/D）
+      period: (until: string) => `本次目標只到 ${until} 23:59`,
+      // from 是 YYYY-MM-DD；後面接「新設定」（粗體）
+      pendingPrefix: (from: string) => {
+        const [, month, day] = from.split('-').map(Number);
+        return `下週一 ${month}/${day} 00:00 起改為`;
+      },
+      confirmTitle: (count: number) =>
+        count === 0 ? '確定改為未設置嗎？' : `確定每週 ${count} 次嗎？`,
+      confirmFirst: {
+        before: '新目標將',
+        bold: '立即生效',
+        after: '，若再次更改則為下週一 00:00 才會生效。',
+        ask: '確定更改？',
+      },
+      confirmNext: {
+        before: '新目標將於',
+        bold: '下週一 00:00 起生效',
+        after: '',
+        ask: '確定更改？',
+      },
       confirm: '確定設置',
       cancel: '再想想',
       unitPerWeek: '次 / 週',

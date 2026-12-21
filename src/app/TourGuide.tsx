@@ -1,8 +1,10 @@
 // 逐步導覽：首頁、運動紀錄、目標設定三段，各帳號只自動播放一次
 import { useEffect, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 
 import { TourStep } from '@/components/TourStep';
+import { activityKeys, isTourDemoOn, startTourDemo, stopTourDemo } from '@/features/history';
 import { useAuth } from '@/features/user';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { dismissEntryGuide } from '@/lib/entryGuideStore';
@@ -51,8 +53,6 @@ type Step = {
   endsWhenChanged?: string;
   // 按下說明卡的按鈕時，順便按掉這個元件（收起面板）
   closes?: string;
-  // 沒有任何紀錄時跳到第幾步
-  skipWithoutRecords?: number;
 };
 
 const PICK_TARGET = '[data-tour="history-list"] li button';
@@ -170,8 +170,6 @@ const COMMON_STEPS: Step[] = [
     path: '/history',
     text: copy.list,
     target: '[data-tour="history-list"]',
-    // 沒有紀錄可以點開，直接介紹「建立」
-    skipWithoutRecords: 1 + DETAIL_STEPS.length,
   },
   ...DETAIL_STEPS,
   {
@@ -214,10 +212,6 @@ const COMMON_STEPS: Step[] = [
     endsWhenGone: true,
   },
 ];
-const RECORD = '[data-tour="history-list"] li';
-// 沒有紀錄可以刪：跳到刪除那幾步之後
-const SELECT_STEP = COMMON_STEPS.find((one) => one.text === copy.select)!;
-SELECT_STEP.skipWithoutRecords = COMMON_STEPS.length;
 
 const DELETED_STEP: Step = {
   path: '/history',
@@ -229,9 +223,7 @@ const DELETED_STEP: Step = {
 };
 
 // 到「最近刪除」把剛刪掉的那一筆還原
-function restoreSteps(picked: string | undefined, hasNoRecords: boolean): Step[] {
-  // 沒刪任何紀錄：帶到「最近刪除」就結束
-  if (hasNoRecords) return [];
+function restoreSteps(picked: string | undefined): Step[] {
   // 有記下剛刪的那一筆就指它，找不到才指第一筆
   const exact = picked && `[data-tour="history-list"] li button[aria-label="${picked}"]`;
   return [
@@ -322,6 +314,7 @@ function finish() {
 
 export function TourGuide() {
   const tour = useTour();
+  const queryClient = useQueryClient();
   const { pathname, state } = useLocation();
   const isWorkoutResult = isWorkoutDone(pathname, state);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -330,14 +323,26 @@ export function TourGuide() {
   const userId = user?.hasProfile ? user.id : undefined;
   const kind = tour?.kind;
   const picked = tour?.picked;
-  const hasNoRecords = tour?.hasNoRecords ?? false;
   // 固定住陣列，步驟物件才不會每次重畫都換一個、讓下面的 effect 重跑
   const steps = useMemo(() => {
     if (kind === 'goal') return goalSteps(isDesktop);
     if (kind !== 'history') return HOME_STEPS;
-    return [...(isDesktop ? DESKTOP_STEPS : PHONE_STEPS), ...restoreSteps(picked, hasNoRecords)];
-  }, [kind, isDesktop, picked, hasNoRecords]);
+    return [...(isDesktop ? DESKTOP_STEPS : PHONE_STEPS), ...restoreSteps(picked)];
+  }, [kind, isDesktop, picked]);
   const step = tour ? steps[Math.min(tour.index, steps.length - 1)] : undefined;
+
+  // 運動紀錄導覽一律用範例紀錄示範，不動到真正的紀錄；導覽結束（看完、略過或離開頁面）就移除
+  useEffect(() => {
+    if (kind !== 'history' || isTourDemoOn()) return;
+    startTourDemo();
+    void queryClient.invalidateQueries({ queryKey: activityKeys.all });
+  }, [kind, queryClient]);
+
+  useEffect(() => {
+    if (tour || !isTourDemoOn()) return;
+    stopTourDemo();
+    void queryClient.invalidateQueries({ queryKey: activityKeys.all });
+  }, [tour, queryClient]);
 
   useEffect(() => {
     if (userId && isWorkoutResult) markWorkoutDone(userId);
@@ -426,10 +431,7 @@ export function TourGuide() {
         if (step.target === PICK_TARGET) {
           next.picked = target?.getAttribute('aria-label')?.replace(/["\\]/g, '\\$&');
         }
-        const { skipWithoutRecords } = step;
-        if (skipWithoutRecords !== undefined && !document.querySelector(RECORD)) {
-          setTour({ ...tour, index: skipWithoutRecords, hasNoRecords: true });
-        } else if (isLast) finish();
+        if (isLast) finish();
         else setTour(next);
       }}
     />
