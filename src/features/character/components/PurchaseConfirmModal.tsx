@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BadgeProgressBar } from '@/components/BadgeProgressBar';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
+import { FriedEgg } from '@/components/FriedEgg';
 import { cssColor } from '@/components/mascotLook';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -23,7 +24,19 @@ type PurchaseConfirmModalProps = {
   onCancel: () => void;
 };
 
-const formatCoins = (amount: number) => `${amount.toLocaleString('en-US')} ${unit}`;
+// 跟商店卡片一樣用荷包蛋圖示加數字；名稱與數值分兩行置中
+function CoinRow({ label, amount }: { label: string; amount: number }) {
+  return (
+    <>
+      <dt className="text-muted">{label}</dt>
+      <dd className="flex items-center justify-center gap-1 text-button font-bold tabular-nums">
+        <FriedEgg className="size-6" />
+        {amount.toLocaleString('en-US')}
+        <span className="sr-only"> {unit}</span>
+      </dd>
+    </>
+  );
+}
 
 // 購買視窗分兩步（FR-SHOP-04、05，FR-COIN-11、18）：
 // 1. 物品：名稱、荷包蛋不足時的差額、目標款的條件與進度、價格；按「購買」進下一步。
@@ -60,10 +73,9 @@ export function PurchaseConfirmModal({
       <AccessoryThumb accessoryId={item.id} className="h-20 w-auto" />
     );
   const priceRow = (
-    <>
-      <dt className="text-muted">{text.price}</dt>
-      <dd className="text-right font-bold tabular-nums">{formatCoins(item.price)}</dd>
-    </>
+    <dl className="mt-1 flex flex-col items-center gap-0.5">
+      <CoinRow label={text.price} amount={item.price} />
+    </dl>
   );
 
   if (isConfirming) {
@@ -71,19 +83,21 @@ export function PurchaseConfirmModal({
       <Dialog
         isOpen
         title={text.title}
+        isTitleFirst
         icon={icon}
         description={
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-left">
-            <dt className="col-span-2 text-center text-button font-bold">{item.name}</dt>
-            {priceRow}
-            <dt className="text-muted">{text.balanceAfter}</dt>
-            <dd className="text-right font-bold tabular-nums">{formatCoins(after)}</dd>
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-button font-bold">{item.name}</p>
+            <dl className="flex flex-col items-center gap-0.5">
+              <CoinRow label={text.price} amount={item.price} />
+              <CoinRow label={text.balanceAfter} amount={after} />
+            </dl>
             {isError && (
-              <dd role="alert" className="col-span-2 mt-1 text-center font-bold text-error">
+              <p role="alert" className="font-bold text-error">
                 {text.failed}
-              </dd>
+              </p>
             )}
-          </dl>
+          </div>
         }
         onClose={close}
       >
@@ -104,32 +118,34 @@ export function PurchaseConfirmModal({
       title={item.name}
       icon={icon}
       description={
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-left">
-          {isShort && (
-            <dd role="alert" className="col-span-2 text-center font-bold text-error">
-              {text.shortfall(-after)}
-            </dd>
-          )}
-          {rule && (
-            <>
-              <dt className="text-muted">{text.condition}</dt>
-              <dd className="text-right">{unlockConditionText(rule)}</dd>
-              {item.progress !== null && (
-                <dd className="col-span-2 mb-1 flex items-center gap-2">
-                  <BadgeProgressBar
-                    current={item.progress}
-                    target={rule.threshold}
-                    label={text.progress(item.progress, rule.threshold)}
-                  />
-                  <span aria-hidden="true" className="shrink-0 text-small tabular-nums">
-                    {text.progress(item.progress, rule.threshold)}
-                  </span>
-                </dd>
-              )}
-            </>
-          )}
+        <>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-left">
+            {isShort && (
+              <dd role="alert" className="col-span-2 text-center font-bold text-error">
+                {text.shortfall(-after)}
+              </dd>
+            )}
+            {rule && (
+              <>
+                <dt className="text-muted">{text.condition}</dt>
+                <dd className="text-right">{unlockConditionText(rule)}</dd>
+                {item.progress !== null && (
+                  <dd className="col-span-2 mb-1 flex items-center gap-2">
+                    <BadgeProgressBar
+                      current={item.progress}
+                      target={rule.threshold}
+                      label={text.progress(item.progress, rule.threshold)}
+                    />
+                    <span aria-hidden="true" className="shrink-0 text-small tabular-nums">
+                      {text.progress(item.progress, rule.threshold)}
+                    </span>
+                  </dd>
+                )}
+              </>
+            )}
+          </dl>
           {priceRow}
-        </dl>
+        </>
       }
       onClose={close}
     >
