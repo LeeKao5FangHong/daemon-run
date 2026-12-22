@@ -33,7 +33,8 @@ function toInitial(state: unknown) {
     type: activityType,
     startedAt,
     endedAt: gps ? floorToMinute(gps.endedAt) : startedAt + floorToMinute(durationSec * 1000),
-    measured: gps && { ...gps, durationSec },
+    // 上傳的是暫存的原始開始時間；表單的開始時間已捨去到整分鐘，結算頁要用原始的才對得上已存的紀錄
+    measured: gps && { ...gps, durationSec, startedAt: parsed.data.startedAt },
   };
 }
 
@@ -147,7 +148,7 @@ function CreateRecordForm() {
                       ? {
                           gpsResult: {
                             activityType: initial.type,
-                            startedAt: activity.startedAt,
+                            startedAt: measured.startedAt,
                             endedAt: measured.endedAt,
                             durationSec: measured.durationSec,
                             distanceM: measured.distanceM,
