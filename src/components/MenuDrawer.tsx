@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
 
-import { HomeMascot } from './HomeMascot';
+import { Mascot } from './Mascot';
 import { CloseIcon } from './icons/CloseIcon';
 import { LogoutIcon } from './icons/LogoutIcon';
 
@@ -13,6 +13,10 @@ type MenuItem = {
   icon?: ReactNode;
   // 有給就改用這個（開視窗），不換頁
   onSelect?: () => void;
+  // 換頁時帶的 state
+  state?: unknown;
+  // 逐步導覽用的標記
+  tourId?: string;
 };
 
 export type MenuProfile = {
@@ -28,6 +32,8 @@ type MenuDrawerProps = {
   items: readonly MenuItem[];
   // 放在選單最下方、上面有分隔線的項目
   footerItems?: readonly MenuItem[];
+  // 引導「打開選單」後標亮最下方的項目（FR-EDIT-15、16）
+  isFooterHighlighted?: boolean;
   profile?: MenuProfile;
   onClose: () => void;
   // 按「登出」：收起選單後交給版面處理
@@ -60,7 +66,7 @@ function ProfileHead({ profile, onClose }: { profile: MenuProfile; onClose: () =
   const className = 'flex items-center gap-6 px-2.5';
   const content = (
     <>
-      <HomeMascot className="mascot-look-down h-15 shrink-0" />
+      <Mascot className="mascot-look-down h-15 shrink-0" />
       {profile.name && <span className="text-[1.375rem] font-bold">{profile.name}</span>}
     </>
   );
@@ -88,11 +94,13 @@ export function MenuDrawer({
   isOpen,
   items,
   footerItems = [],
+  isFooterHighlighted = false,
   profile,
   onClose,
   onLogout,
 }: MenuDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
 
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -116,6 +124,11 @@ export function MenuDrawer({
     };
   }, [isOpen]);
 
+  // 項目多、螢幕矮時最下方的項目在畫面外，標亮時捲過去
+  useEffect(() => {
+    if (isOpen && isFooterHighlighted) footerRef.current?.scrollIntoView?.({ block: 'end' });
+  }, [isOpen, isFooterHighlighted]);
+
   // 外觀與速度比照排序面板（BottomSheet），改從右側滑入滑出。dialog 一直留在畫面上，收起時才有動畫
   return (
     <dialog
@@ -131,8 +144,9 @@ export function MenuDrawer({
         <button
           type="button"
           aria-label={zhTW.nav.closeMenu}
+          data-menu-close
           onClick={onClose}
-          className="focus-ring flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-surface-hover"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full outline-hidden"
         >
           <CloseIcon />
         </button>
@@ -143,7 +157,11 @@ export function MenuDrawer({
           <div aria-hidden="true" className="mt-5 border-t border-line" />
         </div>
       )}
-      <nav aria-label={zhTW.nav.main} className={`flex flex-col gap-2.5 ${ICON_STROKE}`}>
+      <nav
+        data-tour="menu-nav"
+        aria-label={zhTW.nav.main}
+        className={`flex flex-col gap-2.5 ${ICON_STROKE}`}
+      >
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -177,17 +195,22 @@ export function MenuDrawer({
       </div>
       {footerItems.length > 0 && (
         <nav
+          ref={footerRef}
           aria-label={zhTW.nav.more}
-          className={`mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-line pt-3 ${ICON_STROKE}`}
+          className={`mt-auto flex shrink-0 flex-col gap-2 border-t-2 border-line pt-3 ${isFooterHighlighted ? 'pb-2' : ''} ${ICON_STROKE}`}
         >
           {footerItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
+              state={item.state}
+              data-tour={item.tourId}
               onClick={onClose}
               // 帶查詢字串的項目是開啟面板，不是換頁，不標示為目前頁面
               className={({ isActive }) =>
-                menuLinkClass({ isActive: isActive && !item.to.includes('?') })
+                isFooterHighlighted
+                  ? `${ROW_CLASS} border-primary bg-surface font-bold ring-4 ring-lime`
+                  : menuLinkClass({ isActive: isActive && !item.to.includes('?') })
               }
             >
               <MenuItemContent item={item} />

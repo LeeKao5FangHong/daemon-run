@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 
+import { ButtonHint } from '@/components/EntryGuide';
+import { RecentlyDeletedHintContext } from '@/components/entryGuideContext';
+import { TrashIcon } from '@/components/icons/TrashIcon';
+import { requestEntryGuide } from '@/lib/entryGuideStore';
 import { prefersStillness } from '@/lib/motion';
 import { Switch } from '@/components/Switch';
 import { ErrorState } from '@/components/ErrorState';
@@ -54,6 +58,7 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
   const [isConfirming, setIsConfirming] = useState(false);
   const remove = useDeleteActivities();
   const restore = useRestoreActivities();
+  const deletedHint = useContext(RecentlyDeletedHintContext);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const maxDistance = useMaxDistance();
   const selection = isSelecting ? { selectedIds, onToggle: toggle } : undefined;
@@ -104,6 +109,7 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
         setIsConfirming(false);
         exit();
         showToast(zhTW.toast.deleted);
+        requestEntryGuide('recentlyDeleted');
       },
     });
   }
@@ -136,17 +142,24 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
           isFilterActive={hasSheetFilters(filters)}
           onOpenFilter={() => setIsFilterOpen(true)}
           viewToggle={<ViewModeToggle viewMode={viewMode} onToggle={toggleViewMode} />}
-          sortMenu={
-            <div className="ml-auto flex items-center gap-4">
-              {/* 電腦版才有：手機版的入口在側邊選單最下方 */}
-              {!isDeletedView && (
+          // 電腦版才有：手機版的入口在側邊選單最下方
+          recentlyDeletedLink={
+            !isDeletedView && (
+              <div className="pointer-events-auto relative hidden lg:block">
                 <Link
                   to="/history/deleted"
-                  className="focus-ring press-bounce pointer-events-auto hidden h-11 items-center justify-center rounded-full bg-surface px-5 text-body shadow-chip hover:shadow-hover lg:inline-flex"
+                  data-tour="recently-deleted"
+                  className={`focus-ring press-bounce inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-4 text-body whitespace-nowrap shadow-chip hover:shadow-hover ${deletedHint ? 'border-primary bg-lime font-bold night:text-ink' : 'border-transparent bg-surface'}`}
                 >
+                  <TrashIcon className="size-5.5" />
                   {zhTW.history.recentlyDeleted}
                 </Link>
-              )}
+                {deletedHint && <ButtonHint {...deletedHint} />}
+              </div>
+            )
+          }
+          sortMenu={
+            <div className="ml-auto flex items-center gap-4">
               <SortMenu value={sort} onChange={setSort} />
             </div>
           }
@@ -183,56 +196,59 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
               }}
             />
           </div>
-          {!data ? (
-            isError ? (
-              <ErrorState onRetry={() => void refetch()} />
+          {/* 導覽測試亮出的範圍：從第一個日期標題開始 */}
+          <div data-tour="history-list" className="flex flex-col gap-2.5">
+            {!data ? (
+              isError ? (
+                <ErrorState onRetry={() => void refetch()} />
+              ) : (
+                <LoadingState>
+                  <HistorySkeleton viewMode={viewMode} />
+                </LoadingState>
+              )
+            ) : activities.length === 0 ? (
+              <HistoryEmpty
+                keyword={filters.keyword}
+                isFiltered={
+                  filters.keyword !== '' || filters.tagIds.length > 0 || hasSheetFilters(filters)
+                }
+                onClearFilters={() => applyFilters({ ...filters, ...NO_FILTERS })}
+                isDeletedView={isDeletedView}
+              />
             ) : (
-              <LoadingState>
-                <HistorySkeleton viewMode={viewMode} />
-              </LoadingState>
-            )
-          ) : activities.length === 0 ? (
-            <HistoryEmpty
-              keyword={filters.keyword}
-              isFiltered={
-                filters.keyword !== '' || filters.tagIds.length > 0 || hasSheetFilters(filters)
-              }
-              onClearFilters={() => applyFilters({ ...filters, ...NO_FILTERS })}
-              isDeletedView={isDeletedView}
-            />
-          ) : (
-            <>
-              <LoadMoreArea
-                batch={data.pages.length}
-                scrollerRef={scrollerRef}
-                // 下一批失敗後不再自動載入，由使用者重試
-                hasMore={hasNextPage && (!isFetchNextPageError || isFetchingNextPage)}
-                isEnd={!hasNextPage && !isFetchNextPageError}
-                isLoading={isFetchingNextPage}
-                onLoadMore={() => void fetchNextPage()}
-              >
-                {viewMode === 'grid' ? (
-                  <ActivityGrid
-                    activities={activities}
-                    selection={selection}
-                    hasDateHeadings={sort === 'default' || sort === 'startAsc'}
-                  />
-                ) : (
-                  <ActivityList
-                    activities={activities}
-                    selection={selection}
-                    hasDateHeadings={sort === 'default' || sort === 'startAsc'}
+              <>
+                <LoadMoreArea
+                  batch={data.pages.length}
+                  scrollerRef={scrollerRef}
+                  // 下一批失敗後不再自動載入，由使用者重試
+                  hasMore={hasNextPage && (!isFetchNextPageError || isFetchingNextPage)}
+                  isEnd={!hasNextPage && !isFetchNextPageError}
+                  isLoading={isFetchingNextPage}
+                  onLoadMore={() => void fetchNextPage()}
+                >
+                  {viewMode === 'grid' ? (
+                    <ActivityGrid
+                      activities={activities}
+                      selection={selection}
+                      hasDateHeadings={sort === 'default' || sort === 'startAsc'}
+                    />
+                  ) : (
+                    <ActivityList
+                      activities={activities}
+                      selection={selection}
+                      hasDateHeadings={sort === 'default' || sort === 'startAsc'}
+                    />
+                  )}
+                </LoadMoreArea>
+                {isFetchNextPageError && !isFetchingNextPage && (
+                  <InlineError
+                    message={zhTW.history.loadMoreError}
+                    onRetry={() => void fetchNextPage()}
                   />
                 )}
-              </LoadMoreArea>
-              {isFetchNextPageError && !isFetchingNextPage && (
-                <InlineError
-                  message={zhTW.history.loadMoreError}
-                  onRetry={() => void fetchNextPage()}
-                />
-              )}
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
       </div>
       {isScrolledDown && !isSelecting && (

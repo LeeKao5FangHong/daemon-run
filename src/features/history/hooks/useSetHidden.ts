@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { activityApi } from '../api';
+import { tourAwareApi } from '../tourDemo';
 import { activityKeys, trendKeys } from '../queryKeys';
 
 export function useSetHidden(id: string) {
@@ -8,7 +8,7 @@ export function useSetHidden(id: string) {
 
   return useMutation({
     mutationFn: ({ isHidden, version }: { isHidden: boolean; version: number }) =>
-      activityApi.setHidden(id, isHidden, version),
+      tourAwareApi.setHidden(id, isHidden, version),
     // 衝突時也重新查詢，畫面才會是最新版本
     onSettled: () =>
       Promise.all([

@@ -5,6 +5,7 @@ import { Button } from '@/components/Button';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 
+import { AddToHomePrompt } from './AddToHomePrompt';
 import { AuthLayout } from './AuthLayout';
 
 type RegisterSuccessPageProps = {
@@ -35,6 +36,7 @@ export function RegisterSuccessPage({
         {text.createCharacter}
       </Button>
       <Toast message={toastMessage} onDismiss={dismissToast} position="top" />
+      <AddToHomePrompt />
     </AuthLayout>
   );
 }

@@ -16,11 +16,18 @@ import { BadgeName } from './BadgeName';
 
 type BadgeEarnedOverlayProps = {
   // 這次新取得的徽章，依序播放（AC-BADGE-02）
-  badges: Badge[];
+  badges: OverlayItem[];
   onClose: () => void;
+  // 換字用：同一套動畫也拿來播獲得服裝，只有文字不同
+  texts?: Partial<Record<keyof typeof zhTW.badge.earnedOverlay, string>>;
+  // spin：S 形路徑加旋轉 360 度（徽章）；rise：從下往上、由小放大（服裝）
+  motion?: 'spin' | 'rise';
 };
 
-const copy = zhTW.badge.earnedOverlay;
+// 動畫只用到的欄位，所以服裝也能用同一個動畫
+export type OverlayItem = Pick<Badge, 'id' | 'name' | 'iconUrl'>;
+
+const defaultCopy = zhTW.badge.earnedOverlay;
 
 // 動畫約 1.2 秒，名稱淡入後再停這麼久，才換下一個徽章
 const HOLD_MS = 3000;
@@ -61,11 +68,18 @@ export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
   }, []);
 
   if (props.badges.length === 0) return null;
-  if (!isIntroDone) return <BadgeEarnedIntro isReducedMotion={isReducedMotion} />;
+  if (!isIntroDone)
+    return <BadgeEarnedIntro isReducedMotion={isReducedMotion} text={props.texts?.intro} />;
   return <BadgeEarnedStage {...props} />;
 }
 
-function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
+function BadgeEarnedStage({
+  badges,
+  onClose,
+  texts,
+  motion: kind = 'spin',
+}: BadgeEarnedOverlayProps) {
+  const copy = { ...defaultCopy, ...texts };
   const [index, setIndex] = useState(0);
   const isReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery('(min-width: 64rem)');
@@ -166,7 +180,7 @@ function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
         type="button"
         aria-label={hasNext ? copy.next : copy.close}
         onClick={dismiss}
-        className="focus-ring absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-white"
+        className="absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full text-white outline-hidden"
       >
         <CloseIcon className="size-8" />
       </button>
@@ -185,7 +199,9 @@ function BadgeEarnedStage({ badges, onClose }: BadgeEarnedOverlayProps) {
             const motion = isReducedMotion
               ? 'badge-earned-fade'
               : isLead || !isRow
-                ? 'badge-earned-motion'
+                ? kind === 'rise'
+                  ? 'badge-earned-rise'
+                  : 'badge-earned-motion'
                 : '';
             const throwClass = !isThrowing
               ? ''

@@ -79,10 +79,14 @@ export function toUploadRequest({ meta, points }: StoredRecording): CreateGpsAct
 }
 
 // 上傳一筆已結束的紀錄；伺服器回傳成功後才刪除暫存（NFR-REC-04）。重送時沿用同一個 id（FR-REC-21）
-export async function uploadDraft(id: string): Promise<CreatedActivityResponse> {
+export async function uploadDraft(
+  id: string,
+  // 建立紀錄頁填的標題、備註、心情、標籤
+  extra: Pick<CreateGpsActivityRequest, 'title' | 'note' | 'mood' | 'tagIds'> = {},
+): Promise<CreatedActivityResponse> {
   const stored = await recordingStore.load(id);
   if (!stored) throw new Error('找不到暫存的紀錄');
-  const result = await recordingApi.uploadGpsActivity(toUploadRequest(stored));
+  const result = await recordingApi.uploadGpsActivity({ ...toUploadRequest(stored), ...extra });
   await recordingStore.remove(id);
   return result;
 }
@@ -99,6 +103,14 @@ export function isPermanentUploadError(error: unknown): error is ApiError {
 export async function listOwnDrafts(userId: string): Promise<RecordingMeta[]> {
   const metas = await recordingStore.list();
   return metas.filter((meta) => meta.userId === userId);
+}
+
+// 放棄紀錄中的暫存。同時間只會有一筆在紀錄，之前殘留的也一起刪，免得下次啟動又被恢復
+export async function discardRecordingDrafts(userId: string): Promise<void> {
+  const metas = await listOwnDrafts(userId);
+  await Promise.all(
+    metas.filter((meta) => meta.status === 'recording').map((meta) => discardDraft(meta.id)),
+  );
 }
 
 // 放棄或捨棄：只刪手機暫存，不呼叫後端（FR-REC-20）

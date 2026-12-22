@@ -47,7 +47,7 @@ describe('本週進度', () => {
   it('兩筆加起來達標也算；未達標的日子與上週不算', () => {
     const half = { movingSec: 15 * 60 };
     const list = [
-      activity('2026-12-06T07:00:00'),
+      activity('2026-12-05T07:00:00'),
       activity('2026-12-07T07:00:00', half),
       activity('2026-12-07T19:00:00', half),
       activity('2026-12-08T07:00:00', half),

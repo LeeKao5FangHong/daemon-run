@@ -6,26 +6,38 @@ import {
 } from '@/features/user/schemas';
 import { zhTW } from '@/locales/zh-TW';
 
+import { GoalIntro } from './GoalIntro';
+
 const text = zhTW.user.goal;
+
+// 舊資料可能超出現在的範圍，按一下就收進範圍內
+const clamp = (minutes: number) => Math.min(DAILY_GOAL_MAX, Math.max(DAILY_GOAL_MIN, minutes));
 
 type DailyGoalInputProps = {
   // null 表示沒有設定
   value: number | null;
   onChange: (value: number | null) => void;
   disabled?: boolean;
+  // 還沒設定過：說明寫「立即生效」
+  isFirst?: boolean;
 };
 
 // 每日運動目標分鐘數（FR-PROF-06），版面依設計稿 70_Daily_Goal：
 // 大數字加左右圓鈕（±5 分鐘）、15／30／45／60 分快選，可取消目標
-export function DailyGoalInput({ value, onChange, disabled = false }: DailyGoalInputProps) {
+export function DailyGoalInput({
+  value,
+  onChange,
+  disabled = false,
+  isFirst = false,
+}: DailyGoalInputProps) {
+  // 減到最少再按一次就回到未設置
   const decrease = () =>
-    onChange(Math.max(DAILY_GOAL_MIN, (value ?? DAILY_GOAL_MIN) - DAILY_GOAL_STEP));
-  const increase = () =>
-    onChange(value === null ? DAILY_GOAL_MIN : Math.min(DAILY_GOAL_MAX, value + DAILY_GOAL_STEP));
+    onChange(value === null || value <= DAILY_GOAL_MIN ? null : clamp(value - DAILY_GOAL_STEP));
+  const increase = () => onChange(value === null ? DAILY_GOAL_MIN : clamp(value + DAILY_GOAL_STEP));
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-small text-muted">{text.body}</p>
+      <GoalIntro text={text.intro} isFirst={isFirst} />
       <div className="flex flex-col items-center gap-2">
         {/* 減少、增加鈕與目標數字在同一條水平線上 */}
         <div className="flex w-full items-center justify-between gap-2">
@@ -33,7 +45,7 @@ export function DailyGoalInput({ value, onChange, disabled = false }: DailyGoalI
             label={text.decrease}
             symbol="−"
             onClick={decrease}
-            disabled={disabled || value === null || value <= DAILY_GOAL_MIN}
+            disabled={disabled || value === null}
           />
           <span id="daily-goal-label" className="sr-only">
             {text.label}
@@ -92,7 +104,7 @@ type StepButtonProps = {
   disabled: boolean;
 };
 
-function StepButton({ label, symbol, isLime = false, onClick, disabled }: StepButtonProps) {
+export function StepButton({ label, symbol, isLime = false, onClick, disabled }: StepButtonProps) {
   return (
     <button
       type="button"

@@ -1,4 +1,5 @@
 import { toParts } from '@/lib/taipeiTime';
+import { weekStartOf } from '@/lib/week';
 
 // 時區固定台灣；個人資料的時區偏好接上後端後再帶入
 const DAY_MS = 86_400_000;
@@ -58,21 +59,19 @@ function toLocalDate(at: number) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** 本週（週一到週日）達成每日目標的日子，依日期先後 */
+/** 本週（週一到週日）達成每日目標的日子，依日期先後；沒有每日目標時，有紀錄的日子都算 */
 export function getWeekProgress(
   activities: HomeActivity[],
-  goal: DailyGoal,
+  goal: DailyGoal | null,
   now: number,
 ): AchievedDay[] {
-  const today = toLocalDate(now);
-  const weekday = (new Date(today).getUTCDay() + 6) % 7;
-  const monday = Date.parse(today) - weekday * DAY_MS;
-  const first = toDate(monday);
-  const last = toDate(monday + 6 * DAY_MS);
+  const first = weekStartOf(now);
+  const last = toDate(Date.parse(first) + 6 * DAY_MS);
 
   return [...groupByDate(activities)]
     .filter(
-      ([date, list]) => date >= first && date <= last && total(list, goal.type) >= goal.target,
+      ([date, list]) =>
+        date >= first && date <= last && (!goal || total(list, goal.type) >= goal.target),
     )
     .map(([date, list]) => ({
       date,

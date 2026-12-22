@@ -45,6 +45,13 @@ function roundKm(text: string): string {
 const SOURCE_KEYS = ['manual', 'healthkit', 'gpx', 'fit'] as const;
 const SOURCE_OPTIONS = SOURCE_KEYS.map((key) => ({ value: key, label: zhTW.detail.source[key] }));
 
+// 時:分:秒
+function formatDuration(totalSec: number): string {
+  return [Math.floor(totalSec / 3600), Math.floor(totalSec / 60) % 60, totalSec % 60]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
+}
+
 // 左右各一條線、中間文字的分區標示
 function SectionDivider({ label }: { label: string }) {
   return (
@@ -61,6 +68,8 @@ type RecordFormCardProps = {
   activity?: ActivityDetail;
   // 建立時的預填值（計時頁帶過來的）
   initial?: { type: ActivityType; startedAt: number; endedAt: number };
+  // GPS 紀錄結束後帶來的量測值：有值時時間、距離、爬升都不能改
+  measured?: { durationSec: number; distanceM: number; ascentM: number | null };
   // 建立時是「取消」，編輯時是「復原」
   onCancel: () => void;
   // 在確認提示窗按下確認
@@ -83,6 +92,7 @@ const IMPORT_FAILED: Record<string, string> = zhTW.record.importFailed;
 export function RecordFormCard({
   activity,
   initial,
+  measured,
   onCancel,
   onSubmit,
   isSaving,
@@ -127,7 +137,8 @@ export function RecordFormCard({
   const latestImport = useRef(0);
   const startedAt = imported?.startedAt ?? manualStartedAt;
   const endedAt = imported?.endedAt ?? manualEndedAt;
-  const distanceKm = imported ? roundKm(String(imported.distanceM / 1000)) : manualKm;
+  const trackM = measured?.distanceM ?? imported?.distanceM;
+  const distanceKm = trackM === undefined ? manualKm : roundKm(String(trackM / 1000));
   // 時間是量到的（計時或匯入）：唯讀顯示
   const isMeasured = isTimed || imported !== null;
   const needsFile = !isEdit && !isTimed && source !== 'manual' && imported === null;
@@ -158,7 +169,8 @@ export function RecordFormCard({
     }
   }
 
-  const durationSec = (endedAt - startedAt) / 1000;
+  // GPS 紀錄的時長扣掉暫停，不是結束減開始
+  const durationSec = measured?.durationSec ?? (endedAt - startedAt) / 1000;
   // 計算一律用四捨五入後的距離，輸入中還沒離開欄位時也一致
   // 編輯時沒動到距離就沿用原本的值，不因顯示到小數二位而改變
   const distanceM =
@@ -178,6 +190,7 @@ export function RecordFormCard({
   // 10 分鐘下限只用在手動紀錄，匯入的不擋
   const isTooShort =
     !isLocked &&
+    !measured &&
     !imported &&
     (durationSec > 0 || (initial !== undefined && durationSec === 0)) &&
     durationSec < MIN_DURATION_SEC;
@@ -192,7 +205,9 @@ export function RecordFormCard({
   const canSubmit =
     !isTitleMissing &&
     !needsFile &&
-    (isLocked || ((distanceM > 0 || keepsNoDistance) && durationSec > 0 && !isTooShort));
+    (isLocked ||
+      measured !== undefined ||
+      ((distanceM > 0 || keepsNoDistance) && durationSec > 0 && !isTooShort));
   // 沒動到爬升就沿用原本的值
   const ascentM =
     activity && ascent === initialAscent ? activity.ascentM : ascent === '' ? null : Number(ascent);
@@ -291,7 +306,19 @@ export function RecordFormCard({
             </div>
           </div>
 
-          {imported ? (
+          {measured && (
+            <>
+              <DetailField label={fields.duration}>
+                <p className={PILL_CLASS}>{formatDuration(measured.durationSec)}</p>
+              </DetailField>
+              <DetailField label={fields.ascent}>
+                <p className={PILL_CLASS}>
+                  {measured.ascentM === null ? EMPTY : Math.round(measured.ascentM)}
+                </p>
+              </DetailField>
+            </>
+          )}
+          {imported || measured ? (
             <DetailField label={fields.distance}>
               <p className={PILL_CLASS}>{distanceKm}</p>
             </DetailField>
@@ -341,11 +368,11 @@ export function RecordFormCard({
 
       {isTimed && (
         <DetailField label={fields.source}>
-          <p className={PILL_CLASS}>{zhTW.detail.source[source]}</p>
+          <p className={PILL_CLASS}>{zhTW.detail.source[measured ? 'web_gps' : source]}</p>
         </DetailField>
       )}
       {!isEdit && !isTimed && (
-        <div className="flex flex-col gap-2">
+        <div data-tour="record-source" className="flex flex-col gap-2">
           <SelectField
             label={fields.source}
             options={SOURCE_OPTIONS}
@@ -371,6 +398,7 @@ export function RecordFormCard({
 
       <button
         type="button"
+        data-tour="record-more"
         aria-expanded={isMoreOpen}
         onClick={() => setIsMoreOpen((open) => !open)}
         className={`focus-ring press-bounce flex h-11 w-45 cursor-pointer items-center justify-between rounded-full border-2 border-sky px-5 text-body text-muted md:col-span-2 ${isMoreOpen ? 'bg-surface/60' : 'bg-sky/60 night:text-ink'}`}
@@ -542,7 +570,7 @@ export function RecordFormCard({
               startedAt,
               endedAt,
               distanceM: keepsNoDistance ? null : distanceM,
-              source: activity?.source ?? source,
+              source: activity?.source ?? (measured ? 'web_gps' : source),
               note: note.trim() || null,
               // 可用逗號、頓號、空格或 # 分隔多個標籤
               tagNames: [...new Set(tags.split(/[\s,，、#]+/).filter(Boolean))],

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 
-import mascot from '@/assets/mascot/mascot-char.svg';
+import { Mascot } from '@/components/Mascot';
 import { EmptyState } from '@/components/EmptyState';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -25,7 +25,7 @@ export function HistoryEmpty({
   if (isFiltered) {
     return (
       <EmptyState
-        icon={<img src={mascot} alt="" className="h-40" />}
+        icon={<Mascot className="h-40" />}
         title={zhTW.history.noResultTitle(keyword)}
         description={zhTW.history.noResultDescription}
         actionLabel={zhTW.history.clearFilters}

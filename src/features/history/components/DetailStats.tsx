@@ -96,7 +96,7 @@ export function DetailStats({ activity, onCopy }: DetailStatsProps) {
       type="button"
       title={zhTW.detail.copyStatsHint}
       onClick={() => void copy()}
-      className="focus-ring press-bounce grid cursor-pointer grid-cols-2 gap-x-4 gap-y-5 rounded-card border-2 border-primary bg-surface px-5 py-5 text-left shadow-card"
+      className="focus-ring press-bounce grid cursor-pointer grid-cols-2 gap-x-4 gap-y-5 rounded-card border-2 border-primary bg-surface px-5 py-5 text-left shadow-card wide:flex-1"
     >
       {items.map((item) => (
         <Stat key={item.label} {...item} />

@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 
-import mascotAvatar from '@/assets/mascot/mascot-avatar.svg';
 import { zhTW } from '@/locales/zh-TW';
 
 import { BrandMark } from './BrandMark';
+import { MenuEntryGuide, type EntryGuideText } from './EntryGuide';
 import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
+import { Mascot } from './Mascot';
 import { MenuDrawer, type MenuProfile } from './MenuDrawer';
 import { navLinkClass } from './navLinkClass';
 import { NotificationLink } from './NotificationLink';
@@ -23,6 +24,8 @@ type NavItem = {
   label: string;
   icon?: ReactNode;
   menuLast?: boolean;
+  state?: unknown;
+  tourId?: string;
 };
 
 type AppShellProps = {
@@ -50,9 +53,13 @@ type AppShellProps = {
   isBare?: boolean;
   // 頁首是否放通知鈕（計時頁、通知頁拿掉；選單裡仍有通知）
   hasNotificationButton?: boolean;
+  // 取代通知鈕的位置（例如手機版「我的角色」頁放商店鈕）
+  headerAction?: ReactNode;
   // 側邊選單的項目與個人資訊；沒給就用導覽項目加通知、個人資料
   drawerItems?: readonly NavItem[];
   menuProfile?: MenuProfile;
+  // 手機版入口引導：圈出漢堡按鈕；「打開選單」後標亮最下方的項目
+  menuGuide?: EntryGuideText & { onDismiss: () => void };
   children: ReactNode;
 };
 
@@ -71,11 +78,14 @@ export function AppShell({
   isBare = false,
   hasMobileActions = false,
   hasNotificationButton = true,
+  headerAction,
   drawerItems,
   menuProfile,
+  menuGuide,
   children,
 }: AppShellProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isFooterHighlighted, setFooterHighlighted] = useState(false);
   const menuItems = drawerItems ?? [
     ...navItems.filter((item) => !item.menuLast),
     { to: notificationsTo, label: zhTW.nav.notifications, icon: <BellIcon /> },
@@ -95,13 +105,14 @@ export function AppShell({
       }}
       className={`focus-ring size-11 items-center justify-center rounded-full border-2 border-primary bg-sky hover:shadow-hover ${display}`}
     >
-      <img src={mascotAvatar} alt="" className="size-12 max-w-none object-contain" />
+      <Mascot pose="avatar" className="size-12 max-w-none" />
     </Link>
   );
   const menuButton = (className?: string) => (
     <IconButton
       aria-label={zhTW.nav.openMenu}
       aria-haspopup="dialog"
+      data-menu-button
       onClick={() => setIsMenuOpen(true)}
       className={className}
     >
@@ -137,6 +148,7 @@ export function AppShell({
           )}
           {/* 首頁的頭像緊貼在通知左邊；其他頁面仍在最左 */}
           {profileLink(isBare ? 'hidden lg:inline-flex' : 'mr-auto hidden lg:inline-flex')}
+          {headerAction}
           {hasNotificationButton && (
             <NotificationLink
               to={notificationsTo}
@@ -163,6 +175,7 @@ export function AppShell({
               </NavLink>
             ))}
           </nav>
+          {headerAction}
           {hasNotificationButton && (
             <NotificationLink
               to={notificationsTo}
@@ -193,6 +206,7 @@ export function AppShell({
               <IconButton
                 aria-label={zhTW.nav.openMenu}
                 aria-haspopup="dialog"
+                data-menu-button
                 onClick={() => setIsMenuOpen(true)}
               >
                 <MenuIcon />
@@ -208,9 +222,23 @@ export function AppShell({
         items={menuItems}
         profile={menuProfile}
         footerItems={extraMenuItems}
-        onClose={() => setIsMenuOpen(false)}
+        isFooterHighlighted={isFooterHighlighted}
+        onClose={() => {
+          setIsMenuOpen(false);
+          setFooterHighlighted(false);
+        }}
         onLogout={onLogout}
       />
+      {menuGuide && (
+        <MenuEntryGuide
+          {...menuGuide}
+          onOpenMenu={() => {
+            menuGuide.onDismiss();
+            setFooterHighlighted(true);
+            setIsMenuOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }

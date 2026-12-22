@@ -17,10 +17,10 @@ it('沒有設定時顯示「未設定」，且不能減少、不能取消目標'
   expect(screen.getByRole('button', { name: '取消目標' })).toBeDisabled();
 });
 
-it('從未設定按增加會設成 5 分鐘', async () => {
+it('從未設定按增加會設成 10 分鐘', async () => {
   const onChange = setup(null);
   await userEvent.click(screen.getByRole('button', { name: '增加 5 分鐘' }));
-  expect(onChange).toHaveBeenCalledWith(5);
+  expect(onChange).toHaveBeenCalledWith(10);
 });
 
 it('每次調整 5 分鐘', async () => {
@@ -31,9 +31,11 @@ it('每次調整 5 分鐘', async () => {
   expect(onChange).toHaveBeenNthCalledWith(2, 25);
 });
 
-it('最少 5 分鐘、最多 180 分鐘，到了就不能再調', () => {
-  const { unmount } = render(<DailyGoalInput value={5} onChange={vi.fn()} />);
-  expect(screen.getByRole('button', { name: '減少 5 分鐘' })).toBeDisabled();
+it('最少 10 分鐘，再減少就回到未設置；最多 180 分鐘，到了就不能再增加', async () => {
+  const onChange = vi.fn();
+  const { unmount } = render(<DailyGoalInput value={10} onChange={onChange} />);
+  await userEvent.click(screen.getByRole('button', { name: '減少 5 分鐘' }));
+  expect(onChange).toHaveBeenCalledWith(null);
   unmount();
   render(<DailyGoalInput value={180} onChange={vi.fn()} />);
   expect(screen.getByRole('button', { name: '增加 5 分鐘' })).toBeDisabled();
