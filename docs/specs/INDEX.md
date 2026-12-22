@@ -60,7 +60,7 @@ status: draft
 
 | 檔案                                   | 涵蓋內容                                                                                                  | 編號範圍                                           | 相依                                | 何時讀 |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------- | ------ |
-| [06-badge/badge.md](06-badge/badge.md) | 徽章列表（分區、篩選、收集進度、圖鑑與清單）、說明卡、取得規則、獲得動畫、Badge、UserBadge、BadgeGrantLog | FR-BADGE-01..10、NFR-BADGE-01..03、AC-BADGE-01..12 | 02-activity/README、05-notification | 做徽章 |
+| [06-badge/badge.md](06-badge/badge.md) | 徽章列表（分區、篩選、收集進度、圖鑑與清單）、說明卡、取得規則、獲得動畫、Badge、UserBadge、BadgeGrantLog | FR-BADGE-01..10、NFR-BADGE-01..03、AC-BADGE-01..15 | 02-activity/README、05-notification | 做徽章 |
 
 ## 07 角色系統（第二階段）
 
