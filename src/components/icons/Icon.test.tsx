@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { AlertIcon } from './AlertIcon';
 import { BackIcon } from './BackIcon';
 import { BellIcon } from './BellIcon';
+import { MusicNoteIcon } from './MusicNoteIcon';
+import { MusicOffIcon } from './MusicOffIcon';
 import { CalendarIcon } from './CalendarIcon';
 import { CaloriesIcon } from './CaloriesIcon';
 import { CheckIcon } from './CheckIcon';
@@ -77,6 +79,8 @@ const ICONS = [
   RideIcon,
   EyeOffIcon,
   BellIcon,
+  MusicNoteIcon,
+  MusicOffIcon,
   ShareIcon,
   HomeIcon,
   DiamondIcon,

@@ -30,6 +30,7 @@ import { NotificationSettingsContext } from '@/components/settingsActions';
 import { CharacterDialog } from '@/features/character';
 import { HomePage } from './home/HomePage';
 import { TourGuide } from './TourGuide';
+import { useBgm } from '@/hooks/useBgm';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { dismissEntryGuide, useEntryGuide } from '@/lib/entryGuideStore';
@@ -93,6 +94,9 @@ const TITLES: Record<string, string> = {
   '/notifications': zhTW.nav.notifications,
   '/profile': zhTW.menu.settings,
 };
+
+// 這些頁面自己決定音樂：商店、角色、衣櫃是商店音樂，計時頁是運動音樂
+const hasOwnMusic = (pathname: string) => /^\/(shop|character|workout\/live)(\/|$)/.test(pathname);
 
 export function AppLayout() {
   const { pathname, search } = useLocation();
@@ -167,6 +171,8 @@ export function AppLayout() {
 
   // 入口引導（FR-EDIT-15～18）：最近刪除在列表頁（手機、桌機各一種樣子），編修紀錄只在手機版詳情頁
   const userId = useAuth().user?.id;
+  // 首頁音樂放在共用版面：換到其他頁面時接續，不重新開始（FR-SND-02）
+  useBgm(userId && !hasOwnMusic(pathname) ? 'login' : null);
   // 導覽測試播放中不另外跳入口引導
   const isTouring = useTour() !== null;
   const isDeletedGuideOn = useEntryGuide(

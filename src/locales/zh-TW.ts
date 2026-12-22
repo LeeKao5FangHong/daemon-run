@@ -30,6 +30,7 @@ export const zhTW = {
     main: '主要導覽',
     back: '返回',
     openMenu: '開啟選單',
+    music: '背景音樂',
     closeMenu: '關閉選單',
     more: '其他',
     menu: '選單',
@@ -1119,7 +1120,7 @@ export const zhTW = {
       gpsDenied:
         '定位已被瀏覽器封鎖，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成允許網站查看你的位置。',
       music: '背景音樂',
-      musicHint: '登入、首頁、商店與運動時播放音樂',
+      musicHint: '使用 App 時播放音樂，運動與商店各有一首',
       sfx: '音效',
       sfxHint: '按下按鈕、出現錯誤、獲得徽章或服裝時播放',
       // 單位與預設活動類型沒有設計稿，說明文字暫定
