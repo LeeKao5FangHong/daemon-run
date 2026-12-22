@@ -23,6 +23,8 @@ import { MenuIcon } from '@/components/icons/MenuIcon';
 import { MoodHappyIcon } from '@/components/icons/MoodHappyIcon';
 import { MoodOkIcon } from '@/components/icons/MoodOkIcon';
 import { MoodSadIcon } from '@/components/icons/MoodSadIcon';
+import { MusicNoteIcon } from '@/components/icons/MusicNoteIcon';
+import { MusicOffIcon } from '@/components/icons/MusicOffIcon';
 import { PaceIcon } from '@/components/icons/PaceIcon';
 import { RideIcon } from '@/components/icons/RideIcon';
 import { RunIcon } from '@/components/icons/RunIcon';
@@ -65,6 +67,8 @@ const ICONS = {
   MoodHappyIcon,
   MoodOkIcon,
   MoodSadIcon,
+  MusicNoteIcon,
+  MusicOffIcon,
   PaceIcon,
   RideIcon,
   RunIcon,

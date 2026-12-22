@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,7 @@ vi.setConfig({ testTimeout: 15_000 });
 
 afterEach(() => {
   uninstallFakeAudio();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -234,6 +235,125 @@ describe('商店音樂', () => {
     await act(flushAudio);
     expect(audio.gains[0]?.ramps).toHaveLength(1);
     expect(audio.played('login')).toHaveLength(1);
+  });
+
+  it('AC-SND-06 電腦版的商店是首頁上的視窗，關閉後也改播登入音樂', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const audio = installFakeAudio();
+    const router = await renderSignedIn('/');
+    await userEvent.click(document.body);
+    await act(flushAudio);
+
+    await act(() => router.navigate('/shop'));
+    await act(flushAudio);
+    expect(audio.isPlaying('shop')).toBe(true);
+
+    await act(() => router.navigate('/'));
+    await act(flushAudio);
+    expect(audio.played('login')).toHaveLength(2);
+    expect(audio.isPlaying('login')).toBe(true);
+  });
+});
+
+describe('首頁音樂接續到其他頁面', () => {
+  it('AC-SND-21 依序進入各頁面再回首頁，登入音樂一直接續播放', async () => {
+    const audio = installFakeAudio();
+    const router = await renderSignedIn('/');
+    await userEvent.click(document.body);
+    await act(flushAudio);
+
+    for (const path of [
+      '/history',
+      '/history/deleted',
+      '/record/new',
+      '/trends',
+      '/badges',
+      '/notifications',
+      '/profile',
+      '/',
+    ]) {
+      await act(() => router.navigate(path));
+      await act(flushAudio);
+      expect(router.state.location.pathname).toBe(path);
+      expect(audio.isPlaying('login')).toBe(true);
+      // 沒有開始淡出
+      expect(audio.gains[0]?.ramps).toEqual([]);
+    }
+    expect(audio.played('login')).toHaveLength(1);
+  });
+
+  it('AC-SND-22 定位與選擇運動時接續播放，進入計時頁時淡出', async () => {
+    const audio = installFakeAudio();
+    const router = await renderSignedIn('/');
+    await userEvent.click(document.body);
+    await act(flushAudio);
+
+    for (const path of ['/workout/gps', '/workout/select']) {
+      await act(() => router.navigate(path));
+      await act(flushAudio);
+      expect(router.state.location.pathname).toBe(path);
+      expect(audio.isPlaying('login')).toBe(true);
+      expect(audio.gains[0]?.ramps).toEqual([]);
+    }
+
+    await act(() => router.navigate('/workout/live/run', { state: { gps: 'off' } }));
+    await act(flushAudio);
+    expect(router.state.location.pathname).toBe('/workout/live/run');
+    expect(audio.gains[0]?.ramps).toHaveLength(1);
+    expect(audio.played('login')).toHaveLength(1);
+  });
+});
+
+const musicButton = () => screen.getByRole('button', { name: zhTW.nav.music });
+const settingSwitch = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: zhTW.user.personal.title }));
+  return screen.findByRole('switch', { name });
+};
+
+describe('首頁的音符按鈕', () => {
+  it('AC-SND-19 按下後音樂立即停止，設定的背景音樂也關閉，音效不受影響', async () => {
+    const audio = installFakeAudio();
+    const router = await renderSignedIn('/');
+    await userEvent.click(document.body);
+    await act(flushAudio);
+    expect(musicButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(audio.isPlaying('login')).toBe(true);
+    const iconWhenOn = musicButton().innerHTML;
+
+    await userEvent.click(musicButton());
+    expect(audio.isPlaying('login')).toBe(false);
+    expect(musicButton()).toHaveAttribute('aria-pressed', 'false');
+    expect(musicButton().innerHTML).not.toBe(iconWhenOn);
+    // 是開關，沒有按鈕音效
+    expect(audio.played('button')).toHaveLength(0);
+
+    await act(() => router.navigate('/profile'));
+    // 音符按鈕只在首頁
+    expect(screen.queryByRole('button', { name: zhTW.nav.music })).not.toBeInTheDocument();
+    expect(await settingSwitch(zhTW.user.personal.music)).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: zhTW.user.personal.sfx })).toBeChecked();
+  });
+
+  it('AC-SND-20 按下後開始播放，重新整理後仍為開啟', async () => {
+    setMusicEnabled(false);
+    const audio = installFakeAudio();
+    await renderSignedIn('/');
+    expect(audio.played('login')).toHaveLength(0);
+
+    // 用鍵盤操作（NFR-COM-06）
+    musicButton().focus();
+    await userEvent.keyboard('{Enter}');
+    await act(flushAudio);
+    expect(audio.isPlaying('login')).toBe(true);
+
+    cleanup();
+    await renderSignedIn('/');
+    expect(musicButton()).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

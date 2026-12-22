@@ -4,7 +4,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 const text = zhTW.user.personal;
 
-// 「背景音樂」與「音效」開關，只存在這台裝置（FR-SND-01）。音樂開關只放在這裡，其他畫面沒有
+// 「背景音樂」與「音效」開關，只存在這台裝置（FR-SND-01）。首頁的音符按鈕（MusicToggleButton）是同一個音樂開關
 export function SoundSettings() {
   const { musicEnabled, sfxEnabled, setMusicEnabled, setSfxEnabled } = useSoundPrefs();
 
