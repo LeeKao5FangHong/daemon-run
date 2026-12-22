@@ -1,47 +1,48 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { zhTW } from '@/locales/zh-TW';
 
 import { AddToHomeDialog } from './AddToHomeDialog';
 
-it('AC-AUTH-14 彈窗提供「立即加入」與「稍後再說」', async () => {
-  const handleAccept = vi.fn();
-  const handleDismiss = vi.fn();
-  render(<AddToHomeDialog isOpen onAccept={handleAccept} onDismiss={handleDismiss} />);
+const text = zhTW.auth.addToHome;
 
-  expect(screen.getByRole('dialog', { name: '加到主畫面' })).toBeInTheDocument();
-
-  await userEvent.click(screen.getByRole('button', { name: '立即加入' }));
-  expect(handleAccept).toHaveBeenCalledOnce();
-
-  await userEvent.click(screen.getByRole('button', { name: '稍後再說' }));
-  expect(handleDismiss).toHaveBeenCalledOnce();
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-it('按 Esc 等同「稍後再說」', () => {
-  const handleDismiss = vi.fn();
-  render(<AddToHomeDialog isOpen onAccept={vi.fn()} onDismiss={handleDismiss} />);
+it('AC-AUTH-14 iPhone 顯示分步教學，只有「知道了」', () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
+  const handleClose = vi.fn();
+  render(<AddToHomeDialog isOpen onClose={handleClose} />);
+
+  const dialog = screen.getByRole('dialog', { name: text.title });
+  for (const step of text.iosSteps) expect(dialog).toHaveTextContent(step);
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['知道了']);
+
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(handleClose).toHaveBeenCalledOnce();
+});
+
+it('其他手機顯示另一組步驟', () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android');
+  render(<AddToHomeDialog isOpen onClose={vi.fn()} />);
+
+  expect(screen.getByRole('dialog')).toHaveTextContent(text.otherSteps[1]);
+});
+
+it('按 Esc 等同「知道了」', () => {
+  const handleClose = vi.fn();
+  render(<AddToHomeDialog isOpen onClose={handleClose} />);
 
   // jsdom 不會因 Esc 觸發 cancel，直接送出 cancel 事件（同 Dialog.test.tsx）
   screen.getByRole('dialog').dispatchEvent(new Event('cancel', { cancelable: true }));
 
-  expect(handleDismiss).toHaveBeenCalledOnce();
+  expect(handleClose).toHaveBeenCalledOnce();
 });
 
 it('關閉時不顯示', () => {
-  render(<AddToHomeDialog isOpen={false} onAccept={vi.fn()} onDismiss={vi.fn()} />);
+  render(<AddToHomeDialog isOpen={false} onClose={vi.fn()} />);
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-
-it('依設計稿 31b 顯示兩行說明，「稍後再說」在「立即加入」左邊', () => {
-  render(<AddToHomeDialog isOpen showManualHint onAccept={vi.fn()} onDismiss={vi.fn()} />);
-
-  const dialog = screen.getByRole('dialog', { name: '加到主畫面' });
-  expect(dialog).toHaveTextContent('把 daemon run 放到手機主畫面每天一鍵開始運動冒險！');
-  expect(dialog).toHaveTextContent('點選瀏覽器「分享」→「加入主畫面」');
-  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-    '稍後再說',
-    '立即加入',
-  ]);
 });

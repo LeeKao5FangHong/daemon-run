@@ -73,7 +73,7 @@ export function Toast({
       ref={regionRef}
       role={tone === 'error' ? 'alert' : 'status'}
       // popover 預設 inset: 0，上下兩邊都要明確指定
-      className={`pointer-events-none fixed inset-x-4 z-50 m-0 flex w-auto justify-center overflow-visible border-0 bg-transparent p-0 ${position === 'top' ? 'top-6 bottom-auto' : 'top-auto bottom-6'}`}
+      className={`pointer-events-none fixed inset-x-4 z-50 m-0 flex w-auto justify-center overflow-visible border-0 bg-transparent p-0 ${position === 'top' ? 'top-6 bottom-auto' : 'top-auto bottom-[calc(1.5rem+var(--toast-lift,0px))]'}`}
     >
       {shown && (
         <p

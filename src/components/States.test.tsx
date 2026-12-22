@@ -79,11 +79,12 @@ it('提示條 5 秒後通知消失，且不搶焦點', () => {
 
 it('提示條預設在下方，可改為顯示在上方', () => {
   const { rerender } = render(<Toast message="已驗證完成" onDismiss={vi.fn()} />);
-  expect(screen.getByRole('status')).toHaveClass('bottom-6');
+  // 下方的提示條會讓出橫幅的高度（--toast-lift），沒有橫幅時是 1.5rem
+  expect(screen.getByRole('status')).toHaveClass('bottom-[calc(1.5rem+var(--toast-lift,0px))]');
 
   rerender(<Toast message="已驗證完成" onDismiss={vi.fn()} position="top" />);
   expect(screen.getByRole('status')).toHaveClass('top-6', 'bottom-auto');
-  expect(screen.getByRole('status')).not.toHaveClass('bottom-6');
+  expect(screen.getByRole('status')).not.toHaveClass('bottom-[calc(1.5rem+var(--toast-lift,0px))]');
 });
 
 it('提示條消失時先慢慢淡出，淡完才移除', () => {

@@ -5,7 +5,6 @@ import { Button } from '@/components/Button';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 
-import { AddToHomePrompt } from './AddToHomePrompt';
 import { AuthLayout } from './AuthLayout';
 
 type RegisterSuccessPageProps = {
@@ -29,14 +28,18 @@ export function RegisterSuccessPage({
     <AuthLayout
       title={text.title}
       subtitle={text.subtitle}
+      isSubtitleLarge
+      isButtonPinned
+      isGroupCentered
       // 設計稿 31_Register_Success：大的吉祥物取代成功圖示
-      illustration={<img src={mascot} alt="" className="-mt-4 mb-6 w-64" />}
+      illustration={
+        <img src={mascot} alt="" className="w-80 max-md:mb-[5dvh] max-md:mt-2 md:w-64" />
+      }
     >
-      <Button size="xl" onClick={onCreateCharacter}>
+      <Button size="xl" className="shrink-0" onClick={onCreateCharacter}>
         {text.createCharacter}
       </Button>
       <Toast message={toastMessage} onDismiss={dismissToast} position="top" />
-      <AddToHomePrompt />
     </AuthLayout>
   );
 }
