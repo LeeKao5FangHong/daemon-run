@@ -133,6 +133,21 @@ describe('補登期限（FR-COIN-04）', () => {
     expect(sevenDays.coins).toEqual({ items: [], isTooOld: true });
     expect(await coinsOf(user)).toBe(10);
   });
+
+  it('FR-COIN-04 明天的紀錄不給荷包蛋，也不會先領走明天的獎勵', async () => {
+    const user = await newUser(5);
+
+    const tomorrow = await addRecord(user, { minutes: 30, daysAgo: -1 });
+
+    expect(tomorrow.coins).toEqual({ items: [], isTooOld: false });
+    expect(await coinsOf(user)).toBe(0);
+    const { count, error } = await admin
+      .from('coin_grants')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id);
+    if (error) throw error;
+    expect(count).toBe(0);
+  });
 });
 
 describe('之後的變動不補發也不收回（FR-COIN-05）', () => {
@@ -259,6 +274,15 @@ describe('目標款進度（FR-COIN-16）', () => {
     const user = await newUser(null);
 
     await addRecord(user, { minutes: 10, daysAgo: 8 });
+
+    expect(await skyProgress(user)).toBe(0);
+  });
+
+  it('FR-COIN-16 未來日期的紀錄不計入進度', async () => {
+    const user = await newUser(null);
+
+    await addRecord(user, { minutes: 10, daysAgo: -1 });
+    await addRecord(user, { minutes: 10, daysAgo: -3 });
 
     expect(await skyProgress(user)).toBe(0);
   });

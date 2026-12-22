@@ -190,7 +190,7 @@ export async function getWallet(db: SupabaseClient): Promise<WalletResponse> {
 
 type PurchaseResult =
   | WalletResponse
-  | { error: 'not_found' | 'already_owned' }
+  | { error: 'not_found' | 'already_owned' | 'conflict' }
   | { error: 'insufficient_coins'; shortfall: number };
 
 export async function purchaseItem(

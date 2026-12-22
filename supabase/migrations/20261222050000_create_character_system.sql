@@ -264,6 +264,8 @@ declare
   item_price integer;
   is_owned boolean;
   request_owner uuid;
+  request_reason text;
+  request_item text;
 begin
   if p_item_kind = 'accessory' then
     select a.price into item_price from public.accessories a where a.id = p_item_id and a.status = 'active';
@@ -279,10 +281,15 @@ begin
   -- 先鎖錢包：同一使用者的請求依序處理，重送的請求才看得到前一次的流水
   wallet := internal.lock_wallet(p_user_id);
 
-  select l.user_id into request_owner from public.wallet_ledger l where l.request_id = p_request_id;
+  select l.user_id, l.reason, l.ref_id into request_owner, request_reason, request_item
+  from public.wallet_ledger l where l.request_id = p_request_id;
   if found then
     if request_owner <> p_user_id then
       return jsonb_build_object('error', 'not_found');
+    end if;
+    -- 同一個請求識別碼換了物品：不是重送，回錯誤，不能回成「買到了」
+    if request_reason <> 'item_purchase' or request_item <> p_item_id then
+      return jsonb_build_object('error', 'conflict');
     end if;
     return jsonb_build_object('coinBalance', wallet.coin_balance, 'gemBalance', wallet.gem_balance);
   end if;
@@ -363,6 +370,10 @@ begin
   if day < today - 6 then
     return jsonb_build_object('items', granted, 'isTooOld', true);
   end if;
+  -- 未來日期的紀錄不在最近 7 天內，不給，也不能先領走那天的獎勵
+  if day > today then
+    return jsonb_build_object('items', granted, 'isTooOld', false);
+  end if;
 
   -- 鎖住錢包：同一使用者同時新增多筆紀錄時依序判斷
   wallet := internal.lock_wallet(p_user_id);
@@ -427,7 +438,8 @@ as $$
       and not a.hidden
       and a.deleted_at is null
       and a.status <> 'recording'
-      and a.local_date >= (a.created_at at time zone a.timezone)::date - 6
+      and a.local_date between (a.created_at at time zone a.timezone)::date - 6
+        and (a.created_at at time zone a.timezone)::date
   ),
   goal_days as (
     select g.local_date,

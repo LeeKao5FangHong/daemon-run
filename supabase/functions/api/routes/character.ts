@@ -130,7 +130,7 @@ export function registerCharacterRoutes(deps: ApiDeps) {
       summary: '購買配件或顏色',
       description: [
         '用荷包蛋購買一件配件或一種特殊顏色；價格與餘額由後端判定，扣款、流水與擁有在同一個交易寫入（FR-SHOP-04、05、10，FR-COIN-10）。',
-        '同一個 requestId 重送時回傳目前餘額，不重複扣款（NFR-SHOP-02）。',
+        '同一個 requestId 重送時回傳目前餘額，不重複扣款（NFR-SHOP-02）；同一個 requestId 換成別的物品回傳 conflict。',
         '不存在或不販售（預設色）回傳 not_found；已擁有回傳 already_owned；餘額不足回傳 insufficient_coins 與 shortfall（FR-SHOP-06、09）。',
       ].join('\n\n'),
       security: signedIn,
@@ -144,6 +144,7 @@ export function registerCharacterRoutes(deps: ApiDeps) {
           'not_found',
           'already_owned',
           'insufficient_coins',
+          'conflict',
         ),
       },
     }),

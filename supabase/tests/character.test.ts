@@ -134,6 +134,26 @@ describe('購買', () => {
     expect(rows).toHaveLength(1);
   });
 
+  it('NFR-SHOP-02 同一個請求識別碼換成別的物品：回 conflict，不扣款也不擁有', async () => {
+    await setCoins(user.id, 500);
+    const requestId = randomUUID();
+    const first = await purchase(user, 'sprout', requestId);
+    expect(first.status).toBe(200);
+    const before = (await callApi<{ coinBalance: number }>('GET /wallet', { user })).body;
+
+    const response = await purchase(user, 'flower', requestId);
+
+    expect(response).toMatchObject({ status: 409, body: { error: { code: 'conflict' } } });
+    expect((await callApi('GET /wallet', { user })).body).toEqual(before);
+    const { data, error } = await admin
+      .from('user_accessories')
+      .select('accessory_id')
+      .eq('user_id', user.id)
+      .eq('accessory_id', 'flower');
+    if (error) throw error;
+    expect(data).toHaveLength(0);
+  });
+
   it('AC-SHOP-09 已擁有的再送一次購買：回錯誤、不扣款', async () => {
     const before = (await callApi<{ coinBalance: number }>('GET /wallet', { user })).body;
 
