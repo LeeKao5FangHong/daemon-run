@@ -7,7 +7,7 @@ Plays background music and sound effects as optional feedback, controlled by two
 ## Requirements
 
 ### Requirement: Sound switches in personal preferences
-The personal preferences section of the settings SHALL have two independent switches, 「背景音樂」 and 「音效」, that take effect immediately (FR-SND-01). 「背景音樂」 and 「音效」 SHALL both default to on. Both SHALL be stored on this device only. No other screen SHALL show a sound switch. When 「音效」 is off, no sound effect SHALL play.
+The personal preferences section of the settings SHALL have two independent switches, 「背景音樂」 and 「音效」, that take effect immediately (FR-SND-01). 「背景音樂」 and 「音效」 SHALL both default to on. Both SHALL be stored on this device only. The only other sound switch SHALL be the music button on the home page (FR-SND-12). When 「音效」 is off, no sound effect SHALL play.
 
 #### Scenario: AC-SND-01 defaults on a new device
 - **GIVEN** the device is used for the first time and the user is signed in
@@ -26,7 +26,7 @@ The personal preferences section of the settings SHALL have two independent swit
 
 ---
 ### Requirement: Login music
-When background music is on, the login page, the registration flow, the forgot-password flow and the home page SHALL loop the login music, and moving between these pages, including entering the home page after signing in, SHALL NOT restart it (FR-SND-02).
+When background music is on, the login page, the registration flow, the forgot-password flow and, after signing in, every page except the workout timing page, the shop, my character and the wardrobe SHALL loop the login music. Moving between these pages, including entering the home page after signing in, SHALL NOT restart it (FR-SND-02).
 
 #### Scenario: AC-SND-03 music continues from login to registration
 - **GIVEN** background music is on for this device and the user is signed out
@@ -37,6 +37,16 @@ When background music is on, the login page, the registration flow, the forgot-p
 - **GIVEN** background music is on and the login page is playing the login music
 - **WHEN** the user signs in and enters the home page
 - **THEN** the login music continues without starting over
+
+#### Scenario: AC-SND-21 music continues across pages
+- **GIVEN** background music is on and the home page is playing the login music
+- **WHEN** the user visits activity history, create record, trends, badges, notifications and settings in turn, and then returns to the home page
+- **THEN** the login music continues the whole time without starting over
+
+#### Scenario: AC-SND-22 from the home page to a workout
+- **GIVEN** background music is on and the home page is playing the login music
+- **WHEN** the user starts a workout, passes the location and activity selection pages and enters the workout timing page
+- **THEN** the login music continues on the location and activity selection pages, fades out on entering the timing page, and the workout music plays once the countdown ends and timing starts
 
 ---
 ### Requirement: Shop music
@@ -87,7 +97,7 @@ When background music is off, the app SHALL NOT play or download music files (FR
 
 ---
 ### Requirement: Music fades out and follows app visibility
-Leaving a screen with background music SHALL fade the music out over 1 second. Music SHALL pause when the app goes to the background and SHALL continue when it returns (FR-SND-05).
+Switching to a screen with different music or without music SHALL fade the current music out over 1 second. Music SHALL pause when the app goes to the background and SHALL continue when it returns (FR-SND-05).
 
 #### Scenario: AC-SND-07 switch to another app and back
 - **GIVEN** background music is on and the recording screen is playing music
@@ -105,7 +115,7 @@ When the browser blocks autoplay, the app SHALL NOT show an error and SHALL star
 
 ---
 ### Requirement: Button sound
-When sound effects are on, pressing an enabled button SHALL play the button sound (FR-SND-07). Items in the hamburger menu SHALL count as buttons. Disabled buttons, tabs, switches, other text links and input fields SHALL NOT make a sound. Background music SHALL play at about one third of the sound effect volume so the button sound is not masked (NFR-SND-05). The sound SHALL start within 100 ms of the press (NFR-SND-02).
+When sound effects are on, pressing an enabled button SHALL play the button sound (FR-SND-07). Items in the hamburger menu SHALL count as buttons. Disabled buttons, tabs, switches (including the music button on the home page), other text links and input fields SHALL NOT make a sound. Background music SHALL play at about one third of the sound effect volume so the button sound is not masked (NFR-SND-05). The sound SHALL start within 100 ms of the press (NFR-SND-02).
 
 #### Scenario: AC-SND-09 enabled and disabled buttons
 - **GIVEN** sound effects are on
@@ -148,3 +158,17 @@ When a sound file fails to load or play, the app SHALL NOT show an error and SHA
 - **GIVEN** sound effects are on and the sound file cannot be loaded
 - **WHEN** the user presses the save button
 - **THEN** the save completes as usual with no error message
+
+---
+### Requirement: Music button on the home page
+The home page SHALL show a music note button to the left of the notification bell, on phones and on desktop, that turns background music on or off immediately. It SHALL be the same setting as 「背景音樂」 in the personal preferences, and SHALL NOT affect sound effects (FR-SND-12). When background music is off, the icon SHALL be a music note with a slash. The button SHALL be operable with the keyboard and SHALL expose its name and on/off state (NFR-COM-06). No other page SHALL show this button.
+
+#### Scenario: AC-SND-19 turn music off from the home page
+- **GIVEN** background music is on and the home page is playing music
+- **WHEN** the user presses the music button on the home page and then opens the personal preferences
+- **THEN** the music stops immediately, the icon changes to a music note with a slash, 「背景音樂」 in the settings is off and 「音效」 is unaffected
+
+#### Scenario: AC-SND-20 turn music on from the home page
+- **GIVEN** background music is off and the user is on the home page
+- **WHEN** the user presses the music button and reloads the page
+- **THEN** the music starts playing, and background music is still on after the reload
