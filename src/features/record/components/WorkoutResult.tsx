@@ -255,6 +255,7 @@ export function WorkoutResult({
         <Link
           to="/"
           replace
+          data-sfx="button"
           className="focus-ring press-bounce mt-4 flex h-15 w-65.75 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-lime text-button-xl"
         >
           {copy.backHome}

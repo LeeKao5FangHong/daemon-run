@@ -1,3 +1,5 @@
+import { useErrorSfx } from '@/hooks/useErrorSfx';
+
 import { AlertIcon } from './icons/AlertIcon';
 import { useErrorToast } from './useErrorToast';
 
@@ -21,6 +23,7 @@ export function FieldError({
   isToastOff = false,
 }: FieldErrorProps) {
   useErrorToast(isToastOff ? undefined : message);
+  useErrorSfx(message);
 
   return (
     <p
