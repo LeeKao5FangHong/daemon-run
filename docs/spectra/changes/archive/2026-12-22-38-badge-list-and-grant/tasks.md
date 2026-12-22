@@ -41,4 +41,7 @@
 - [x] 5.3 徽章列表回應（需求：The badge list endpoint returns active badges with the user's earned time）：`services/badges.ts` 的單位對應 `active_days`→`days`、中斷判斷依指標；`src/types/api/notifications.ts` 的 `unit` 加入 `days`。驗證：`services/badges.test.ts` 的連續天數測試（單位、昨天有紀錄、中斷歸零、已取得不歸零）
 - [x] 5.4 遷移檔（需求：Changing a badge rule re-evaluates earned badges）：`20261222020000_badge_streak_days.sql` 更新暫定徽章 `…000000000009` 的名稱、描述與規則，依新規則重新判斷已有進度的使用者並寫入 revoke 紀錄。驗證：本機暫時資料庫套用後，3 天連續者收回並寫 revoke、7 天連續（含同日多筆）者保留且進度 7、中斷者進度為目前天數、含隱藏紀錄而不滿 7 天者收回
 - [x] 5.5 範例資料與前端測試：`api.sample.ts` 改名、目標 7、單位天；`BadgeListPage.test.tsx` 的 AC-BADGE-08、09 改用新名稱。驗證：`npm run test` 的徽章相關測試通過
-- [ ] 5.6 驗收：`npm run lint`、`format:check`、`typecheck`、`test` 通過；合併後部署到 dev 專案（遷移與 api 函式），用測試帳號確認說明卡顯示「目前 / 7 天」。驗證：貼出各指令結果與部署後的檢查 [after: 5.1, 5.2, 5.3, 5.4, 5.5]
+- [x] 5.6 驗收：`npm run lint`、`format:check`、`typecheck`、`test` 通過；合併後部署到 dev 專案（遷移與 api 函式），用測試帳號確認說明卡顯示「目前 / 7 天」。驗證：貼出各指令結果與部署後的檢查 [after: 5.1, 5.2, 5.3, 5.4, 5.5]
+  - 結果（2026-12-22）：`lint`、`format:check`、`typecheck` 通過；`test` 1332／1333 通過，失敗的是 `ComponentShowcasePage.test.tsx` 在整套測試時偶發逾時，與徽章無關，單獨執行會通過
+  - 部署：PR #181 合併後由 `deploy-dev.yml` 自動部署；`cloud-update` 比對 dev 專案，遷移 `20261222020000_badge_streak_days.sql` 已套用、api 函式與 Auth 設定都沒有差異
+  - 畫面：以測試帳號在 https://daemon-run.vercel.app 確認「連續達成7天」說明卡顯示「目前 / 7 天」
