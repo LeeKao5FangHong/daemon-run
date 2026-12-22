@@ -1,5 +1,6 @@
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { zhTW } from '@/locales/zh-TW';
 
 type DeleteConfirmDialogProps = {
@@ -23,6 +24,8 @@ export function DeleteConfirmDialog({
   onCancel,
   onConfirm,
 }: DeleteConfirmDialogProps) {
+  useErrorSfx(isOpen && hasError ? zhTW.history.deleteError : undefined);
+
   return (
     <Dialog
       isOpen={isOpen}
@@ -43,7 +46,13 @@ export function DeleteConfirmDialog({
       <Button size="dialog" variant="white" onClick={onCancel}>
         {zhTW.history.cancel}
       </Button>
-      <Button size="dialog" variant="danger" disabled={isDeleting} onClick={onConfirm}>
+      <Button
+        size="dialog"
+        variant="danger"
+        data-tour="confirm-delete"
+        disabled={isDeleting}
+        onClick={onConfirm}
+      >
         {zhTW.history.delete}
       </Button>
     </Dialog>

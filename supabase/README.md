@@ -170,6 +170,15 @@ npx supabase config push --remote
 
 `test:db` 不寄真的信（見上方「測試」），`sentMail.verifications` 會記下傳給寄信的 `redirectTo`。
 
+**通知信（帳號安全等，#40）**：不經 Supabase Auth，由 `api` 函式直接呼叫 Resend API 寄出（`_shared/email/sender.ts`），範本用 React Email 寫在 `_shared/email/`。需要兩個 Edge Function secret：
+
+| Secret           | 內容                                                                     | 沒設定時                         |
+| ---------------- | ------------------------------------------------------------------------ | -------------------------------- |
+| `RESEND_API_KEY` | 與 SMTP 同一把 Resend 金鑰                                               | 不寄信，只在函式日誌記錄信件種類 |
+| `APP_URL`        | 信中按鈕連到的前端網址，例如 `https://beta.daemon-run.app`（不能帶路徑） | 信中不放按鈕                     |
+
+設定方式：`npx supabase secrets set RESEND_API_KEY=... APP_URL=... --project-ref <ref>`（金鑰不要留在 shell 歷史，可改用 `--env-file`）。信中按鈕不用請求的 `Origin`：帳號安全信不能讓偽造的網址出現在信裡。本機 `npx supabase start` 沒有這兩個 secret，通知信不寄；`test:db` 用 `sentEmails` 記錄。
+
 ### Auth 頻率限制與 secret key
 
 Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：
@@ -199,7 +208,7 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
 ### 轉發
 
 - 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
-- Vercel（<https://daemon-run.vercel.app>，部署 `dev` 分支）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
+- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
 
   Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 

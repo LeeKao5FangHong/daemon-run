@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { AppShell } from '@/components/AppShell';
+import { RecentlyDeletedHintContext } from '@/components/entryGuideContext';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
@@ -24,14 +25,19 @@ import {
   LogoutDialog,
   PendingDeletionNotice,
   SettingsDialog,
+  useAuth,
   useProfile,
 } from '@/features/user';
 import { NotificationSettingsContext } from '@/components/settingsActions';
 import { CharacterDialog } from '@/features/character';
 import { HomePage } from './home/HomePage';
+import { TourGuide } from './TourGuide';
+import { useBgm } from '@/hooks/useBgm';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { dismissEntryGuide, useEntryGuide } from '@/lib/entryGuideStore';
 import { isGpsNeverAsked, isGpsOff } from '@/lib/gps';
+import { useTour } from '@/lib/tourStore';
 import { zhTW } from '@/locales/zh-TW';
 
 const NAV_ITEMS = [
@@ -60,7 +66,12 @@ const DRAWER_ITEMS = [
 
 // 只放在紀錄頁的側邊選單最下方，上方導覽列沒有
 const EXTRA_MENU_ITEMS = [
-  { to: '/history/deleted', label: zhTW.history.recentlyDeleted, icon: <TrashIcon /> },
+  {
+    to: '/history/deleted',
+    label: zhTW.history.recentlyDeleted,
+    icon: <TrashIcon />,
+    tourId: 'recently-deleted',
+  },
 ];
 
 // 頁首返回鈕的目的地；沒列出的回首頁
@@ -85,6 +96,9 @@ const TITLES: Record<string, string> = {
   '/notifications': zhTW.nav.notifications,
   '/profile': zhTW.menu.settings,
 };
+
+// 這些頁面自己決定音樂：商店、角色、衣櫃是商店音樂，計時頁是運動音樂
+const hasOwnMusic = (pathname: string) => /^\/(shop|character|workout\/live)(\/|$)/.test(pathname);
 
 export function AppLayout() {
   const { pathname, search } = useLocation();
@@ -146,109 +160,160 @@ export function AppLayout() {
   const footerItems = isRecordPage
     ? EXTRA_MENU_ITEMS
     : isDetailPage
-      ? [{ to: `${pathname}?edits=1`, label: zhTW.detail.editHistory, icon: <TimeIcon /> }]
+      ? [
+          {
+            to: `${pathname}?edits=1`,
+            label: zhTW.detail.editHistory,
+            icon: <TimeIcon />,
+            state: { isFromMenu: true },
+            tourId: 'edit-history',
+          },
+        ]
       : undefined;
 
+  // 入口引導（FR-EDIT-15～18）：最近刪除在列表頁（手機、桌機各一種樣子），編修紀錄只在手機版詳情頁
+  const userId = useAuth().user?.id;
+  // 首頁音樂放在共用版面：換到其他頁面時接續，不重新開始（FR-SND-02）
+  useBgm(userId && !hasOwnMusic(pathname) ? 'login' : null);
+  // 導覽測試播放中不另外跳入口引導
+  const isTouring = useTour() !== null;
+  const isDeletedGuideOn = useEntryGuide(
+    'recentlyDeleted',
+    userId,
+    !isTouring && pathname === '/history',
+  );
+  const isEditGuideOn = useEntryGuide('editHistory', userId, !isDesktop && isDetailPage);
+  const menuGuide =
+    isDeletedGuideOn && !isDesktop
+      ? {
+          title: zhTW.entryGuide.recentlyDeleted.title,
+          description: zhTW.entryGuide.recentlyDeleted.mobile,
+          onDismiss: () => dismissEntryGuide('recentlyDeleted'),
+        }
+      : isEditGuideOn
+        ? {
+            title: zhTW.entryGuide.editHistory.title,
+            description: zhTW.entryGuide.editHistory.mobile,
+            onDismiss: () => dismissEntryGuide('editHistory'),
+          }
+        : undefined;
+  const deletedHint =
+    isDeletedGuideOn && isDesktop
+      ? {
+          title: zhTW.entryGuide.recentlyDeleted.title,
+          description: zhTW.entryGuide.recentlyDeleted.desktop,
+          onDismiss: () => dismissEntryGuide('recentlyDeleted'),
+        }
+      : null;
+
   return (
-    <AppShell
-      title={TITLES[pathname] ?? zhTW.app.name}
-      hasPageHeader={hasPageHeader}
-      hasMobileActions={
-        isRecordPage ||
-        isDetailPage ||
-        pathname === '/badges' ||
-        pathname === '/profile' ||
-        pathname === '/character' ||
-        pathname === '/character/wardrobe' ||
-        pathname === '/shop' ||
-        isLivePage
-      }
-      extraMenuItems={footerItems}
-      // 電腦版的角色視窗蓋在首頁上，外層版面要和首頁一樣
-      isBare={pathname === '/' || isCharacterRoute}
-      // 通知頁本身不放鈴鐺
-      hasNotificationButton={
-        !isLivePage && !pathname.startsWith('/notifications') && !isCharacterPhonePage
-      }
-      // 手機版「我的角色」與衣櫃頁：商店鈕換掉通知鈕，和選單鈕排同一行
-      headerAction={
-        isCharacterPhonePage ? (
-          <Link
-            to="/shop"
-            aria-label={zhTW.shop.title}
-            className="focus-ring press-bounce inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
-          >
-            <ShopBagIcon className="size-6" />
-          </Link>
-        ) : undefined
-      }
-      onBack={
-        pathname === '/' || isCharacterRoute
-          ? undefined
-          : pathname === '/workout/select'
-            ? backFromSelect
-            : () => void navigate(BACK_TO[pathname] ?? '/')
-      }
-      navItems={[...NAV_ITEMS, ...devItems()]}
-      drawerItems={[...DRAWER_ITEMS, ...devItems()].map((item) => {
-        // 運動心情日曆：在目前的頁面上開視窗
-        if (item.to === '/mood-calendar') return { ...item, onSelect: () => setCalendarOpen(true) };
-        if (item.to === '/profile') return { ...item, onSelect: openSettings };
-        return item;
-      })}
-      onOpenProfile={openSettings}
-      // 選單的吉祥物與名稱：設定裡的個人資料
-      menuProfile={{
-        // 選單的名稱跟著設定裡的暱稱；還沒載入時只顯示吉祥物
-        name: profile?.nickname,
-        to: '/profile?section=profile',
-        onSelect: isDesktop ? () => setSettings('profile') : undefined,
-      }}
-      onLogout={() => setLogoutOpen(true)}
-      notificationsTo="/notifications"
-      onOpenNotifications={() => setNotifyOpen(true)}
-      profileTo="/profile"
-      unreadCount={unreadCount}
-    >
-      {/* 通知頁的設定鈕：電腦版開視窗，手機版進設定頁 */}
-      <NotificationSettingsContext
-        value={() => {
-          if (isDesktop) setSettings('notify');
-          else void navigate('/profile?section=notify');
+    <>
+      <AppShell
+        title={TITLES[pathname] ?? zhTW.app.name}
+        hasPageHeader={hasPageHeader}
+        hasMobileActions={
+          isRecordPage ||
+          isDetailPage ||
+          pathname === '/badges' ||
+          pathname === '/profile' ||
+          pathname === '/character' ||
+          pathname === '/character/wardrobe' ||
+          pathname === '/shop' ||
+          isLivePage
+        }
+        extraMenuItems={footerItems}
+        menuGuide={isTouring ? undefined : menuGuide}
+        // 電腦版的角色視窗蓋在首頁上，外層版面要和首頁一樣
+        isBare={pathname === '/' || isCharacterRoute}
+        // 通知頁本身不放鈴鐺
+        hasNotificationButton={
+          !isLivePage && !pathname.startsWith('/notifications') && !isCharacterPhonePage
+        }
+        // 手機版「我的角色」與衣櫃頁：商店鈕換掉通知鈕，和選單鈕排同一行
+        headerAction={
+          isCharacterPhonePage ? (
+            <Link
+              to="/shop"
+              aria-label={zhTW.shop.title}
+              className="focus-ring press-bounce inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary hover:shadow-hover"
+            >
+              <ShopBagIcon className="size-6" />
+            </Link>
+          ) : undefined
+        }
+        onBack={
+          pathname === '/' || isCharacterRoute
+            ? undefined
+            : pathname === '/workout/select'
+              ? backFromSelect
+              : () => void navigate(BACK_TO[pathname] ?? '/')
+        }
+        navItems={[...NAV_ITEMS, ...devItems()]}
+        drawerItems={[...DRAWER_ITEMS, ...devItems()].map((item) => {
+          // 運動心情日曆：在目前的頁面上開視窗
+          if (item.to === '/mood-calendar')
+            return { ...item, onSelect: () => setCalendarOpen(true) };
+          if (item.to === '/profile') return { ...item, onSelect: openSettings };
+          return item;
+        })}
+        onOpenProfile={openSettings}
+        // 選單的吉祥物與名稱：設定裡的個人資料
+        menuProfile={{
+          // 選單的名稱跟著設定裡的暱稱；還沒載入時只顯示吉祥物
+          name: profile?.nickname,
+          to: '/profile?section=profile',
+          onSelect: isDesktop ? () => setSettings('profile') : undefined,
         }}
+        onLogout={() => setLogoutOpen(true)}
+        notificationsTo="/notifications"
+        onOpenNotifications={() => setNotifyOpen(true)}
+        profileTo="/profile"
+        unreadCount={unreadCount}
       >
-        {pathname === '/' || isCharacterRoute ? (
-          // 首頁固定由這裡繪製（開關角色視窗時位置不變），背景動畫才不會因重新掛載而重播
-          <>
-            <AuthGuard require="signedIn">
-              <HomePage />
-            </AuthGuard>
-            {isCharacterRoute && (
-              <CharacterDialog onClose={() => void navigate('/')}>
-                <Outlet />
-              </CharacterDialog>
+        {/* 通知頁的設定鈕：電腦版開視窗，手機版進設定頁 */}
+        <RecentlyDeletedHintContext value={isTouring ? null : deletedHint}>
+          <NotificationSettingsContext
+            value={() => {
+              if (isDesktop) setSettings('notify');
+              else void navigate('/profile?section=notify');
+            }}
+          >
+            {pathname === '/' || isCharacterRoute ? (
+              // 首頁固定由這裡繪製（開關角色視窗時位置不變），背景動畫才不會因重新掛載而重播
+              <>
+                <AuthGuard require="signedIn">
+                  <HomePage />
+                </AuthGuard>
+                {isCharacterRoute && (
+                  <CharacterDialog onClose={() => void navigate('/')}>
+                    <Outlet />
+                  </CharacterDialog>
+                )}
+              </>
+            ) : (
+              <Outlet />
             )}
-          </>
-        ) : (
-          <Outlet />
+          </NotificationSettingsContext>
+        </RecentlyDeletedHintContext>
+        {settings && (
+          <SettingsDialog
+            openSection={settings === 'all' ? undefined : settings}
+            onClose={() => setSettings(undefined)}
+          />
         )}
-      </NotificationSettingsContext>
-      {settings && (
-        <SettingsDialog
-          openSection={settings === 'all' ? undefined : settings}
-          onClose={() => setSettings(undefined)}
-        />
-      )}
-      {isLogoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
-      {isNotifyOpen && <NotificationPopup onClose={() => setNotifyOpen(false)} />}
-      {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
-      {/* 放在版面上，換頁後提示仍看得到 */}
-      <ToastHost />
-      <AddToHomePrompt />
-      <AddToHomeBanner />
-      <PendingDeletionNotice />
-      {/* 未上傳的 GPS 紀錄自動重送、紀錄中的恢復（#82） */}
-      <RecordingRecovery />
-    </AppShell>
+        {isLogoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
+        {isNotifyOpen && <NotificationPopup onClose={() => setNotifyOpen(false)} />}
+        {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
+        {/* 放在版面上，換頁後提示仍看得到 */}
+        <ToastHost />
+        <AddToHomePrompt />
+        <AddToHomeBanner />
+        <PendingDeletionNotice />
+        {/* 未上傳的 GPS 紀錄自動重送、紀錄中的恢復（#82） */}
+        <RecordingRecovery />
+      </AppShell>
+      {/* 放在版面外面，導覽的視窗才能疊在側邊選單上面 */}
+      <TourGuide />
+    </>
   );
 }

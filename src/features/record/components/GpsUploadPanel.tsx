@@ -1,4 +1,5 @@
 import { Button } from '@/components/Button';
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { zhTW } from '@/locales/zh-TW';
 
 type GpsUploadPanelProps = {
@@ -11,6 +12,8 @@ type GpsUploadPanelProps = {
 export function GpsUploadPanel({ status, onRetry, onHome }: GpsUploadPanelProps) {
   const copy = zhTW.workout;
   const isFailed = status === 'failed';
+  useErrorSfx(isFailed ? copy.uploadFailedTitle : undefined);
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center bg-sky-morning px-6">
       <section

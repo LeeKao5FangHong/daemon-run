@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 
 import { AlertIcon } from '@/components/icons/AlertIcon';
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { RoutePoint } from '../types';
@@ -23,6 +24,7 @@ const END_COLOR = '#ebff76';
 export function RouteMap({ route }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  useErrorSfx(failed ? zhTW.detail.routeMapFailed : undefined);
 
   useEffect(() => {
     const container = containerRef.current;

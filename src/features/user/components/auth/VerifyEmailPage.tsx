@@ -44,7 +44,7 @@ export function VerifyEmailPage() {
   if (isLinkInvalid) {
     return (
       <AuthLayout title={text.invalidTitle} subtitle={text.invalidDescription}>
-        <div className="flex w-full flex-col gap-3">
+        <div className="flex w-full flex-col items-center gap-3">
           <Button size="xl" onClick={() => void navigate(REGISTER_PATH)}>
             {text.register}
           </Button>

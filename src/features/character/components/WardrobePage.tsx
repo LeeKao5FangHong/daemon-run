@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { useBgm } from '@/hooks/useBgm';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
@@ -31,6 +32,7 @@ const isTab = (value: string | null): value is WardrobeTab =>
 
 // 角色衣櫃（FR-CHAR-03..07）：上方預覽，下方分頁。選擇後預覽即時更新，按「儲存」才寫入
 export function WardrobePage() {
+  useBgm('shop');
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const panelId = useId();

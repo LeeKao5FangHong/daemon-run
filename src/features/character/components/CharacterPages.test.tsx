@@ -451,6 +451,21 @@ describe('商店', () => {
     expect(dialog).toHaveTextContent(zhTW.badge.detail.condition);
   });
 
+  it('AC-SHOP-03：商品依序排可購買、未獲得、已擁有', async () => {
+    renderAt('/shop');
+    await screen.findByRole('button', { name: /棒球帽/ });
+    // 每張卡片依畫面順序歸類：有「購買」按鈕＝可購買，有「未獲得」＝未獲得，有「已擁有」＝已擁有
+    const ranks = screen.getAllByRole('listitem').map((card) => {
+      if (within(card).queryByText(shop.card.owned)) return 2;
+      if (within(card).queryByText(shop.card.locked)) return 1;
+      return 0;
+    });
+    expect(ranks).toContain(0);
+    expect(ranks).toContain(1);
+    expect(ranks).toContain(2);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  });
+
   it('AC-SHOP-04：購買要先確認，成功後扣款、跳「購買成功」小提示且商品變成已擁有', async () => {
     const user = userEvent.setup();
     dismissToast();

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useErrorSfx } from '@/hooks/useErrorSfx';
+
 import { AlertIcon } from './icons/AlertIcon';
 import { CheckIcon } from './icons/CheckIcon';
 
@@ -32,6 +34,7 @@ export function Toast({
   const [hasEntered, setHasEntered] = useState(false);
   if (message && (last?.message !== message || last.tone !== tone)) setLast({ message, tone });
   const shown = message ? { message, tone } : last;
+  useErrorSfx(tone === 'error' ? message : undefined);
 
   useEffect(() => {
     if (!message) return undefined;

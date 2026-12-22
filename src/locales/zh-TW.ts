@@ -30,6 +30,7 @@ export const zhTW = {
     main: '主要導覽',
     back: '返回',
     openMenu: '開啟選單',
+    music: '背景音樂',
     closeMenu: '關閉選單',
     more: '其他',
     menu: '選單',
@@ -55,6 +56,14 @@ export const zhTW = {
       close: '關閉',
       badge: '獲得徽章',
       outfit: '獲得服裝',
+      tour: '導覽測試',
+      clearTours: '清除導覽紀錄',
+      clearGoalCycles: '清除目標設定週期',
+      resetDailyReward: '重置今日獎勵領取',
+      dailyRewardReset: '已重置，今天達標後回首頁可再領一次獎勵',
+      goalCyclesCleared: '已清除每日、每週目標與設定週期',
+      goalCyclesFailed: '清除每日目標失敗，請稍後再試',
+      toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
       clear: '清除所有已擁有物品',
       cleared: '已清除所有已擁有物品',
       outfitNone: '所有服裝都已擁有',
@@ -150,6 +159,14 @@ export const zhTW = {
   },
   shop: {
     weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
+    dailyReward: {
+      title: '每日任務完成！',
+      // 荷包蛋插圖放在數量前：「已獲得 [蛋] 10 荷包蛋！」
+      bodyBefore: '已獲得',
+      bodyAfter: (amount: number) => `${amount} 荷包蛋！`,
+      confirm: '開心收下',
+      received: (amount: number) => `已收下 ${amount} 荷包蛋`,
+    },
     balanceLabel: '餘額',
     title: '商店',
     currency: { coin: '荷包蛋', gem: '鹹酥雞' },
@@ -368,6 +385,220 @@ export const zhTW = {
     month: (year: number, month: number) => `${year} 年 ${month} 月`,
     weekday: ['日', '一', '二', '三', '四', '五', '六'],
   },
+  // 首頁、運動紀錄的逐步導覽
+  tour: {
+    skip: '略過導覽',
+    progress: (current: number, total: number) => `${current} / ${total}`,
+    welcome: {
+      title: '歡迎來到 daemon run',
+      description: '現在來教一些基礎操作。',
+      action: '開始',
+    },
+    records: {
+      title: '運動紀錄',
+      description: '所有紀錄都會在這裡，這裡可以建立手動輸入資料、導入手錶內容、刪除編輯等操作。',
+      action: '下一步',
+    },
+    trends: {
+      title: '紀錄總覽',
+      description: '這裡可以看到所有紀錄的統計資料。',
+      action: '下一步',
+    },
+    badges: {
+      title: '徽章成就',
+      description: '完成紀錄後有機會獲得徽章，可以在這查看所有未取得、已取得的徽章。',
+      action: '下一步',
+    },
+    notifications: { title: '通知', description: '所有過往歷史通知都會在這。', action: '下一步' },
+    character: {
+      title: '我的角色',
+      description: '可以在這裡編輯自己角色的造型，或是預覽服飾。',
+      action: '下一步',
+    },
+    shop: {
+      title: '商店',
+      description: '可以在這裡購買鹹酥雞，使用荷包蛋可以購買服飾。',
+      action: '知道了',
+    },
+    list: {
+      title: '運動紀錄列表',
+      description: '這裡會顯示所有已建立的運動紀錄，點擊可以查看詳細。',
+      action: '下一步',
+    },
+    openRecord: {
+      title: '運動紀錄',
+      description: '點擊進入運動紀錄詳細頁面，點它看看。',
+      action: '查看紀錄',
+    },
+    detail: {
+      title: '詳細資料',
+      description: '這裡是紀錄的詳細資料，會顯示類型、時間與各項數據。',
+      action: '下一步',
+    },
+    detailActions: {
+      title: '刪除、隱藏與編輯紀錄',
+      description: '最下方會有刪除、隱藏與編輯該項紀錄的按鈕。',
+      action: '下一步',
+    },
+    hide: {
+      title: '隱藏紀錄',
+      description: '按下隱藏按鈕，可以直接隱藏紀錄。',
+      action: '隱藏紀錄',
+    },
+    unhide: {
+      title: '取消隱藏',
+      description: '再次按下隱藏按鈕，可以取消隱藏紀錄。',
+      action: '取消隱藏紀錄',
+    },
+    detailMenu: { title: '選單', description: '點擊漢堡選單。', action: '打開選單' },
+    editEntry: {
+      title: '查看編修紀錄',
+      description: '在紀錄詳細頁中的「編修紀錄」，能夠看到編修紀錄。',
+      action: '編修紀錄',
+    },
+    editPanel: {
+      title: '編修紀錄',
+      description: '所有編輯、隱藏過的步驟都會顯示在編輯紀錄中。',
+      action: '下一步',
+    },
+    detailBack: {
+      title: '回到運動紀錄列表',
+      description: '讓我們回到詳細紀錄列表吧！',
+      action: '返回',
+    },
+    create: {
+      title: '建立運動紀錄',
+      description: '按「建立」手動輸入一筆紀錄，點它看看。',
+      action: '建立',
+    },
+    recordRequired: {
+      title: '必填資料',
+      description: '這一區都是必填資料，若有少任何一欄，則無法建立。',
+      action: '下一步',
+    },
+    recordTitle: {
+      title: '紀錄標題',
+      description: '幫紀錄取名字，若沒填會用「開始日期-運動類型」來當作標題。',
+      action: '下一步',
+    },
+    recordType: {
+      title: '運動類型',
+      description: '在這裡選擇運動類型：跑步、自行車或健走。',
+      action: '下一步',
+    },
+    recordStart: {
+      title: '開始時間',
+      description: '該筆運動開始的時間，點一下可以改。',
+      action: '下一步',
+    },
+    recordEnd: {
+      title: '結束時間',
+      description: '運動結束的時間，需晚於開始時間，且至少有 10 分鐘。',
+      action: '下一步',
+    },
+    recordDistance: {
+      title: '距離',
+      description: '這次運動的公里數，最多紀錄到小數點後二位。',
+      action: '下一步',
+    },
+    recordSource: {
+      title: '資料來源',
+      description: '可以下拉選擇來源：自己手動輸入，或匯入手錶、運動 App 的檔案。',
+      action: '下一步',
+    },
+    recordMore: {
+      title: '更多選項',
+      description: '點「顯示更多選項」看看還能填什麼。',
+      action: '顯示更多選項',
+    },
+    recordOptional: {
+      title: '選填欄位',
+      description: '這區有著備註、標籤、心情欄位，為選填區域，若沒填則不會顯示。',
+      action: '下一步',
+    },
+    recordAuto: {
+      title: '自動計算',
+      description: '配速（或時速）與消耗熱量由系統計算，不用填。',
+      action: '下一步',
+    },
+    recordBack: {
+      title: '回到列表',
+      description: '介紹完了，讓我們回到運動紀錄列表吧！',
+      action: '返回',
+    },
+    select: {
+      title: '選取',
+      description:
+        '除了在紀錄詳細頁面可以單筆刪除，在列表畫面也可以多選批量刪除，點「選取」試試看。',
+      action: '選取',
+    },
+    pick: { title: '選擇紀錄', description: '點一張紀錄卡片把它選起來。', action: '選擇紀錄' },
+    remove: { title: '刪除', description: '按「刪除」刪掉選到的紀錄。', action: '刪除' },
+    confirm: {
+      title: '確認刪除',
+      description: '再按一次「刪除」。刪掉的紀錄可以在「最近刪除」找回。',
+      action: '確認刪除',
+    },
+    menu: { title: '選單', description: '點右上角的選單按鈕打開選單。', action: '打開選單' },
+    menuNav: { title: '頁面切換', description: '這裡可以快速切換頁面。', action: '下一步' },
+    deleted: {
+      title: '最近刪除',
+      description:
+        '這裡可以查看最近刪除的紀錄。只有在運動紀錄頁面中打開漢堡選單才可以找到，點擊進入。',
+      // 桌機版的按鈕直接在頁面上，沒有漢堡選單這一步
+      desktopDescription: '這裡可以查看最近刪除的紀錄。只有在運動紀錄頁面中才可以找到，點擊進入。',
+      action: '最近刪除',
+    },
+    restoreSelect: { title: '選取', description: '點「選取」來挑要找回的紀錄。', action: '選取' },
+    restorePick: { title: '選擇紀錄', description: '點一下剛剛刪掉的紀錄。', action: '選擇紀錄' },
+    restore: { title: '復原', description: '按「還原」把紀錄找回來。', action: '還原' },
+    restored: {
+      title: '紀錄已復原',
+      description:
+        '這樣剛才誤刪的紀錄就會復原了，一筆資料最多保存在最近刪除中 30 天，之後就完全刪除囉。',
+      action: '完成',
+    },
+    goalEnter: {
+      title: '運動目標',
+      description: '讓我們來設定一些目標吧！讓我們點擊「今日運動時數」。',
+      action: '今日運動目標',
+    },
+    goalSettings: {
+      title: '設定運動目標',
+      description: '這裡可以設定你的每日與每週運動次數目標。',
+      action: '下一步',
+    },
+    goalDaily: {
+      title: '每日運動目標',
+      description:
+        '此欄是你的每日運動目標設定，點擊右方的筆可以更改，若沒有設定則顯示你當天累積運動時數。\n達成每日目標可以獲得獎勵，每日最多獲得 15 個荷包蛋。除了初次設定，之後每次更改後只會在隔日才生效，要注意喔！',
+      emphasis: '之後每次更改後只會在隔日才生效',
+      strong: ['點擊右方的筆', '沒有設定則顯示你當天累積運動時數'],
+      action: '下一步',
+    },
+    goalWeekly: {
+      title: '每週運動次數',
+      description:
+        '此欄是你的每週運動次數設定，未設置時獎勵默認同等於目標「一次」，且當週只要有一筆紀錄就能獲得；而目標愈高增加的獎勵也愈多！\n除了初次設定，之後每次更改後只會在下週日 23:59 後才生效，這個也要注意！',
+      emphasis: '之後每次更改後只會在下週日 23:59 後才生效',
+      strong: ['目標愈高增加的獎勵也愈多'],
+      action: '知道了',
+    },
+  },
+  // 最近刪除與編修紀錄的入口引導（FR-EDIT-15～17）
+  entryGuide: {
+    gotIt: '知道了',
+    openMenu: '打開選單',
+    recentlyDeleted: {
+      title: '刪錯了？在這裡找回',
+      mobile: '剛刪除的紀錄會移到選單裡的「最近刪除」，30 天內都能還原。',
+      desktop: '剛刪除的紀錄在這裡，30 天內都能還原。',
+    },
+    editHistory: {
+      title: '修改過的內容都記在這裡',
+      mobile: '這筆紀錄的修改歷程（時間、欄位、改前改後），可以從選單的「編修紀錄」查看。',
+    },
+  },
   history: {
     gridLabel: '運動紀錄圖鑑',
     toGrid: '切換為圖鑑檢視',
@@ -540,6 +771,12 @@ export const zhTW = {
     rewards: '獲得獎勵',
     // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
     brokenRecordsTitle: '破個人紀錄',
+    // 完成冒險畫面的「運動目標達成進度」卡片：今日累積（含這次）對每日目標
+    goalProgressTitle: '今日運動目標',
+    goalProgressValue: (done: number, target: number) => `今日 ${done} / ${target} 分鐘`,
+    // 達標後不寫「今日」，和首頁今日運動目標一樣
+    goalProgressAchieved: (done: number, target: number) => `已達成 ${done} / ${target} 分鐘`,
+    goalProgressDone: '今日目標已達成！',
     vitality: '活力',
     stamina: '體力',
     shard: '碎片',
@@ -882,6 +1119,10 @@ export const zhTW = {
         '若要完全關閉 GPS 權限，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成不允許網站查看你的位置。',
       gpsDenied:
         '定位已被瀏覽器封鎖，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成允許網站查看你的位置。',
+      music: '背景音樂',
+      musicHint: '使用 App 時播放音樂，運動與商店各有一首',
+      sfx: '音效',
+      sfxHint: '按下按鈕、出現錯誤、獲得徽章或服裝時播放',
       // 單位與預設活動類型沒有設計稿，說明文字暫定
       unitHint: '距離、配速與體重的顯示單位',
       activityHint: '開始紀錄時先幫你選好的運動',
@@ -919,7 +1160,13 @@ export const zhTW = {
       unset: '未設定',
       unit: '分鐘',
       // 設計稿 70_Daily_Goal：從下方升起的面板
-      body: '設定每天想運動的時間，達成後可獲得額外獎勵',
+      intro: {
+        before: '設定每日想運動的目標，達成後可獲得獎勵，',
+        bold: '單日獲得獎勵至多15個荷包蛋。',
+        home: '設定完畢首頁將顯示目標與進度，若無設定則顯示當日累積運動時數。',
+        first: '初次設定時立即生效',
+        next: '每次設定皆為隔日 00:00 生效',
+      },
       unitPerDay: '分鐘 / 天',
       stepHint: '每按一次 ±5 分鐘',
       decrease: '減少 5 分鐘',
@@ -928,21 +1175,65 @@ export const zhTW = {
       preset: (minutes: number) => `${minutes} 分`,
       clear: '取消目標',
       edit: '編輯每日運動目標',
+      // 後面接「新設定」（粗體）
+      pendingPrefix: '明日 00:00 起改為',
+      // 欄位旁的淺色小字：目前生效的設定用到哪天 23:59（M/D）
+      period: (until: string) => `本次目標只到 ${until} 23:59`,
       dialogTitle: '每日運動目標',
       close: '關閉',
       save: '儲存目標',
+      // 按「儲存目標」後的確認框；value 是新設定（null 是取消目標）
+      confirmTitle: (minutes: number | null) =>
+        minutes === null ? '確定取消每日目標嗎？' : `確定每日 ${minutes} 分鐘嗎？`,
+      // 確認框內文：粗體的重點放中間
+      confirmFirst: {
+        before: '新目標將',
+        bold: '立即生效',
+        after: '，若再次更改則為明日 00:00 才會生效。',
+        ask: '確定更改？',
+      },
+      confirmNext: {
+        before: '新目標將於',
+        bold: '明日 00:00 起生效',
+        after: '',
+        ask: '確定更改？',
+      },
+      confirm: '確定設定',
+      cancel: '再想想',
     },
     weeklyGoal: {
       label: '每週運動次數',
       unset: '未設置',
       value: (count: number) => `${count} 次`,
-      body: '設定每週想運動幾天，一天最多計一次',
-      needsDaily: '要先設定每日運動目標，首頁才會套用',
-      firstHint: '第一次設置本週就生效',
-      nextWeekHint: '修改後下週日起生效',
-      pending: (value: string) => `下週日起改為 ${value}`,
-      confirmTitle: (count: number) => `確定每週 ${count} 次嗎？`,
-      confirmBody: '本週立即生效；之後修改要到下週日才生效。',
+      intro: {
+        before: '設定每週想運動的次數，',
+        bold: '達成後可獲得額外獎勵，若目標愈高獎勵愈多。',
+        home: '設定完畢首頁將顯示目標與進度，若無設定則顯示當週運動日曆。',
+        first: '初次設定時立即生效',
+        next: '每次設定皆為下週一 00:00 生效',
+      },
+      needsDaily: '需先設定每日運動目標，才可設置每週運動次數',
+      // 欄位旁的淺色小字：目前生效的次數用到週日 23:59（M/D）
+      period: (until: string) => `本次目標只到 ${until} 23:59`,
+      // from 是 YYYY-MM-DD；後面接「新設定」（粗體）
+      pendingPrefix: (from: string) => {
+        const [, month, day] = from.split('-').map(Number);
+        return `下週一 ${month}/${day} 00:00 起改為`;
+      },
+      confirmTitle: (count: number) =>
+        count === 0 ? '確定改為未設置嗎？' : `確定每週 ${count} 次嗎？`,
+      confirmFirst: {
+        before: '新目標將',
+        bold: '立即生效',
+        after: '，若再次更改則為下週一 00:00 才會生效。',
+        ask: '確定更改？',
+      },
+      confirmNext: {
+        before: '新目標將於',
+        bold: '下週一 00:00 起生效',
+        after: '',
+        ask: '確定更改？',
+      },
       confirm: '確定設置',
       cancel: '再想想',
       unitPerWeek: '次 / 週',

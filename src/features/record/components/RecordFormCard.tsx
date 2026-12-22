@@ -372,7 +372,7 @@ export function RecordFormCard({
         </DetailField>
       )}
       {!isEdit && !isTimed && (
-        <div className="flex flex-col gap-2">
+        <div data-tour="record-source" className="flex flex-col gap-2">
           <SelectField
             label={fields.source}
             options={SOURCE_OPTIONS}
@@ -398,6 +398,7 @@ export function RecordFormCard({
 
       <button
         type="button"
+        data-tour="record-more"
         aria-expanded={isMoreOpen}
         onClick={() => setIsMoreOpen((open) => !open)}
         className={`focus-ring press-bounce flex h-11 w-45 cursor-pointer items-center justify-between rounded-full border-2 border-sky px-5 text-body text-muted md:col-span-2 ${isMoreOpen ? 'bg-surface/60' : 'bg-sky/60 night:text-ink'}`}

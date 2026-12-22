@@ -54,13 +54,13 @@ status: draft
 
 | 檔案                                                               | 涵蓋內容                                                           | 編號範圍                                        | 相依             | 何時讀         |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------- | ---------------- | -------------- |
-| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、勿擾時段、Notification、NotificationPref | FR-NOTI-01..09、NFR-NOTI-01..05、AC-NOTI-01..08 | 01-member/README | 做通知或通知信 |
+| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、勿擾時段、Notification、NotificationPref、KnownDevice | FR-NOTI-01..10、NFR-NOTI-01..05、AC-NOTI-01..12 | 01-member/README | 做通知或通知信 |
 
 ## 06 徽章
 
 | 檔案                                   | 涵蓋內容                                                                                                  | 編號範圍                                           | 相依                                | 何時讀 |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------- | ------ |
-| [06-badge/badge.md](06-badge/badge.md) | 徽章列表（分區、篩選、收集進度、圖鑑與清單）、說明卡、取得規則、獲得動畫、Badge、UserBadge、BadgeGrantLog | FR-BADGE-01..10、NFR-BADGE-01..03、AC-BADGE-01..12 | 02-activity/README、05-notification | 做徽章 |
+| [06-badge/badge.md](06-badge/badge.md) | 徽章列表（分區、篩選、收集進度、圖鑑與清單）、說明卡、取得規則、獲得動畫、Badge、UserBadge、BadgeGrantLog | FR-BADGE-01..10、NFR-BADGE-01..03、AC-BADGE-01..15 | 02-activity/README、05-notification | 做徽章 |
 
 ## 07 角色系統（第二階段）
 
@@ -68,13 +68,14 @@ status: draft
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------- | ---------------------------- |
 | [07-character/README.md](07-character/README.md)       | 模組概述、造型、配件、錢包、流水、訂單資料模型、初始物品、參數、待討論                                                | —                                                     | 01-member/README、shared/data-conventions | 做任何角色或商店功能前   |
 | [07-character/character.md](07-character/character.md) | 我的角色、換顏色、三類配件、造型套用範圍與動畫                                                                        | FR-CHAR-01..14、NFR-CHAR-01..03、AC-CHAR-01..12       | 07-character/README、06-badge         | 做我的角色、衣櫃、吉祥物畫面 |
-| [07-character/shop.md](07-character/shop.md)           | 商店、購買服飾、購買儲值幣、遊戲幣與儲值幣規則                                                                        | FR-SHOP-01..13、NFR-SHOP-01..05、AC-SHOP-01..13       | 07-character/README、character        | 做商店、餘額、金流           |
+| [07-character/shop.md](07-character/shop.md)           | 商店、購買服飾、購買鹹酥雞、兩種幣的交易規則                                                                          | FR-SHOP-01..13、NFR-SHOP-01..05、AC-SHOP-01..13       | 07-character/README、character、coins | 做商店、餘額、金流           |
+| [07-character/coins.md](07-character/coins.md)         | 荷包蛋取得規則（運動獎勵、目標獎勵）、每日目標生效時間、鹹酥雞兌換、道具取得方式與價格、CoinGrant                    | FR-COIN-01..23、NFR-COIN-01..04、AC-COIN-01..41       | 07-character/README、01-member/profile | 做荷包蛋、兌換、道具價格與條件 |
 
 ## 08 聲音
 
 | 檔案                                   | 涵蓋內容                                                             | 編號範圍                                     | 相依                                                                                   | 何時讀                 |
 | -------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------- |
-| [08-sound/sound.md](08-sound/sound.md) | 背景音樂（登入、運動、商店）、音效（按鈕、錯誤、徽章）、開關與預設值 | FR-SND-01..10、NFR-SND-01..04、AC-SND-01..14 | 01-member/profile、01-member/auth、02-activity/recording、06-badge、07-character/shop | 做背景音樂、音效或開關 |
+| [08-sound/sound.md](08-sound/sound.md) | 背景音樂（登入、運動、商店）、音效（按鈕、錯誤、徽章）、開關與預設值 | FR-SND-01..12、NFR-SND-01..05、AC-SND-01..22 | 01-member/profile、01-member/auth、02-activity/recording、06-badge、07-character/shop | 做背景音樂、音效或開關 |
 
 ## 99 共用
 
