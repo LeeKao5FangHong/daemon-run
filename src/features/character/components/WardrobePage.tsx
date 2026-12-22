@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -9,18 +9,15 @@ import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
 import { useCharacterLook } from '../hooks/useCharacterLook';
-import { usePurchaseItem } from '../hooks/usePurchaseItem';
 import { useSaveCharacterLook } from '../hooks/useSaveCharacterLook';
 import { useSeenOnLeaveTab } from '../hooks/useNewOutfitSeen';
 import { useColors, useShopItems } from '../hooks/useShopItems';
-import { useWallet } from '../hooks/useWallet';
 import { isSameLook, selectAccessory, selectColor, slotOf, toDraft } from '../lookDraft';
 import { toMascotLook } from '../mascotLook';
 import { useNewOutfits } from '../newOutfitStore';
-import type { AccessoryCategory, ColorEntry, SaveLookInput } from '../types';
+import type { AccessoryCategory, SaveLookInput } from '../types';
 import { AccessoryGrid } from './AccessoryGrid';
 import { ColorSwatchList } from './ColorSwatchList';
-import { PurchaseConfirmModal } from './PurchaseConfirmModal';
 import { CharacterStage } from './CharacterStage';
 import { TABPANEL_CLASS } from './folderTab';
 import { WARDROBE_TABS, WardrobeTabs, type WardrobeTab } from './WardrobeTabs';
@@ -41,13 +38,6 @@ export function WardrobePage() {
   const colors = useColors();
   const accessories = useShopItems();
   const save = useSaveCharacterLook();
-  // 特殊顏色在衣櫃購買（FR-COIN-10）；餘額只在打開購買視窗時用到
-  const wallet = useWallet();
-  const purchase = usePurchaseItem();
-  const [buying, setBuying] = useState<ColorEntry | null>(null);
-  // 每次開啟確認視窗產生一個請求識別碼：重送同一個請求只扣款一次（NFR-SHOP-02）
-  const requestId = useRef('');
-  const isSubmitting = useRef(false);
   // 草稿只存在這個畫面；null 表示還沒有任何變更
   const [draft, setDraft] = useState<SaveLookInput | null>(null);
   // 試穿：沒擁有的顏色或配件先放在預覽上看看，不算已選擇、不會儲存、也不算變更
@@ -130,34 +120,6 @@ export function WardrobePage() {
         showToast(text.saved);
       },
     });
-  };
-
-  const openBuy = (color: ColorEntry) => {
-    requestId.current = crypto.randomUUID();
-    purchase.reset();
-    setBuying(color);
-  };
-
-  const confirmBuy = () => {
-    // 連按兩次確認只送出一次
-    if (!buying || !current || isSubmitting.current) return;
-    isSubmitting.current = true;
-    const color = buying;
-    purchase.mutate(
-      { itemKind: 'color', itemId: color.id, requestId: requestId.current },
-      {
-        onSuccess: () => {
-          showToast(zhTW.shop.success.title);
-          setBuying(null);
-          // 買到的顏色直接換上（試穿改成選取），按儲存才寫入造型
-          setTryOnFor('color', null);
-          change(selectColor(current, color.id));
-        },
-        onSettled: () => {
-          isSubmitting.current = false;
-        },
-      },
-    );
   };
 
   const hasChanges = isDirty || Object.keys(tryOn).length > 0;
@@ -256,21 +218,10 @@ export function WardrobePage() {
                 footer={footer}
                 tryOnId={tryOn.color ?? null}
                 onTryOn={(id) => setTryOnFor('color', id)}
-                onBuy={openBuy}
               />
             )}
           </div>
         </div>
-        {wallet.data && (
-          <PurchaseConfirmModal
-            item={buying}
-            wallet={wallet.data}
-            isPending={purchase.isPending}
-            isError={purchase.isError}
-            onConfirm={confirmBuy}
-            onCancel={() => setBuying(null)}
-          />
-        )}
         {save.isError && (
           <p role="alert" className="text-center text-body font-bold text-error">
             {text.saveFailed}

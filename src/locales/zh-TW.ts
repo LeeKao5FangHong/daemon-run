@@ -172,11 +172,7 @@ export const zhTW = {
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
-      locked: '未獲得',
-      viewCondition: '查看條件',
       buy: '購買',
-      // 顏色在角色衣櫃購買
-      buyInWardrobe: '可在角色衣櫃購買',
     },
     confirm: {
       // 第一步標題是物品名稱，按「購買」後才顯示「確認購買？」與購買後餘額

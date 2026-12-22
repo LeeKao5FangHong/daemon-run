@@ -231,13 +231,15 @@ describe('角色衣櫃', () => {
     expect(screen.getByRole('button', { name: text.wardrobe.save })).toBeDisabled();
   });
 
-  it('FR-COIN-10：在衣櫃用荷包蛋購買特殊顏色，買到後直接換上，按儲存才寫入', async () => {
+  it('FR-COIN-10：衣櫃的「購買」前往商店並直接打開那個顏色的購買視窗，買完變成已擁有', async () => {
     const user = userEvent.setup();
     dismissToast();
     renderAt('/character/wardrobe');
     await openTab(user, text.wardrobe.tabs.color);
     await user.click(await screen.findByRole('button', { name: /天空藍/ }));
-    await user.click(screen.getByRole('button', { name: text.wardrobe.buyColor('天空藍') }));
+    await user.click(screen.getByRole('link', { name: text.wardrobe.buyColor('天空藍') }));
+
+    expect(screen.getByTestId('where')).toHaveTextContent('/shop');
     const detail = await screen.findByRole('dialog', { name: '天空藍' });
     expect(detail).toHaveTextContent('累積運動 10 次');
     await user.click(within(detail).getByRole('button', { name: shop.confirm.buy }));
@@ -247,13 +249,9 @@ describe('角色衣櫃', () => {
 
     await waitFor(() => expect(getToast()).toBe(shop.success.title));
     expect((await shopApi.getWallet()).coinBalance).toBe(980);
-    expect(await screen.findByRole('button', { name: /天空藍/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect((await characterApi.getColors()).find((color) => color.id === 'sky')?.isOwned).toBe(
+      true,
     );
-    expect((await characterApi.getLook()).colorId).toBe('default');
-    await user.click(screen.getByRole('button', { name: text.wardrobe.save }));
-    await waitFor(async () => expect((await characterApi.getLook()).colorId).toBe('sky'));
   });
 
   it('AC-CHAR-02：儲存失敗時保留選擇，可以再按一次儲存', async () => {
@@ -344,13 +342,14 @@ describe('角色衣櫃', () => {
     expect(mascotOf()).toHaveAttribute('data-hat', '');
   });
 
-  it('AC-CHAR-08：未擁有的購買型配件可前往商店', async () => {
+  it('AC-CHAR-08：未擁有的配件按「前往商店」，商店直接打開那件的購買視窗', async () => {
     const user = userEvent.setup();
     renderAt('/character/wardrobe');
     await openTab(user, text.wardrobe.tabs.hat);
     await user.click(await screen.findByRole('button', { name: /棒球帽/ }));
     await user.click(await screen.findByRole('link', { name: text.wardrobe.goShop }));
     expect(screen.getByTestId('where')).toHaveTextContent('/shop');
+    expect(await screen.findByRole('dialog', { name: '棒球帽' })).toBeInTheDocument();
   });
 });
 
@@ -444,15 +443,18 @@ describe('商店', () => {
     expect(beanie).not.toHaveTextContent('/ 5');
   });
 
-  it('顏色在角色衣櫃購買：商店的顏色卡片只顯示條件與價格', async () => {
+  it('FR-COIN-10：商店也能買特殊顏色；未擁有的卡片跟衣櫃一樣在右上角顯示鎖頭', async () => {
+    const user = userEvent.setup();
     renderAt('/shop');
-    await userEvent.click(
-      await screen.findByRole('button', { name: `${shop.card.viewCondition} 天空藍` }),
-    );
-    const dialog = screen.getByRole('dialog', { name: '天空藍' });
-    expect(dialog).toHaveTextContent('累積運動 10 次');
-    expect(dialog).toHaveTextContent('300 荷包蛋');
-    expect(dialog).toHaveTextContent(shop.card.buyInWardrobe);
+    const sky = await screen.findByRole('button', { name: '購買 天空藍' });
+    expect(sky).toHaveTextContent('300');
+    expect(sky).toHaveTextContent('累積運動 10 次免費獲得');
+    await user.click(sky);
+    const detail = await screen.findByRole('dialog', { name: '天空藍' });
+    expect(within(detail).getByRole('progressbar', { name: '7 / 10' })).toBeInTheDocument();
+    await user.click(within(detail).getByRole('button', { name: shop.confirm.buy }));
+    await user.click(await screen.findByRole('button', { name: shop.confirm.confirm }));
+    await waitFor(async () => expect((await shopApi.getWallet()).coinBalance).toBe(980));
   });
 
   it('FR-COIN-10、11：目標款也能購買，購買視窗顯示免費獲得的條件與目前進度', async () => {

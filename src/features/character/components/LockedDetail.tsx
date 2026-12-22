@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
 
+import { shopLinkState } from '../shopLink';
 import type { AccessoryEntry, ColorEntry } from '../types';
 import { unlockConditionText } from '../unlockText';
 import { CoinAmount } from './CoinAmount';
@@ -11,16 +12,15 @@ const text = zhTW.character;
 type LockedDetailProps = {
   name: string;
   item: AccessoryEntry | ColorEntry;
-  // 特殊顏色在衣櫃直接購買；沒有傳入時（配件）顯示「前往商店」
-  onBuy?: () => void;
 };
 
 const actionClass =
   'focus-ring press-bounce flex h-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-primary bg-lime px-4 text-small font-bold night:text-ink';
 
 // 點到還沒擁有的顏色或配件時顯示取得方式（FR-CHAR-08、FR-COIN-10）：
-// 價格，目標款再加免費獲得的條件；配件前往商店，特殊顏色在這裡購買
-export function LockedDetail({ name, item, onBuy }: LockedDetailProps) {
+// 價格，目標款再加免費獲得的條件。按鈕前往商店並直接打開這件商品的購買視窗
+export function LockedDetail({ name, item }: LockedDetailProps) {
+  const isColor = 'hex' in item;
   return (
     <output className="flex h-10 w-full items-center justify-between gap-3 rounded-card border-2 border-primary bg-sky px-3 text-ink">
       {/* 物品名稱｜價格・條件 */}
@@ -44,20 +44,14 @@ export function LockedDetail({ name, item, onBuy }: LockedDetailProps) {
           )}
         </p>
       </div>
-      {onBuy ? (
-        <button
-          type="button"
-          aria-label={text.wardrobe.buyColor(name)}
-          onClick={onBuy}
-          className={actionClass}
-        >
-          {text.wardrobe.buy}
-        </button>
-      ) : (
-        <Link to="/shop" className={actionClass}>
-          {text.wardrobe.goShop}
-        </Link>
-      )}
+      <Link
+        to="/shop"
+        state={shopLinkState(isColor ? 'color' : 'accessory', item.id)}
+        aria-label={isColor ? text.wardrobe.buyColor(name) : undefined}
+        className={actionClass}
+      >
+        {isColor ? text.wardrobe.buy : text.wardrobe.goShop}
+      </Link>
     </output>
   );
 }

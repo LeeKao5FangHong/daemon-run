@@ -38,7 +38,7 @@ function Chip({ isSelected, onClick, children }: ChipProps) {
 type ShopOutfitTabProps = {
   items: readonly AccessoryEntry[];
   colors: readonly ColorEntry[];
-  onBuy: (item: AccessoryEntry) => void;
+  onBuy: (item: AccessoryEntry | ColorEntry) => void;
 };
 
 // 購買服飾（FR-SHOP-02）：擁有狀態與類別兩組篩選（暫定，規格只有類別），卡片格狀排列，360 px 為 2 欄（NFR-COM-05）

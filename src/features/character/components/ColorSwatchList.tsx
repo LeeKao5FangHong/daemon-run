@@ -25,8 +25,6 @@ type ColorSwatchListProps = {
   // 新獲得、還沒點選過的顏色，卡片上加 NEW
   newIds?: ReadonlySet<string>;
   onTryOn: (colorId: string | null) => void;
-  // 購買未擁有的特殊顏色（在衣櫃購買，FR-COIN-10）
-  onBuy: (color: ColorEntry) => void;
 };
 
 // 顏色選擇（FR-CHAR-04）。特殊顏色擁有後才能選；沒擁有的點了顯示條件、價格與「購買」，不會選取
@@ -36,7 +34,6 @@ export function ColorSwatchList({
   onSelect,
   tryOnId,
   onTryOn,
-  onBuy,
   footer,
   newIds,
 }: ColorSwatchListProps) {
@@ -48,9 +45,7 @@ export function ColorSwatchList({
     <div className="flex flex-col gap-1">
       {/* 取得方式在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
       <div className="h-10">
-        {inspected && (
-          <LockedDetail name={inspected.name} item={inspected} onBuy={() => onBuy(inspected)} />
-        )}
+        {inspected && <LockedDetail name={inspected.name} item={inspected} />}
       </div>
       <WardrobeStrip>
         {[...colors]
