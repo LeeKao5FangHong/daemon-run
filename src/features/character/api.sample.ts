@@ -13,7 +13,7 @@ import type {
 import { DAILY_REWARD_COINS, EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
 
 // 範例資料：只給測試用（src/test/setup.ts 預設把 characterApi、shopApi 換成這裡），存在記憶體。
-// 目錄照 coins.md「道具取得方式與價格」，與 migration 20261222030000_create_character_system.sql 相同
+// 目錄照 coins.md「道具取得方式與價格」，與 migration 20261222050000_create_character_system.sql 相同
 const unlock = (metric: UnlockRule['metric'], threshold: number): UnlockRule => ({
   metric,
   threshold,

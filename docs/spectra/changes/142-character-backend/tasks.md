@@ -1,6 +1,6 @@
 ## 1. 資料庫
 
-- [x] 1.1 migration `20261222030000_create_character_system.sql`：目錄、擁有、造型、餘額、流水、發放紀錄的資料表與 RLS；種入 coins.md 道具表的 15 件配件與 6 種顏色（含 #189 補上的五花瓣與四種特殊顏色）。驗證：在暫時資料庫套用成功（本機 Docker 沒有這個專案的完整 migration，test:db 在 4.x 再跑）；authenticated 只讀得到自己的資料（NFR-COM-02）
+- [x] 1.1 migration `20261222050000_create_character_system.sql`：目錄、擁有、造型、餘額、流水、發放紀錄的資料表與 RLS；種入 coins.md 道具表的 15 件配件與 6 種顏色（含 #189 補上的五花瓣與四種特殊顏色）。驗證：在暫時資料庫套用成功（本機 Docker 沒有這個專案的完整 migration，test:db 在 4.x 再跑）；authenticated 只讀得到自己的資料（NFR-COM-02）
 - [x] 1.2 `save_character_look`：擁有與類別檢查、upsert（AC-CHAR-03、04、05、12）
 - [x] 1.3 `purchase_character_item`：冪等、已擁有、不在架上、餘額不足（附差額）、單一交易扣款＋流水＋擁有（AC-SHOP-04、06、08、09）
 - [x] 1.4 `grant_activity_coins` 與 `internal.coin_daily_goal`：7 天期限、當天合計、唯一鍵防重複、餘額與流水同一交易（AC-COIN-01..07、38）
