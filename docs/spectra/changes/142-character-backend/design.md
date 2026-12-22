@@ -74,7 +74,7 @@
 - `api.http.ts`：`characterApi` 4 個方法、`shopApi.getWallet` 與 `purchaseItem` 改接後端。`buyGems`、`exchangeGems` 沒有後端，入口隱藏，呼叫到就失敗；`claimWeeklyReward`（首頁每週達標的示範）接後端後不發放：範例版會跳「獲得 100 荷包蛋」但真的餘額不會變，所以改成不發，示範只留在測試裡。
 - **型別照規格**：`AccessoryEntry.acquire` 改為 `basic`／`goal`，拿掉 `priceCurrency`（只有荷包蛋）；`ColorEntry` 加 `price`；`PurchaseItemInput` 加 `itemKind`。拿掉 `progress`（只顯示條件）與 `UnlockMetric` 的 `tbd`、`achievement`，加上 `run_count`、`week_streak`。商店的顏色卡片只顯示條件與價格，註明在角色衣櫃購買。
 - **名稱與圖檔**：名稱與 id 都維持介面現有的，圖檔不動。
-- **FR-COIN-18 上線前做法**：`PurchaseConfirmModal` 餘額不足時只在名稱下方用紅字顯示「還差 N 個荷包蛋」，「購買」不能按（AC-COIN-37）。使用者決定不放「運動可以獲得荷包蛋」的說明（畫面太多字），與 AC-COIN-37 的預期結果不同，已回報；拿掉兌換入口（`ExchangeModal`）、錢包列鹹酥雞旁的「+」與「購買鹹酥雞」分頁。元件程式保留給鹹酥雞的 change 再接回。
+- **FR-COIN-18 上線前做法**：`PurchaseConfirmModal` 餘額不足時只在名稱下方用紅字顯示「還差 N 個荷包蛋」，「購買」不能按（AC-COIN-37）。使用者決定不放「運動可以獲得荷包蛋」的說明（畫面太多字），規格的 FR-COIN-18、AC-COIN-37 與 shop.md 已在同一個 PR 改成只顯示差額；拿掉兌換入口（`ExchangeModal`）、錢包列鹹酥雞旁的「+」與「購買鹹酥雞」分頁。元件程式保留給鹹酥雞的 change 再接回。
 - **顏色購買**（使用者決定在衣櫃購買）：衣櫃點未擁有的特殊顏色時，鎖定說明顯示條件、價格與「購買」，用同一個 `PurchaseConfirmModal`。
 - **結果畫面**：新增 `CoinRewardSummary`（coins.md 元件表），放在 `WorkoutResult` 的徽章區塊附近：顯示「獲得 N 個荷包蛋」與明細（運動獎勵 10、目標獎勵 5）；`isTooOld` 時說明「超過 7 天的紀錄不會獲得荷包蛋」；沒獲得的其他情況不顯示（FR-COIN-07、AC-COIN-12）。沒有設計稿，先用暫定版面。從紀錄列表新增或匯入的紀錄沒有結算頁，荷包蛋接在「建立成功」的提示後面（例如「建立成功，獲得 10 個荷包蛋」）。
 - **拿掉**：首頁「送服裝」測試鈕（`useGrantTestOutfit`）與 `setSampleOwner` 的帳號切換；`api.sample.ts` 保留給測試。
