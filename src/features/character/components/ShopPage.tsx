@@ -1,6 +1,7 @@
 import { use, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { useBgm } from '@/hooks/useBgm';
 import { DialogFrameContext } from '@/components/dialogFrame';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
@@ -28,6 +29,7 @@ const TABS: readonly ShopTab[] = ['gem', 'outfit'];
 
 // 商店（FR-SHOP-01..08）：頂端是餘額，兩個分頁「購買服飾」「購買儲值幣」
 export function ShopPage() {
+  useBgm('shop');
   const [params, setParams] = useSearchParams();
   const wallet = useWallet();
   // 電腦版視窗：餘額放在標題列、關閉鈕的左邊；一般頁面放在內容最上方

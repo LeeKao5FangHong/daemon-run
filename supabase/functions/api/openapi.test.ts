@@ -67,6 +67,7 @@ async function openApiDocument() {
       resendSignup: async () => undefined,
       sendPasswordResetCode: async () => undefined,
     },
+    email: { send: async () => undefined },
   });
   const response = await app.request('/api/v1/openapi.json');
   return (await response.json()) as {

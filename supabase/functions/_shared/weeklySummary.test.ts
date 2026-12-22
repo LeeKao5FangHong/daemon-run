@@ -40,7 +40,7 @@ function fakeStore(candidates: WeeklySummaryCandidate[], emailsInLast24h = 0) {
 }
 
 describe('allocateEmailSlots', () => {
-  it('AC-NOTI-10 with 68 sent and 5 wanting email, the first 2 (most recent sign-in) get email', () => {
+  it('AC-NOTI-14 with 68 sent and 5 wanting email, the first 2 (most recent sign-in) get email', () => {
     const ordered = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ userId: id, wantsEmail: true }));
 
     expect([...allocateEmailSlots(ordered, 68, 70)]).toEqual(['a', 'b']);
@@ -98,7 +98,7 @@ describe('runWeeklySummaries', () => {
     expect(JSON.stringify(created[0]?.payload)).not.toMatch(/effort/i);
   });
 
-  it('AC-NOTI-10 users beyond the limit get the in-app summary only', async () => {
+  it('AC-NOTI-14 users beyond the limit get the in-app summary only', async () => {
     const { store, created } = fakeStore(
       ['a', 'b', 'c', 'd', 'e'].map((id) => candidate(id)),
       68,

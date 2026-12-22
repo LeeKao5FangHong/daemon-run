@@ -1,31 +1,16 @@
 // 寄件佇列的寄送流程（FR-NOTI-06、NFR-NOTI-01、NFR-NOTI-04）。資料庫的認領條件在 supabase/tests/notificationEmailQueue.test.ts。
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+import type { EmailSender, OutgoingEmail } from './email/sender.ts';
 import {
   dispatchPendingEmails,
-  resendSender,
   type EmailQueue,
-  type EmailSender,
-  type OutgoingEmail,
   type PendingEmail,
   type UnsubscribeTokenRecord,
 } from './emailDispatch.ts';
 
 const NOW = Date.parse('2026-12-14T00:05:00Z');
-const site = 'https://daemon-run.app';
-
-function pending(overrides: Partial<PendingEmail>): PendingEmail {
-  return {
-    id: 'n1',
-    userId: 'u1',
-    type: 'account_security',
-    payload: { kind: 'password_changed', occurredAt: NOW },
-    email: 'someone@example.com',
-    nickname: '小明',
-    timeZone: 'Asia/Taipei',
-    ...overrides,
-  };
-}
+const appUrl = 'https://daemon-run.app';
 
 const weeklyPayload = {
   weekStart: '2026-12-07',
@@ -36,6 +21,18 @@ const weeklyPayload = {
   newRecords: [],
   streakWeeks: 2,
 };
+
+function pending(overrides: Partial<PendingEmail>): PendingEmail {
+  return {
+    id: 'n1',
+    userId: 'u1',
+    type: 'weekly_summary',
+    payload: weeklyPayload,
+    email: 'someone@example.com',
+    nickname: '小明',
+    ...overrides,
+  };
+}
 
 function fakeQueue(rows: PendingEmail[]) {
   const sent: string[] = [];
@@ -64,17 +61,18 @@ function recordingSender(failFor: string[] = []) {
 }
 
 describe('dispatchPendingEmails', () => {
-  it('sends an account security email and marks it sent', async () => {
+  it('sends a weekly summary email and marks it sent', async () => {
     const { queue, sent, released } = fakeQueue([pending({})]);
     const { sender, messages } = recordingSender();
 
-    const result = await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+    const result = await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
 
     expect(result).toEqual({ sent: 1, failed: 0 });
     expect(sent).toEqual(['n1']);
     expect(released).toEqual([]);
     expect(messages[0]?.to).toBe('someone@example.com');
-    expect(messages[0]?.subject).toBe('daemon run 密碼已變更');
+    expect(messages[0]?.subject).toBe('daemon run 每週摘要：12/07–12/13');
+    expect(messages[0]?.tag).toBe('weekly_summary');
   });
 
   it('a failed send is released for the next run and not marked sent', async () => {
@@ -84,7 +82,7 @@ describe('dispatchPendingEmails', () => {
     ]);
     const { sender } = recordingSender(['bad@example.com']);
 
-    const result = await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+    const result = await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
 
     expect(result).toEqual({ sent: 1, failed: 1 });
     expect(sent).toEqual(['n2']);
@@ -94,12 +92,13 @@ describe('dispatchPendingEmails', () => {
   it('a notification that cannot become an email is skipped for good, not put back in the queue', async () => {
     const { queue, sent, released, skipped } = fakeQueue([
       pending({ id: 'n1', type: 'badge_earned', payload: {} }),
+      // 帳號安全信由 api 函式當下寄出，不經過佇列
       pending({ id: 'n2', type: 'account_security', payload: {} }),
       pending({ id: 'n3' }),
     ]);
     const { sender, messages } = recordingSender();
 
-    const result = await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+    const result = await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
 
     expect(result).toEqual({ sent: 1, failed: 2 });
     expect(skipped).toEqual(['n1', 'n2']);
@@ -119,7 +118,7 @@ describe('dispatchPendingEmails', () => {
     };
     const { sender, messages } = recordingSender();
 
-    const result = await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+    const result = await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
 
     expect(result).toEqual({ sent: 2, failed: 0 });
     expect(messages.map((message) => message.to)).toEqual(['a@example.com', 'b@example.com']);
@@ -128,13 +127,10 @@ describe('dispatchPendingEmails', () => {
   });
 
   it('NFR-NOTI-04 each weekly summary email carries its own one-time token, stored only as a hash', async () => {
-    const { queue, tokens } = fakeQueue([
-      pending({ id: 'w1', type: 'weekly_summary', payload: weeklyPayload }),
-      pending({ id: 'w2', type: 'weekly_summary', payload: weeklyPayload }),
-    ]);
+    const { queue, tokens } = fakeQueue([pending({ id: 'w1' }), pending({ id: 'w2' })]);
     const { sender, messages } = recordingSender();
 
-    await dispatchPendingEmails({ queue, sender, siteUrl: site, now: NOW });
+    await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
 
     const urls = messages.map(
       (message) => message.text.match(/\/unsubscribe\?token=([\w-]+)/)?.[1],
@@ -150,30 +146,5 @@ describe('dispatchPendingEmails', () => {
       // 30 天後過期
       expect(record.expiresAt).toBe(NOW + 30 * 24 * 60 * 60 * 1000);
     }
-  });
-});
-
-describe('resendSender', () => {
-  it('posts to Resend from noreply@daemon-run.app and throws on a non-2xx response', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response('{"id":"1"}', { status: 200 }))
-      .mockResolvedValueOnce(new Response('{"message":"quota"}', { status: 429 }));
-    const sender = resendSender('re_test', fetchMock as unknown as typeof fetch);
-    const message = { to: 'a@example.com', subject: 's', html: '<p>h</p>', text: 't' };
-
-    await sender.send(message);
-    await expect(sender.send(message)).rejects.toThrow('429');
-
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://api.resend.com/emails');
-    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer re_test');
-    expect(JSON.parse(init.body as string)).toEqual({
-      from: 'daemon run <noreply@daemon-run.app>',
-      to: ['a@example.com'],
-      subject: 's',
-      html: '<p>h</p>',
-      text: 't',
-    });
   });
 });

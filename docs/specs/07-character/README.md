@@ -39,10 +39,10 @@ status: draft
 
 | 名詞       | 說明                                                                                           |
 | ---------- | ---------------------------------------------------------------------------------------------- |
-| 造型       | 顏色加上三類配件各自的選擇，存在後端，換裝置登入看到一樣的造型                                 |
-| 配件類別   | 面飾類（眼鏡等）、帽子類、配件類（小芽、圍巾、耳罩等）；每類最多同時穿戴一件，不同類可同時穿戴 |
-| 不佩戴     | 每個類別都有的預設狀態；新使用者三類都是「不佩戴」                                             |
-| 道具類型   | 基本款（只能用荷包蛋購買）或目標款（達成條件免費獲得，也可以用荷包蛋購買），見 [coins.md](coins.md) |
+| 造型       | 顏色加上四類配件各自的選擇，存在後端，換裝置登入看到一樣的造型                                 |
+| 配件類別   | 面飾類（眼鏡等）、帽子類（棒球帽、小草、四花瓣等）、配件類（勳章、圍巾、耳罩等）、襪子類（條紋襪等）；每類最多同時穿戴一件，不同類可同時穿戴 |
+| 不佩戴     | 每個類別都有的預設狀態；新使用者四類都是「不佩戴」                                             |
+| 道具類型   | 基本款（只能用荷包蛋購買）、目標款（達成條件免費獲得，也可以用荷包蛋購買）或活動款（只在活動期間能購買或依活動條件免費獲得），見 [coins.md](coins.md) |
 | 荷包蛋     | 運動獲得的虛擬幣（程式名稱 coin），用來購買道具；取得規則見 [coins.md](coins.md)               |
 | 鹹酥雞     | 用現金購買的虛擬幣（程式名稱 gem），只能兌換成荷包蛋；固定方案 30、50、100、150、300 個        |
 | 吉祥物姿勢 | 同一隻吉祥物在不同畫面的樣子：正面站姿、側面行進、頭像、跌倒、哭臉；配件要為每個姿勢各備一份圖 |
@@ -58,6 +58,7 @@ status: draft
 | faceId      | string \| null | 面飾類；null 為不佩戴           |
 | hatId       | string \| null | 帽子類；null 為不佩戴           |
 | accessoryId | string \| null | 配件類；null 為不佩戴           |
+| sockId      | string \| null | 襪子類；null 為不佩戴           |
 | updatedAt   | number（epoch ms） |                             |
 
 **CharacterColor**（顏色定義）：id、name、hex、acquire（default / goal，預設色或目標款）、price（number | null，目標款的荷包蛋價格）、unlockRule（JSON，acquire 為 goal 時用，格式同 [Badge.rule](../06-badge/badge.md)）、sortOrder、status（draft / active / archived）。
@@ -68,14 +69,16 @@ status: draft
 | ----------------- | ----------------------------------- | ------------------------------------------------------------ |
 | id                | string（UUID）                      |                                                              |
 | name              | string                              |                                                              |
-| category          | enum：face / hat / accessory        | 面飾類、帽子類、配件類                                       |
-| acquire           | enum：basic / goal                  | 基本款或目標款                                               |
-| price             | number                              | 荷包蛋價格；基本款與目標款都有                               |
-| unlockRule        | object（JSON）\| null               | 目標款用，例如 { metric: activity_count; threshold: 50 }     |
+| category          | enum：face / hat / accessory / sock | 面飾類、帽子類、配件類、襪子類                               |
+| acquire           | enum：basic / goal / event          | 基本款、目標款或活動款                                       |
+| price             | number                              | 荷包蛋價格；三種類型都有                                     |
+| unlockRule        | object（JSON）\| null               | 目標款與活動款用，例如 { metric: activity_count; threshold: 50 }；活動款沒有免費條件時為 null |
+| eventStart        | string（YYYY-MM-DD）\| null         | 活動款的活動第一天（含），依使用者時區；其他類型為 null       |
+| eventEnd          | string（YYYY-MM-DD）\| null         | 活動款的活動最後一天（含），依使用者時區；其他類型為 null     |
 | thumbUrl          | string                              | 單品圖                                                       |
 | artByPose         | object（JSON）                      | 各吉祥物姿勢的穿戴圖網址，鍵為姿勢名稱                       |
 | sortOrder         | number                              | 商店與衣櫃的排序                                             |
-| status            | enum：draft / active / archived     | archived 不再顯示於商店，已擁有的使用者仍可穿戴              |
+| status            | enum：draft / active / archived     | archived 不再顯示於商店，已擁有的使用者仍可穿戴；活動款不在活動期間時，未擁有的人看不到（見 coins.md） |
 | createdAt / updatedAt | number（epoch ms）              |                                                              |
 
 **UserColor**（已擁有的顏色）、**UserAccessory**（已擁有的配件）：userId + colorId／accessoryId 為複合主鍵；acquiredAt、source（default / purchase / unlock）。擁有後永久有效，不提供退貨。
@@ -114,7 +117,7 @@ status: draft
 
 | 參數               | 暫定值                                    |
 | ------------------ | ----------------------------------------- |
-| 配件類別           | 面飾類、帽子類、配件類（每類最多 1 件）   |
+| 配件類別           | 面飾類、帽子類、配件類、襪子類（每類最多 1 件） |
 | 鹹酥雞方案         | 30、50、100、150、300 個                  |
 | 鹹酥雞價格（新台幣） | 1 元 = 1 個                             |
 | 預設顏色           | 目前吉祥物顏色                            |
@@ -131,7 +134,7 @@ status: draft
 
 | MVP | 第二階段                                                                       |
 | --- | ------------------------------------------------------------------------------ |
-| 無  | 我的角色（顏色、三類配件）、造型套用到所有吉祥物畫面、商店、荷包蛋與鹹酥雞、金流串接 |
+| 無  | 我的角色（顏色、四類配件）、造型套用到所有吉祥物畫面、商店、荷包蛋與鹹酥雞、金流串接 |
 
 ## 待討論
 

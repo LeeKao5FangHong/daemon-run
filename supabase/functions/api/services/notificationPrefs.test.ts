@@ -1,4 +1,4 @@
-// 通知設定的預設值（FR-NOTI-04、06、AC-NOTI-09）：每週摘要沒存過時只有 App 內，存過的設定照舊。
+// 通知設定的預設值（FR-NOTI-04、06、AC-NOTI-13）：每週摘要沒存過時只有 App 內，存過的設定照舊。
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 
@@ -22,13 +22,13 @@ function sessionWith(row: Record<string, unknown> | null): SessionInfo {
 }
 
 describe('notification prefs defaults', () => {
-  it('AC-NOTI-09 a user who never saved settings gets the weekly summary in the app only', async () => {
+  it('AC-NOTI-13 a user who never saved settings gets the weekly summary in the app only', async () => {
     const prefs = await getNotificationPrefs(sessionWith(null));
 
     expect(prefs.typePrefs.weekly_summary).toEqual({ enabled: true, channels: ['in_app'] });
   });
 
-  it('AC-NOTI-09 saved settings without a weekly summary entry also use the default', async () => {
+  it('AC-NOTI-13 saved settings without a weekly summary entry also use the default', async () => {
     const prefs = await getNotificationPrefs(
       sessionWith({
         type_prefs: { badge_earned: { enabled: false, channels: ['in_app'] } },
@@ -125,7 +125,7 @@ describe('createNotification channels', () => {
 });
 
 describe('createNotification default for weekly summary', () => {
-  it('AC-NOTI-09 without saved settings the weekly summary is created for in-app only', async () => {
+  it('AC-NOTI-13 without saved settings the weekly summary is created for in-app only', async () => {
     let inserted: Record<string, unknown> | undefined;
     const chain = (result: unknown) => {
       const query: Record<string, unknown> = {};

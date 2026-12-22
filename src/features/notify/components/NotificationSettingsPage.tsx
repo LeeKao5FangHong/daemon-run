@@ -45,7 +45,7 @@ export function NotificationSettingsContent() {
   const update = (next: NotificationPrefs) =>
     save.mutate(next, { onError: () => setError(text.saveFailed) });
 
-  // 沒存過的類型用預設管道（AC-NOTI-09）
+  // 沒存過的類型用預設管道（AC-NOTI-13）
   const enabledChannels = (
     type: (typeof TYPES)[number]['type'],
     defaultChannels: readonly NotificationChannel[],

@@ -1,4 +1,4 @@
-// 每週摘要的對象、數字與管道（FR-NOTI-04、06、07、AC-NOTI-04、AC-NOTI-09）。
+// 每週摘要的對象、數字與管道（FR-NOTI-04、06、07、AC-NOTI-04、AC-NOTI-13）。
 // 共用專案上可能有別人的資料，斷言只看自己建立的帳號。
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -91,7 +91,7 @@ async function ownSummaries() {
 }
 
 describe('runWeeklySummaries', () => {
-  it('AC-NOTI-09 a user who never saved settings gets the summary in the app only', async () => {
+  it('AC-NOTI-13 a user who never saved settings gets the summary in the app only', async () => {
     await runWeeklySummaries(supabaseWeeklySummaryStore(admin), MONDAY_8AM_TAIPEI);
 
     expect(await ownSummaries()).toEqual([

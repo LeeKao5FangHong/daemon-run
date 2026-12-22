@@ -2,11 +2,8 @@
 // Edge Function 從 Deno.env 建立；test:db 從 process.env 建立，走同一段程式。
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import {
-  dispatchPendingEmails,
-  resendSender,
-  supabaseEmailQueue,
-} from '../_shared/emailDispatch.ts';
+import { createEmailSender, type EmailSender } from '../_shared/email/sender.ts';
+import { dispatchPendingEmails, supabaseEmailQueue } from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
 import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
 
@@ -21,6 +18,13 @@ export interface ApiDeps {
    */
   mail: AuthMail;
   /**
+   * 我們自己寄的通知信（帳號安全、每週摘要；#40），經 Resend API 寄出。沒有 RESEND_API_KEY 時只記錄不寄；
+   * test:db 換成記錄呼叫的版本。
+   */
+  email: EmailSender;
+  /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕 */
+  appUrl?: string;
+  /**
    * 新版 secret API key（sb_secret_ 開頭）。有設定時，呼叫 Supabase Auth 改用它並帶上使用者 IP（Sb-Forwarded-For），
    * 讓 Auth 的頻率限制依使用者 IP 計算，而不是全站共用 Edge Function 的 IP（design.md「Auth 頻率限制依使用者 IP 計算」）。
    * 舊的 anon、service_role key 不支援轉送 IP。
@@ -30,6 +34,8 @@ export interface ApiDeps {
   clientIp?: string;
   /** 送出這個請求的前端 origin，驗證連結依它回到前端；由 requestDeps 依請求填入 */
   requestOrigin?: string;
+  /** 這個請求的 User-Agent，帳號安全通知顯示裝置用；由 requestDeps 依請求填入 */
+  userAgent?: string;
   /** 排程工作（POST /internal/jobs/*）；沒有設定 JOBS_SECRET 時為 undefined，路由一律回 401 */
   jobs?: JobsConfig;
 }
@@ -42,25 +48,19 @@ export interface JobsConfig {
 }
 
 /**
- * JOBS_SECRET 與寄信設定（RESEND_API_KEY、SITE_URL）都有時才開放排程路由。
- * SITE_URL 是信中連結回到的前端網址，例如 https://daemon-run.app。
+ * JOBS_SECRET、RESEND_API_KEY、APP_URL 都有時才開放排程路由。沒有 RESEND_API_KEY 時 deps.email 只記錄不寄，
+ * 若照常跑寄件佇列會把每週摘要信標成已寄出，所以排程整個不開。APP_URL 是信中連結回到的前端網址。
  */
 export function createJobs(
   env: { get(name: string): string | undefined },
-  admin: SupabaseClient,
+  { admin, email, appUrl }: { admin: SupabaseClient; email: EmailSender; appUrl?: string },
 ): JobsConfig | undefined {
   const secret = env.get('JOBS_SECRET');
-  const resendKey = env.get('RESEND_API_KEY');
-  const siteUrl = env.get('SITE_URL');
-  if (!secret || !resendKey || !siteUrl) return undefined;
+  if (!secret || !env.get('RESEND_API_KEY') || !appUrl) return undefined;
   return {
     secret,
     dispatchEmails: () =>
-      dispatchPendingEmails({
-        queue: supabaseEmailQueue(admin),
-        sender: resendSender(resendKey),
-        siteUrl: siteUrl.replace(/\/$/, ''),
-      }),
+      dispatchPendingEmails({ queue: supabaseEmailQueue(admin), sender: email, appUrl }),
     runWeeklySummaries: () => runWeeklySummaries(supabaseWeeklySummaryStore(admin), Date.now()),
   };
 }
@@ -120,14 +120,31 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     throw new Error('缺少 SUPABASE_URL、SUPABASE_ANON_KEY 或 SUPABASE_SERVICE_ROLE_KEY');
   }
   const admin = createClient(url, serviceRoleKey, clientOptions);
+  const email = createEmailSender(env);
+  const appUrl = appUrlOf(env);
   const deps: Omit<ApiDeps, 'mail'> = {
     url,
     anonKey,
     admin,
+    email,
+    appUrl,
     secretKey: authSecretKey(env),
-    jobs: createJobs(env, admin),
+    jobs: createJobs(env, { admin, email, appUrl }),
   };
   return { ...deps, mail: supabaseMail(deps) };
+}
+
+/** APP_URL 只接受 http、https 的網址，去掉結尾的斜線；格式不對時當作沒設定 */
+export function appUrlOf(env: { get(name: string): string | undefined }): string | undefined {
+  const raw = env.get('APP_URL');
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
+  }
 }
 
 type AuthTarget = Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey' | 'clientIp'>;

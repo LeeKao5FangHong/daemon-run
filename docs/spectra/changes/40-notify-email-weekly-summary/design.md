@@ -6,25 +6,24 @@
 - `notifications` 資料表已有 `channels`、`scheduled_at`、`sent_at`；pg_cron 已啟用（supabase/migrations/20261209010000_purge_old_notifications.sql）。
 - 趨勢已有 SQL 函式：`internal.period_totals(user, from, to)` 算區間總量、`internal.personal_records(user)` 算個人紀錄與持續運動週數（supabase/migrations/20261203110000_create_trend_functions.sql）。
 - #111 已在 Resend 驗證 `daemon-run.app`；`RESEND_API_KEY` 只放在 shell 與 Supabase secrets（supabase/README.md「寄信」）。免費方案每天 100 封、每月 3,000 封，與 Supabase Auth 的驗證信共用；Supabase Auth 寄信上限設為每小時 30 封（#40 留言）。
-- 修改密碼 `changePassword`、重設密碼 `resetPassword` 在 supabase/functions/api/services/auth.ts；申請刪除 `requestAccountDeletion` 在 supabase/functions/api/services/account.ts。
+- 帳號安全信（新裝置登入、密碼變更、帳號待刪除）已由 #185（change `40-email-notifications`）完成：`_shared/accountSecurity.ts` 的 `notifyAccountSecurity` 在操作當下建立 App 內通知並直接寄信；寄信模組 `_shared/email/sender.ts`（`deps.email`）、React Email 範本與共用外框 `_shared/email/EmailLayout.tsx`、前端網址 `APP_URL`（`deps.appUrl`）。本 change 沿用這些，不另做帳號安全信。
 - 設計稿：Penpot「#27 通知」的 27-04c1、27-04c3、27-04d（信件）、27-05a/b/c（退訂頁，手機與電腦）。
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- 個人紀錄通知、帳號安全信（密碼已變更、帳號待刪除）、每週摘要（App 內與信箱）、每週摘要的一鍵退訂。
-- 寄信只經過一個佇列，失敗會重試，不重複寄送。
+- 個人紀錄通知、每週摘要（App 內與信箱）、每週摘要的一鍵退訂。
+- 每週摘要信經過佇列寄出，失敗會重試，不重複寄送。
 - 每週摘要信不會用光 Resend 每日額度，驗證信與帳號安全信一定寄得出去。
 
 **Non-Goals:**
 
-- 「新裝置登入」的帳號安全信：需要裝置管理，屬後續版本（#40 待確認，討論後決定不做）。
+- 帳號安全信：#185 已完成（含新裝置登入），本 change 不改。
 - 運動提醒、本週目標提醒、循序漸進提醒（FR-NOTI-08，後續）；閒置詢問、自動結束（FR-NOTI-09，後續）；推播（規格不做）。
 - 把每週摘要信分散到一週寄出、縮小寄送對象、改用其他寄信服務、升級 Resend：討論後不採用（見 Decisions「每週摘要信的寄送量」）。
 - 修改已存過的通知設定：只改沒存過時的預設。
 - 帳號期滿後的永久刪除排程：不屬於通知。
-- React Email：不在技術選型，討論後決定先用 TypeScript 樣板字串。
 - 「信箱尚未驗證」設定畫面（27-03c）：#37 已決定不做，註冊時就要驗證信箱。
 - 驗證信與重設密碼驗證碼信：已由 #111 透過 Supabase Auth SMTP 寄送，不改。
 
@@ -44,11 +43,11 @@ Resend 免費方案每天 100 封，與驗證信共用。使用者決定採用�
 
 建立通知（`createNotification`）只寫資料庫，不直接寄信；寄信由排程統一處理。待寄條件：`'email' = any(channels)`、`sent_at is null`、`coalesce(scheduled_at, created_at) <= now()`、使用者 `email_confirmed_at` 不為空。寄出後寫 `sent_at`。
 
-- 好處：勿擾時段延後（AC-NOTI-07）、失敗重試、帳號安全信都走同一條路；呼叫端（密碼、刪除帳號）不會因為 Resend 失敗而失敗。
-- 只寄有樣板的類型：`createNotification` 只讓 `account_security`、`weekly_summary` 帶信箱管道（`EMAIL_TYPES`），認領函式也只認領這兩種。組不出信件的通知（資料不完整）寫入新增的 `email_skipped_at` 後不再認領，不放回佇列，免得一直佔住每次 50 則的認領名額。
+- 好處：勿擾時段延後（AC-NOTI-07）與失敗重試。
+- 只認領每週摘要：帳號安全信由 #185 在操作當下直接寄出，它建立的 `account_security` 通知也帶信箱管道且 `sent_at` 為空，認領函式若也認領會再寄一次，所以只認領 `weekly_summary`（待寄索引同樣只含這個類型）。組不出信件的通知（資料不完整）寫入新增的 `email_skipped_at` 後不再認領，不放回佇列，免得一直佔住每次 50 則的認領名額。
 - 不重複寄：每次排程先以 `update ... set dispatching_at = now() where id in (select ... for update skip locked limit 50) returning *` 認領，寄出後寫 `sent_at`；認領超過 15 分鐘未完成的可被下一次重新認領。新增 `dispatching_at` 欄位。信已寄出但寫入 `sent_at` 失敗時只記錄錯誤，不放回佇列，同一批其他信照常處理。
 - 信箱未驗證：一直留在佇列不寄；90 天後隨通知清除。`sent_at` 只代表信件已寄出，App 內是否可見仍只看 `scheduled_at`（#37 的列表條件不變）。
-- 被替代的做法：在 `createNotification` 裡同步呼叫 Resend。缺點是勿擾延後還是要排程，而且寄信失敗會拖慢或打斷密碼與刪除帳號。
+- 被替代的做法：每週摘要也在建立時同步寄出。缺點是勿擾延後還是要排程，而且一次排程要寄上百封。
 
 ### 排程入口
 
@@ -57,7 +56,7 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 - `POST /api/v1/internal/jobs/dispatch-emails`：每 5 分鐘（`*/5 * * * *`），滿足 NFR-NOTI-01 的 5 分鐘內送達。
 - `POST /api/v1/internal/jobs/weekly-summaries`：每小時整點（`0 * * * *`）。
 
-兩個路由都要求 `Authorization: Bearer <JOBS_SECRET>`，密鑰不符時回 401；完全沒帶 Authorization 的 POST 會先被既有的跨站請求防護擋下（403 `csrf_rejected`），兩種情況都不執行任何工作。`JOBS_SECRET`、`RESEND_API_KEY`、`SITE_URL` 三個都有時才開放這兩個路由。`JOBS_SECRET` 存在 Supabase Vault（pg_cron 讀取）與 Edge Function secrets；本機的環境變數檔由使用者自行設定。排程 migration 從 Vault 讀 Edge Function 網址與密鑰，所以 dev、verify、本機可以共用同一份 migration。
+兩個路由都要求 `Authorization: Bearer <JOBS_SECRET>`，密鑰不符時回 401；完全沒帶 Authorization 的 POST 會先被既有的跨站請求防護擋下（403 `csrf_rejected`），兩種情況都不執行任何工作。`JOBS_SECRET`、`RESEND_API_KEY`、`APP_URL` 三個都有時才開放這兩個路由（沒有 `RESEND_API_KEY` 時 `deps.email` 只記錄不寄，照常跑會把摘要信標成已寄出）。`JOBS_SECRET` 存在 Supabase Vault（pg_cron 讀取）與 Edge Function secrets；本機的環境變數檔由使用者自行設定。排程 migration 從 Vault 讀 Edge Function 網址與密鑰，所以 dev、verify、本機可以共用同一份 migration。
 
 ### 每週摘要
 
@@ -71,11 +70,6 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 - 先用 `period_totals` 篩出上週有紀錄的人，再計算 `personal_records`。
 - `createNotification` 新增選填參數 `channelsOverride`（只能是使用者設定管道的子集），給每日上限使用。
 
-### 帳號安全信
-
-- `changePassword`、`resetPassword`、`requestAccountDeletion` 在主要動作成功後呼叫 `createNotification({ type: 'account_security', ... })`，`payload` 帶 `kind: 'password_changed' | 'deletion_requested'` 與需要的時間；建立失敗只記錄錯誤，不影響回應。
-- 信件內容照 27-04c1、27-04c3：時間依使用者時區顯示；刪除信顯示刪除日期與「登入並取消刪除」；底部註明帳號安全通知無法取消訂閱。設計稿上的「裝置」欄位目前沒有可靠來源（沒有裝置管理），只顯示時間。
-
 ### 個人紀錄通知
 
 `saveNewActivity` 算出 `brokenRecords` 後，若不為空就呼叫 `createNotification({ type: 'personal_record', link: '/history/<activityId>' })`，`body` 列出所有打破的紀錄。失敗用 try/catch 記錄，不影響新增紀錄，做法同 `evaluateBadges`。
@@ -85,13 +79,13 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 - 新增 `email_unsubscribe_tokens`（`token_hash` 主鍵、`user_id`、`notification_id`、`expires_at`、`used_at`）。寄出每週摘要信時產生 32 bytes 隨機 token，只存 SHA-256 雜湊。有效期 30 天（docs/specs 參數表）。
 - `POST /api/v1/unsubscribe`（免登入，body `{ token }`）：用一個 SQL 函式在同一個交易內檢查並標記 `used_at`、把 `notification_prefs.type_prefs.weekly_summary.channels` 拿掉 `email`（沒有設定列時以預設值建立）。成功回傳遮罩後的信箱；無效、已用、過期一律回 `410 unsubscribe_link_invalid`，不區分原因。
 - 前端：`/unsubscribe?token=...` 是公開路由，放在登入頁的背景（AuthBackground）底下，不放鈴鐺與選單。元件 `UnsubscribeResultPage`（規格元件表）放在 src/features/notify/components/，版面自己寫一個簡單的標題區，不匯入會員功能的 `AuthLayout`（會員的個人資料頁已匯入通知功能，再反向匯入會形成循環相依）；資料走 `notifyApi.unsubscribe` → `api.http.ts` → `apiClient`。進入頁面自動送出一次：用 `useQuery`（`retry: false`、`staleTime`／`gcTime` 為 Infinity），React Strict Mode 重新掛載時共用同一次請求，不會重送。
-- 信中連結：`<前端網址>/unsubscribe?token=...`，前端網址用 Edge Function 的 `SITE_URL` 設定（與 #111 驗證信回到的網站相同）。
+- 信中連結：`<APP_URL>/unsubscribe?token=...`，沿用 #185 的 Edge Function secret `APP_URL`。
 
 ### 信件樣板
 
-- 放在 supabase/functions/_shared/emails/：`AccountSecurityEmail`、`WeeklySummaryEmail` 兩個函式，輸入資料、輸出 `{ subject, html, text }`。名稱照規格元件表。
-- 文字全部是繁體中文，寫在樣板模組內的常數物件（Edge Function 無法 import 前端 locales）。
-- 寄信用 `fetch` 呼叫 Resend REST API，不加 SDK。
+- 沿用 #185 的 React Email：`_shared/email/WeeklySummaryEmail.tsx` 用共用外框 `EmailLayout`，退訂連結放在 `footerExtra`；`renderEmail.ts` 的 `renderWeeklySummaryEmail` 輸出 `{ subject, html, text }`。名稱照規格元件表。
+- 文字全部是繁體中文，寫在範本內（Edge Function 無法 import 前端 locales）；摘要的文字與 App 內通知共用 `_shared/weeklySummaryText.ts`。
+- 寄信用 #185 的 `deps.email`（`_shared/email/sender.ts`）。
 
 ## Risks / Trade-offs
 

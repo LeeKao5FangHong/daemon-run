@@ -146,7 +146,7 @@ describe('通知設定', () => {
     expect(toggle).toBeDisabled();
   });
 
-  it('AC-NOTI-09 沒存過設定時，每週摘要只勾 App 內、信箱不勾', async () => {
+  it('AC-NOTI-13 沒存過設定時，每週摘要只勾 App 內、信箱不勾', async () => {
     renderAt('/notifications/settings');
     const weekly = await group(text.types.weekly_summary.title);
 

@@ -354,7 +354,10 @@ describe('sign-in', () => {
     for (const cookie of cookies) {
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/Secure/);
-      expect(cookie).toMatch(/Max-Age=2592000/);
+      // 裝置識別（#40）不是登入憑證，效期 1 年
+      expect(cookie).toMatch(
+        cookie.startsWith('dr_device=') ? /Max-Age=31536000/ : /Max-Age=2592000/,
+      );
     }
     const session = await callApi('GET /auth/session', {
       headers: { Cookie: cookieHeader(response.headers) },
@@ -561,15 +564,6 @@ describe('password reset', () => {
     expect((await logIn(user.email, 'brand-new-pass1')).status).toBe(200);
     const old = await callApi('GET /activities', { headers: { Cookie: otherSession } });
     expect(old.status).toBe(401);
-    const { data: notifications } = await admin
-      .from('notifications')
-      .select('type, channels')
-      .eq('user_id', user.id)
-      .eq('type', 'account_security');
-    expect(notifications).toContainEqual({
-      type: 'account_security',
-      channels: ['in_app', 'email'],
-    });
   });
 
   it('the reset endpoint without a verified code returns code_expired', async () => {

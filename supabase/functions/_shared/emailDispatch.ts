@@ -4,15 +4,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { NotificationType } from '../../../src/types/enums.ts';
-import { accountSecurityEmail } from './emails/accountSecurityEmail.ts';
-import type { RenderedEmail } from './emails/layout.ts';
-import { weeklySummaryEmail } from './emails/weeklySummaryEmail.ts';
+import { renderWeeklySummaryEmail } from './email/renderEmail.ts';
+import type { EmailSender } from './email/sender.ts';
 import type { WeeklySummaryData } from './weeklySummaryText.ts';
 
 const CLAIM_LIMIT = 50;
 /** 退訂連結有效期（notification.md「參數」） */
 export const UNSUBSCRIBE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const SENDER = 'daemon run <noreply@daemon-run.app>';
 
 export interface PendingEmail {
   id: string;
@@ -21,7 +19,6 @@ export interface PendingEmail {
   payload: Record<string, unknown>;
   email: string;
   nickname: string | null;
-  timeZone: string;
 }
 
 export interface UnsubscribeTokenRecord {
@@ -42,32 +39,6 @@ export interface EmailQueue {
   saveUnsubscribeToken(record: UnsubscribeTokenRecord): Promise<void>;
 }
 
-export interface OutgoingEmail {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-}
-
-export interface EmailSender {
-  send(message: OutgoingEmail): Promise<void>;
-}
-
-export function resendSender(apiKey: string, fetchImpl: typeof fetch = fetch): EmailSender {
-  return {
-    async send({ to, subject, html, text }) {
-      const response = await fetchImpl('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: SENDER, to: [to], subject, html, text }),
-      });
-      if (!response.ok) {
-        throw new Error(`Resend responded ${response.status}: ${await response.text()}`);
-      }
-    },
-  };
-}
-
 interface PendingEmailRow {
   id: string;
   user_id: string;
@@ -75,7 +46,6 @@ interface PendingEmailRow {
   payload: Record<string, unknown> | null;
   email: string;
   nickname: string | null;
-  timezone: string;
 }
 
 export function supabaseEmailQueue(admin: SupabaseClient): EmailQueue {
@@ -90,7 +60,6 @@ export function supabaseEmailQueue(admin: SupabaseClient): EmailQueue {
         payload: row.payload ?? {},
         email: row.email,
         nickname: row.nickname,
-        timeZone: row.timezone,
       }));
     },
     async markSent(id) {
@@ -143,50 +112,33 @@ function randomToken(): string {
 interface DispatchDeps {
   queue: EmailQueue;
   sender: EmailSender;
-  /** 前端網址，信中的連結用 */
-  siteUrl: string;
+  /** 前端網址（APP_URL），信中的連結用 */
+  appUrl: string;
   now?: number;
 }
 
+interface RenderedEmail {
+  subject: string;
+  html: string;
+  text: string;
+}
+
 async function render(item: PendingEmail, deps: DispatchDeps, now: number): Promise<RenderedEmail> {
-  const nickname = item.nickname ?? '';
-  const base = { nickname, timeZone: item.timeZone, siteUrl: deps.siteUrl };
-  if (item.type === 'account_security') {
-    const payload = item.payload as {
-      kind?: string;
-      occurredAt?: number;
-      deletionScheduledAt?: number;
-    };
-    const occurredAt = payload.occurredAt ?? now;
-    if (payload.kind === 'deletion_requested' && payload.deletionScheduledAt !== undefined) {
-      return accountSecurityEmail({
-        ...base,
-        kind: 'deletion_requested',
-        occurredAt,
-        deletionScheduledAt: payload.deletionScheduledAt,
-      });
-    }
-    if (payload.kind === 'password_changed') {
-      return accountSecurityEmail({ ...base, kind: 'password_changed', occurredAt });
-    }
-    throw new UnrenderableEmailError(item.type);
-  }
-  if (item.type === 'weekly_summary') {
-    const token = randomToken();
-    await deps.queue.saveUnsubscribeToken({
-      tokenHash: await sha256Hex(token),
-      userId: item.userId,
-      notificationId: item.id,
-      expiresAt: now + UNSUBSCRIBE_TOKEN_TTL_MS,
-    });
-    return weeklySummaryEmail({
-      ...(item.payload as unknown as WeeklySummaryData),
-      nickname,
-      siteUrl: deps.siteUrl,
-      unsubscribeUrl: `${deps.siteUrl}/unsubscribe?token=${token}`,
-    });
-  }
-  throw new UnrenderableEmailError(item.type);
+  // 帳號安全信由 api 函式當下直接寄出（_shared/accountSecurity.ts），佇列只有每週摘要
+  if (item.type !== 'weekly_summary') throw new UnrenderableEmailError(item.type);
+  const token = randomToken();
+  await deps.queue.saveUnsubscribeToken({
+    tokenHash: await sha256Hex(token),
+    userId: item.userId,
+    notificationId: item.id,
+    expiresAt: now + UNSUBSCRIBE_TOKEN_TTL_MS,
+  });
+  return renderWeeklySummaryEmail({
+    ...(item.payload as unknown as WeeklySummaryData),
+    nickname: item.nickname ?? '',
+    appUrl: deps.appUrl,
+    unsubscribeUrl: `${deps.appUrl}/unsubscribe?token=${token}`,
+  });
 }
 
 /** 這則通知組不出信件；重試也不會成功 */
@@ -217,7 +169,7 @@ export async function dispatchPendingEmails(
       continue;
     }
     try {
-      await deps.sender.send({ to: item.email, ...email });
+      await deps.sender.send({ to: item.email, ...email, tag: item.type });
     } catch (error) {
       failed += 1;
       console.error('notification email failed', item.id, error);

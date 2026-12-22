@@ -1,6 +1,5 @@
 // 每週摘要的文字（notification.md「每週摘要」）：App 內通知與信件共用。
 // 內容：運動次數、熱量、運動時間、當週新個人紀錄、持續運動週數；不顯示距離與努力值。
-import { formatDuration } from './emails/layout.ts';
 import type { BrokenRecord } from './personalRecords.ts';
 
 export interface WeeklySummaryData {
@@ -22,6 +21,15 @@ export const RECORD_LABELS: Record<BrokenRecord, string> = {
   largestAscent: '最大爬升',
   fastest5kRun: '最快 5 公里（跑步）',
 };
+
+/** 運動時間，例如 2 小時 30 分、45 分 */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} 分`;
+  return rest === 0 ? `${hours} 小時` : `${hours} 小時 ${rest} 分`;
+}
 
 const monthDay = (date: string) => `${date.slice(5, 7)}/${date.slice(8, 10)}`;
 

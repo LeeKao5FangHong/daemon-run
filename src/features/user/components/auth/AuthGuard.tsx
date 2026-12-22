@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { LoadingState } from '@/components/LoadingState';
 import {
+  type JustRegisteredState,
   LOGIN_PATH,
   REGISTER_PROFILE_PATH,
   redirectPathAfterLogin,
@@ -42,7 +43,12 @@ export function AuthGuard({ require, children }: AuthGuardProps) {
   const hasProfile = user?.hasProfile ?? false;
   // 驗證完信箱但還沒建立角色就離開，下次進來先完成建立角色（FR-AUTH-13）
   if (require === 'signedIn' && !hasProfile) return <Navigate to={REGISTER_PROFILE_PATH} replace />;
-  if (require === 'needsProfile' && hasProfile) return <Navigate to="/" replace />;
+  // 建立角色完成的那一刻，這一頁的「已有角色」判斷會和頁面自己的導頁搶先；兩邊都帶上
+  // justRegistered，首頁才一定跳出加到主畫面教學（FR-AUTH-13）
+  if (require === 'needsProfile' && hasProfile) {
+    const state: JustRegisteredState = { justRegistered: true };
+    return <Navigate to="/" replace state={state} />;
+  }
 
   return children ?? <Outlet />;
 }

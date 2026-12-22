@@ -34,7 +34,7 @@ async function insertNotification(fields: {
     .from('notifications')
     .insert({
       user_id: user.id,
-      type: fields.type ?? 'account_security',
+      type: fields.type ?? 'weekly_summary',
       channels: fields.channels,
       title: '標題',
       body: '內容',
@@ -66,8 +66,10 @@ describe('claim_pending_emails', () => {
     expect(await claimOwn()).toEqual([due]);
   });
 
-  it('notifications without an email template or already skipped are never claimed', async () => {
+  it('only weekly summaries are claimed, never skipped ones', async () => {
     await insertNotification({ type: 'personal_record', channels: ['in_app', 'email'] });
+    // 帳號安全信由 api 函式當下寄出（_shared/accountSecurity.ts），佇列不能再寄一次
+    await insertNotification({ type: 'account_security', channels: ['in_app', 'email'] });
     const skipped = await insertNotification({ channels: ['email'] });
     await admin
       .from('notifications')
@@ -99,7 +101,7 @@ describe('claim_pending_emails', () => {
     try {
       await admin.from('notifications').insert({
         user_id: unverifiedId,
-        type: 'account_security',
+        type: 'weekly_summary',
         channels: ['in_app', 'email'],
         title: '標題',
         body: '內容',

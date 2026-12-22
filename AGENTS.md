@@ -83,6 +83,25 @@ Changes can be parked（暫存）— temporarily moved out of `docs/spectra/chan
 - Spectra change 名稱為 `<issue 編號>-<英文描述>`，與分支 `/` 後面那段相同。
 - 開 issue 時使用 `create-issue` skill（Claude Code：`/create-issue`；Codex：`$create-issue`）。
 
+## 在 git worktree 使用 Spectra
+
+Spectra CLI 3.x 在 linked worktree（例如 `.claude/worktrees/<name>`）執行時，會自動改用主 checkout 當專案根目錄，讀的是主 checkout 的 `.spectra.yaml` 與 `docs/spectra/changes/`，git HEAD 也用主 checkout 的。worktree 裡的 change 對 CLI 來說不存在，`spectra new change` 也會建到主 checkout。上游的追蹤 issue：[spectra-app#119](https://github.com/kaochenlong/spectra-app/issues/119)。
+
+在 worktree 裡一律改用 `node scripts/spectra-wt.mjs <子指令>` 取代 `spectra <子指令>`，skill 指示執行 `spectra` 時也一樣。這個 script 會在 repo 外建立一個只含 `.spectra.yaml` 的資料夾，把 `spec_dir` 設成目前 worktree 的絕對路徑，再在那裡執行 spectra。不在 linked worktree 時，script 直接呼叫 `spectra`。
+
+| 指令                                                                                                                      | 透過 script 的結果                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `list`、`show`、`status`、`instructions`、`new change`、`new artifact`、`validate`、`analyze`、`task done`、`in-progress` | 正常，讀寫 worktree 的檔案                                                                            |
+| `park`、`unpark`                                                                                                          | 可執行，但 park 會把 change 搬到 script 的資料夾（不在 repo 裡），worktree 裡等於刪除；非必要不要用   |
+| `archive`                                                                                                                 | 正常，change 移到 worktree 的 `changes/archive/`，delta spec 套用到 worktree 的 `docs/spectra/specs/` |
+| `scope`                                                                                                                   | 無法使用（找不到 git repo），skill 要求的 scope 檢查改為自行用 `git status`、`git diff` 確認          |
+| `task start`、`task done --file`、`drift`                                                                                 | 可執行，但沒有 git 基準，不會記錄 touched files；`drift` 的時間維度會顯示 git unavailable             |
+| `init`、`update`                                                                                                          | script 拒絕執行，請在主 checkout 執行                                                                 |
+
+- change 資料夾放在 worktree 的 `docs/spectra/changes/`，跟著分支 commit。不要在主 checkout 建立或修改 change，主 checkout 是其他 session 共用的。
+- 不要為了跑 validate、analyze 把 change 搬回主 checkout，改用 script。
+- in-progress、park 等狀態存在 script 自己的資料夾（Windows 為 `%LOCALAPPDATA%\spectra-wt\`），不會出現在主 checkout 或 Spectra 桌面 app。
+
 ## 實作規則
 
 - 測試以各功能檔的 AC 表為準：一列 AC（前提、操作、預期結果）對應至少一個測試，測試名稱帶 AC 編號。

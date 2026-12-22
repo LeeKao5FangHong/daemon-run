@@ -170,9 +170,18 @@ npx supabase config push --remote
 
 `test:db` 不寄真的信（見上方「測試」），`sentMail.verifications` 會記下傳給寄信的 `redirectTo`。
 
+**通知信（帳號安全等，#40）**：不經 Supabase Auth，由 `api` 函式直接呼叫 Resend API 寄出（`_shared/email/sender.ts`），範本用 React Email 寫在 `_shared/email/`。需要兩個 Edge Function secret：
+
+| Secret           | 內容                                                                     | 沒設定時                         |
+| ---------------- | ------------------------------------------------------------------------ | -------------------------------- |
+| `RESEND_API_KEY` | 與 SMTP 同一把 Resend 金鑰                                               | 不寄信，只在函式日誌記錄信件種類 |
+| `APP_URL`        | 信中按鈕連到的前端網址，例如 `https://beta.daemon-run.app`（不能帶路徑） | 信中不放按鈕                     |
+
+設定方式：`npx supabase secrets set RESEND_API_KEY=... APP_URL=... --project-ref <ref>`（金鑰不要留在 shell 歷史，可改用 `--env-file`）。信中按鈕不用請求的 `Origin`：帳號安全信不能讓偽造的網址出現在信裡。本機 `npx supabase start` 沒有這兩個 secret，通知信不寄；`test:db` 用 `sentEmails` 記錄。
+
 ### 通知排程
 
-通知信（帳號安全信、每週摘要信）與每週摘要由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261221030000_schedule_notification_jobs.sql`）：
+每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261222070000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
 
 | 排程                           | 時間       | 呼叫                                          |
 | ------------------------------ | ---------- | --------------------------------------------- |
@@ -182,7 +191,7 @@ npx supabase config push --remote
 內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
 
 1. 產生一組隨機字串當 `JOBS_SECRET`（例如 `openssl rand -hex 32`），不要寫進任何會 commit 的檔案。
-2. Edge Function secrets：`npx supabase secrets set --project-ref <ref> JOBS_SECRET=<值> RESEND_API_KEY=<金鑰> SITE_URL=<前端網址>`。`SITE_URL` 是信中連結回到的網站，例如 `https://daemon-run.app`；三個都有才會開放內部路由。
+2. Edge Function secrets：`npx supabase secrets set --project-ref <ref> JOBS_SECRET=<值>`，再加上上面的 `RESEND_API_KEY`、`APP_URL`；三個都有才會開放內部路由（只有 `RESEND_API_KEY` 沒設定時，排程若照常執行會把摘要信標成已寄出，所以整個不開）。
 3. Vault（後台 **Project Settings → Vault**，或 SQL Editor）：
    ```sql
    select vault.create_secret('https://<ref>.supabase.co/functions/v1/api/v1/internal/jobs', 'jobs_base_url');
@@ -221,7 +230,7 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
 ### 轉發
 
 - 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
-- Vercel（<https://daemon-run.vercel.app>，部署 `dev` 分支）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
+- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
 
   Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 

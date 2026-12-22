@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 
+import { logOnlySender } from '../../_shared/email/sender.ts';
 import { sha256Hex } from '../../_shared/emailDispatch.ts';
 import { createApp } from '../app.ts';
 import type { ApiDeps } from '../deps.ts';
@@ -18,6 +19,7 @@ function appWith(result: string | null) {
       resendSignup: async () => undefined,
       sendPasswordResetCode: async () => undefined,
     },
+    email: logOnlySender,
   } satisfies ApiDeps;
   return { app: createApp(deps), rpc };
 }

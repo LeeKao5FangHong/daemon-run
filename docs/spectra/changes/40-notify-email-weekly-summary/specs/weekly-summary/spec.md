@@ -32,7 +32,7 @@ A scheduled job SHALL run every hour. For each user whose local time in the prof
 
 For a user who has never saved a `weekly_summary` setting, the weekly summary SHALL be enabled with only the `in_app` channel. `GET /api/v1/me/notification-prefs` SHALL return this default for `weekly_summary` when the user has no saved value, and the notification settings page SHALL show the in-app channel checked and the email channel unchecked. A saved setting SHALL be kept as saved.
 
-#### Scenario: AC-NOTI-09 user who never saved settings receives the summary only in the app
+#### Scenario: AC-NOTI-13 user who never saved settings receives the summary only in the app
 
 - **WHEN** a user who never saved notification settings exercised last week and Monday 08:00 comes
 - **THEN** the summary appears in the notification center, no email is sent, and in the notification settings the email channel of the weekly summary is unchecked
@@ -41,7 +41,7 @@ For a user who has never saved a `weekly_summary` setting, the weekly summary SH
 
 The system SHALL create at most 70 weekly summary notifications with the `email` channel in any 24 hours, keeping the rest of the 100-email daily Resend allowance for verification, verification code and account security emails. When building summaries in one run, users SHALL be ordered by the most recent sign-in time, most recent first. A user beyond the limit SHALL receive the summary with only the `in_app` channel for that week, and the notification `channels` SHALL record only `in_app`. The limit SHALL NOT apply to account security emails.
 
-#### Scenario: AC-NOTI-10 users beyond the limit receive only the in-app summary
+#### Scenario: AC-NOTI-14 users beyond the limit receive only the in-app summary
 
 - **WHEN** 68 weekly summary emails were sent in the last 24 hours and the current batch has 5 users with summary email turned on
 - **THEN** the 2 users with the most recent sign-in receive the email, and the other 3 receive only the in-app summary

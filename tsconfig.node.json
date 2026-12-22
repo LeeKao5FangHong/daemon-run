@@ -12,6 +12,8 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
+    /* 通知信範本（supabase/functions/_shared/email，React Email） */
+    "jsx": "react-jsx",
 
     /* Linting */
     "noUnusedLocals": true,
@@ -24,6 +26,7 @@
     "vitest.db.config.ts",
     "supabase/tests/**/*.ts",
     "supabase/functions/**/*.ts",
+    "supabase/functions/**/*.tsx",
     "supabase/scripts/**/*.ts"
   ],
   "exclude": ["supabase/functions/*/index.ts"]
