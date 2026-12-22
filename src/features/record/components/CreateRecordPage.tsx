@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { resolveTagIds, useCreateActivity, type NewActivity } from '@/features/history';
 import { useGoBack } from '@/hooks/useGoBack';
+import { setLeaveGuard } from '@/lib/leaveGuard';
 import { preloadSfx } from '@/lib/sfxPlayer';
 import { floorToMinute } from '@/lib/taipeiTime';
 import { showToast } from '@/lib/toastStore';
@@ -19,6 +20,7 @@ import { activityTypeSchema } from '@/types/enums';
 import { discardDraft, isPermanentUploadError, uploadDraft } from '../recordingDraft';
 import { timedRecordSchema } from '../timedRecord';
 import { CreatedResult } from './CreatedResult';
+import { LeaveDialog } from './LeaveDialog';
 import { RecordFormCard } from './RecordFormCard';
 import { WorkoutResult } from './WorkoutResult';
 
@@ -101,7 +103,18 @@ function CreateRecordForm() {
   const create = useCreateActivity(measured ? uploadRecording(measured.draftId) : undefined);
   // GPS 紀錄按取消或上一頁：軌跡只在手機上，確認後才丟掉
   const [isGivingUp, setGivingUp] = useState(false);
-  const leave = measured ? () => setGivingUp(true) : goBack;
+  // 手動建立：已有輸入的內容，返回或取消前先詢問
+  const [isDirty, setDirty] = useState(false);
+  const [isLeaving, setLeaving] = useState(false);
+  const leave = measured ? () => setGivingUp(true) : isDirty ? () => setLeaving(true) : goBack;
+  // 桌機版面板點背景或按 Esc 關閉時也要先詢問
+  useEffect(() => {
+    if (measured || !isDirty) return undefined;
+    return setLeaveGuard(() => {
+      setLeaving(true);
+      return true;
+    });
+  }, [measured, isDirty]);
   const giveUp = async () => {
     if (!measured) return;
     await discardDraft(measured.draftId);
@@ -130,6 +143,8 @@ function CreateRecordForm() {
             initial={initial}
             measured={measured}
             onCancel={leave}
+            onDirtyChange={setDirty}
+            onDismissError={create.reset}
             isSaving={create.isPending}
             hasError={create.isError}
             errorCode={create.error instanceof ApiError ? create.error.code : undefined}
@@ -174,6 +189,13 @@ function CreateRecordForm() {
           />
         </div>
       </div>
+      <LeaveDialog
+        isOpen={isLeaving}
+        title={zhTW.record.leaveTitle}
+        text={zhTW.record.leaveText}
+        onLeave={goBack}
+        onStay={() => setLeaving(false)}
+      />
       <Dialog
         isOpen={isGivingUp}
         tone="delete"

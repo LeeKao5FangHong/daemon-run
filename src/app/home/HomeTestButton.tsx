@@ -4,7 +4,12 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { BadgeEarnedOverlay, useTestBadgeGrant, type OverlayItem } from '@/features/badge';
+import {
+  BadgeEarnedOverlay,
+  resetNewBadges,
+  useTestBadgeGrant,
+  type OverlayItem,
+} from '@/features/badge';
 import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
 import { showToast } from '@/lib/toastStore';
 import { clearDailyGoalCycles, clearWeeklyGoalCycles, useProfile } from '@/features/user';
@@ -121,6 +126,17 @@ export function HomeTestButton({
           }}
         >
           {copy.resetDailyReward}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            // 「獲得徽章」測試給的徽章只存在記憶體，清掉後可以再測一次
+            resetNewBadges();
+            showToast(copy.badgesCleared);
+          }}
+        >
+          {copy.clearBadges}
         </Button>
         <Button
           variant="white"

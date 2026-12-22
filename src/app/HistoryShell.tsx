@@ -4,6 +4,7 @@ import { Route, Routes, useLocation, useOutlet } from 'react-router';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { isLeaveBlocked } from '@/lib/leaveGuard';
 import { zhTW } from '@/locales/zh-TW';
 
 import { HistoryRoute } from './HistoryRoute';
@@ -16,7 +17,11 @@ export function HistoryShell() {
   const location = useLocation();
   const page = useOutlet();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const close = useGoBack('/history');
+  const goBack = useGoBack('/history');
+  // 點背景、按 Esc 也走這裡：頁面有未儲存的內容時先讓它詢問
+  const close = () => {
+    if (!isLeaveBlocked()) goBack();
+  };
   const isList = location.pathname === '/history';
   // 面板後面的列表沿用離開時的網址，篩選與排序才不會跑掉
   const [listLocation, setListLocation] = useState(isList ? location : null);

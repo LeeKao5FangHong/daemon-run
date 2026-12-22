@@ -6,6 +6,8 @@ export const activityKeys = {
     ['activities', 'list', filters, sort, deleted] as const,
   detail: (id: string) => ['activities', 'detail', id] as const,
   maxDistance: ['activities', 'maxDistance'] as const,
+  // 首頁的今日目標與本週進度由本週紀錄算出，紀錄有變動時跟著失效
+  home: ['activities', 'home'] as const,
   tags: ['tags'] as const,
 };
 

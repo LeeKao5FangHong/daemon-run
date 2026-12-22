@@ -6,10 +6,11 @@ import { syncBgm } from '@/lib/bgmPlayer';
 import { preloadSfx, stopSfx } from '@/lib/sfxPlayer';
 import { isSfxEnabled, subscribeSoundPrefs } from '@/lib/soundPrefs';
 
-// 外觀是按鈕的連結加上 data-sfx="button" 就有按鈕音效
-const BUTTON = 'button, [data-sfx="button"]';
-// 停用中的按鈕、開關、分頁與選項（專案用 aria-pressed 表示）沒有聲音（FR-SND-07）
-const SILENT = ':disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [aria-pressed]';
+// 外觀是按鈕的連結加上 data-sfx="button" 就有按鈕音效；搜尋框點下去也有
+const BUTTON = 'button, [data-sfx="button"], input[type="search"]';
+// 停用中的按鈕、開關沒有聲音（FR-SND-07）；音樂按鈕自己開關音樂，也不出聲。
+// 分頁、選項、篩選（用 aria-pressed 表示選取）的點擊現在也有按鈕音效（暫定，規格原為沒有聲音）
+const SILENT = ':disabled, [aria-disabled="true"], [role="switch"], [data-music-button]';
 // 瀏覽器認可的使用者操作不一定相同，都試著解鎖
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'] as const;
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FieldError } from '@/components/FieldError';
 import { getAudioContext } from '@/lib/audioEngine';
 import { authService } from '@/lib/auth';
-import { setMusicEnabled, setSfxEnabled } from '@/lib/soundPrefs';
+import { setMasterEnabled, setMusicEnabled, setSfxEnabled } from '@/lib/soundPrefs';
 import { zhTW } from '@/locales/zh-TW';
 import { flushAudio, installFakeAudio, uninstallFakeAudio } from '@/test/fakeAudio';
 
@@ -144,8 +144,15 @@ function renderButtons(onSave = vi.fn()) {
         開關
       </button>
       <button type="button" aria-pressed={false}>
+        篩選
+      </button>
+      <button type="button" role="tab" aria-selected={false}>
         分頁
       </button>
+      <button type="button" aria-pressed data-music-button>
+        音樂
+      </button>
+      <input type="search" aria-label="搜尋" />
       <a href="#text">文字連結</a>
       <a href="#start" data-sfx="button">
         開始運動
@@ -169,18 +176,23 @@ describe('按鈕音效', () => {
     expect(audio.played('button')).toHaveLength(1);
   });
 
-  it('FR-SND-07 開關、分頁、文字連結與輸入框沒有聲音，外觀是按鈕的連結有', async () => {
+  it('開關、音樂按鈕、文字連結與輸入框沒有聲音；分頁、篩選、搜尋框與外觀是按鈕的連結有', async () => {
     const audio = installFakeAudio();
     renderButtons();
 
     await userEvent.click(screen.getByRole('switch'));
-    await userEvent.click(screen.getByRole('button', { name: '分頁' }));
+    await userEvent.click(screen.getByRole('button', { name: '音樂' }));
     await userEvent.click(screen.getByRole('link', { name: '文字連結' }));
-    await userEvent.click(screen.getByRole('textbox'));
+    await userEvent.click(screen.getByLabelText('暱稱'));
     expect(audio.played('button')).toHaveLength(0);
 
+    await userEvent.click(screen.getByRole('tab', { name: '分頁' }));
+    await userEvent.click(screen.getByRole('button', { name: '篩選' }));
+    await userEvent.click(screen.getByRole('searchbox', { name: '搜尋' }));
+    expect(audio.played('button')).toHaveLength(3);
+
     await userEvent.click(screen.getByRole('link', { name: '開始運動' }));
-    expect(audio.played('button')).toHaveLength(1);
+    expect(audio.played('button')).toHaveLength(4);
   });
 
   it('AC-SND-13 音效關閉時按鈕與錯誤都沒有聲音，錯誤文字照常顯示', async () => {
@@ -310,13 +322,13 @@ describe('首頁音樂接續到其他頁面', () => {
 });
 
 const musicButton = () => screen.getByRole('button', { name: zhTW.nav.music });
-const settingSwitch = async (name: string) => {
+const settingSlider = async (name: string) => {
   await userEvent.click(await screen.findByRole('button', { name: zhTW.user.personal.title }));
-  return screen.findByRole('switch', { name });
+  return screen.findByRole('slider', { name });
 };
 
 describe('首頁的音符按鈕', () => {
-  it('AC-SND-19 按下後音樂立即停止，設定的背景音樂也關閉，音效不受影響', async () => {
+  it('AC-SND-19 按下後音樂立即停止，設定的主音量也拉到 0（背景音樂與音效的音量設定不變）', async () => {
     const audio = installFakeAudio();
     const router = await renderSignedIn('/');
     await userEvent.click(document.body);
@@ -335,12 +347,25 @@ describe('首頁的音符按鈕', () => {
     await act(() => router.navigate('/profile'));
     // 音符按鈕只在首頁
     expect(screen.queryByRole('button', { name: zhTW.nav.music })).not.toBeInTheDocument();
-    expect(await settingSwitch(zhTW.user.personal.music)).not.toBeChecked();
-    expect(screen.getByRole('switch', { name: zhTW.user.personal.sfx })).toBeChecked();
+    // 音符按鈕關閉聲音 = 主音量拉到 0，背景音樂與音效自己的音量不變
+    expect(await settingSlider(zhTW.user.personal.master)).toHaveValue('0');
+    expect(screen.getByRole('slider', { name: zhTW.user.personal.music })).toHaveValue('50');
+    expect(screen.getByRole('slider', { name: zhTW.user.personal.sfx })).toHaveValue('50');
+  });
+
+  it('計時中畫面的頁首也有音符按鈕，和首頁是同一個主音量偏好', async () => {
+    await renderSignedIn('/workout/live/run');
+    expect(await screen.findByRole('button', { name: zhTW.nav.music })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await userEvent.click(musicButton());
+    expect(musicButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('AC-SND-20 按下後開始播放，重新整理後仍為開啟', async () => {
-    setMusicEnabled(false);
+    setMasterEnabled(false);
     const audio = installFakeAudio();
     await renderSignedIn('/');
     expect(audio.played('login')).toHaveLength(0);

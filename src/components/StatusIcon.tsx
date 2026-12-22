@@ -1,10 +1,11 @@
 import { AlertIcon } from './icons/AlertIcon';
 import { CheckIcon } from './icons/CheckIcon';
+import { PencilIcon } from './icons/PencilIcon';
 import { TimeIcon } from './icons/TimeIcon';
 import { TrashIcon } from './icons/TrashIcon';
 
 type StatusIconProps = {
-  tone: 'warning' | 'delete' | 'success' | 'error' | 'pending';
+  tone: 'warning' | 'delete' | 'success' | 'error' | 'pending' | 'edit';
 };
 
 const STATUS = {
@@ -13,6 +14,7 @@ const STATUS = {
   success: { className: 'bg-lime text-primary', Glyph: CheckIcon },
   error: { className: 'bg-error text-white', Glyph: AlertIcon },
   pending: { className: 'bg-lime text-primary', Glyph: TimeIcon },
+  edit: { className: 'bg-sky text-primary', Glyph: PencilIcon },
 };
 
 // 純裝飾，意思由旁邊的標題文字表達

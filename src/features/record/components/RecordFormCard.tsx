@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { FieldError } from '@/components/FieldError';
 import { ActivityIcon } from '@/components/ActivityIcon';
@@ -9,11 +9,13 @@ import { ChevronDownIcon } from '@/components/icons/ChevronDownIcon';
 import { SelectField } from '@/components/SelectField';
 import type { ActivityDetail, Mood, NewActivity } from '@/features/history';
 import { formatDate, formatPace, formatSpeedKmh } from '@/lib/formatActivity';
+import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 import { MIN_DURATION_SEC } from '@/types/api/activities';
 
 import { defaultTitle as periodTitle } from '@/lib/defaultTitle';
+import { isMoreOptionsAutoOpen } from '@/lib/recordPrefs';
 import { floorToMinute, toParts, DAY_MS } from '@/lib/taipeiTime';
 import {
   ImportError,
@@ -22,11 +24,12 @@ import {
   type ImportErrorReason,
   type ImportSource,
 } from '../parseActivityFile';
+import { mergeTagNames, parseTagNames } from '../tagNames';
 import { DateTimeField } from './DateTimeField';
 import { DetailField, INPUT_CLASS, PILL_CLASS } from './DetailField';
 import { MoodPicker } from './MoodPicker';
 import { SourceFileButton } from './SourceFileButton';
-import { TagManager } from './TagManager';
+import { TagField } from './TagField';
 import { TypeSwitch } from './TypeSwitch';
 
 const EMPTY = zhTW.stat.empty;
@@ -80,6 +83,10 @@ type RecordFormCardProps = {
   onReload?: () => void;
   // 後端回傳的錯誤代碼；GPX 匯入依它顯示重複提示與檔案錯誤（FR-REC-03）
   errorCode?: string;
+  // 表單內容和開啟時不一樣（建立：使用者輸入的內容，預填值不算；編輯：改過的欄位），離開前據此詢問
+  onDirtyChange?: (isDirty: boolean) => void;
+  // 確認視窗開啟或關閉時清掉上一次送出的錯誤，否則下次打開還顯示「失敗」
+  onDismissError?: () => void;
 };
 
 // 超過這個大小的 GPX 匯入要等比較久（FR-REC-24；#21 實測 16 MB 約 29 秒、20 MB 約 31 秒）
@@ -99,6 +106,8 @@ export function RecordFormCard({
   hasError,
   onReload,
   errorCode,
+  onDirtyChange,
+  onDismissError,
 }: RecordFormCardProps) {
   const isEdit = activity !== undefined;
   // GPS 與匯入紀錄的時間、距離由軌跡計算，不能改（FR-EDIT-02）
@@ -112,22 +121,34 @@ export function RecordFormCard({
   const fields = zhTW.record.fields;
   const id = useId();
   const [now] = useState(() => floorToMinute(Date.now()));
+  // 開啟時的預設值，用來判斷使用者有沒有動過
+  const defaultType: ActivityType = activity?.type ?? initial?.type ?? 'walk';
+  const defaultStartedAt = activity?.startedAt ?? initial?.startedAt ?? now - DAY_MS;
+  const defaultEndedAt = activity?.endedAt ?? initial?.endedAt ?? now;
   const [title, setTitle] = useState(activity?.title ?? '');
-  const [type, setType] = useState<ActivityType>(activity?.type ?? initial?.type ?? 'walk');
-  const [manualStartedAt, setStartedAt] = useState(
-    activity?.startedAt ?? initial?.startedAt ?? now - DAY_MS,
-  );
-  const [manualEndedAt, setEndedAt] = useState(activity?.endedAt ?? initial?.endedAt ?? now);
+  const [type, setType] = useState<ActivityType>(defaultType);
+  const [manualStartedAt, setStartedAt] = useState(defaultStartedAt);
+  const [manualEndedAt, setEndedAt] = useState(defaultEndedAt);
   const [manualKm, setDistanceKm] = useState(initialKm);
   const initialAscent =
     activity === undefined || activity.ascentM === null ? '' : String(Math.round(activity.ascentM));
   const [ascent, setAscent] = useState(initialAscent);
   const [source, setSource] = useState<(typeof SOURCE_KEYS)[number]>('manual');
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  // 建立紀錄時依個人偏好自動展開；編修既有紀錄維持收合
+  const [isMoreOpen, setIsMoreOpen] = useState(() => !isEdit && isMoreOptionsAutoOpen());
   const [note, setNote] = useState(activity?.note ?? '');
-  const [tags, setTags] = useState(activity?.tagNames.join('、') ?? '');
+  const [tagNames, setTagNames] = useState(activity?.tagNames ?? []);
+  const [tagDraft, setTagDraft] = useState('');
   const [mood, setMood] = useState<Mood | null>(activity?.mood ?? null);
   const [isConfirming, setIsConfirming] = useState(false);
+  function openConfirm() {
+    onDismissError?.();
+    setIsConfirming(true);
+  }
+  function closeConfirm() {
+    onDismissError?.();
+    setIsConfirming(false);
+  }
   // 從檔案讀到的時間與距離：有值時蓋過手動欄位並鎖住，換回手動輸入時原本填的還在
   const [imported, setImported] = useState<ImportedActivity | null>(null);
   const [importError, setImportError] = useState<ImportErrorReason | null>(null);
@@ -135,6 +156,20 @@ export function RecordFormCard({
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   // 讀檔期間又換了檔案或來源時，丟掉舊的結果
   const latestImport = useRef(0);
+  const isDirty =
+    title.trim() !== (activity?.title ?? '').trim() ||
+    type !== defaultType ||
+    manualStartedAt !== defaultStartedAt ||
+    manualEndedAt !== defaultEndedAt ||
+    manualKm !== initialKm ||
+    ascent !== initialAscent ||
+    note.trim() !== (activity?.note ?? '').trim() ||
+    tagNames.join('\n') !== (activity?.tagNames ?? []).join('\n') ||
+    tagDraft.trim() !== '' ||
+    mood !== (activity?.mood ?? null) ||
+    source !== 'manual' ||
+    sourceFile !== null;
+  useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const startedAt = imported?.startedAt ?? manualStartedAt;
   const endedAt = imported?.endedAt ?? manualEndedAt;
   const trackM = measured?.distanceM ?? imported?.distanceM;
@@ -220,18 +255,29 @@ export function RecordFormCard({
   const submitLabel = isEdit ? zhTW.record.save : zhTW.record.create;
   const isDuplicate = errorCode === 'possible_duplicate';
   const importFailure = errorCode ? IMPORT_FAILED[errorCode] : undefined;
+  // 一般的失敗（網路、伺服器）：關掉確認視窗，用小提示告知；重複、匯入失敗、衝突有自己的處理，留在視窗裡
+  const isPlainFailure = hasError && !isDuplicate && !importFailure && !onReload;
+  if (isPlainFailure && isConfirming) setIsConfirming(false);
+  useEffect(() => {
+    if (!isPlainFailure) return;
+    showToast(isEdit ? zhTW.record.saveError : zhTW.record.createError, 'error');
+    // 清掉錯誤，下次再按「建立」或「儲存」才不會還帶著舊的失敗
+    onDismissError?.();
+    // 只在失敗發生的當下處理一次
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlainFailure]);
   const isImporting = isSaving && sourceFile !== null;
   const isLargeUpload = isImporting && sourceFile.size > LARGE_FILE_BYTES;
   // 收起時，有輸入內容的選項仍然顯示，只收起沒輸入的
   const showNote = isMoreOpen || note.trim() !== '';
-  const showTags = isMoreOpen || tags.trim() !== '';
+  const showTags = isMoreOpen || tagNames.length > 0 || tagDraft.trim() !== '';
   const showMood = isMoreOpen || mood !== null;
   const isRide = type === 'ride';
   const paceText = isRide ? formatSpeedKmh(avgSpeedMps) : formatPace(avgSpeedMps);
 
   // 寬螢幕（768 px 以上）分左右兩欄，欄位依序左、右排列
   return (
-    <section className="flex flex-col gap-4 rounded-card bg-cream px-3 py-5 md:grid md:grid-cols-2 md:items-start md:gap-x-6 md:px-6 wide:bg-transparent wide:p-0">
+    <section className="flex flex-col gap-4 rounded-card bg-cream px-3 py-5 md:grid md:grid-cols-2 md:items-start md:gap-x-6 md:px-6 lg:bg-transparent lg:p-0 print:bg-transparent print:p-0">
       <DetailField label={fields.title} htmlFor={`${id}-title`}>
         <input
           id={`${id}-title`}
@@ -423,25 +469,13 @@ export function RecordFormCard({
       )}
       {showTags && (
         <DetailField label={fields.tags} htmlFor={`${id}-tags`}>
-          <input
+          <TagField
             id={`${id}-tags`}
-            type="text"
-            value={tags}
-            onChange={(event) => setTags(event.target.value)}
-            className={INPUT_CLASS}
+            value={tagNames}
+            onChange={setTagNames}
+            draft={tagDraft}
+            onDraftChange={setTagDraft}
           />
-          {isEdit && (
-            <TagManager
-              onDeleted={(name) =>
-                setTags((text) =>
-                  text
-                    .split(/[\s,，、#]+/)
-                    .filter((item) => item && item !== name)
-                    .join('、'),
-                )
-              }
-            />
-          )}
         </DetailField>
       )}
       {showMood && <MoodPicker value={mood} onChange={setMood} />}
@@ -497,7 +531,7 @@ export function RecordFormCard({
         <button
           type="button"
           disabled={!canSubmit}
-          onClick={() => setIsConfirming(true)}
+          onClick={openConfirm}
           className="focus-ring press-bounce inline-flex h-11 w-29 cursor-pointer items-center justify-center rounded-full bg-primary text-body font-bold text-surface disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitLabel}
@@ -532,27 +566,18 @@ export function RecordFormCard({
                 ? zhTW.record.duplicateDescription
                 : importFailure
                   ? importFailure
-                  : hasError
-                    ? isEdit
-                      ? zhTW.record.saveError
-                      : zhTW.record.createError
-                    : isUntitled
-                      ? zhTW.record.confirmUntitledDescription(defaultTitle)
-                      : isEdit
-                        ? zhTW.record.confirmSaveDescription
-                        : zhTW.record.confirmDescription
+                  : isUntitled
+                    ? zhTW.record.confirmUntitledDescription(defaultTitle)
+                    : isEdit
+                      ? zhTW.record.confirmSaveDescription
+                      : zhTW.record.confirmDescription
         }
         onClose={() => {
-          if (!isLargeUpload) setIsConfirming(false);
+          if (!isLargeUpload) closeConfirm();
         }}
       >
         {/* 大檔上傳送出後無法中斷，關掉視窗會讓使用者重送而重複匯入 */}
-        <Button
-          size="dialog"
-          variant="white"
-          disabled={isLargeUpload}
-          onClick={() => setIsConfirming(false)}
-        >
+        <Button size="dialog" variant="white" disabled={isLargeUpload} onClick={closeConfirm}>
           {zhTW.record.cancel}
         </Button>
         <Button
@@ -572,8 +597,8 @@ export function RecordFormCard({
               distanceM: keepsNoDistance ? null : distanceM,
               source: activity?.source ?? (measured ? 'web_gps' : source),
               note: note.trim() || null,
-              // 可用逗號、頓號、空格或 # 分隔多個標籤
-              tagNames: [...new Set(tags.split(/[\s,，、#]+/).filter(Boolean))],
+              // 已選的加上還沒按確認的輸入
+              tagNames: mergeTagNames(tagNames, parseTagNames(tagDraft)),
               mood,
               ...(isEdit ? { ascentM } : {}),
               ...(source === 'gpx' && sourceFile
