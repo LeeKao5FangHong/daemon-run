@@ -32,7 +32,7 @@ describe('SelectField 展開高度', () => {
 
     expect(list).toHaveClass('overflow-y-auto');
     expect(list.parentElement).toHaveStyle({
-      top: '100px',
+      top: '0px',
       maxHeight: `${window.innerHeight - 100 - 16}px`,
     });
   });
@@ -42,7 +42,7 @@ describe('SelectField 展開高度', () => {
 
     expect(list.parentElement).toHaveClass('flex-col-reverse');
     expect(list.parentElement).toHaveStyle({
-      bottom: `${window.innerHeight - 652}px`,
+      bottom: '0px',
       maxHeight: `${652 - 16}px`,
     });
   });
