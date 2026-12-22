@@ -93,6 +93,7 @@ export function EarnedBadges({ badges, className }: { badges: Badge[]; className
           </p>
           <Link
             to="/badges"
+            data-sfx="button"
             className="focus-ring press-bounce mt-2 inline-flex h-8.5 items-center rounded-full border-2 border-primary bg-lime px-6 text-small font-bold"
           >
             {copy.viewBadge}

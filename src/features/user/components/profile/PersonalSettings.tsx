@@ -14,6 +14,8 @@ import { zhTW } from '@/locales/zh-TW';
 import type { UpdateProfileRequest } from '@/types/api/account';
 import { activityTypeSchema, unitSystemSchema } from '@/types/enums';
 
+import { SoundSettings } from './SoundSettings';
+
 const text = zhTW.user.personal;
 
 const UNIT_OPTIONS = unitSystemSchema.options.map((unit) => ({
@@ -29,7 +31,7 @@ const TRACK_CLASS = 'bg-surface';
 // 選中的底塊用該運動的顏色，和紀錄總覽一樣
 const ACTIVITY_BG = { walk: 'bg-activity-walk', run: 'bg-activity-run', ride: 'bg-activity-ride' };
 
-// 個人偏好設定：動畫、深色模式、GPS 只存在這台裝置；單位、預設活動類型存在帳號（FR-PROF-04、05）
+// 個人偏好設定：動畫、深色模式、GPS、背景音樂、音效只存在這台裝置；單位、預設活動類型存在帳號（FR-PROF-04、05）
 export function PersonalSettings() {
   const isMotionOff = useMotionOff();
   const isDark = useDark();
@@ -78,6 +80,8 @@ export function PersonalSettings() {
           </>
         )}
       </p>
+      <Divider />
+      <SoundSettings />
       <Divider />
       <AccountPreferences />
     </div>

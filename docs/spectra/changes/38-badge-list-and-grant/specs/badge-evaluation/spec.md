@@ -25,6 +25,38 @@ After a record is created, imported, edited, hidden, unhidden, deleted or restor
 - **WHEN** a badge is granted
 - **THEN** the grant log holds one grant entry with the user, the badge, the reason and the triggering record
 
+### Requirement: Consecutive days count days with at least one activity
+
+A rule with metric `active_days` SHALL count consecutive days, by the activity's local date, that each have at least one counted activity; several activities on the same day SHALL count as one day, and today without activity SHALL NOT break the run (FR-BADGE-04). The badge SHALL be granted when any run reaches the threshold, including runs made of back-filled records. Before it is earned, the progress SHALL be the current run, and 0 once neither today nor yesterday has an activity; after it is earned, the progress SHALL be the longest run.
+
+#### Scenario: AC-BADGE-13 the seventh day completes the badge
+
+- **GIVEN** the user recorded at least one activity on each of the previous 6 days and has not earned 「連續達成7天」
+- **WHEN** an activity is added today
+- **THEN** 「連續達成7天」 is granted and the result screen plays the earned animation
+
+#### Scenario: AC-BADGE-14 a broken run starts over
+
+- **GIVEN** the user recorded activities on 5 days in a row, then missed one day, recorded an activity yesterday and none today
+- **WHEN** the 「連續達成7天」 detail card is opened
+- **THEN** the progress shows 1 / 7 天
+
+#### Scenario: AC-BADGE-15 several activities on one day count once
+
+- **GIVEN** in the previous 6 days the user recorded 3 activities on one day and 1 activity on each other day, and has not earned 「連續達成7天」
+- **WHEN** the 「連續達成7天」 detail card is opened
+- **THEN** the progress shows 6 / 7 天
+
+### Requirement: Changing a badge rule re-evaluates earned badges
+
+When the rule of an active badge changes, the system SHALL re-evaluate every user who has progress on that badge under the new rule; a user who no longer qualifies SHALL lose the badge, and the revoke SHALL be written to the grant log (badge.md「取得規則」).
+
+#### Scenario: a holder who no longer qualifies loses the badge
+
+- **GIVEN** the user earned 「連續達成一週」 with activities on 3 days in a row
+- **WHEN** its rule changes to 7 consecutive days
+- **THEN** the badge is no longer earned, its progress is the current run of days, and the grant log holds one revoke entry
+
 ### Requirement: Consecutive weeks count weeks with at least one activity
 
 A rule with metric `active_weeks` SHALL count consecutive weeks, Monday to Sunday by the activity's local date, that each have at least one counted activity; a current week without activity SHALL NOT break the run (same rule as FR-TRD-06). The badge SHALL be granted when any run reaches the threshold. Before it is earned, the progress SHALL be the current run.

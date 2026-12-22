@@ -10,7 +10,7 @@ import { NewOutfitAlert } from './NewOutfitAlert';
 
 const text = zhTW.character;
 const BUTTON_CLASS =
-  'focus-ring press-bounce flex min-h-18 w-full items-center gap-3 rounded-3xl border-2 border-primary bg-surface px-5 py-3 text-left text-ink shadow-card';
+  'focus-ring press-bounce flex min-h-18 w-full items-center gap-3 rounded-3xl border-2 border-primary bg-surface px-5 py-3 text-left text-ink shadow-card night:text-white';
 
 // 「我的角色」的小芽圖示：平常葉子是透明的；有新獲得的服裝時葉子塗滿綠色（線條顏色與粗細不變），
 // 圖示右上角加紅色「!」，進過角色衣櫃後恢復（比照首頁的徽章按鈕）

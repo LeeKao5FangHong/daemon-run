@@ -94,3 +94,4 @@ export const EGGS_PER_GEM = 1;
 
 // 每週達標獎勵的荷包蛋數量（暫定）
 export const WEEKLY_REWARD_COINS = 100;
+export { DAILY_REWARD_COINS } from '@/lib/dailyReward';

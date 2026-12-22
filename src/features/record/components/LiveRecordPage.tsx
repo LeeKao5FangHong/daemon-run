@@ -9,7 +9,9 @@ import { BackIcon } from '@/components/icons/BackIcon';
 import { ChevronRightIcon } from '@/components/icons/ChevronRightIcon';
 import { PlayIcon } from '@/components/icons/PlayIcon';
 import { useAuth } from '@/features/user';
+import { useBgm } from '@/hooks/useBgm';
 import { useGoBack } from '@/hooks/useGoBack';
+import { preloadSfx } from '@/lib/sfxPlayer';
 import { showToast } from '@/lib/toastStore';
 import { isGpsOff as isGpsDisabled } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
@@ -119,6 +121,8 @@ type LiveSessionProps = {
 function LiveSession({ activityType, restored }: LiveSessionProps) {
   const goBack = useGoBack('/workout/select');
   const navigate = useNavigate();
+  // 徽章音效較大，先載入，結果畫面才能準時播放
+  useEffect(() => preloadSfx(['badge']), []);
   const recordTimer = useRecordTimer();
   const { status, elapsedSec, startedAt, start, pause, resume, addTime } = recordTimer;
   const isStarted = startedAt !== null;
@@ -157,6 +161,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   const [source] = useState(() => getLocationSource(search));
   const [meta, setMeta] = useState<RecordingMeta | null>(restored?.meta ?? null);
   const [isEnding, setEnding] = useState(false);
+  // 計時中播放運動音樂，GPS 與只計時都一樣；倒數、上傳與結果畫面沒有（FR-SND-03）
+  useBgm(isStarted && !result && !upload && !isEnding ? 'workout' : null, { isPaused });
   const userId = useAuth().user?.id ?? null;
   const geo = useGeoTracker({
     source,

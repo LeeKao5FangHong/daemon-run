@@ -10,11 +10,20 @@ export interface BadgeGrant {
   action: 'grant' | 'revoke';
 }
 
-const METRICS = ['activity_count', 'distance', 'duration', 'kcal', 'active_weeks'] as const;
+const METRICS = [
+  'activity_count',
+  'distance',
+  'duration',
+  'kcal',
+  'active_days',
+  'active_weeks',
+] as const;
+
+type StreakMetric = 'active_days' | 'active_weeks';
 
 export type BadgeMetric = (typeof METRICS)[number];
 
-/** badges.rule；threshold 用畫面上的單位：次、公里、分鐘、大卡、週 */
+/** badges.rule；threshold 用畫面上的單位：次、公里、分鐘、大卡、天、週 */
 export interface BadgeRule {
   metric: BadgeMetric;
   threshold: number;
@@ -47,18 +56,31 @@ export function weekOf(localDate: string) {
   return Math.floor((Date.parse(localDate) / 86_400_000 + 3) / 7);
 }
 
-// 持續運動週數（沿用趨勢頁 FR-TRD-06）：週一至週日至少 1 天有紀錄算一週，本週還沒有紀錄不算中斷
-function weekStreaks(activities: CountedActivity[], today: string) {
-  const weeks = [...new Set(activities.map((a) => weekOf(a.localDate ?? '')))].toSorted(
+/** 1970-01-01 起算的日序號 */
+export function dayOf(localDate: string) {
+  return Math.floor(Date.parse(localDate) / 86_400_000);
+}
+
+/** 連續天數用日序號、連續週數用週序號 */
+export const periodOf: Record<StreakMetric, (localDate: string) => number> = {
+  active_days: dayOf,
+  active_weeks: weekOf,
+};
+
+// 連續區間數（badge.md「取得規則」）：一天或一週（週一至週日，沿用趨勢頁 FR-TRD-06）至少 1 筆紀錄算一個區間，
+// 同一區間多筆只算一次；今天或本週還沒有紀錄不算中斷
+function streaks(activities: CountedActivity[], today: string, metric: StreakMetric) {
+  const toPeriod = periodOf[metric];
+  const periods = [...new Set(activities.map((a) => toPeriod(a.localDate ?? '')))].toSorted(
     (a, b) => a - b,
   );
   let run = 0;
   let longest = 0;
-  weeks.forEach((week, i) => {
-    run = week === weeks[i - 1] + 1 ? run + 1 : 1;
+  periods.forEach((period, i) => {
+    run = period === periods[i - 1] + 1 ? run + 1 : 1;
     longest = Math.max(longest, run);
   });
-  const isAlive = weeks.length > 0 && weeks[weeks.length - 1] >= weekOf(today) - 1;
+  const isAlive = periods.length > 0 && periods[periods.length - 1] >= toPeriod(today) - 1;
   return { current: isAlive ? run : 0, longest };
 }
 
@@ -84,7 +106,7 @@ export function parseBadgeRule(rule: unknown): BadgeRule | null {
 }
 
 const totals: Record<
-  Exclude<BadgeMetric, 'active_weeks'>,
+  Exclude<BadgeMetric, StreakMetric>,
   (activities: CountedActivity[]) => number
 > = {
   activity_count: (activities) => activities.length,
@@ -98,7 +120,7 @@ export function judgeBadges(
   badges: BadgeDefinition[],
   activities: CountedActivity[],
   earnedIds: Set<string>,
-  /** 使用者今天的當地日期，算目前持續週數用 */
+  /** 使用者今天的當地日期，算目前連續天數、週數用 */
   today = localDateOf(Date.now(), 'UTC'),
 ): BadgeProgress[] {
   return badges.flatMap((badge) => {
@@ -114,9 +136,9 @@ export function judgeBadges(
     let value: number;
     // 進度顯示的值；value 是判斷達不達標的值
     let shown: number;
-    if (parsed.metric === 'active_weeks') {
-      // 曾經連續滿門檻就算達成（含補登舊紀錄）；沒拿到前顯示目前週數，拿到後顯示最長週數
-      const { current, longest } = weekStreaks(counted, today);
+    if (parsed.metric === 'active_days' || parsed.metric === 'active_weeks') {
+      // 曾經連續滿門檻就算達成（含補登舊紀錄）；沒拿到前顯示目前區間數，拿到後顯示最長區間數
+      const { current, longest } = streaks(counted, today, parsed.metric);
       value = longest;
       shown = isEarned || longest >= parsed.threshold ? longest : current;
     } else {

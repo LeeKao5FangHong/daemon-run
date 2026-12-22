@@ -15,6 +15,7 @@ status: draft
 
 - [歷史列表與詳情](history.md)
 - [趨勢分析](trends.md)
+- [首頁](home.md)
 
 ## 資料模型
 

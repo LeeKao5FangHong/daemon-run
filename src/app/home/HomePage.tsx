@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ErrorState } from '@/components/ErrorState';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { Mascot } from '@/components/Mascot';
 import {
+  DailyRewardDialog,
   HomeCharacterButton,
   HomeCharacterTile,
   HomeShopButton,
@@ -28,12 +29,14 @@ import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
-import { SettingsDialog, useProfile, useWeeklyGoal } from '@/features/user';
+import { SettingsDialog, useDailyGoal, useProfile, useWeeklyGoal } from '@/features/user';
+import { toParts } from '@/lib/taipeiTime';
+import { setHomeSettled } from '@/lib/tourStore';
 import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
-import { loadSampleHome, type HomeData } from './api';
+import { loadHome, type HomeData } from './api';
 import { HomeTestButton } from './HomeTestButton';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
 import { getTodayProgress, getWeekProgress, type AchievedDay, type DailyGoal } from './progress';
@@ -67,6 +70,12 @@ function DayMark({ day }: { day?: AchievedDay }) {
   );
 }
 
+// 台灣時間的日期 YYYY-MM-DD
+function todayDate(at: number) {
+  const { year, month, day } = toParts(at);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function HomeContent({ data }: { data: HomeData }) {
   const [now] = useState(Date.now);
   const navigate = useNavigate();
@@ -77,16 +86,16 @@ function HomeContent({ data }: { data: HomeData }) {
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
   const { activities } = data;
-  const { profile } = useProfile();
+  const { profile, isLoading: isProfileLoading } = useProfile();
   const weeklyGoal = useWeeklyGoal(profile?.id, now);
   // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
   const nickname = profile?.nickname ?? '';
   // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
-  const dailyGoal: DailyGoal = profile?.dailyGoalMinutes
-    ? { type: 'minutes', target: profile.dailyGoalMinutes }
-    : data.dailyGoal;
+  // 修改過的目標隔天才生效，今天仍用原本的
+  const { minutes } = useDailyGoal(profile?.id, profile?.dailyGoalMinutes ?? null, now);
+  const dailyGoal: DailyGoal = minutes ? { type: 'minutes', target: minutes } : data.dailyGoal;
   // 已載到個人資料但沒設定每日目標：標題改「今日運動時數」，只顯示今日進度，不寫目標
-  const isGoalUnset = profile !== undefined && !profile.dailyGoalMinutes;
+  const isGoalUnset = profile !== undefined && !minutes;
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
   const today = getTodayProgress(activities, dailyGoal, now);
@@ -98,6 +107,10 @@ function HomeContent({ data }: { data: HomeData }) {
     profile !== undefined &&
     (weekTarget ? days.length >= weekTarget : getWeekProgress(activities, null, now).length > 0);
   useWeeklyReward(weekStartOf(now), isWeekRewarded);
+  // 離開首頁就重設，下次回來再等一次獎勵視窗
+  useEffect(() => () => setHomeSettled(false), []);
+  // 設了每日目標且今天達標：領獎勵並跳出提示窗
+  const isDailyAchieved = profile !== undefined && !isGoalUnset && today.percent >= 100;
   const weekTitle = weekTarget ? copy.weekTitle : copy.weekTitleUnset;
   // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
   const done =
@@ -114,6 +127,12 @@ function HomeContent({ data }: { data: HomeData }) {
   return (
     // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
     <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+      <DailyRewardDialog
+        day={todayDate(now)}
+        isAchieved={isDailyAchieved}
+        isReady={!isProfileLoading}
+        onSettled={() => setHomeSettled(true)}
+      />
       {!isDesktop && (
         <HomeTestButton
           isRound
@@ -137,7 +156,6 @@ function HomeContent({ data }: { data: HomeData }) {
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {activities.length === 0 && <p className="mt-4 text-body">{copy.empty}</p>}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
@@ -147,6 +165,7 @@ function HomeContent({ data }: { data: HomeData }) {
           {/* 整張卡片可點：開設定並展開「設定目標」；按鈕蓋在卡片上，卡片裡的標題與進度條維持原本的語意 */}
           <button
             type="button"
+            data-tour="daily-goal"
             aria-haspopup="dialog"
             aria-label={copy.dailyEdit}
             onClick={() => {
@@ -173,13 +192,18 @@ function HomeContent({ data }: { data: HomeData }) {
           <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
             {isGoalUnset ? (
               // 沒設定目標：沒有進度條，今日時數靠右、字放大
-              <p className="text-right text-[2.5rem] leading-none font-bold">
-                {done} {copy.unit[dailyGoal.type]}
+              // 數字固定在右下角，距離卡片右、下邊和標題距上、左邊相同；今日還沒運動（0）時改顯示提示（1.25rem，同樣靠右下）
+              <p
+                className={`font-bold ${done === 0 ? 'text-right text-[1.25rem]' : 'text-right text-[2.5rem] leading-none'}`}
+              >
+                {done === 0 ? copy.empty : `${done} ${copy.unit[dailyGoal.type]}`}
               </p>
             ) : (
               <>
                 <p className="pt-4 text-stat">
-                  {`${isDailyDone ? copy.dailyDone : done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
+                  {isDailyDone
+                    ? `${copy.dailyDone} ${done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`
+                    : `${done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
                 </p>
                 {/* 內陰影蓋在整條進度條（軌道與綠色進度）上面，所以疊一層不擋操作的外框 */}
                 <div className="relative mt-2">
@@ -202,6 +226,7 @@ function HomeContent({ data }: { data: HomeData }) {
 
       <Link
         to="/workout/gps"
+        data-sfx="button"
         className="focus-ring press-bounce relative row-start-2 flex h-16 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
       >
         <PlayIcon className="size-7" />
@@ -281,7 +306,11 @@ function HomeContent({ data }: { data: HomeData }) {
                   {isSettings ? (
                     !isDesktop && <HomeCharacterTile className={`${TILE_CLASS} relative`} />
                   ) : (
-                    <Link to={to} className={`${TILE_CLASS} relative`}>
+                    <Link
+                      to={to}
+                      data-tour={to === '/history' ? 'history-link' : undefined}
+                      className={`${TILE_CLASS} relative`}
+                    >
                       {tile}
                     </Link>
                   )}
@@ -325,7 +354,7 @@ function HomeContent({ data }: { data: HomeData }) {
   );
 }
 
-export function HomePage({ load = loadSampleHome }: { load?: () => Promise<HomeData> }) {
+export function HomePage({ load = loadHome }: { load?: () => Promise<HomeData> }) {
   const { data, isError, refetch } = useQuery({ queryKey: ['home'], queryFn: load });
 
   if (data) return <HomeContent data={data} />;
