@@ -328,11 +328,11 @@ describe('首頁（#68）', () => {
     const load = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
     const first = renderPage(load, true);
     const dialog = await screen.findByRole('dialog', { name: copy.dailyRewardTitle });
-    expect(dialog).toHaveTextContent('已獲得10 荷包蛋！');
+    expect(dialog).toHaveTextContent('已獲得5 荷包蛋！');
     expect(within(dialog).getAllByRole('button')).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: '開心收下' }));
     // 收下後跳小提示
-    expect(await screen.findByText('已收下 10 荷包蛋')).toBeInTheDocument();
+    expect(await screen.findByText('已收下 5 荷包蛋')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     first.unmount();
 
