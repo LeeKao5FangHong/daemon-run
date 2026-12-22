@@ -24,6 +24,8 @@ const PROFILE: Profile = {
   weeklyGoalCount: 1,
   pendingDailyGoal: null,
   pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
   // 申請後 30 天是 2027-01-10T16:30Z，台北時間 1 月 11 日
   deletionRequestedAt: Date.parse('2026-12-11T16:30:00Z'),
 };

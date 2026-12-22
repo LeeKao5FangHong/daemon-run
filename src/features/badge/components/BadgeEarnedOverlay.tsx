@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { muteBgm } from '@/lib/bgmPlayer';
 import { useMotionOff } from '@/lib/motion';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { SkipToLastIcon } from '@/components/icons/SkipToLastIcon';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useSfx } from '@/hooks/useSfx';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { Badge } from '../types';
@@ -33,6 +35,8 @@ const defaultCopy = zhTW.badge.earnedOverlay;
 const HOLD_MS = 3000;
 // 開場的「獲得新徽章！」停留時間
 const INTRO_MS = 2000;
+// 徽章音效的重點音在開始後 0.8 秒，提早播放讓它對上徽章出現（FR-SND-09）
+const SFX_LEAD_MS = 800;
 // 一次最多並排幾枚：平板（768 px 起）與電腦版（1024 px 起）
 const TABLET_PAGE_SIZE = 3;
 const DESKTOP_PAGE_SIZE = 5;
@@ -61,13 +65,25 @@ function useReducedMotion() {
 export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
   const [isIntroDone, setIntroDone] = useState(false);
   const isReducedMotion = useReducedMotion();
+  const { playSfx } = useSfx();
+  const hasBadges = props.badges.length > 0;
 
   useEffect(() => {
     const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  if (props.badges.length === 0) return null;
+  // 動畫顯示中先停背景音樂，關掉後接續
+  useEffect(() => (hasBadges ? muteBgm() : undefined), [hasBadges]);
+
+  // 只在開場播一次，換下一批徽章時不播
+  useEffect(() => {
+    if (!hasBadges) return undefined;
+    const timer = setTimeout(() => playSfx('badge'), INTRO_MS - SFX_LEAD_MS);
+    return () => clearTimeout(timer);
+  }, [hasBadges, playSfx]);
+
+  if (!hasBadges) return null;
   if (!isIntroDone)
     return <BadgeEarnedIntro isReducedMotion={isReducedMotion} text={props.texts?.intro} />;
   return <BadgeEarnedStage {...props} />;

@@ -5,8 +5,10 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
 import { BadgeEarnedOverlay, useTestBadgeGrant, type OverlayItem } from '@/features/badge';
-import { useClearTestOwned, useGrantTestOutfit } from '@/features/character';
+import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
 import { showToast } from '@/lib/toastStore';
+import { clearSeenGuides } from '@/lib/entryGuideStore';
+import { clearSeenTours, setTour } from '@/lib/tourStore';
 import { zhTW } from '@/locales/zh-TW';
 
 const copy = zhTW.home.testDialog;
@@ -25,6 +27,7 @@ export function HomeTestButton({
   const { play, overlay } = useTestBadgeGrant();
   const grantOutfit = useGrantTestOutfit();
   const clearOwned = useClearTestOwned();
+  const resetDailyReward = useResetDailyReward();
   const [outfit, setOutfit] = useState<OverlayItem[] | null>(null);
 
   return (
@@ -70,6 +73,37 @@ export function HomeTestButton({
           }}
         >
           {copy.outfit}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            // 兩段都重看：首頁這段現在播，運動紀錄那段進去時播
+            clearSeenTours();
+            setTour({ kind: 'home', index: 0 });
+          }}
+        >
+          {copy.tour}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            clearSeenTours();
+            clearSeenGuides();
+            showToast(copy.toursCleared);
+          }}
+        >
+          {copy.clearTours}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            resetDailyReward();
+            showToast(copy.dailyRewardReset);
+          }}
+        >
+          {copy.resetDailyReward}
         </Button>
         <Button
           variant="white"

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,7 @@ import { resetSampleCharacter } from '@/features/character/api.sample';
 import { activityApi } from '@/features/history';
 import type { ActivitySummary } from '@/features/history/types';
 import { userApi, type Profile } from '@/features/user/api';
+import { ToastHost } from '@/components/ToastHost';
 import { zhTW } from '@/locales/zh-TW';
 
 import { HomePage } from './HomePage';
@@ -30,6 +32,8 @@ const PROFILE: Profile = {
   weeklyGoalCount: 5,
   pendingDailyGoal: null,
   pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
   deletionRequestedAt: null,
 };
 
@@ -67,12 +71,13 @@ function mockData(profile: Partial<Profile> = {}, items?: ActivitySummary[]) {
     .mockResolvedValue({ items: items ?? [record(today())], nextCursor: null });
 }
 
-function renderPage() {
+function renderPage(hasToast = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <HomePage />
+        {hasToast && <ToastHost />}
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -353,6 +358,47 @@ describe('首頁（#68）', () => {
     renderPage();
     await vi.waitFor(() => expect(claim.mock.calls.length).toBeGreaterThan(1));
     await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
+  });
+
+  const dailyRewardTitle = zhTW.shop.dailyReward.title;
+
+  it('達成每日運動目標跳出「每日任務完成！」，一個按鈕收下，同一天只跳一次', async () => {
+    resetSampleCharacter();
+    mockData({}, [record(today(), { movingSec: 40 * 60 })]);
+    const first = renderPage(true);
+    const dialog = await screen.findByRole('dialog', { name: dailyRewardTitle });
+    expect(dialog).toHaveTextContent('已獲得10 荷包蛋！');
+    expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: '開心收下' }));
+    // 收下後跳小提示
+    expect(await screen.findByText('已收下 10 荷包蛋')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    first.unmount();
+
+    // 同一天重進首頁不再跳出
+    renderPage();
+    await screen.findByText(copy.dailyTitle);
+    expect(screen.queryByRole('dialog', { name: dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('沒達成每日目標、或沒設定每日目標時不跳出獎勵視窗', async () => {
+    resetSampleCharacter();
+    mockData({ dailyGoalMinutes: null }, [record(today(), { movingSec: 40 * 60 })]);
+    renderPage();
+    await screen.findByText(copy.dailyTitleUnset);
+    expect(screen.queryByRole('dialog', { name: dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('沒設定每日目標、今天還沒運動時，今日卡片顯示鼓勵文字代替 0 分鐘', async () => {
+    mockData({ dailyGoalMinutes: null }, []);
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: copy.dailyTitleUnset })).closest(
+      'section',
+    )!;
+    expect(within(card).getByText(copy.empty)).toBeInTheDocument();
+    expect(within(card).queryByText(`0 ${copy.unit}`)).not.toBeInTheDocument();
+    // 鼓勵文字只出現一次
+    expect(screen.getAllByText(copy.empty)).toHaveLength(1);
   });
 
   it('本週還沒達成每週目標時不發獎勵', async () => {

@@ -56,6 +56,8 @@ export const profileSchema = z.object({
     })
     .nullable()
     .describe('還沒生效的每週目標修改（FR-PROF-08）；沒有時為 null'),
+  isFirstDailyGoal: z.boolean().describe('從沒設定過每日目標：下一次設定立即生效（FR-PROF-08）'),
+  isFirstWeeklyGoal: z.boolean().describe('從沒改過每週目標：下一次修改當週生效（FR-PROF-07）'),
   deletionRequestedAt: epochMsSchema.nullable().describe('不為 null 表示在 30 天待刪除期間'),
 });
 export type Profile = z.infer<typeof profileSchema>;

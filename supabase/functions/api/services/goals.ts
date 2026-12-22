@@ -1,5 +1,5 @@
 // 每日、每週目標的生效值與待生效值（FR-PROF-06..08）。生效日由資料庫觸發器在儲存時決定
-// （20261219010000_goal_changes_next_period.sql），這裡只依今天找出目前生效與還沒生效的那一筆。
+// （20261222030000_goal_changes_next_period.sql），這裡只依今天找出目前生效與還沒生效的那一筆。
 import type { Profile } from '../../../../src/types/api/account.ts';
 
 export interface GoalChangeRows {
@@ -9,7 +9,12 @@ export interface GoalChangeRows {
 
 type Goals = Pick<
   Profile,
-  'dailyGoalMinutes' | 'weeklyGoalCount' | 'pendingDailyGoal' | 'pendingWeeklyGoal'
+  | 'dailyGoalMinutes'
+  | 'weeklyGoalCount'
+  | 'pendingDailyGoal'
+  | 'pendingWeeklyGoal'
+  | 'isFirstDailyGoal'
+  | 'isFirstWeeklyGoal'
 >;
 
 /** YYYY-MM-DD 所在週的週一 */
@@ -47,5 +52,8 @@ export function resolveGoals(changes: GoalChangeRows, today: string): Goals {
       weekly.pending && weekly.pending.count !== weeklyGoalCount
         ? { count: weekly.pending.count, effectiveFrom: weekly.pending.effectiveFrom }
         : null,
+    // 變更紀錄一筆都沒有：下一次設定是第一次，立即（當週）生效
+    isFirstDailyGoal: changes.daily.length === 0,
+    isFirstWeeklyGoal: changes.weekly.length === 0,
   };
 }

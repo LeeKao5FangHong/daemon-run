@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ActivityTag } from '@/components/ActivityTag';
 import { ErrorState } from '@/components/ErrorState';
@@ -8,8 +8,10 @@ import { Toast } from '@/components/Toast';
 import { Skeleton } from '@/components/Skeleton';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { useGoBack } from '@/hooks/useGoBack';
 import { ApiError } from '@/lib/apiError';
+import { requestEntryGuide } from '@/lib/entryGuideStore';
 import { formatDate, formatTimeRange } from '@/lib/formatActivity';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
@@ -46,14 +48,23 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
   const isShowingEdits = searchParams.get('edits') === '1';
   const { activityId = '' } = useParams();
   const { data: activity, error, isPending, refetch } = useActivity(activityId);
+  // 不存在與屬於他人都顯示同樣的畫面，不透露差別（NFR-COM-02）
+  const isNotFound = error instanceof ApiError && error.status === 404;
+  useErrorSfx(isNotFound ? zhTW.detail.notFoundTitle : undefined);
   const goBack = useGoBack('/history');
   const navigate = useNavigate();
+  const location = useLocation();
   const remove = useDeleteActivities();
   const hide = useSetHidden(activityId);
   const [isConfirming, setIsConfirming] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' }>();
 
   function closeEdits() {
+    // 從選單開的面板多了一筆瀏覽紀錄，收起時退回去，返回鈕才不用按兩次
+    if ((location.state as { isFromMenu?: boolean } | null)?.isFromMenu) {
+      void navigate(-1);
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('edits');
     setSearchParams(next, { replace: true });
@@ -69,6 +80,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
     remove.mutate([activityId], {
       onSuccess: () => {
         showToast(zhTW.toast.deleted);
+        requestEntryGuide('recentlyDeleted');
         void navigate('/history', { replace: true });
       },
     });
@@ -106,14 +118,14 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
       );
     }
 
-    // 不存在與屬於他人都顯示同樣的畫面，不透露差別（NFR-COM-02）
-    if (error instanceof ApiError && error.status === 404) {
+    if (isNotFound) {
       return (
         <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
           <h2 className="text-title">{zhTW.detail.notFoundTitle}</h2>
           <p className="text-body text-muted">{zhTW.detail.notFoundDescription}</p>
           <Link
             to="/history"
+            data-sfx="button"
             className="focus-ring press-bounce mt-3 inline-flex h-13 w-37.5 items-center justify-center rounded-input border-2 bg-pink text-button-l"
           >
             {zhTW.detail.backToHistory}
@@ -189,7 +201,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
         <p className="text-small text-muted wide:col-span-2">
           {zhTW.detail.sourceLabel(zhTW.detail.source[activity.source])}
         </p>
-        <div className="flex gap-3 wide:col-span-2 wide:pt-2 print:hidden">
+        <div
+          data-tour="detail-actions"
+          className="flex gap-3 wide:col-span-2 wide:pt-2 print:hidden"
+        >
           <button
             type="button"
             onClick={() => setIsConfirming(true)}
@@ -199,6 +214,9 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
           </button>
           <button
             type="button"
+            data-tour="detail-hide"
+            data-hidden={activity.isHidden}
+            aria-busy={hide.isPending}
             disabled={hide.isPending}
             onClick={() => toggleHidden(activity)}
             className={`${ACTION_CLASS} w-22 shrink-0 border-primary bg-surface`}
@@ -226,7 +244,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
       >
         <HeaderScenery />
       </div>
-      <header className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6 print:max-w-none print:px-0">
+      <header
+        data-tour="detail-header"
+        className="relative z-10 mx-auto w-full max-w-240 shrink-0 px-6 print:max-w-none print:px-0"
+      >
         <PageTitleRow
           title={isEditing ? zhTW.detail.edit : zhTW.detail.title}
           // 編輯中按返回只離開編輯，不儲存
@@ -242,7 +263,10 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             renderEditor(activity, () => setIsEditing(false))
           ) : (
             // 資料放在與建立紀錄頁相同的米白圓角卡片裡
-            <div className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:bg-transparent wide:p-0">
+            <div
+              data-tour="detail-content"
+              className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:bg-transparent wide:p-0"
+            >
               {/* 固定同一顆：載入中就能分享，載入完成時打開的選單不會收起來 */}
               <div className="absolute top-5 right-3.5 z-10 wide:top-0 wide:right-0.5">
                 <ShareMenu title={activity?.title} />

@@ -2,6 +2,7 @@
 // 爬升加成與每日軟上限。徽章規則仍是暫時實作（#38）。
 // 只用標準 TypeScript，不用 Deno 專屬 API，讓 Vitest 能直接 import。
 import type { ActivitySource, ActivityType, SegmentStatus } from '../../../src/types/enums.ts';
+import { createElevationAccumulator } from './elevation.ts';
 import { haversineM } from './gpx.ts';
 
 /** 一個速度區間（含下限、不含上限；maxKmh 為 null 表示沒有上限） */
@@ -25,6 +26,10 @@ export interface Params {
   idleAutoEndSec: number;
   /** GPS 訊號中斷門檻（FR-REC-18）；舊版本沒有這個鍵，不偵測中斷 */
   signalLost?: { gapSec: number; hAccM: number };
+  /** GPS 即時紀錄的爬升門檻（FR-REC-25），公尺；舊版本沒有這個鍵，視為 0（逐點加總） */
+  ascentStepM?: number;
+  /** GPX 匯入的爬升門檻（FR-REC-25），公尺；舊版本沒有這個鍵，視為 0（逐點加總） */
+  gpxAscentStepM?: number;
 }
 
 export interface ParamSet {
@@ -212,16 +217,27 @@ function splitBySignal(span: { from: number; to: number }, times: number[], gapM
   return parts;
 }
 
-/** 累計距離與爬升對時間的折線：相鄰兩點之間的距離視為均勻發生；跨暫停的兩點之間不計 */
-function cumulativeTrack(track: TrackPoints, indexes: number[], pauses: Pause[]) {
+/**
+ * 累計距離與爬升對時間的折線：相鄰兩點之間的距離視為均勻發生；跨暫停的兩點之間不計距離。
+ * 爬升依呼叫端傳入的門檻濾波（FR-REC-25），跨暫停或間隔達 gapMs 時重新起算，與上傳、匯入摘要相同。
+ */
+function cumulativeTrack(
+  track: TrackPoints,
+  indexes: number[],
+  pauses: Pause[],
+  ascentStepM: number,
+  gapMs: number | null,
+) {
   const t: number[] = [];
   const distance: number[] = [];
   const ascent: number[] = [];
+  const elevation = createElevationAccumulator(ascentStepM);
   const crossesPause = (from: number, to: number) =>
     pauses.some((pause) => pause.from < to && pause.to > from);
 
   for (const i of indexes) {
     if (t.length === 0) {
+      elevation.add(track.altM[i]);
       t.push(track.t[i]);
       distance.push(0);
       ascent.push(0);
@@ -232,12 +248,11 @@ function cumulativeTrack(track: TrackPoints, indexes: number[], pauses: Pause[])
     const step = skip
       ? 0
       : haversineM(track.lat[prev], track.lon[prev], track.lat[i], track.lon[i]);
-    const prevAlt = track.altM[prev];
-    const alt = track.altM[i];
-    const climb = !skip && prevAlt !== null && alt !== null && alt > prevAlt ? alt - prevAlt : 0;
+    if (skip || (gapMs !== null && track.t[i] - track.t[prev] >= gapMs)) elevation.reset();
+    elevation.add(track.altM[i]);
     t.push(track.t[i]);
     distance.push(distance.at(-1)! + step);
-    ascent.push(ascent.at(-1)! + climb);
+    ascent.push(elevation.ascentM);
   }
 
   const at = (values: number[], time: number): number => {
@@ -288,7 +303,15 @@ export function buildSegments(input: ComputeInput, params: Params): BuiltSegment
         ),
       )
     : active.map((span) => ({ ...span, lost: false }));
-  const cumulative = track ? cumulativeTrack(track, indexes, pauses) : null;
+  const cumulative = track
+    ? cumulativeTrack(
+        track,
+        indexes,
+        pauses,
+        (input.source === 'gpx' ? params.gpxAscentStepM : params.ascentStepM) ?? 0,
+        detect ? params.signalLost!.gapSec * 1000 : null,
+      )
+    : null;
 
   const manualSpeedMps =
     !track && input.distanceM !== null && input.movingSec > 0

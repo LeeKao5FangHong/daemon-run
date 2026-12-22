@@ -49,6 +49,7 @@ export function ActivitySelectPage() {
                 <Link
                   to={`/workout/live/${type}`}
                   state={state}
+                  data-sfx="button"
                   className={`focus-ring press-bounce flex min-h-30 items-center justify-center gap-5 rounded-card border-2 border-primary px-6 py-4 shadow-card hover:shadow-hover ${color}`}
                 >
                   <ActivityIcon type={type} className="size-12 shrink-0" />

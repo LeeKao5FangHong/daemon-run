@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { RAINBOW_COLOR, rainbowDefs } from '@/components/mascotLook';
 
-import { clearSampleOwned, grantSampleOutfit } from '../api.sample';
+import { toParts } from '@/lib/taipeiTime';
+
+import { clearSampleDailyReward, clearSampleOwned, grantSampleOutfit } from '../api.sample';
 import { accessoryThumbUrl } from '../accessoryArt';
 import { markOutfitNew, resetNewOutfits } from '../newOutfitStore';
 import { characterKeys } from '../queryKeys';
@@ -27,6 +29,16 @@ export function useGrantTestOutfit() {
     const iconUrl =
       granted.kind === 'color' ? swatchUrl(granted.hex) : (accessoryThumbUrl(granted.id) ?? '');
     return { id: granted.id, name: granted.name, iconUrl };
+  };
+}
+
+// 開發用（首頁「測試」鈕）：清掉今天的每日獎勵領取紀錄，讓達標後回首頁可以再跳一次獎勵視窗
+export function useResetDailyReward() {
+  return () => {
+    const { year, month, day } = toParts(Date.now());
+    clearSampleDailyReward(
+      `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    );
   };
 }
 

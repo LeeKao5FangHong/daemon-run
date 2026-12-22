@@ -16,6 +16,8 @@ const HOME_PROFILE = {
   weeklyGoalCount: 1,
   pendingDailyGoal: null,
   pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
 } as Profile;
 
 afterEach(() => {

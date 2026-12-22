@@ -1,12 +1,21 @@
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
 import { BrandMark } from '@/components/BrandMark';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
+import { useBgm } from '@/hooks/useBgm';
+
+// 登入頁、註冊流程與忘記密碼有登入音樂；歡迎與 404 沒有（FR-SND-02）
+const hasLoginMusic = (pathname: string) =>
+  /^\/(login|register|forgot-password)(\/|$)/.test(pathname);
 
 // 登入、註冊、忘記密碼頁的滿版背景（設計稿 03–05、24–31）：和首頁相同的天空、雲與地景，
 // 固定在內容後面。AuthLayout 本身沒有背景色
 export function AuthBackground() {
+  const { pathname } = useLocation();
+  // 放在共用版面：登入與註冊之間切換時不重新開始
+  useBgm(hasLoginMusic(pathname) ? 'login' : null);
+
   return (
     <>
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-sky-morning">

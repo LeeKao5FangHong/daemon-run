@@ -64,6 +64,13 @@ export async function apiRequest<T = unknown>(
   return parsed.data;
 }
 
+// 網站自己的靜態檔（例如音檔），不是 API：不帶 API 的標頭，也不解析內容
+export async function fetchAsset(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new ApiError(response.status, 'unknown');
+  return response.arrayBuffer();
+}
+
 export const apiClient = {
   get: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('GET', path, options),
   post: <T>(path: string, options?: RequestOptions<T>) => apiRequest<T>('POST', path, options),

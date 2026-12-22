@@ -4,10 +4,12 @@ import { Link, NavLink } from 'react-router';
 import { zhTW } from '@/locales/zh-TW';
 
 import { BrandMark } from './BrandMark';
+import { MenuEntryGuide, type EntryGuideText } from './EntryGuide';
 import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
 import { Mascot } from './Mascot';
 import { MenuDrawer, type MenuProfile } from './MenuDrawer';
+import { MusicToggleButton } from './MusicToggleButton';
 import { navLinkClass } from './navLinkClass';
 import { NotificationLink } from './NotificationLink';
 import { BackIcon } from './icons/BackIcon';
@@ -23,6 +25,8 @@ type NavItem = {
   label: string;
   icon?: ReactNode;
   menuLast?: boolean;
+  state?: unknown;
+  tourId?: string;
 };
 
 type AppShellProps = {
@@ -55,6 +59,8 @@ type AppShellProps = {
   // 側邊選單的項目與個人資訊；沒給就用導覽項目加通知、個人資料
   drawerItems?: readonly NavItem[];
   menuProfile?: MenuProfile;
+  // 手機版入口引導：圈出漢堡按鈕；「打開選單」後標亮最下方的項目
+  menuGuide?: EntryGuideText & { onDismiss: () => void };
   children: ReactNode;
 };
 
@@ -76,9 +82,11 @@ export function AppShell({
   headerAction,
   drawerItems,
   menuProfile,
+  menuGuide,
   children,
 }: AppShellProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isFooterHighlighted, setFooterHighlighted] = useState(false);
   const menuItems = drawerItems ?? [
     ...navItems.filter((item) => !item.menuLast),
     { to: notificationsTo, label: zhTW.nav.notifications, icon: <BellIcon /> },
@@ -105,6 +113,7 @@ export function AppShell({
     <IconButton
       aria-label={zhTW.nav.openMenu}
       aria-haspopup="dialog"
+      data-menu-button
       onClick={() => setIsMenuOpen(true)}
       className={className}
     >
@@ -140,6 +149,8 @@ export function AppShell({
           )}
           {/* 首頁的頭像緊貼在通知左邊；其他頁面仍在最左 */}
           {profileLink(isBare ? 'hidden lg:inline-flex' : 'mr-auto hidden lg:inline-flex')}
+          {/* 音樂開關只放在首頁，在通知左邊 */}
+          {isBare && <MusicToggleButton />}
           {headerAction}
           {hasNotificationButton && (
             <NotificationLink
@@ -198,6 +209,7 @@ export function AppShell({
               <IconButton
                 aria-label={zhTW.nav.openMenu}
                 aria-haspopup="dialog"
+                data-menu-button
                 onClick={() => setIsMenuOpen(true)}
               >
                 <MenuIcon />
@@ -213,9 +225,23 @@ export function AppShell({
         items={menuItems}
         profile={menuProfile}
         footerItems={extraMenuItems}
-        onClose={() => setIsMenuOpen(false)}
+        isFooterHighlighted={isFooterHighlighted}
+        onClose={() => {
+          setIsMenuOpen(false);
+          setFooterHighlighted(false);
+        }}
         onLogout={onLogout}
       />
+      {menuGuide && (
+        <MenuEntryGuide
+          {...menuGuide}
+          onOpenMenu={() => {
+            menuGuide.onDismiss();
+            setFooterHighlighted(true);
+            setIsMenuOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }

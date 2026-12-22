@@ -32,6 +32,8 @@ const PROFILE = {
   weeklyGoalCount: 1,
   pendingDailyGoal: null,
   pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
   deletionRequestedAt: null,
 } as const;
 

@@ -31,6 +31,8 @@ interface Profile {
   weeklyGoalCount: number;
   pendingDailyGoal: { minutes: number | null; effectiveFrom: string } | null;
   pendingWeeklyGoal: { count: number; effectiveFrom: string } | null;
+  isFirstDailyGoal: boolean;
+  isFirstWeeklyGoal: boolean;
 }
 
 /** 台北時區本週的週一（YYYY-MM-DD），與 days 週前的週一 */
@@ -176,6 +178,8 @@ describe('profile', () => {
         weeklyGoalCount: 1,
         pendingDailyGoal: null,
         pendingWeeklyGoal: null,
+        isFirstDailyGoal: true,
+        isFirstWeeklyGoal: true,
       });
 
       const updated = await callApi<Profile>('PATCH /me/profile', {
@@ -186,7 +190,13 @@ describe('profile', () => {
 
       expect(updated).toMatchObject({
         status: 200,
-        body: { dailyGoalMinutes: 30, pendingDailyGoal: null },
+        // 設過一次之後就不是第一次；每週目標還沒改過
+        body: {
+          dailyGoalMinutes: 30,
+          pendingDailyGoal: null,
+          isFirstDailyGoal: false,
+          isFirstWeeklyGoal: true,
+        },
       });
       expect(after.body.dailyGoalMinutes).toBe(30);
     });

@@ -31,6 +31,8 @@ it('從選單切換到元件展示頁，看得到各區塊', async () => {
     weeklyGoalCount: 1,
     pendingDailyGoal: null,
     pendingWeeklyGoal: null,
+    isFirstDailyGoal: true,
+    isFirstWeeklyGoal: true,
   } as Profile);
   const memoryRouter = createMemoryRouter(router.routes);
   render(

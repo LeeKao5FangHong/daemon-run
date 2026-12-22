@@ -290,6 +290,85 @@ describe('judgeBadges 連續週數', () => {
   });
 });
 
+const days7 = { id: 'd7', name: '連續達成7天', rule: { metric: 'active_days', threshold: 7 } };
+const judgeDays = (activities: CountedActivity[], earned: string[] = []) =>
+  judgeBadges([days7], activities, new Set(earned), TODAY)[0];
+
+describe('judgeBadges 連續天數', () => {
+  it('AC-BADGE-13 前 6 天每天都有紀錄，今天再一筆就取得', () => {
+    const before = on('2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07');
+    expect(judgeDays([...before, ...on('2026-12-08')])).toMatchObject({
+      progress: 6,
+      reached: false,
+    });
+    expect(judgeDays([...before, ...on('2026-12-08', '2026-12-09')])).toMatchObject({
+      progress: 7,
+      reached: true,
+    });
+  });
+
+  it('AC-BADGE-14 連續 5 天後中斷一天，昨天又有紀錄、今天還沒有，進度是 1', () => {
+    const result = judgeDays(
+      on('2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-08'),
+    );
+    expect(result).toMatchObject({ progress: 1, reached: false });
+  });
+
+  it('AC-BADGE-15 同一天多筆只算 1 天', () => {
+    const result = judgeDays(
+      on(
+        '2026-12-03',
+        '2026-12-04',
+        '2026-12-04',
+        '2026-12-04',
+        '2026-12-05',
+        '2026-12-06',
+        '2026-12-07',
+        '2026-12-08',
+      ),
+    );
+    expect(result).toMatchObject({ progress: 6, reached: false });
+  });
+
+  it('昨天和今天都沒有紀錄，目前天數歸零', () => {
+    expect(judgeDays(on('2026-12-05', '2026-12-06', '2026-12-07'))).toMatchObject({
+      progress: 0,
+      reached: false,
+    });
+  });
+
+  it('跨月、跨週也算連續；補登的舊紀錄湊滿 7 天也算達成', () => {
+    const result = judgeDays(
+      on(
+        '2026-10-28',
+        '2026-10-29',
+        '2026-10-30',
+        '2026-10-31',
+        '2026-11-01',
+        '2026-11-02',
+        '2026-11-03',
+      ),
+    );
+    expect(result).toMatchObject({ progress: 7, reached: true });
+  });
+
+  it('已取得的徽章顯示最長天數，不會因中斷歸零', () => {
+    const result = judgeDays(
+      on(
+        '2026-10-28',
+        '2026-10-29',
+        '2026-10-30',
+        '2026-10-31',
+        '2026-11-01',
+        '2026-11-02',
+        '2026-11-03',
+      ),
+      ['d7'],
+    );
+    expect(result).toMatchObject({ progress: 7, reached: false });
+  });
+});
+
 describe('evaluateBadges', () => {
   beforeEach(() => {
     vi.mocked(createNotification).mockClear();

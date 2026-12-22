@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { badgeListResponseSchema } from '../../../../src/types/api/notifications.ts';
 import { listBadges } from './badges.ts';
@@ -14,8 +14,16 @@ const badge = (id: string, rule: unknown) => ({
 });
 
 // 只做出 listBadges 用到的查詢鏈
-function fakeDb(badges: unknown[], mine: unknown[], currentStreakWeeks = 1) {
-  const tables: Record<string, unknown[]> = { badges, user_badges: mine };
+// activities 是最近一筆紀錄（連續天數用）；currentStreakWeeks 是趨勢的目前持續週數
+function fakeDb(
+  badges: unknown[],
+  mine: unknown[],
+  {
+    activities = [],
+    currentStreakWeeks = 1,
+  }: { activities?: unknown[]; currentStreakWeeks?: number } = {},
+) {
+  const tables: Record<string, unknown[]> = { badges, user_badges: mine, activities };
   return {
     rpc: async (name: string) => ({
       data: name === 'get_personal_records' ? { currentStreakWeeks } : null,
@@ -79,7 +87,7 @@ const weeklyProgress = async (currentStreakWeeks: number, granted_at: string | n
   const db = fakeDb(
     [badge(ID, { metric: 'active_weeks', threshold: 4 })],
     [{ badge_id: ID, progress: 3, granted_at, revoked_at: null }],
-    currentStreakWeeks,
+    { currentStreakWeeks },
   );
   return (await listBadges(db, 'user-1')).items[0].progress;
 };
@@ -96,5 +104,42 @@ describe('listBadges 連續週數', () => {
 
   it('已取得的徽章不歸零', async () => {
     await expect(weeklyProgress(0, '2026-11-02T00:00:00Z')).resolves.toBe(3);
+  });
+});
+
+const dailyProgress = async (lastDate: string, granted_at: string | null = null) => {
+  const db = fakeDb(
+    [badge(ID, { metric: 'active_days', threshold: 7 })],
+    [{ badge_id: ID, progress: 3, granted_at, revoked_at: null }],
+    { activities: [{ local_date: lastDate, timezone: 'Asia/Taipei' }] },
+  );
+  return (await listBadges(db, 'user-1')).items[0];
+};
+
+describe('listBadges 連續天數', () => {
+  beforeEach(() => {
+    // 台北時間 2026-12-09 12:00
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T04:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('單位是天，昨天有紀錄時照存的天數顯示', async () => {
+    await expect(dailyProgress('2026-12-08')).resolves.toMatchObject({
+      progress: 3,
+      target: 7,
+      unit: 'days',
+    });
+  });
+
+  it('昨天和今天都沒有紀錄，未取得的天數顯示 0', async () => {
+    await expect(dailyProgress('2026-12-07')).resolves.toMatchObject({ progress: 0 });
+  });
+
+  it('已取得的徽章不歸零', async () => {
+    await expect(dailyProgress('2026-11-01', '2026-11-02T00:00:00Z')).resolves.toMatchObject({
+      progress: 3,
+    });
   });
 });

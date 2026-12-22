@@ -23,7 +23,7 @@ status: draft
 - Activity N↔N Tag，經由 ActivityTag 對應。
 - DailySummary 以（userId, localDate）彙總。
 - Badge 1→N UserBadge、BadgeGrantLog。
-- User 1→1 CharacterLook、Wallet；User 1→N UserColor、UserAccessory、WalletLedger、GemOrder；Accessory 1→N UserAccessory。
+- User 1→1 CharacterLook、Wallet；User 1→N UserColor、UserAccessory、WalletLedger、GemOrder、CoinGrant；Accessory 1→N UserAccessory。
 
 各實體欄位見所屬模組：[01 會員](../01-member/README.md)、[02 運動紀錄](../02-activity/README.md)、[03 紀錄查閱](../03-record-view/README.md)、[04 紀錄編修](../04-record-edit/record-edit.md)、[05 通知](../05-notification/notification.md)、[06 徽章](../06-badge/badge.md)、[07 角色系統](../07-character/README.md)。
 

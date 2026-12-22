@@ -1,10 +1,11 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ErrorState } from '@/components/ErrorState';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { Mascot } from '@/components/Mascot';
 import {
+  DailyRewardDialog,
   HomeCharacterButton,
   HomeCharacterTile,
   HomeShopButton,
@@ -28,6 +29,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
 import { SettingsDialog, useProfile } from '@/features/user';
+import { setHomeSettled } from '@/lib/tourStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -96,6 +98,8 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   const isWeekDone = days.length >= weeklyGoalCount;
   // 週獎勵：本週有紀錄的天數達到本週生效的每週目標就領，一週只發一次
   useWeeklyReward(mondayOf(today), isWeekDone);
+  // 離開首頁就重設，下次回來再等一次獎勵視窗
+  useEffect(() => () => setHomeSettled(false), []);
 
   // 達成後百分比最多顯示 100%，左邊的完成量改顯示「已達成」
   const percent = Math.min(rawPercent ?? 0, 100);
@@ -108,6 +112,13 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   return (
     // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
     <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+      {/* 設了每日目標且今天達標：領獎勵並跳出提示窗 */}
+      <DailyRewardDialog
+        day={today}
+        isAchieved={isDailyDone}
+        isReady
+        onSettled={() => setHomeSettled(true)}
+      />
       {!isDesktop && (
         <HomeTestButton
           isRound
@@ -131,7 +142,10 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {activities.length === 0 && <p className="mt-4 text-body">{copy.empty}</p>}
+            {/* 沒設定每日目標時，鼓勵文字改放在今日卡片裡 */}
+            {activities.length === 0 && !isGoalUnset && (
+              <p className="mt-4 text-body">{copy.empty}</p>
+            )}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
@@ -142,6 +156,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
           <button
             type="button"
             aria-haspopup="dialog"
+            data-tour="daily-goal"
             aria-label={copy.dailyEdit}
             onClick={() => {
               // 設定在電腦版是視窗，較窄時是一頁（和「設定」捷徑一樣）
@@ -166,9 +181,11 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
           {/* 有無目標兩種版面的下半部同高（16 + 數字 36.4 + 間距 8 + 進度條 12 px），卡片大小才不會跳動 */}
           <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
             {isGoalUnset ? (
-              // 沒設定目標：沒有進度條，今日時數靠右、字放大
-              <p className="text-right text-[2.5rem] leading-none font-bold">
-                {done} {copy.unit}
+              // 沒設定目標：沒有進度條，今日時數靠右、字放大；今日還沒運動（0）時改顯示鼓勵文字
+              <p
+                className={`text-right font-bold ${done === 0 ? 'text-[1.25rem]' : 'text-[2.5rem] leading-none'}`}
+              >
+                {done === 0 ? copy.empty : `${done} ${copy.unit}`}
               </p>
             ) : (
               <>
@@ -196,6 +213,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
 
       <Link
         to="/workout/gps"
+        data-sfx="button"
         className="focus-ring press-bounce relative row-start-2 flex h-16 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
       >
         <PlayIcon className="size-7" />
@@ -273,7 +291,11 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   {isSettings ? (
                     !isDesktop && <HomeCharacterTile className={`${TILE_CLASS} relative`} />
                   ) : (
-                    <Link to={to} className={`${TILE_CLASS} relative`}>
+                    <Link
+                      to={to}
+                      data-tour={to === '/history' ? 'history-link' : undefined}
+                      className={`${TILE_CLASS} relative`}
+                    >
                       {tile}
                     </Link>
                   )}

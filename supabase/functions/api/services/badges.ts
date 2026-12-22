@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BadgeListResponse } from '../../../../src/types/api/notifications.ts';
 import type { BadgeCategory } from '../../../../src/types/enums.ts';
 import { parseBadgeRule, type BadgeMetric } from '../../_shared/badges.ts';
+import { localDateOf } from '../../_shared/time.ts';
 import { toEpochMsOrNull } from './convert.ts';
 
 interface BadgeRow {
@@ -16,11 +17,12 @@ interface BadgeRow {
   rule: unknown;
 }
 
-const UNITS: Record<BadgeMetric, 'km' | 'kcal' | 'min' | 'times' | 'weeks'> = {
+const UNITS: Record<BadgeMetric, 'km' | 'kcal' | 'min' | 'times' | 'days' | 'weeks'> = {
   distance: 'km',
   kcal: 'kcal',
   duration: 'min',
   activity_count: 'times',
+  active_days: 'days',
   active_weeks: 'weeks',
 };
 
@@ -31,12 +33,32 @@ interface UserBadgeRow {
   revoked_at: string | null;
 }
 
-// 存的週數只在紀錄變動時更新，停止運動後要在讀取時判斷是否已中斷。
-// 中斷與否看趨勢的目前持續週數（internal.personal_records，依每週目標判斷，FR-TRD-06）
-async function isStreakBroken(db: SupabaseClient) {
+// 存的連續天數、週數只在紀錄變動時更新，停止運動後要在讀取時判斷是否已中斷。
+// 連續週數看趨勢的目前持續週數（internal.personal_records，依每週目標判斷，FR-TRD-06）
+async function isWeekStreakBroken(db: SupabaseClient) {
   const { data, error } = await db.rpc('get_personal_records');
   if (error) throw error;
   return (data as { currentStreakWeeks: number } | null)?.currentStreakWeeks === 0;
+}
+
+// 連續天數：最近一筆紀錄的當地日期早於昨天（依那筆紀錄的時區）就算中斷；沒有紀錄也算
+async function isDayStreakBroken(db: SupabaseClient, userId: string) {
+  const { data, error } = await db
+    .from('activities')
+    .select('local_date, timezone')
+    .eq('user_id', userId)
+    .eq('hidden', false)
+    .is('deleted_at', null)
+    .order('local_date', { ascending: false })
+    .limit(1)
+    .returns<{ local_date: string; timezone: string }[]>();
+  if (error) throw error;
+  const last = data[0];
+  if (!last) return true;
+  const yesterday = new Date(Date.parse(localDateOf(Date.now(), last.timezone)) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return last.local_date < yesterday;
 }
 
 export async function listBadges(
@@ -64,10 +86,13 @@ export async function listBadges(
   if (mine.error) throw mine.error;
 
   const byBadge = new Map(mine.data.map((row) => [row.badge_id, row]));
-  const hasStreak = list.data.some(
-    (badge) => parseBadgeRule(badge.rule)?.metric === 'active_weeks',
-  );
-  const isBroken = hasStreak && (await isStreakBroken(db));
+  const metrics = new Set(list.data.map((badge) => parseBadgeRule(badge.rule)?.metric));
+  const [isDaysBroken, isWeeksBroken] = await Promise.all([
+    metrics.has('active_days') ? isDayStreakBroken(db, userId) : false,
+    metrics.has('active_weeks') ? isWeekStreakBroken(db) : false,
+  ]);
+  const isStreakBroken = (metric: 'active_days' | 'active_weeks') =>
+    metric === 'active_days' ? isDaysBroken : isWeeksBroken;
   return {
     items: list.data.map((badge) => {
       const own = byBadge.get(badge.id);
@@ -84,7 +109,9 @@ export async function listBadges(
         // numeric 欄位可能以字串回傳
         progress: !own
           ? null
-          : isBroken && rule?.metric === 'active_weeks' && earnedAt === null
+          : (rule?.metric === 'active_days' || rule?.metric === 'active_weeks') &&
+              earnedAt === null &&
+              isStreakBroken(rule.metric)
             ? 0
             : Number(own.progress),
         target: rule?.threshold ?? null,

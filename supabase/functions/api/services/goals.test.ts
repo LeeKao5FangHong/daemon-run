@@ -12,6 +12,21 @@ describe('resolveGoals', () => {
       weeklyGoalCount: 1,
       pendingDailyGoal: null,
       pendingWeeklyGoal: null,
+      isFirstDailyGoal: true,
+      isFirstWeeklyGoal: true,
+    });
+  });
+
+  it('有變更紀錄就不是第一次：每日、每週各自判斷', () => {
+    const goals = resolveGoals(
+      { daily: [{ minutes: null, effectiveFrom: TODAY }], weekly: [] },
+      TODAY,
+    );
+    // 取消過每日目標，雖然目前沒有目標，下一次設定仍要隔天生效
+    expect(goals).toMatchObject({
+      dailyGoalMinutes: null,
+      isFirstDailyGoal: false,
+      isFirstWeeklyGoal: true,
     });
   });
 
