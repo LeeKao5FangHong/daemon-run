@@ -16,6 +16,7 @@ const offlineDeps: ApiDeps = {
     resendSignup: async () => undefined,
     sendPasswordResetCode: async () => undefined,
   },
+  email: { send: async () => undefined },
 };
 
 const app = createApp(offlineDeps);

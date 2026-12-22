@@ -2,6 +2,7 @@
 // 前端不直接接觸 Supabase Auth；登入結果由路由寫進 HttpOnly Cookie。
 import type { AuthError, Session, User } from '@supabase/supabase-js';
 
+import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import type {
   ChangePasswordRequest,
@@ -13,6 +14,7 @@ import type {
 import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
 import { hasProfile } from './account.ts';
+import { deviceLabelOf } from './devices.ts';
 
 export interface SignedIn {
   user: CurrentUser;
@@ -224,6 +226,14 @@ export async function resetPassword(
   // 改密碼時 Supabase Auth 已撤銷這個使用者的 session，signOut 會回報 session 已不存在
   const { error: signOutError } = await deps.admin.auth.admin.signOut(resetToken, 'global');
   if (signOutError && !isAlreadySignedOut(signOutError)) throw signOutError;
+
+  // FR-AUTH-10：重設成功後發帳號安全通知；失敗不影響回應（notifyAccountSecurity 內部處理）
+  await notifyAccountSecurity(deps, {
+    userId: data.user.id,
+    email: data.user.email ?? '',
+    kind: 'password_changed',
+    deviceLabel: deviceLabelOf(deps.userAgent),
+  });
 }
 
 /**
@@ -254,6 +264,14 @@ export async function changePassword(
     }
     throw error;
   }
+
+  // FR-ACC-01、AC-NOTI-12：密碼已改好，發帳號安全通知；失敗不影響回應
+  await notifyAccountSecurity(deps, {
+    userId: session.userId,
+    email: session.email,
+    kind: 'password_changed',
+    deviceLabel: deviceLabelOf(deps.userAgent),
+  });
 
   // 密碼已經改好、全部 session 都已撤銷；重新登入失敗（例如 429）時不回報錯誤，否則使用者會以為密碼沒改。
   // 回傳 null 讓路由清掉 Cookie，目前裝置改用新密碼重新登入。

@@ -20,7 +20,7 @@
 | 套件管理工具 | npm                                                          | 文件中的指令一律用 npm                                   |
 | 後端         | Supabase（Auth、資料庫、儲存），前端隔一層介面               | [react-patterns.md](react-patterns.md)「API 與資料取得」 |
 | 樣式         | Tailwind CSS                                                 | [react-patterns.md](react-patterns.md)「樣式」           |
-| 部署         | Vercel（`dev` 分支部署到 <https://daemon-run.vercel.app>）   | [supabase/README.md](../../supabase/README.md)「轉發」   |
+| 部署         | Vercel（`dev` 分支部署到 <https://beta.daemon-run.app>）     | [supabase/README.md](../../supabase/README.md)「轉發」   |
 | 測試         | Vitest + Testing Library                                     | [react-patterns.md](react-patterns.md)「測試」           |
 | E2E 測試     | Playwright（Chromium、WebKit 手機尺寸，只在本機執行）        | [react-patterns.md](react-patterns.md)「測試」           |
 | 其他套件     | React Router、TanStack Query、React Hook Form、Zod、Recharts | [react-patterns.md](react-patterns.md)「套件」           |
