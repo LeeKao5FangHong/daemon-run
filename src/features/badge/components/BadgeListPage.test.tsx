@@ -170,7 +170,7 @@ describe('徽章列表', () => {
       row(1, '第一次跑步', { activityType: 'run' }),
       row(2, '累計 300 大卡', { target: 300, unit: 'kcal' }),
       row(3, '第一次紀錄', {}),
-      row(4, '連續達成一週', { category: 'streak', unit: 'weeks' }),
+      row(4, '連續達成7天', { category: 'streak', unit: 'days' }),
       row(5, '2026 聖誕節', { category: 'limited' }),
     ];
     vi.stubGlobal(
@@ -189,7 +189,7 @@ describe('徽章列表', () => {
     ]);
     expect(await names('record')).toEqual([
       copy.cardLabel('第一次紀錄', false),
-      copy.cardLabel('連續達成一週', false),
+      copy.cardLabel('連續達成7天', false),
     ]);
     expect(await names('other')).toEqual([copy.cardLabel('2026 聖誕節', false)]);
   });

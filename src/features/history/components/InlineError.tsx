@@ -1,4 +1,5 @@
 import { Button } from '@/components/Button';
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { zhTW } from '@/locales/zh-TW';
 
 type InlineErrorProps = {
@@ -9,6 +10,8 @@ type InlineErrorProps = {
 
 // 頁面其他內容還在時使用的小型錯誤列
 export function InlineError({ message, onRetry }: InlineErrorProps) {
+  useErrorSfx(message);
+
   return (
     <div role="alert" className="flex flex-wrap items-center justify-center gap-3">
       <p className="text-small text-muted">{message}</p>

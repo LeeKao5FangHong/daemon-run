@@ -1,6 +1,7 @@
 import { use, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { useBgm } from '@/hooks/useBgm';
 import { DialogFrameContext } from '@/components/dialogFrame';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
@@ -27,6 +28,7 @@ const TABS: readonly ShopTab[] = ['outfit'];
 
 // 商店（FR-SHOP-01..06）：頂端是餘額，下面是購買服飾
 export function ShopPage() {
+  useBgm('shop');
   const wallet = useWallet();
   // 電腦版視窗：餘額放在標題列、關閉鈕的左邊；一般頁面放在內容最上方
   const isInDialog = use(DialogFrameContext) !== null;

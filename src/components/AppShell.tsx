@@ -9,6 +9,7 @@ import { HeaderActionsContext } from './headerActions';
 import { IconButton } from './IconButton';
 import { Mascot } from './Mascot';
 import { MenuDrawer, type MenuProfile } from './MenuDrawer';
+import { MusicToggleButton } from './MusicToggleButton';
 import { navLinkClass } from './navLinkClass';
 import { NotificationLink } from './NotificationLink';
 import { BackIcon } from './icons/BackIcon';
@@ -148,6 +149,8 @@ export function AppShell({
           )}
           {/* 首頁的頭像緊貼在通知左邊；其他頁面仍在最左 */}
           {profileLink(isBare ? 'hidden lg:inline-flex' : 'mr-auto hidden lg:inline-flex')}
+          {/* 音樂開關只放在首頁，在通知左邊 */}
+          {isBare && <MusicToggleButton />}
           {headerAction}
           {hasNotificationButton && (
             <NotificationLink

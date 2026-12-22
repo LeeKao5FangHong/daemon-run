@@ -226,6 +226,7 @@ function HomeContent({ data }: { data: HomeData }) {
 
       <Link
         to="/workout/gps"
+        data-sfx="button"
         className="focus-ring press-bounce relative row-start-2 flex h-16 items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title shadow-card lg:hidden"
       >
         <PlayIcon className="size-7" />

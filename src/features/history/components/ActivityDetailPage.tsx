@@ -8,6 +8,7 @@ import { Toast } from '@/components/Toast';
 import { Skeleton } from '@/components/Skeleton';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
+import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { useGoBack } from '@/hooks/useGoBack';
 import { ApiError } from '@/lib/apiError';
 import { requestEntryGuide } from '@/lib/entryGuideStore';
@@ -47,6 +48,9 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
   const isShowingEdits = searchParams.get('edits') === '1';
   const { activityId = '' } = useParams();
   const { data: activity, error, isPending, refetch } = useActivity(activityId);
+  // 不存在與屬於他人都顯示同樣的畫面，不透露差別（NFR-COM-02）
+  const isNotFound = error instanceof ApiError && error.status === 404;
+  useErrorSfx(isNotFound ? zhTW.detail.notFoundTitle : undefined);
   const goBack = useGoBack('/history');
   const navigate = useNavigate();
   const location = useLocation();
@@ -114,14 +118,14 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
       );
     }
 
-    // 不存在與屬於他人都顯示同樣的畫面，不透露差別（NFR-COM-02）
-    if (error instanceof ApiError && error.status === 404) {
+    if (isNotFound) {
       return (
         <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
           <h2 className="text-title">{zhTW.detail.notFoundTitle}</h2>
           <p className="text-body text-muted">{zhTW.detail.notFoundDescription}</p>
           <Link
             to="/history"
+            data-sfx="button"
             className="focus-ring press-bounce mt-3 inline-flex h-13 w-37.5 items-center justify-center rounded-input border-2 bg-pink text-button-l"
           >
             {zhTW.detail.backToHistory}

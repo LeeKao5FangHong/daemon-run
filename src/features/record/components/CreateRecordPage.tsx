@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 
@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { resolveTagIds, useCreateActivity, type NewActivity } from '@/features/history';
 import { useGoBack } from '@/hooks/useGoBack';
+import { preloadSfx } from '@/lib/sfxPlayer';
 import { floorToMinute } from '@/lib/taipeiTime';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
@@ -91,6 +92,8 @@ export function CreateRecordPage() {
 }
 
 function CreateRecordForm() {
+  // 徽章音效較大，先載入，結果畫面才能準時播放
+  useEffect(() => preloadSfx(['badge']), []);
   const goBackToPrevious = useGoBack('/history');
   const navigate = useNavigate();
   const { state } = useLocation();

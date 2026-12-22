@@ -148,6 +148,7 @@ export function HistoryPage({ isDeletedView = false }: { isDeletedView?: boolean
               <div className="pointer-events-auto relative hidden lg:block">
                 <Link
                   to="/history/deleted"
+                  data-sfx="button"
                   data-tour="recently-deleted"
                   className={`focus-ring press-bounce inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-4 text-body whitespace-nowrap shadow-chip hover:shadow-hover ${deletedHint ? 'border-primary bg-lime font-bold night:text-ink' : 'border-transparent bg-surface'}`}
                 >

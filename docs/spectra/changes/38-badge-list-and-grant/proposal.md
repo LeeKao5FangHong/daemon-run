@@ -1,6 +1,6 @@
 ## 涵蓋的規格
 
-- `docs/specs/06-badge/badge.md`：FR-BADGE-01..06、09、10；NFR-BADGE-01..03；AC-BADGE-01..12（FR-BADGE-01 改寫與 09、10、AC-BADGE-08..12 來自 #161、PR #162）
+- `docs/specs/06-badge/badge.md`：FR-BADGE-01..06、09、10；NFR-BADGE-01..03；AC-BADGE-01..15（FR-BADGE-01 改寫與 09、10、AC-BADGE-08..12 來自 #161、PR #162；連續天數與 AC-BADGE-13..15 來自 2026-12-19 的追加，同一個 PR 修改規格）
 - `docs/specs/shared/nfr-common.md`：NFR-COM-02、05、06、07、08、11
 - `docs/specs/05-notification/notification.md`：獲得徽章通知（badge_earned）的觸發，內容由 #37 提供
 
@@ -38,8 +38,8 @@
 
 - 期間限定徽章（FR-BADGE-07）：規格範圍為「後續」
 - 徽章管理後台（FR-BADGE-08）：規格範圍為「後續」，暫用 Supabase 管理介面
-- 已取得的徽章是否在編修或刪除後收回：規格列為待討論，本次維持「判斷時不收回」；撤銷的欄位與發放紀錄仍保留
-- 修改 `docs/specs`：change 內不改規格，需求有出入時回報
+- 已取得的徽章是否在編修或刪除後收回：規格列為待討論，本次維持「判斷時不收回」；撤銷的欄位與發放紀錄仍保留。例外是徽章規則改變時依新規則重新判斷（見 design「連續達成7天」）
+- 修改 `docs/specs`：change 內不改規格，需求有出入時回報；2026-12-19 的連續天數追加由使用者指示在同一個 PR 先改規格
 
 ## Capabilities
 
