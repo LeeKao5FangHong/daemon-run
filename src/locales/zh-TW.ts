@@ -172,6 +172,7 @@ export const zhTW = {
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
+      viewCondition: '查看條件',
       buy: '購買',
     },
     confirm: {

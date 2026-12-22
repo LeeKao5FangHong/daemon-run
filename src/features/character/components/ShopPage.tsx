@@ -37,6 +37,8 @@ export function ShopPage() {
   const [opened, setOpened] = useState<{
     item: AccessoryEntry | ColorEntry;
     requestId: string;
+    // 從衣櫃直接打開的：按取消回到衣櫃原本的分頁，不用自己再點回去
+    isFromWardrobe?: boolean;
   } | null>(null);
   const selected = opened?.item ?? null;
   const isSubmitting = useRef(false);
@@ -60,7 +62,7 @@ export function ShopPage() {
       linked.kind === 'color' ? colors.data : items.data;
     const item = list.find((entry) => entry.id === linked.id);
     if (item && !item.isOwned && item.price !== null) {
-      setOpened({ item, requestId: crypto.randomUUID() });
+      setOpened({ item, requestId: crypto.randomUUID(), isFromWardrobe: true });
     }
   }
   const isLinkHandled = linked !== null && handledKey === location.key;
@@ -138,7 +140,10 @@ export function ShopPage() {
           isPending={purchase.isPending}
           isError={purchase.isError}
           onConfirm={confirm}
-          onCancel={() => setOpened(null)}
+          onCancel={() => {
+            if (opened?.isFromWardrobe) void navigate(-1);
+            else setOpened(null);
+          }}
         />
       </div>
     );

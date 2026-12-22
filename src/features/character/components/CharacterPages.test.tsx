@@ -342,14 +342,29 @@ describe('角色衣櫃', () => {
     expect(mascotOf()).toHaveAttribute('data-hat', '');
   });
 
-  it('AC-CHAR-08：未擁有的配件按「前往商店」，商店直接打開那件的購買視窗', async () => {
+  it('AC-CHAR-08：未擁有的配件按「前往商店」，商店直接打開那件的購買視窗；取消回到衣櫃原本的分頁', async () => {
     const user = userEvent.setup();
     renderAt('/character/wardrobe');
     await openTab(user, text.wardrobe.tabs.hat);
     await user.click(await screen.findByRole('button', { name: /棒球帽/ }));
     await user.click(await screen.findByRole('link', { name: text.wardrobe.goShop }));
     expect(screen.getByTestId('where')).toHaveTextContent('/shop');
-    expect(await screen.findByRole('dialog', { name: '棒球帽' })).toBeInTheDocument();
+    const detail = await screen.findByRole('dialog', { name: '棒球帽' });
+
+    await user.click(within(detail).getByRole('button', { name: shop.confirm.cancel }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/character/wardrobe?tab=hat'),
+    );
+  });
+
+  it('從商店自己點開的購買視窗，取消後留在商店', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: '購買 棒球帽' }));
+    await user.click(await screen.findByRole('button', { name: shop.confirm.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('where')).toHaveTextContent('/shop');
   });
 });
 
@@ -432,23 +447,29 @@ describe('商店', () => {
     expect(all).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('AC-SHOP-03：已擁有顯示「已擁有」；目標款顯示價格與免費獲得的條件（不顯示進度）', async () => {
+  it('AC-SHOP-03：已擁有顯示「已擁有」；目標款顯示價格，「查看條件」顯示條件與進度 2 / 5', async () => {
+    const user = userEvent.setup();
     renderAt('/shop');
-    expect(await screen.findByRole('button', { name: /棒球帽/ })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: '購買 棒球帽' })).toBeEnabled();
     expect(screen.getByText('墨鏡').closest('[aria-disabled]')).toHaveTextContent(shop.card.owned);
-    const beanie = screen.getByRole('button', { name: /毛帽/ });
-    expect(beanie).toBeEnabled();
+    const beanie = screen.getByRole('button', { name: '購買 毛帽' }).parentElement;
     expect(beanie).toHaveTextContent('150');
-    expect(beanie).toHaveTextContent('冬季運動 5 次免費獲得');
-    expect(beanie).not.toHaveTextContent('/ 5');
+    expect(beanie).not.toHaveTextContent('冬季運動 5 次');
+    // 基本款沒有「查看條件」
+    expect(screen.queryByRole('button', { name: '查看條件 棒球帽' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '查看條件 毛帽' }));
+    const detail = await screen.findByRole('dialog', { name: '毛帽' });
+    expect(detail).toHaveTextContent('冬季運動 5 次');
+    expect(within(detail).getByRole('progressbar', { name: '2 / 5' })).toBeInTheDocument();
+    expect(detail).toHaveTextContent('150 荷包蛋');
   });
 
   it('FR-COIN-10：商店也能買特殊顏色；未擁有的卡片跟衣櫃一樣在右上角顯示鎖頭', async () => {
     const user = userEvent.setup();
     renderAt('/shop');
     const sky = await screen.findByRole('button', { name: '購買 天空藍' });
-    expect(sky).toHaveTextContent('300');
-    expect(sky).toHaveTextContent('累積運動 10 次免費獲得');
+    expect(sky.parentElement).toHaveTextContent('300');
     await user.click(sky);
     const detail = await screen.findByRole('dialog', { name: '天空藍' });
     expect(within(detail).getByRole('progressbar', { name: '7 / 10' })).toBeInTheDocument();
@@ -460,7 +481,7 @@ describe('商店', () => {
   it('FR-COIN-10、11：目標款也能購買，購買視窗顯示免費獲得的條件與目前進度', async () => {
     const user = userEvent.setup();
     renderAt('/shop');
-    await user.click(await screen.findByRole('button', { name: /毛帽/ }));
+    await user.click(await screen.findByRole('button', { name: '購買 毛帽' }));
     const detail = await screen.findByRole('dialog', { name: '毛帽' });
     expect(detail).toHaveTextContent('冬季運動 5 次');
     expect(within(detail).getByRole('progressbar', { name: '2 / 5' })).toHaveValue(2);
