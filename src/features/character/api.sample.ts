@@ -10,7 +10,7 @@ import type {
   UnlockRule,
   Wallet,
 } from './types';
-import { EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
+import { DAILY_REWARD_COINS, EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
 
 // 範例資料：只給測試用（src/test/setup.ts 預設把 characterApi、shopApi 換成這裡），存在記憶體。
 // 目錄照 coins.md「道具取得方式與價格」，與 migration 20261222010000_create_character_system.sql 相同
@@ -325,6 +325,19 @@ export const sampleShopApi: ShopApi = {
       state = {
         ...state,
         wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + WEEKLY_REWARD_COINS },
+        requestIds: [...state.requestIds, requestId],
+      };
+    }
+    return Promise.resolve({ wallet: copy(state.wallet), isGranted });
+  },
+
+  claimDailyReward(day) {
+    const requestId = `daily:${day}`;
+    const isGranted = !state.requestIds.includes(requestId);
+    if (isGranted) {
+      state = {
+        ...state,
+        wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + DAILY_REWARD_COINS },
         requestIds: [...state.requestIds, requestId],
       };
     }

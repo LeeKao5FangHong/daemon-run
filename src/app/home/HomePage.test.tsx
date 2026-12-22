@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,12 +8,13 @@ import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/ne
 import { shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
 import { userApi, type Profile } from '@/features/user/api';
+import { ToastHost } from '@/components/ToastHost';
 import { zhTW } from '@/locales/zh-TW';
 
 import { HomePage } from './HomePage';
 import type { HomeData } from './api';
 
-const copy = zhTW.home;
+const copy = { ...zhTW.home, dailyRewardTitle: zhTW.shop.dailyReward.title };
 
 function data(overrides: Partial<HomeData> = {}): HomeData {
   const now = Date.now();
@@ -24,12 +26,13 @@ function data(overrides: Partial<HomeData> = {}): HomeData {
   };
 }
 
-function renderPage(load: () => Promise<HomeData>) {
+function renderPage(load: () => Promise<HomeData>, hasToast = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <HomePage load={load} />
+        {hasToast && <ToastHost />}
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -199,7 +202,7 @@ describe('首頁（#68）', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
-  it('今日目標達成後，百分比最多 100%，左邊的完成量改顯示「已達成」', async () => {
+  it('今日目標達成後，百分比最多 100%，完成量後面加「已達成」', async () => {
     const now = Date.now();
     renderPage(() =>
       Promise.resolve(
@@ -207,7 +210,8 @@ describe('首頁（#68）', () => {
       ),
     );
 
-    expect(await screen.findByText('已達成 / 30 分鐘')).toBeInTheDocument();
+    // 達標後寫「已達成 累積 / 目標 單位」
+    expect(await screen.findByText('已達成 45 / 30 分鐘')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.queryByText('150%')).not.toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: copy.dailyTitle })).toHaveValue(100);
@@ -318,6 +322,55 @@ describe('首頁（#68）', () => {
     expect(within(weekCard()).getAllByRole('listitem')).toHaveLength(7);
   });
 
+  it('達成每日運動目標跳出「每日任務完成！」，一個按鈕收下，同一天只跳一次', async () => {
+    profileWith(30);
+    resetSampleCharacter();
+    const load = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
+    const first = renderPage(load, true);
+    const dialog = await screen.findByRole('dialog', { name: copy.dailyRewardTitle });
+    expect(dialog).toHaveTextContent('已獲得10 荷包蛋！');
+    expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: '開心收下' }));
+    // 收下後跳小提示
+    expect(await screen.findByText('已收下 10 荷包蛋')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    first.unmount();
+
+    // 同一天重進首頁不再跳出
+    renderPage(load);
+    await screen.findByText('今日運動目標');
+    expect(screen.queryByRole('dialog', { name: copy.dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('先看過首頁（沒達標）、做完運動再回首頁：快取的舊資料更新後也要跳出獎勵視窗', async () => {
+    profileWith(30);
+    resetSampleCharacter();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (load: () => Promise<HomeData>) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HomePage load={load} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const first = render(view(() => Promise.resolve(data({ activities: [] }))));
+    await screen.findByText('今日運動目標');
+    first.unmount();
+
+    render(view(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }))));
+    expect(
+      await screen.findByRole('dialog', { name: copy.dailyRewardTitle }, { timeout: 4000 }),
+    ).toBeInTheDocument();
+  });
+
+  it('沒達成每日目標、或沒設定每日目標時不跳出獎勵視窗', async () => {
+    profileWith(null);
+    resetSampleCharacter();
+    renderPage(() => Promise.resolve(data()));
+    await screen.findByText(copy.dailyTitleUnset);
+    expect(screen.queryByRole('dialog', { name: copy.dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
   it('週目標達成發荷包蛋，同一週只發一次，之後改目標也不再發', async () => {
     profileWith(30);
     resetSampleCharacter();
@@ -334,9 +387,35 @@ describe('首頁（#68）', () => {
     await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
   });
 
-  it('尚無紀錄時顯示提示', async () => {
-    renderPage(() => Promise.resolve(data({ activities: [] })));
-    expect(await screen.findByText(copy.empty)).toBeInTheDocument();
+  describe('「還沒有運動紀錄」提示', () => {
+    const card = () =>
+      screen.getByRole('heading', { name: copy.dailyTitleUnset }).closest('section')!;
+
+    it('沒設定每日目標、今日時數為 0 時，提示代替時數顯示，沒有百分比', async () => {
+      profileWith(null);
+      renderPage(() => Promise.resolve(data({ activities: [] })));
+
+      expect(await screen.findByText(copy.dailyTitleUnset)).toBeInTheDocument();
+      expect(within(card()).getByText(copy.empty)).toBeInTheDocument();
+      expect(within(card()).queryByText('0 分鐘')).not.toBeInTheDocument();
+      expect(within(card()).queryByText(/%/)).not.toBeInTheDocument();
+    });
+
+    it('今日有運動時顯示時數，不顯示提示', async () => {
+      profileWith(null);
+      renderPage(() => Promise.resolve(data()));
+
+      expect(await screen.findByText('21 分鐘')).toBeInTheDocument();
+      expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
+    });
+
+    it('有設定每日目標時不顯示', async () => {
+      profileWith(30);
+      renderPage(() => Promise.resolve(data({ activities: [] })));
+
+      expect(await screen.findByText(copy.dailyTitle)).toBeInTheDocument();
+      expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
+    });
   });
 
   it('載入失敗可重試', async () => {

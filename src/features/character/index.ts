@@ -13,3 +13,4 @@ export { ShopPage } from './components/ShopPage';
 export { WardrobePage } from './components/WardrobePage';
 export { useNewOutfits } from './newOutfitStore';
 export { useWeeklyReward } from './hooks/useWeeklyReward';
+export { DailyRewardDialog } from './components/DailyRewardDialog';

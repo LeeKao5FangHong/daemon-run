@@ -59,7 +59,7 @@ function toLocalDate(at: number) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** 本週（週日到週六）達成每日目標的日子，依日期先後；沒有每日目標時，有紀錄的日子都算 */
+/** 本週（週一到週日）達成每日目標的日子，依日期先後；沒有每日目標時，有紀錄的日子都算 */
 export function getWeekProgress(
   activities: HomeActivity[],
   goal: DailyGoal | null,

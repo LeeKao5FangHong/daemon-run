@@ -491,6 +491,17 @@ describe('商店', () => {
     await waitFor(async () => expect((await shopApi.getWallet()).coinBalance).toBe(1130));
   });
 
+  it('AC-SHOP-03：商品依序排可購買、已擁有（所有道具都能購買，沒有只能解鎖的狀態）', async () => {
+    renderAt('/shop');
+    await screen.findByRole('button', { name: '購買 棒球帽' });
+    const ranks = screen
+      .getAllByRole('listitem')
+      .map((card) => (within(card).queryByText(shop.card.owned) ? 1 : 0));
+    expect(ranks).toContain(0);
+    expect(ranks).toContain(1);
+    expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
+  });
+
   it('AC-SHOP-04：購買要先確認（1,280 買 90 的棒球帽），成功後扣款、跳「購買成功」小提示且商品變成已擁有', async () => {
     const user = userEvent.setup();
     dismissToast();

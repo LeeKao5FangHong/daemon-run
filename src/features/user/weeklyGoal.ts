@@ -6,7 +6,8 @@ import { weekStartOf } from '@/lib/week';
 // 暫定依帳號存在這台裝置；後端支援後改走 /me/profile
 export const WEEKLY_COUNT_MAX = 7;
 const listeners = new Set<() => void>();
-const storageKey = (userId: string) => `daemon-run:weekly-goal:v1:${userId}`;
+const STORAGE_PREFIX = 'daemon-run:weekly-goal:v1:';
+const storageKey = (userId: string) => `${STORAGE_PREFIX}${userId}`;
 
 // count 是目前生效的次數（0 是未設置）；next 是已經改好、從 from 那週起生效的次數
 type Stored = { count: number; next?: { count: number; from: string } };
@@ -16,6 +17,8 @@ export type WeeklyGoal = {
   count: number;
   // 下週起才生效的次數；沒有待生效的修改是 null
   pending: number | null;
+  // 待生效的修改從哪一個週一開始（YYYY-MM-DD）
+  pendingFrom?: string;
   // 還沒設置過：第一次設置本週就生效
   isFirst: boolean;
 };
@@ -45,7 +48,7 @@ function resolve(raw: string | null, now: number): WeeklyGoal {
   if (!next || !isCount(next.count)) return { count, pending: null, isFirst: false };
   return next.from <= weekStartOf(now)
     ? { count: next.count, pending: null, isFirst: false }
-    : { count, pending: next.count, isFirst: false };
+    : { count, pending: next.count, pendingFrom: next.from, isFirst: false };
 }
 
 /** 第一次設置本週生效，之後的修改下週日起生效。無法寫入（例如隱私模式）時丟出錯誤 */
@@ -69,4 +72,16 @@ export function useWeeklyGoal(userId: string | undefined, at?: number): WeeklyGo
   const [openedAt] = useState(Date.now);
   const raw = useSyncExternalStore(subscribe, () => (userId ? readRaw(userId) : null));
   return resolve(raw, at ?? openedAt);
+}
+
+/** 測試用：清掉所有帳號的設定週期（待生效的修改，回到沒設置過） */
+export function clearWeeklyGoalCycles() {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(STORAGE_PREFIX))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // 讀不到就算了
+  }
+  listeners.forEach((listener) => listener());
 }

@@ -51,4 +51,7 @@ export const httpShopApi: ShopApi = {
   exchangeGems: () => Promise.reject(new Error('not_available')),
   // 每週達標獎勵沒有後端：不發放，避免顯示「獲得荷包蛋」但餘額沒有變（範例版的示範只在測試裡）
   claimWeeklyReward: async () => ({ wallet: await httpShopApi.getWallet(), isGranted: false }),
+  // 首頁的每日達標獎勵視窗（#187）也沒有後端：達成每日目標的荷包蛋由新增紀錄時發放（目標獎勵 +5，
+  // FR-COIN-02、03），顯示在結算頁，這裡不再另外發，視窗不會跳出
+  claimDailyReward: async () => ({ wallet: await httpShopApi.getWallet(), isGranted: false }),
 };

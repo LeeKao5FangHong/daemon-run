@@ -17,6 +17,9 @@ const CATEGORIES: readonly Category[] = ['color', 'face', 'hat', 'accessory'];
 // 排序時顏色放在配件後面：預設畫面先看到可以買的服飾
 const SORT_ORDER: readonly Category[] = ['face', 'hat', 'accessory', 'color'];
 
+// 排序：可購買 > 已擁有。所有道具都能用荷包蛋購買（FR-COIN-10），沒有「只能解鎖」的狀態
+const stateRank = (item: AccessoryEntry | ColorEntry) => (item.isOwned ? 1 : 0);
+
 const categoryOf = (item: AccessoryEntry | ColorEntry): Category =>
   'hex' in item ? 'color' : item.category;
 
@@ -53,10 +56,10 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
     .filter((item) => !item.isOwned || (ownership === 'all' && !hideOwned))
     .filter((item) => category === null || categoryOf(item) === category)
     .filter((item) => trimmed === '' || item.name.toLowerCase().includes(trimmed))
-    // 已擁有的排最後；其餘先依類別，再依 sortOrder
+    // 可購買、已擁有依序排；同狀態先依類別，再依 sortOrder
     .toSorted(
       (a, b) =>
-        Number(a.isOwned) - Number(b.isOwned) ||
+        stateRank(a) - stateRank(b) ||
         SORT_ORDER.indexOf(categoryOf(a)) - SORT_ORDER.indexOf(categoryOf(b)) ||
         a.sortOrder - b.sortOrder,
     );
@@ -127,8 +130,8 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
       {shown.length === 0 ? (
         <p className="py-10 text-center text-body text-muted">{text.empty}</p>
       ) : (
-        // 預設兩行，高度固定；商品更多時往右滑
-        <ul className="grid auto-cols-[8.5rem] auto-rows-[9.5rem] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 pb-3 h-[23.5rem] max-sm:px-[max(0.25rem,calc((100%-17.5rem)/2))]">
+        // 預設兩行，高度固定；商品更多時往右滑。窄手機兩欄置中，較寬時左右各留一點點，不要出現大片空白
+        <ul className="grid auto-cols-[8.5rem] auto-rows-[9.5rem] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 pb-3 h-[23.5rem] max-sm:px-[clamp(0.25rem,calc((100%-17.5rem)/2),0.75rem)]">
           {shown.map((item) => (
             <li key={item.id} className="flex">
               <ShopItemCard item={item} onBuy={onBuy} />

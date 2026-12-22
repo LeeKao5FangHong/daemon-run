@@ -21,6 +21,7 @@ import { noCoinReward, type CoinReward } from '@/types/api/character';
 import { BrokenRecords } from './BrokenRecords';
 import { CoinRewardSummary } from './CoinRewardSummary';
 import { EarnedBadges } from './EarnedBadges';
+import { GoalProgressCard } from './GoalProgressCard';
 
 const copy = zhTW.workout;
 // 「獲得獎勵」卡片先不顯示，程式保留（之後可能會用到）
@@ -203,6 +204,8 @@ export function WorkoutResult({
               unit="kcal"
             />
           </section>
+
+          <GoalProgressCard startedAt={startedAt} durationSec={durationSec} className={CARD} />
 
           <BrokenRecords records={brokenRecords} className={CARD} />
 

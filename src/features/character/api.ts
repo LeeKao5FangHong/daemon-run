@@ -33,6 +33,8 @@ export type ShopApi = {
   exchangeGems(input: ExchangeGemsInput): Promise<ExchangeGemsResult>;
   // 每週達標獎勵：同一週（週起始日）只發一次
   claimWeeklyReward(weekStart: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
+  // 每日達標獎勵：同一天（YYYY-MM-DD，台灣時間）只發一次
+  claimDailyReward(day: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
 };
 
 // 接 /api/v1；範例實作 api.sample.ts 只給測試用（src/test/setup.ts 預設替換成它）。
