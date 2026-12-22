@@ -75,11 +75,15 @@ export function ColorSwatchList({
                   className={`focus-ring press-bounce relative flex h-full w-full cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 bg-surface p-3 shadow-card ${isSelected ? 'border-primary' : isTryingOn ? 'border-dashed border-primary' : 'border-line'}`}
                 >
                   {/* 版面和配件卡片完全一樣：圖在 h-14 的區塊、名稱、狀態；勾與鎖在右上角 */}
-                  <span className="flex h-14 items-center justify-center">
+                  <span className="relative flex h-14 items-center justify-center">
+                    {/* 跟商店一樣：未擁有的半透明色票墊白底、框線維持深藍，深色模式的色調才不會變灰 */}
+                    {!color.isOwned && (
+                      <span aria-hidden="true" className="absolute size-12 rounded-full bg-white" />
+                    )}
                     <span
                       aria-hidden="true"
                       style={{ background: cssColor(color.hex) }}
-                      className={`size-12 rounded-full border-2 border-primary ${color.isOwned ? '' : 'opacity-50'}`}
+                      className={`relative size-12 rounded-full border-2 border-primary ${color.isOwned ? '' : 'opacity-50 night:border-ink'}`}
                     />
                   </span>
                   {newIds?.has(color.id) && (
