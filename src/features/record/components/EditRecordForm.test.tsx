@@ -404,3 +404,10 @@ describe('紀錄編修（#36）', () => {
     await vi.waitFor(() => expect(title()).toHaveValue('別處改的'));
   });
 });
+
+describe('備註字數上限（#215，暫定 500 字）', () => {
+  it('limits the note input to 500 characters', () => {
+    renderForm();
+    expect(screen.getByLabelText(fields.note)).toHaveAttribute('maxlength', '500');
+  });
+});

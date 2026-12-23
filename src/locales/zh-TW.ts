@@ -1175,6 +1175,7 @@ export const zhTW = {
     },
     validation: {
       nicknameRequired: '請輸入暱稱',
+      nicknameTooLong: '暱稱最多 20 字',
       genderRequired: '請選擇性別',
       // AC-PROF-03 的文字
       heightRange: '請輸入 100–250 cm',

@@ -12,7 +12,13 @@ import {
   type ActivityType,
   type Mood,
 } from '../enums.ts';
-import { epochMsSchema, localDateSchema, pageQuerySchema, uuidSchema } from './common.ts';
+import {
+  charCount,
+  epochMsSchema,
+  localDateSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from './common.ts';
 
 /** FR-REC-04：未滿 10 分鐘的紀錄不能儲存（ParamSet 的 minDurationSec） */
 export const MIN_DURATION_SEC = 600;
@@ -28,7 +34,14 @@ export const MAX_TITLE_LENGTH = 120;
 /** FR-REC-15：標籤名稱上限 20 字 */
 export const MAX_TAG_NAME_LENGTH = 20;
 
-const charCount = (value: string) => [...value].length;
+/** 備註上限 500 字（暫定，規格沒寫；防止塞入過長內容） */
+export const MAX_NOTE_LENGTH = 500;
+
+/** 備註：最多 500 字，以 Unicode 字元計 */
+export const noteSchema = z
+  .string()
+  .refine((value) => charCount(value) <= MAX_NOTE_LENGTH)
+  .describe('最多 500 字');
 
 /** 標題：去掉前後空白後 1–120 字（FR-REC-13、FR-EDIT-11） */
 export const titleSchema = z
@@ -89,7 +102,7 @@ export const createManualActivityRequestSchema = z.object({
   elapsedSec: z.number().int().positive().describe('時長（秒），至少 600'),
   distanceM: distanceMSchema.optional(),
   ascentM: ascentMSchema.optional(),
-  note: z.string().nullable().optional(),
+  note: noteSchema.nullable().optional(),
   title: titleSchema.optional().describe('沒帶時存預設標題（FR-REC-13）'),
   mood: moodSchema.nullable().optional(),
   tagIds: tagIdsSchema.optional(),
@@ -157,7 +170,7 @@ export const createGpsActivityRequestSchema = z.object({
     .max(1000)
     .describe('暫停時段；沒有暫停為空陣列。不可重疊、須在紀錄範圍內（FR-REC-17）'),
   track: gpsTrackSchema,
-  note: z.string().nullable().optional(),
+  note: noteSchema.nullable().optional(),
   title: titleSchema.optional().describe('沒帶時存預設標題（FR-REC-13）'),
   mood: moodSchema.nullable().optional(),
   tagIds: tagIdsSchema.optional(),
@@ -173,7 +186,7 @@ export const updateActivityRequestSchema = z.object({
       elapsedSec: z.number().int().positive(),
       distanceM: distanceMSchema,
       ascentM: ascentMSchema,
-      note: z.string().nullable(),
+      note: noteSchema.nullable(),
       title: titleSchema,
       mood: moodSchema.nullable(),
       tagIds: tagIdsSchema,

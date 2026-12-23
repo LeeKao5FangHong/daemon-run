@@ -25,3 +25,14 @@ describe('dailyGoalMinutes（FR-PROF-06）', () => {
     expect(profileSchema.shape).not.toHaveProperty('weeklyGoalCount');
   });
 });
+
+describe('更新個人資料的暱稱上限（#215，暫定 20 字）', () => {
+  it.each([
+    ['剛好 20 字', '字'.repeat(20), true],
+    ['21 字', '字'.repeat(21), false],
+    ['20 個 emoji 以 20 字計', '😀'.repeat(20), true],
+    ['只有空白', '   ', false],
+  ])('rejects a nickname over 20 characters and accepts exactly 20：%s', (_, nickname, ok) => {
+    expect(updateProfileRequestSchema.safeParse({ nickname }).success).toBe(ok);
+  });
+});
