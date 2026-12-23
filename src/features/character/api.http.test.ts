@@ -123,4 +123,19 @@ describe('httpShopApi', () => {
       isGranted: false,
     });
   });
+
+  it('某一天的荷包蛋發放紀錄：帶日期查詢，回傳運動獎勵與目標獎勵', async () => {
+    const fetchMock = respond({
+      items: [
+        { type: 'activity', amount: 10 },
+        { type: 'daily_goal', amount: 5 },
+      ],
+    });
+
+    await expect(httpShopApi.getCoinGrants('2026-12-23')).resolves.toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+    ]);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/wallet/grants?date=2026-12-23');
+  });
 });

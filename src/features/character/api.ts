@@ -3,6 +3,7 @@ import type {
   AccessoryEntry,
   BuyGemsInput,
   BuyGemsResult,
+  CoinGrant,
   ExchangeGemsInput,
   ExchangeGemsResult,
   CharacterLook,
@@ -25,6 +26,8 @@ export type CharacterApi = {
 
 export type ShopApi = {
   getWallet(): Promise<Wallet>;
+  // 某一天（YYYY-MM-DD，台灣時間）本人得到的荷包蛋：運動獎勵、目標獎勵，以後端的發放紀錄為準
+  getCoinGrants(day: string): Promise<CoinGrant[]>;
   // 購買一件配件或一種特殊顏色；餘額不足、已擁有、不販售都回錯誤（價格與餘額由後端判定）
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
   // 購買儲值幣：金流服務未定，目前是假付款（直接入帳）

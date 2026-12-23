@@ -1,5 +1,5 @@
-// #142 荷包蛋的運動獎勵：新增紀錄的端點與 grant_activity_coins（07-character/coins.md FR-COIN-01..05、
-// 22、23，NFR-COIN-01、02）。每個情境用自己的帳號，餘額從 0 開始。
+// #142 荷包蛋的運動獎勵：新增紀錄的端點、grant_activity_coins 與某一天的發放紀錄 GET /wallet/grants
+// （07-character/coins.md FR-COIN-01..05、22、23，NFR-COIN-01、02）。每個情境用自己的帳號，餘額從 0 開始。
 // #188 合併前目標獎勵用個人資料目前的每日目標（internal.coin_daily_goal），AC-COIN-39 等 #188 再補。
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -119,6 +119,43 @@ describe('運動獎勵與目標獎勵', () => {
     await addRecord(user, { minutes: 15 });
 
     expect(await coinsOf(user)).toBe(10);
+  });
+});
+
+// 首頁的「已領取」看這支：今天的目標獎勵發了沒（門檻比首頁的「已達成」高，FR-COIN-06）
+describe('某一天的發放紀錄（GET /wallet/grants）', () => {
+  const grantsOf = async (user: TestUser, date: string) =>
+    (
+      await callApi<{ items: { type: string; amount: number }[] }>(
+        `GET /wallet/grants?date=${date}`,
+        { user },
+      )
+    ).body.items;
+
+  it('FR-COIN-01、02 目標 10 分鐘：運動 15 分鐘只有運動獎勵，再運動 10 分鐘（合計 25）才有目標獎勵', async () => {
+    const user = await newUser(10);
+    const day = addDays(taipeiToday(), -1);
+
+    await addRecord(user, { minutes: 15 });
+    expect(await grantsOf(user, day)).toEqual([{ type: 'activity', amount: 10 }]);
+
+    await addRecord(user, { minutes: 10, hour: 12 });
+    expect(await grantsOf(user, day)).toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+    ]);
+  });
+
+  it('只列那一天、只看得到自己的；日期格式不對或沒給日期回 400', async () => {
+    const user = await newUser(5);
+    const other = await newUser(null);
+    const day = addDays(taipeiToday(), -1);
+    await addRecord(user, { minutes: 15 });
+
+    expect(await grantsOf(user, addDays(day, -1))).toEqual([]);
+    expect(await grantsOf(other, day)).toEqual([]);
+    expect((await callApi('GET /wallet/grants?date=12-23', { user })).status).toBe(400);
+    expect((await callApi('GET /wallet/grants', { user })).status).toBe(400);
   });
 });
 

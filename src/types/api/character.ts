@@ -2,7 +2,7 @@
 // FR-COIN-01..05、10）。前後端共用；被 Edge Function 匯入，不能使用 Vite 專屬語法或瀏覽器 API。
 import { z } from 'zod';
 
-import { epochMsSchema, uuidSchema } from './common.ts';
+import { epochMsSchema, localDateSchema, uuidSchema } from './common.ts';
 
 /** 物品 id：與前端圖檔的鍵相同（cap、beanie、default、rainbow…） */
 const itemIdSchema = z
@@ -121,19 +121,31 @@ export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
 
 // ---------- 運動獎勵 ----------
 
+/** 一筆荷包蛋發放（CoinGrant）：運動獎勵或目標獎勵與數量 */
+const coinGrantItemSchema = z.object({
+  type: z.enum(['activity', 'daily_goal']).describe('運動獎勵或目標獎勵（FR-COIN-01、02）'),
+  amount: z.number().int(),
+});
+export type CoinGrantItem = z.infer<typeof coinGrantItemSchema>;
+
 export const coinRewardSchema = z
   .object({
-    items: z
-      .array(
-        z.object({
-          type: z.enum(['activity', 'daily_goal']).describe('運動獎勵或目標獎勵（FR-COIN-01、02）'),
-          amount: z.number().int(),
-        }),
-      )
-      .describe('這筆紀錄發放的荷包蛋；當天已發過的不再列出'),
+    items: z.array(coinGrantItemSchema).describe('這筆紀錄發放的荷包蛋；當天已發過的不再列出'),
     isTooOld: z.boolean().describe('紀錄日期超過最近 7 天，不發放（FR-COIN-04）'),
   })
   .describe('這筆紀錄得到的荷包蛋（FR-COIN-05）');
 export type CoinReward = z.infer<typeof coinRewardSchema>;
 
 export const noCoinReward: CoinReward = { items: [], isTooOld: false };
+
+export const coinGrantListQuerySchema = z.object({
+  date: localDateSchema.describe('荷包蛋屬於哪一天（紀錄的 localDate）'),
+});
+export type CoinGrantListQuery = z.infer<typeof coinGrantListQuerySchema>;
+
+export const coinGrantListResponseSchema = z.object({
+  items: z
+    .array(coinGrantItemSchema)
+    .describe('這一天發放的荷包蛋，同一種最多一筆（NFR-COIN-01）；沒有就是空陣列'),
+});
+export type CoinGrantListResponse = z.infer<typeof coinGrantListResponseSchema>;

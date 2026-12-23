@@ -65,13 +65,15 @@
 | `GET /character/colors` | `{ items: ColorEntry[] }` | |
 | `GET /character/accessories` | `{ items: AccessoryEntry[] }` | |
 | `GET /wallet` | `{ coinBalance, gemBalance }` | |
+| `GET /wallet/grants?date=YYYY-MM-DD` | `{ items: { type: 'activity' \| 'daily_goal'; amount }[] }`：那一天本人的荷包蛋發放紀錄 | 400 invalid_request |
 | `POST /shop/purchases` `{ itemKind: 'accessory' \| 'color', itemId, requestId }` | `{ wallet, itemKind, itemId }` | 404 `not_found`、409 `already_owned`、409 `insufficient_coins`（附 `shortfall`） |
 
 新增紀錄的三支 API（manual、import-gpx、gps）回應多一個 `coins: { items: { type: 'activity' \| 'daily_goal'; amount: number }[]; isTooOld: boolean }`（向後相容）。Schema 放在 `src/types/api/character.ts`，前後端共用。
 
 ### 前端
 
-- `api.http.ts`：`characterApi` 4 個方法、`shopApi.getWallet` 與 `purchaseItem` 改接後端。`buyGems`、`exchangeGems` 沒有後端，入口隱藏，呼叫到就失敗；`claimWeeklyReward`（首頁每週達標的示範）接後端後不發放：範例版會跳「獲得 100 荷包蛋」但真的餘額不會變，所以改成不發，示範只留在測試裡。
+- `api.http.ts`：`characterApi` 4 個方法、`shopApi.getWallet` 與 `purchaseItem` 改接後端。`buyGems`、`exchangeGems` 沒有後端，入口隱藏，呼叫到就失敗；`claimWeeklyReward`（首頁每週達標的示範，#158 暫定，規格沒有每週獎勵）接後端後不發放：範例版會跳「獲得 100 荷包蛋」但真的餘額不會變，所以改成不發，示範只留在測試裡。
+- **首頁「已領取」**（#212 加的暫定標示，規格沒有；使用者 2026-12-23 決定）：今日運動目標卡片以後端的目標獎勵發放紀錄為準，`GET /wallet/grants` 有今天的 `daily_goal` 才標示。目標獎勵在新增紀錄時發放，門檻是當天合計 10 分鐘加上每日目標，比首頁的「已達成」高（FR-COIN-02、06），所以不能用首頁的達成判斷。本週卡片不標示（規格沒有每週獎勵）。查詢放在 `useDailyGoalRewarded`（`shopApi.getCoinGrants`，還沒達成每日目標時不查）；這個 Hook 不在 coins.md 元件表，只是讀發放紀錄給首頁用，名稱照用途取。回到首頁或切回視窗時 TanStack Query 會重新查詢，新增紀錄後回首頁就會更新。
 - **型別照規格**：`AccessoryEntry.acquire` 改為 `basic`／`goal`，拿掉 `priceCurrency`（只有荷包蛋）；`ColorEntry` 加 `price`；`PurchaseItemInput` 加 `itemKind`。拿掉 `progress`（只顯示條件）與 `UnlockMetric` 的 `tbd`、`achievement`，加上 `run_count`、`week_streak`。商店的顏色卡片只顯示條件與價格，註明在角色衣櫃購買。
 - **名稱與圖檔**：名稱與 id 都維持介面現有的，圖檔不動。
 - **FR-COIN-18 上線前做法**：`PurchaseConfirmModal` 餘額不足時只在名稱下方用紅字顯示「還差 N 個荷包蛋」，「購買」不能按（AC-COIN-37）。使用者決定不放「運動可以獲得荷包蛋」的說明（畫面太多字），規格的 FR-COIN-18、AC-COIN-37 與 shop.md 已在同一個 PR 改成只顯示差額；拿掉兌換入口（`ExchangeModal`）、錢包列鹹酥雞旁的「+」與「購買鹹酥雞」分頁。元件程式保留給鹹酥雞的 change 再接回。
@@ -92,6 +94,8 @@
 ## Open Questions
 
 見 proposal.md。
+
+- **「已領取」不在規格**：#212 在首頁加的「已領取」標示，docs/specs 的 home.md 沒有；要不要補進規格待團隊決定。
 
 - **購買視窗分兩步**（使用者 2026-12-21 調整）：第一步標題是物品名稱，列出差額（不足時）、免費獲得的條件與進度條「12 / 15」、價格，按鍵「取消」「購買」；按「購買」後才顯示「確認購買？」、價格與購買後餘額，按鍵「取消」「確認購買」。
 - **進度**：`internal.character_progress` 依 coins.md「條件的定義」算出各條件的目前數值，只算新增時 localDate 在 7 天內、沒有隱藏也沒有刪除的紀錄（FR-COIN-16）；連續達成天數以目標獎勵的日期計算，連續週數用個人資料目前的每週目標天數。目錄 API 每一項多 `progress`（沒有條件時為 null）。卡片與衣櫃說明列暫時仍只顯示條件。

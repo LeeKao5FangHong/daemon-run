@@ -11,6 +11,7 @@
 - [x] 2.2 `routes/character.ts` 與 `services/character.ts`：六支 API 寫進 Swagger；錯誤碼 `item_not_owned`（403）、`already_owned`、`insufficient_coins`（409）加進 `_shared/errors.ts` 與 `src/types/api/errors.ts`；`openapi.test.ts` 加上新路徑
 - [x] 2.3 `_shared/coins.ts` 的 `grantActivityCoins`，接進 `saveNewActivity`；失敗只記 log 不影響存檔；`changeActivity` 不呼叫（AC-COIN-08、09、10）
 - [x] 2.4 Edge Function 單元測試：service 與 coins 模組（帶 AC 編號）
+- [x] 2.5 `GET /wallet/grants?date=`：某一天本人的荷包蛋發放紀錄（運動獎勵、目標獎勵），寫進 Swagger，`openapi.test.ts` 加上路徑；service 單元測試（FR-COIN-01、02；首頁「已領取」用，見 3.9）
 
 ## 3. 前端
 
@@ -22,11 +23,13 @@
 - [x] 3.6 拿掉首頁「送服裝」測試鈕與 `setSampleOwner`；前端測試改用 `vi.spyOn(characterApi／shopApi)`
 - [x] 3.7 前端元件測試（帶 AC 編號）：AC-CHAR-02、03、04、05、08、AC-SHOP-01、02、04、06、08、AC-COIN-12、37
 - [x] 3.8 NFR-COM 檢查：購買與儲存失敗以一般用語說明並可重試（NFR-COM-08）；鎖定狀態與「還差 N 個」不只靠顏色（NFR-COM-06）；360 px 不破版（NFR-COM-05）
+- [x] 3.9 首頁「已領取」（#212 暫定標示，規格沒有）：今日運動目標以後端的目標獎勵發放紀錄為準（`useDailyGoalRewarded`、`shopApi.getCoinGrants`），達成每日目標但還沒到 10 分鐘加目標時不標示；本週卡片不標示（規格沒有每週獎勵）。首頁測試涵蓋：沒發不標、發了才標、沒達成不查（FR-COIN-02、06）
 
 ## 4. 資料庫與 API 整合測試（test:db）
 
 - [x] 4.1 `supabase/tests/character.test.ts`：AC-CHAR-09、12、AC-SHOP-04、08、09，以及另一個使用者讀不到自己的造型與餘額（已寫好；照使用者決定，合併並部署到 dev 後再跑，見 5.4）
 - [x] 4.2 `supabase/tests/coins.test.ts`：AC-COIN-01..10、38，以及兩筆紀錄同時新增只發一次（NFR-COIN-01）（已寫好；未滿 10 分鐘的情況手動紀錄建立不了，只在資料庫函式的測試涵蓋。合併後再跑）
+- [x] 4.3 `supabase/tests/coins.test.ts`：`GET /wallet/grants` 列出那一天的運動獎勵與目標獎勵（15 分鐘只有運動獎勵，合計 25 分鐘才有目標獎勵）；其他日期與別人看不到；日期格式錯誤回 400（FR-COIN-01、02）（本機 Docker 從頭套用 migration 後，character、coins 共 31/31 通過）
 
 ## 5. 收尾
 

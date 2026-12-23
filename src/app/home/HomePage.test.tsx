@@ -13,6 +13,7 @@ import {
 } from '@/features/badge/newBadgeStore';
 import { shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
+import type { CoinGrant } from '@/features/character/types';
 import { userApi, type Profile } from '@/features/user/api';
 import { ToastHost } from '@/components/ToastHost';
 import { zhTW } from '@/locales/zh-TW';
@@ -363,25 +364,18 @@ describe('首頁（#68）', () => {
     expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
   });
 
-  it('本週運動獎勵領過了，本週卡片標示「已領取」；本週還沒達標不標示', async () => {
+  it('本週達標也不標示「已領取」：規格沒有每週獎勵（coins.md 只有運動獎勵與目標獎勵）', async () => {
     profileWith(30);
     resetSampleCharacter();
     localStorage.setItem('daemon-run:weekly-goal:v1:u1', '1');
-    const done = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
-    const first = renderPage(done);
-    await screen.findByText('1 / 1 次');
-    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
-    first.unmount();
+    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
+    renderPage(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] })));
+    expect(await screen.findByText('1 / 1 次')).toBeInTheDocument();
+    // 等每週獎勵的流程跑完再看
+    await waitFor(() => expect(claim).toHaveBeenCalled());
+    await act(() => Promise.resolve());
 
-    // 同一週重進首頁：獎勵不再發，但仍標示已領取
-    renderPage(done);
-    await screen.findByText('1 / 1 次');
-    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
-    cleanup();
-
-    resetSampleCharacter();
-    renderPage(() => Promise.resolve(data({ activities: [] })));
-    expect(await screen.findByText('0 / 1 次')).toBeInTheDocument();
+    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
     expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 
@@ -436,6 +430,57 @@ describe('首頁（#68）', () => {
     resetSampleCharacter();
     renderPage(() => Promise.resolve(data({ activities: [] })));
     await screen.findByText(copy.dailyTitle);
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  // 接後端時首頁不發每日獎勵（目標獎勵在新增紀錄時發放），「已領取」看後端的發放紀錄
+  const backendGrants = (grants: CoinGrant[]) => {
+    vi.spyOn(shopApi, 'claimDailyReward').mockResolvedValue({
+      wallet: { coinBalance: 15, gemBalance: 0 },
+      isGranted: false,
+    });
+    return vi.spyOn(shopApi, 'getCoinGrants').mockResolvedValue(grants);
+  };
+
+  it('「已領取」以後端為準：達成每日目標、但還沒有目標獎勵（要 10 分鐘加目標）時不標示', async () => {
+    profileWith(30);
+    const grants = backendGrants([{ type: 'activity', amount: 10 }]);
+    // 目標 30 分鐘、運動 30 分鐘：首頁顯示已達成，目標獎勵要合計 40 分鐘才發（FR-COIN-02、06）
+    renderPage(() =>
+      Promise.resolve(
+        data({ activities: [{ ...DONE, movingSec: 30 * 60, startedAt: Date.now() }] }),
+      ),
+    );
+    expect(await screen.findByText(/已達成 30 \/ 30/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(grants).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
+    );
+    await act(() => Promise.resolve());
+
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  it('「已領取」以後端為準：後端發了今天的目標獎勵就標示，首頁不跳獎勵視窗', async () => {
+    profileWith(30);
+    backendGrants([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+    ]);
+    renderPage(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] })));
+    await screen.findByText(copy.dailyTitle);
+
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: copy.dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('沒達成每日目標時不查發放紀錄，也不標示「已領取」', async () => {
+    profileWith(30);
+    const grants = backendGrants([{ type: 'daily_goal', amount: 5 }]);
+    renderPage(() => Promise.resolve(data({ activities: [] })));
+    expect(await screen.findByText('0 / 30 分鐘')).toBeInTheDocument();
+    await act(() => Promise.resolve());
+
+    expect(grants).not.toHaveBeenCalled();
     expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 

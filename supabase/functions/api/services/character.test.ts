@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   accessoryListResponseSchema,
   characterLookSchema,
+  coinGrantListResponseSchema,
   colorListResponseSchema,
   purchaseResponseSchema,
 } from '../../../../src/types/api/character.ts';
@@ -13,6 +14,7 @@ import {
   getLook,
   getWallet,
   listAccessories,
+  listCoinGrants,
   listColors,
   purchaseItem,
   saveLook,
@@ -208,6 +210,46 @@ describe('getWallet', () => {
     const db = fakeDb({ wallets: [{ coin_balance: 1280, gem_balance: 0 }] });
 
     await expect(getWallet(db)).resolves.toEqual({ coinBalance: 1280, gemBalance: 0 });
+  });
+});
+
+describe('listCoinGrants', () => {
+  // 記下篩選條件，確認只查那一天
+  function fakeGrantsDb(rows: unknown[]) {
+    const eq = vi.fn();
+    const builder = {
+      select: () => builder,
+      eq: (...args: unknown[]) => {
+        eq(...args);
+        return builder;
+      },
+      order: () => builder,
+      returns: async () => ({ data: rows, error: null }),
+    };
+    return { db: { from: () => builder } as unknown as SupabaseClient, eq };
+  }
+
+  it('FR-COIN-01、02 回傳那一天的運動獎勵與目標獎勵', async () => {
+    const { db, eq } = fakeGrantsDb([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+    ]);
+
+    const grants = await listCoinGrants(db, '2026-12-23');
+
+    expect(eq).toHaveBeenCalledWith('local_date', '2026-12-23');
+    expect(coinGrantListResponseSchema.parse(grants)).toEqual({
+      items: [
+        { type: 'activity', amount: 10 },
+        { type: 'daily_goal', amount: 5 },
+      ],
+    });
+  });
+
+  it('那一天沒有發放時回傳空陣列', async () => {
+    const { db } = fakeGrantsDb([]);
+
+    await expect(listCoinGrants(db, '2026-12-23')).resolves.toEqual({ items: [] });
   });
 });
 

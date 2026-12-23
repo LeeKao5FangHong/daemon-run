@@ -52,6 +52,7 @@ const designRoutes = [
   'get /character/colors',
   'get /character/accessories',
   'get /wallet',
+  'get /wallet/grants',
   'post /shop/purchases',
   'get /openapi.json',
 ];

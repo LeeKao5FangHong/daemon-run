@@ -295,6 +295,14 @@ export const sampleCharacterApi: CharacterApi = {
 export const sampleShopApi: ShopApi = {
   getWallet: () => Promise.resolve(copy(state.wallet)),
 
+  // 範例不發運動獎勵；首頁視窗領過的每日獎勵（claimDailyReward）當成那天的目標獎勵
+  getCoinGrants: (day) =>
+    Promise.resolve(
+      state.requestIds.includes(`daily:${day}`)
+        ? [{ type: 'daily_goal', amount: DAILY_REWARD_COINS }]
+        : [],
+    ),
+
   purchaseItem({ itemKind, itemId, requestId }: PurchaseItemInput) {
     // 同一個請求重送：回上次的結果，不再扣款
     if (state.requestIds.includes(requestId)) {

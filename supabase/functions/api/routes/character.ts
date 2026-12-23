@@ -1,9 +1,11 @@
-// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額、購買（#142）。
+// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額與發放紀錄、購買（#142）。
 import { createRoute } from '@hono/zod-openapi';
 
 import {
   accessoryListResponseSchema,
   characterLookSchema,
+  coinGrantListQuerySchema,
+  coinGrantListResponseSchema,
   colorListResponseSchema,
   purchaseRequestSchema,
   purchaseResponseSchema,
@@ -16,6 +18,7 @@ import {
   getLook,
   getWallet,
   listAccessories,
+  listCoinGrants,
   listColors,
   purchaseItem,
   saveLook,
@@ -120,6 +123,27 @@ export function registerCharacterRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => c.json(await getWallet(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/wallet/grants',
+      tags: shopTags,
+      summary: '某一天的荷包蛋發放紀錄',
+      description: [
+        '指定日期（紀錄的 localDate）本人得到的運動獎勵與目標獎勵（FR-COIN-01、02），同一天同一種最多一筆（NFR-COIN-01）。',
+        '荷包蛋在新增紀錄時發放，首頁用它判斷今天的目標獎勵發了沒：目標獎勵要當天合計達到 10 分鐘加上每日目標，與首頁的「已達成」不同（FR-COIN-06）。',
+      ].join('\n\n'),
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { query: coinGrantListQuerySchema },
+      responses: {
+        200: jsonResponse(coinGrantListResponseSchema, '那一天的發放紀錄'),
+        ...errorResponses('unauthorized', 'invalid_request'),
+      },
+    }),
+    async (c) => c.json(await listCoinGrants(c.get('session').db, c.req.valid('query').date), 200),
   );
 
   router.openapi(

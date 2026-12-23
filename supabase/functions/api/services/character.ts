@@ -1,4 +1,4 @@
-// 角色系統（#142）：造型、顏色與配件目錄、錢包、購買。
+// 角色系統（#142）：造型、顏色與配件目錄、錢包、荷包蛋發放紀錄、購買。
 // 讀取用使用者 token（RLS 只看得到本人的擁有、造型與錢包）；寫入呼叫資料庫函式（只給 service role），
 // 擁有、類別、價格與餘額都在資料庫判定（FR-CHAR-14、NFR-SHOP-03）。
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -9,6 +9,8 @@ import {
   type AccessoryCategory,
   type AccessoryListResponse,
   type CharacterLookResponse,
+  type CoinGrantItem,
+  type CoinGrantListResponse,
   type ColorListResponse,
   type PurchaseRequest,
   type PurchaseResponse,
@@ -186,6 +188,21 @@ export async function getWallet(db: SupabaseClient): Promise<WalletResponse> {
     .maybeSingle<{ coin_balance: number; gem_balance: number }>();
   if (error) throw error;
   return { coinBalance: data?.coin_balance ?? 0, gemBalance: data?.gem_balance ?? 0 };
+}
+
+/** 某一天（紀錄的 localDate）本人得到的運動獎勵與目標獎勵；首頁用它判斷今天的目標獎勵發了沒 */
+export async function listCoinGrants(
+  db: SupabaseClient,
+  date: string,
+): Promise<CoinGrantListResponse> {
+  const { data, error } = await db
+    .from('coin_grants')
+    .select('type, amount')
+    .eq('local_date', date)
+    .order('type')
+    .returns<CoinGrantItem[]>();
+  if (error) throw error;
+  return { items: data.map(({ type, amount }) => ({ type, amount })) };
 }
 
 type PurchaseResult =
