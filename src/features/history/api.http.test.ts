@@ -166,6 +166,8 @@ describe('httpActivityApi 建立紀錄', () => {
       kcal: 294,
       brokenRecords: ['longestDistance'],
       badges: [],
+      // 回應沒有 coins（舊版後端）時當成沒有獲得荷包蛋
+      coins: { items: [], isTooOld: false },
     });
     expect(calls).toHaveLength(1);
     expect(calls[0].body).toMatchObject({

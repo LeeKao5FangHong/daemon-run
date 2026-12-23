@@ -28,6 +28,10 @@ export const endpointErrorStatus = {
   already_friend: 409,
   blocked_by_me: 409,
   friend_limit_reached: 409,
+  // 角色系統（#142）：造型含未擁有的物品、重複購買、荷包蛋不足
+  item_not_owned: 403,
+  already_owned: 409,
+  insufficient_coins: 409,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;
@@ -37,12 +41,18 @@ export class EndpointError extends Error {
   readonly status: number;
   /** code_invalid 時的剩餘次數（AC-AUTH-15） */
   readonly remainingAttempts?: number;
+  /** insufficient_coins 時還差的荷包蛋（FR-SHOP-06） */
+  readonly shortfall?: number;
 
-  constructor(code: EndpointErrorCode, options: { remainingAttempts?: number } = {}) {
+  constructor(
+    code: EndpointErrorCode,
+    options: { remainingAttempts?: number; shortfall?: number } = {},
+  ) {
     super(code);
     this.name = 'EndpointError';
     this.code = code;
     this.status = endpointErrorStatus[code];
     this.remainingAttempts = options.remainingAttempts;
+    this.shortfall = options.shortfall;
   }
 }

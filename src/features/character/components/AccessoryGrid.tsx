@@ -7,6 +7,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useSeenOnNextPick } from '../hooks/useNewOutfitSeen';
 import type { AccessoryEntry } from '../types';
+import { CoinAmount } from './CoinAmount';
 import { AccessoryThumb } from './AccessoryThumb';
 import { WardrobeStrip } from './WardrobeStrip';
 import { LockedDetail } from './LockedDetail';
@@ -30,7 +31,7 @@ type AccessoryGridProps = {
 
 type AccessoryCardProps = {
   name: string;
-  status: string;
+  status: ReactNode;
   isSelected: boolean;
   isTryingOn?: boolean;
   isLocked?: boolean;
@@ -90,7 +91,7 @@ export function AccessoryGrid({
 
   return (
     <div className="flex flex-col gap-1">
-      {/* 解鎖條件在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
+      {/* 取得方式在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
       <div className="h-10">
         {inspected && <LockedDetail name={inspected.name} item={inspected} />}
       </div>
@@ -132,17 +133,15 @@ export function AccessoryGrid({
           .map((item) => {
             const isSelected = item.id === selectedId;
             const isTryingOn = !isSelected && item.id === tryOnId;
-            const status = isSelected
-              ? text.wardrobe.selected
-              : isTryingOn
-                ? text.wardrobe.tryingOn
-                : item.isOwned
-                  ? text.wardrobe.owned
-                  : item.acquire === 'purchase' &&
-                      item.price !== null &&
-                      item.priceCurrency !== null
-                    ? text.price(item.price, item.priceCurrency)
-                    : text.wardrobe.locked;
+            const status = isSelected ? (
+              text.wardrobe.selected
+            ) : isTryingOn ? (
+              text.wardrobe.tryingOn
+            ) : item.isOwned ? (
+              text.wardrobe.owned
+            ) : (
+              <CoinAmount amount={item.price} iconClassName="size-4" />
+            );
             return (
               <li key={item.id}>
                 <AccessoryCard

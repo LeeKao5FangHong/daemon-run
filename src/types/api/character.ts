@@ -1,0 +1,151 @@
+// /api/v1/character、/wallet、/shop 的請求與回應（07-character：FR-CHAR-04..09、14，FR-SHOP-01..06、09、10，
+// FR-COIN-01..05、10）。前後端共用；被 Edge Function 匯入，不能使用 Vite 專屬語法或瀏覽器 API。
+import { z } from 'zod';
+
+import { epochMsSchema, localDateSchema, uuidSchema } from './common.ts';
+
+/** 物品 id：與前端圖檔的鍵相同（cap、beanie、default、rainbow…） */
+const itemIdSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]*$/)
+  .max(40);
+
+export const accessoryCategorySchema = z.enum(['face', 'hat', 'accessory']);
+export type AccessoryCategory = z.infer<typeof accessoryCategorySchema>;
+
+/** 目標款的免費獲得條件（coins.md「目標款條件的定義」）；第一階段只顯示條件，不判斷進度 */
+export const unlockMetricSchema = z.enum([
+  'activity_count',
+  'walk_count',
+  'run_count',
+  'winter_activity_count',
+  'summer_activity_count',
+  'night_activity_count',
+  'goal_met_count',
+  'goal_streak_days',
+  'badge_count',
+  'week_streak',
+]);
+export type UnlockMetric = z.infer<typeof unlockMetricSchema>;
+
+export const unlockRuleSchema = z.object({
+  metric: unlockMetricSchema,
+  threshold: z.number().int().positive(),
+});
+export type UnlockRule = z.infer<typeof unlockRuleSchema>;
+
+// ---------- 造型 ----------
+
+const lookFieldsSchema = z.object({
+  colorId: itemIdSchema,
+  faceId: itemIdSchema.nullable().describe('面飾類；null 是不佩戴'),
+  hatId: itemIdSchema.nullable().describe('帽子類；null 是不佩戴'),
+  accessoryId: itemIdSchema.nullable().describe('配件類；null 是不佩戴'),
+});
+
+export const saveLookRequestSchema = lookFieldsSchema;
+export type SaveLookRequest = z.infer<typeof saveLookRequestSchema>;
+
+export const characterLookSchema = lookFieldsSchema.extend({
+  updatedAt: epochMsSchema.nullable().describe('沒有儲存過（預設造型）時為 null'),
+});
+export type CharacterLookResponse = z.infer<typeof characterLookSchema>;
+
+// ---------- 目錄 ----------
+
+export const colorEntrySchema = z.object({
+  id: itemIdSchema,
+  name: z.string(),
+  hex: z.string().nullable().describe('#RRGGBB；彩虹等漸層色由前端依 id 繪製，為 null'),
+  acquire: z.enum(['default', 'goal']).describe('default：每個人都有；goal：目標款'),
+  price: z.number().int().nullable().describe('荷包蛋價格；預設色不販售，為 null'),
+  unlockRule: unlockRuleSchema.nullable(),
+  progress: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      '目標款條件的目前數值（FR-COIN-16 的計算方式），例如 12 表示「12 / 15」；沒有條件時為 null',
+    ),
+  sortOrder: z.number().int(),
+  isOwned: z.boolean(),
+});
+export type ColorEntryResponse = z.infer<typeof colorEntrySchema>;
+
+export const accessoryEntrySchema = z.object({
+  id: itemIdSchema,
+  name: z.string(),
+  category: accessoryCategorySchema,
+  acquire: z.enum(['basic', 'goal']).describe('basic：基本款；goal：目標款（也能用荷包蛋購買）'),
+  price: z.number().int().describe('荷包蛋價格'),
+  unlockRule: unlockRuleSchema.nullable(),
+  progress: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      '目標款條件的目前數值（FR-COIN-16 的計算方式），例如 12 表示「12 / 15」；沒有條件時為 null',
+    ),
+  sortOrder: z.number().int(),
+  isOwned: z.boolean(),
+});
+export type AccessoryEntryResponse = z.infer<typeof accessoryEntrySchema>;
+
+export const colorListResponseSchema = z.object({ items: z.array(colorEntrySchema) });
+export type ColorListResponse = z.infer<typeof colorListResponseSchema>;
+
+export const accessoryListResponseSchema = z.object({ items: z.array(accessoryEntrySchema) });
+export type AccessoryListResponse = z.infer<typeof accessoryListResponseSchema>;
+
+// ---------- 錢包與購買 ----------
+
+export const walletSchema = z.object({
+  coinBalance: z.number().int().describe('荷包蛋'),
+  gemBalance: z.number().int().describe('鹹酥雞（第一階段固定為 0）'),
+});
+export type WalletResponse = z.infer<typeof walletSchema>;
+
+export const purchaseRequestSchema = z.object({
+  itemKind: z.enum(['accessory', 'color']),
+  itemId: itemIdSchema,
+  requestId: uuidSchema.describe('同一個請求重送只處理一次（NFR-SHOP-02）'),
+});
+export type PurchaseRequest = z.infer<typeof purchaseRequestSchema>;
+
+export const purchaseResponseSchema = z.object({
+  wallet: walletSchema,
+  itemKind: purchaseRequestSchema.shape.itemKind,
+  itemId: itemIdSchema,
+});
+export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
+
+// ---------- 運動獎勵 ----------
+
+/** 一筆荷包蛋發放（CoinGrant）：運動獎勵或目標獎勵與數量 */
+const coinGrantItemSchema = z.object({
+  type: z.enum(['activity', 'daily_goal']).describe('運動獎勵或目標獎勵（FR-COIN-01、02）'),
+  amount: z.number().int(),
+});
+export type CoinGrantItem = z.infer<typeof coinGrantItemSchema>;
+
+export const coinRewardSchema = z
+  .object({
+    items: z.array(coinGrantItemSchema).describe('這筆紀錄發放的荷包蛋；當天已發過的不再列出'),
+    isTooOld: z.boolean().describe('紀錄日期超過最近 7 天，不發放（FR-COIN-04）'),
+  })
+  .describe('這筆紀錄得到的荷包蛋（FR-COIN-05）');
+export type CoinReward = z.infer<typeof coinRewardSchema>;
+
+export const noCoinReward: CoinReward = { items: [], isTooOld: false };
+
+export const coinGrantListQuerySchema = z.object({
+  date: localDateSchema.describe('荷包蛋屬於哪一天（紀錄的 localDate）'),
+});
+export type CoinGrantListQuery = z.infer<typeof coinGrantListQuerySchema>;
+
+export const coinGrantListResponseSchema = z.object({
+  items: z
+    .array(coinGrantItemSchema)
+    .describe('這一天發放的荷包蛋，同一種最多一筆（NFR-COIN-01）；沒有就是空陣列'),
+});
+export type CoinGrantListResponse = z.infer<typeof coinGrantListResponseSchema>;

@@ -88,10 +88,10 @@ export type ActivitySource = 'web_gps' | 'gpx' | 'fit' | 'healthkit' | 'manual';
 // GPS 軌跡點（WGS84）；順序即行進順序
 export type RoutePoint = { lat: number; lng: number };
 
-// 建立紀錄後的結果，給結果畫面顯示熱量、破紀錄與徽章（FR-REC-06、FR-TRD-05）
+// 建立紀錄後的結果，給結果畫面顯示熱量、破紀錄、徽章與荷包蛋（FR-REC-06、FR-TRD-05、FR-COIN-07）
 export type CreatedActivity = Pick<
   CreatedActivityResponse,
-  'activityId' | 'kcal' | 'brokenRecords' | 'badges'
+  'activityId' | 'kcal' | 'brokenRecords' | 'badges' | 'coins'
 >;
 
 // 建立或編輯紀錄時送出的欄位；熱量、速度由後端計算

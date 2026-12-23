@@ -35,7 +35,14 @@ vi.mock('@/features/user', async (importOriginal) => ({
 const START = new Date(2026, 11, 13, 8, 0, 0).getTime();
 const MIN = 60_000;
 const copy = zhTW.workout;
-const CREATED = { activityId: 'x', version: 1, kcal: 321, brokenRecords: [], badges: [] };
+const CREATED = {
+  activityId: 'x',
+  version: 1,
+  kcal: 321,
+  brokenRecords: [],
+  badges: [],
+  coins: { items: [], isTooOld: false },
+};
 
 let lat = 25;
 const fixNow = (extra: Partial<GeoFix> = {}): GeoFix => ({
