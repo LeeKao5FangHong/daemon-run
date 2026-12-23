@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { SceneryPageFrame } from '@/components/SceneryPageFrame';
+import { SectionTitle } from '@/components/SectionTitle';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 import type { NotificationPrefs } from '@/types/api/account';
@@ -57,7 +58,9 @@ export function NotificationSettingsContent() {
   return (
     <>
       <div className="@container flex flex-col gap-4">
-        <h2 className="text-small font-bold">{text.typesTitle}</h2>
+        <SectionTitle as="h2" isMobileOnly className="text-small font-bold">
+          {text.typesTitle}
+        </SectionTitle>
         {/* 放得下兩張時左右兩欄 */}
         <div className="grid gap-4 @xl:grid-cols-2">
           {TYPES.map(({ type, channels }) => (

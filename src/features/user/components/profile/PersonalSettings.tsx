@@ -2,6 +2,7 @@ import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
+import { SectionTitle } from '@/components/SectionTitle';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Switch } from '@/components/Switch';
 import { Toast } from '@/components/Toast';
@@ -111,12 +112,7 @@ function Section({ title, children }: SectionProps) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1">
-      <h3
-        id={headingId}
-        className="mb-1 self-start rounded-full bg-sky px-3.5 py-0.5 text-small font-bold text-ink"
-      >
-        {title}
-      </h3>
+      <SectionTitle id={headingId}>{title}</SectionTitle>
       {children}
     </section>
   );
