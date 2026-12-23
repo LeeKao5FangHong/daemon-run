@@ -63,6 +63,12 @@ interface FriendCard {
   badgeCount?: number;
   activeDays?: number;
   outfitCount?: number;
+  look: {
+    colorId: string;
+    faceId: string | null;
+    hatId: string | null;
+    accessoryId: string | null;
+  };
   showcaseBadgeIds?: string[];
 }
 
@@ -439,6 +445,46 @@ describe('展示設定與別人看到的內容（FR-FRND-08..18、NFR-FRND-01）
     }>('GET /friends/me/stats', { user: alice });
     expect(stats.status).toBe(200);
     expect(stats.body.activeDays).toEqual({ walk: 0, run: 0, ride: 0 });
+  });
+
+  it('造型與服裝數量讀角色系統的資料；沒存過造型是預設色、不佩戴', async () => {
+    await resetFriends();
+    // 前面的測試改過 bob 的展示設定，這裡回到預設（全部顯示）
+    await admin.from('friend_display_settings').delete().eq('user_id', bob.id);
+    await befriend(alice, bob);
+    const empty = (await list(alice))[0]!;
+    expect(empty.look).toEqual({
+      colorId: 'default',
+      faceId: null,
+      hatId: null,
+      accessoryId: null,
+    });
+    expect(empty.outfitCount).toBe(0);
+
+    // bob 擁有兩件服飾並戴上（直接寫資料表，省去購買流程）
+    await admin.from('user_accessories').insert([
+      { user_id: bob.id, accessory_id: 'cap', source: 'purchase' },
+      { user_id: bob.id, accessory_id: 'sunglasses', source: 'purchase' },
+    ]);
+    await admin
+      .from('character_looks')
+      .upsert({ user_id: bob.id, color_id: 'default', face_id: 'sunglasses', hat_id: 'cap' });
+    try {
+      const card = (await list(alice))[0]!;
+      expect(card.look).toEqual({
+        colorId: 'default',
+        faceId: 'sunglasses',
+        hatId: 'cap',
+        accessoryId: null,
+      });
+      expect(card.outfitCount).toBe(2);
+
+      const own = await callApi<{ outfitCount: number }>('GET /friends/me/stats', { user: bob });
+      expect(own.body.outfitCount).toBe(2);
+    } finally {
+      await admin.from('character_looks').delete().eq('user_id', bob.id);
+      await admin.from('user_accessories').delete().eq('user_id', bob.id);
+    }
   });
 });
 

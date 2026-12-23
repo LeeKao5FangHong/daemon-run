@@ -1,7 +1,7 @@
 -- 好友系統後端（#228；規格 docs/specs/09-friend/friend.md，PR #223；前端介面 src/features/friend/api.ts）。
 -- 所有數值與規則照規格，沒寫死的標「暫定」。使用者只透過下面的函式存取：資料表開啟 RLS 且不給任何政策，
 -- 函式以 security definer 執行並用 auth.uid() 限定「只能操作自己的資料、只能看到好友規則允許的欄位」。
--- 角色造型與服飾的資料表（#142）還沒有，look 先回預設值、服飾數量回 0，那邊完成後只要改 internal.friend_look。
+-- 造型與服裝數量讀角色系統（#142）的 character_looks、user_accessories，所以 migration 要排在角色系統之後。
 
 -- ───────────────────────── 上線狀態與通知類型 ─────────────────────────
 
@@ -107,11 +107,25 @@ as $$
   select '[{"key":"character","visible":true},{"key":"outfits","visible":true},{"key":"badges","visible":true},{"key":"badgeShowcase","visible":true},{"key":"activeDays","visible":true}]'::jsonb
 $$;
 
--- 造型：角色資料表（#142）完成前先回預設值
+-- 造型（角色系統 #142 的 character_looks）：沒存過造型時是預設色、三類都不佩戴（FR-CHAR-06）
 create function internal.friend_look(p_user_id uuid) returns jsonb
-language sql immutable set search_path = ''
+language sql stable security definer set search_path = ''
 as $$
-  select '{"colorId":"default","faceId":null,"hatId":null,"accessoryId":null}'::jsonb
+  select jsonb_build_object(
+    'colorId', coalesce(l.color_id, 'default'),
+    'faceId', l.face_id,
+    'hatId', l.hat_id,
+    'accessoryId', l.accessory_id
+  )
+  from (select 1) as one
+  left join public.character_looks l on l.user_id = p_user_id
+$$;
+
+-- 服裝數量（暫定）：這個人擁有的服飾（配件）件數，不含顏色
+create function internal.friend_outfit_count(p_user_id uuid) returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select count(*)::integer from public.user_accessories where user_id = p_user_id
 $$;
 
 -- 這個人現在擁有的徽章數（已取得、沒被撤銷）
@@ -196,7 +210,7 @@ begin
     )
   );
   if 'outfits' = any (v_visible) then
-    v_card := v_card || jsonb_build_object('outfitCount', 0);
+    v_card := v_card || jsonb_build_object('outfitCount', internal.friend_outfit_count(p_target));
   end if;
   if 'badges' = any (v_visible) then
     v_card := v_card || jsonb_build_object('badgeCount', internal.friend_badge_count(p_target));
@@ -578,7 +592,7 @@ create function public.friend_my_stats() returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object(
-    'outfitCount', 0,
+    'outfitCount', internal.friend_outfit_count(auth.uid()),
     'badgeCount', internal.friend_badge_count(auth.uid()),
     'activeDays', jsonb_build_object(
       'walk', internal.friend_active_days(auth.uid(), 'walk'),
@@ -594,6 +608,7 @@ $$;
 
 revoke all on function internal.friend_default_items() from public, anon, authenticated;
 revoke all on function internal.friend_look(uuid) from public, anon, authenticated;
+revoke all on function internal.friend_outfit_count(uuid) from public, anon, authenticated;
 revoke all on function internal.friend_badge_count(uuid) from public, anon, authenticated;
 revoke all on function internal.friend_active_days(uuid, text) from public, anon, authenticated;
 revoke all on function internal.friend_last_seen_bucket(timestamptz, text) from public, anon, authenticated;

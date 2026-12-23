@@ -27,7 +27,7 @@
 
 ## 5. 後續（不在這次完成）
 
-- [ ] 5.1 角色造型與服飾數量改接 #142 的角色資料表（`internal.friend_look`、卡片的 `outfitCount`）；驗證：好友卡片顯示對方真實的造型與服飾數 [after: 4.5]
+- [x] 5.1 角色造型與服裝數量改接 #142 的角色資料表（`internal.friend_look` 讀 `character_looks`、`internal.friend_outfit_count` 數 `user_accessories`；migration 與資料庫測試已改）：在驗證專案更新函式後重跑 `friends.test.ts`；驗證：好友卡片回對方真實的造型與服裝數，沒存過造型是預設（驗證專案先手動貼上 `20261223030000` 角色系統；24 個測試通過）
 - [ ] 5.2 清理排程：定期刪除過期的邀請碼輸入錯誤紀錄與已顯示的催運動紀錄（比照通知 90 天清除）；驗證：排程執行後舊資料被刪、新資料保留
 - [ ] 5.3 規格同步：把上面的暫定項目補回 `docs/specs/09-friend/friend.md`（PR #223）；驗證：規格與本 change 的暫定清單一致
 - [ ] 5.4 （可選）邀請碼改用 `pgcrypto` 的密碼學亂數；目前用 `random()`，有錯誤次數限制擋著，風險低

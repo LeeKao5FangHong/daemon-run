@@ -20,12 +20,12 @@
 - 好友上限雙方各 50 位；備註 20 字
 - 催運動一天一次，以**發送者**的當地日期為準；對方已封鎖我、今天已運動或關了這類通知時不發通知，但對我一律回 `sent`，不洩漏對方狀態
 - 對方把我封鎖時，我輸入對方的碼一律當成無效
+- 造型讀角色系統（#142）的 `character_looks`，沒存過是預設色、不佩戴；服裝數量為擁有的服飾（`user_accessories`）件數，不含顏色
 - 最後上線時間 5 分鐘內不重複寫入；回傳只給區間（今天／3 天內／更久／從沒上線），依「看的人」的時區換算
 - 展示的背景時段、徽章展示最多 5 枚且必須是自己已取得的徽章
 
 ## Non-Goals
 
-- 角色造型與服飾數量：角色資料表（#142）還沒有，造型先回預設值、服飾數量回 0，等 #142 完成再改 `internal.friend_look` 與卡片裡的 `outfitCount`
 - 通知中心的呈現與推播（另案）
 - 舊資料清理排程（錯誤次數紀錄、已顯示的催運動紀錄）：這次不做，另開一項
 - 不更新規格（PR #223 另外處理；暫定項目合併前要補回規格）
@@ -35,6 +35,7 @@
 - 影響檔案：`supabase/migrations/20261224010000_create_friends.sql`（新增）、`supabase/functions/api/routes/friends.ts`、`supabase/functions/api/services/friends.ts`（新增）、`supabase/functions/api/app.ts`、`supabase/functions/api/session.ts`、`supabase/functions/api/openapi.test.ts`、`supabase/functions/_shared/errors.ts`、`supabase/functions/_shared/notify.ts`、`supabase/tests/friends.test.ts`（新增）、`src/types/api/errors.ts`、`src/types/enums.ts`、`src/features/friend/api.ts`、`src/features/friend/api.http.ts`、`src/features/friend/api.http.test.ts`、`src/test/setup.ts`
 - 部署：合併進 `dev` 後由 GitHub Actions 的 Deploy dev 自動執行 `db push` 與 `functions deploy api`；已推到 dev 專案的 migration 不能再改，所以必須先在驗證用專案確認
 - 風險：
+  - 這份 migration 要排在角色系統 migration（`20261223030000`）之後，造型與服裝數量才讀得到資料表
   - migration 與資料庫測試尚未完整驗證：目前只在驗證專案手動貼上並試過產生邀請碼、輸入邀請碼、好友列表、催運動兩次與通知寫入；`supabase/tests/friends.test.ts` 還沒執行
   - 前端 `friendApi` 已改接後端，後端沒部署前好友頁會顯示載入失敗
   - 這條分支接在 #230（`feat/220-friends`）之後，合併順序是 #230 先、本 change 後
