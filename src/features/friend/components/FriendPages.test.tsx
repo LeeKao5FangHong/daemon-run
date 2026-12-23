@@ -63,6 +63,34 @@ describe('好友頁（FR-FRND-07、08）', () => {
     expect(screen.getByText(text.items.badges)).toBeInTheDocument();
   });
 
+  it('對方關閉所有項目：展示區、頭像、名稱、更多與催促鈕仍在，下方沒有數值卡片', async () => {
+    const all = await friendApi.listFriends();
+    vi.spyOn(friendApi, 'listFriends').mockResolvedValue(
+      all.map((item) => (item.id === XIAOMEI ? { ...item, items: [] } : item)),
+    );
+    renderAt(`/friends/${XIAOMEI}`);
+    expect(await screen.findByRole('heading', { name: '小美', level: 2 })).toBeInTheDocument();
+    expect(screen.getByTestId('character-stage')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.more.label })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: new RegExp(text.nudge.button) })).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('對方只關閉角色展示：展示區仍在，只有「角色展示」卡片不顯示', async () => {
+    const all = await friendApi.listFriends();
+    vi.spyOn(friendApi, 'listFriends').mockResolvedValue(
+      all.map((item) =>
+        item.id === XIAOMEI
+          ? { ...item, items: item.items.filter((key) => key !== 'character') }
+          : item,
+      ),
+    );
+    renderAt(`/friends/${XIAOMEI}`);
+    expect(await screen.findByRole('heading', { name: '小美', level: 2 })).toBeInTheDocument();
+    expect(screen.getByTestId('character-stage')).toBeInTheDocument();
+    expect(screen.queryByText(text.items.character)).not.toBeInTheDocument();
+  });
+
   it('AC-FRND-10 累積運動日標明運動類型', async () => {
     renderAt(`/friends/${XIAOMEI}`);
     expect(await screen.findByText('跑步累積運動日')).toBeInTheDocument();

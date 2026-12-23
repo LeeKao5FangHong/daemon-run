@@ -79,11 +79,10 @@ export function FriendDetailPage() {
   } else {
     const friend = friends.data.find((item) => item.id === friendId)!;
     const label = friend.remark ?? friend.name;
-    const hasCharacter = friend.items.includes('character');
     body = (
       <div className="flex flex-col items-center gap-5">
-        {/* 對方把「角色展示」隱藏時，不顯示對方的吉祥物（頭像固定顯示） */}
-        {hasCharacter && <FriendStage friend={friend} />}
+        {/* 展示區、頭像、名稱、更多與催促鈕固定顯示，不管對方關閉哪些項目；項目只決定下方的卡片 */}
+        <FriendStage friend={friend} />
         <section
           aria-label={friend.name}
           className="flex w-full flex-col gap-3 rounded-card bg-surface p-3"
@@ -131,40 +130,42 @@ export function FriendDetailPage() {
               onClose={() => setIsEditingRemark(false)}
             />
           )}
-          <ul className="@container grid grid-cols-2 gap-3">
-            {friend.items.map((key) => {
-              const stat = statOf(friend, key);
-              // 角色展示：穿戴物品（至多 5 個，左到右，沒穿的分類不顯示）只放在這張卡片裡，卡片占整排
-              if (key === 'character') {
+          {friend.items.length > 0 && (
+            <ul className="@container grid grid-cols-2 gap-3">
+              {friend.items.map((key) => {
+                const stat = statOf(friend, key);
+                // 角色展示：穿戴物品（至多 5 個，左到右，沒穿的分類不顯示）只放在這張卡片裡，卡片占整排
+                if (key === 'character') {
+                  return (
+                    <li
+                      key={key}
+                      className="col-span-2 flex min-w-0 flex-col items-center gap-2 rounded-card border-2 border-line bg-surface p-3 text-center"
+                    >
+                      <span className="text-body text-muted">{stat.label}</span>
+                      <WornItems look={friend.look} />
+                    </li>
+                  );
+                }
+                if (key === 'badgeShowcase') {
+                  return (
+                    <li
+                      key={key}
+                      className="col-span-2 flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-card border-2 border-line bg-surface p-3 text-center"
+                    >
+                      <span className="text-body text-muted">{stat.label}</span>
+                      <ShowcaseBadges ids={friend.showcaseBadgeIds ?? []} />
+                    </li>
+                  );
+                }
                 return (
-                  <li
-                    key={key}
-                    className="col-span-2 flex min-w-0 flex-col items-center gap-2 rounded-card border-2 border-line bg-surface p-3 text-center"
-                  >
+                  <li key={key} className={STAT_CARD_CLASS}>
                     <span className="text-body text-muted">{stat.label}</span>
-                    <WornItems look={friend.look} />
+                    <span className="text-title font-bold">{stat.value}</span>
                   </li>
                 );
-              }
-              if (key === 'badgeShowcase') {
-                return (
-                  <li
-                    key={key}
-                    className="col-span-2 flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-card border-2 border-line bg-surface p-3 text-center"
-                  >
-                    <span className="text-body text-muted">{stat.label}</span>
-                    <ShowcaseBadges ids={friend.showcaseBadgeIds ?? []} />
-                  </li>
-                );
-              }
-              return (
-                <li key={key} className={STAT_CARD_CLASS}>
-                  <span className="text-body text-muted">{stat.label}</span>
-                  <span className="text-title font-bold">{stat.value}</span>
-                </li>
-              );
-            })}
-          </ul>
+              })}
+            </ul>
+          )}
         </section>
       </div>
     );
