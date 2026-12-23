@@ -15,7 +15,7 @@ import {
 import type { FriendApi } from './api';
 import { FriendError, type FriendErrorCode } from './errors';
 
-// 後端（#228）的錯誤代碼 → 畫面用的好友錯誤。沒列出的（網路、未登入、頻率限制…）原樣丟出 ApiError，
+// 後端（#228）的錯誤代碼 → 畫面用的好友錯誤。沒列出的（網路、未登入…）原樣丟出 ApiError，
 // 畫面顯示一般的失敗訊息
 const FRIEND_ERROR: Partial<Record<string, FriendErrorCode>> = {
   invite_invalid: 'invalid',
@@ -23,6 +23,7 @@ const FRIEND_ERROR: Partial<Record<string, FriendErrorCode>> = {
   already_friend: 'already_friend',
   blocked_by_me: 'blocked_by_me',
   friend_limit_reached: 'full',
+  rate_limited: 'rate_limited',
   not_found: 'not_found',
 };
 

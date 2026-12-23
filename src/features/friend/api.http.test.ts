@@ -53,11 +53,11 @@ describe('httpFriendApi', () => {
     }
   });
 
-  it('輸入邀請碼太多次：照一般的失敗處理，不假裝成別的原因', async () => {
+  it('輸入邀請碼太多次：回報輸入次數太多（暫時鎖住）', async () => {
     respond(429, { error: { code: 'rate_limited' } });
-    await expect(httpFriendApi.redeemInvite('ABCDEFGH')).rejects.toMatchObject({
-      code: 'rate_limited',
-    });
+    const error = await httpFriendApi.redeemInvite('ABCDEFGH').catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(FriendError);
+    expect(error).toMatchObject({ code: 'rate_limited' });
   });
 
   it('備註：送到 PUT /friends/{id}/remark；太長時是 remark_too_long', async () => {

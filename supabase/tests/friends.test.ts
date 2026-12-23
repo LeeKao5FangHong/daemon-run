@@ -21,6 +21,37 @@ async function insertProfile(user: TestUser, nickname: string) {
   if (error) throw error;
 }
 
+// 好友上限測試要很多帳號：只用 admin API 建立、不登入（登入會用掉 Auth 的頻率限制額度），小批次進行
+async function createBareUsers(count: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let start = 0; start < count; start += 7) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(7, count - start) }, async () => {
+        const { data, error } = await admin.auth.admin.createUser({
+          email: `test-${crypto.randomUUID()}@example.com`,
+          password: crypto.randomUUID(),
+          email_confirm: true,
+        });
+        if (error) throw error;
+        return data.user.id;
+      }),
+    );
+    ids.push(...batch);
+  }
+  return ids;
+}
+
+async function deleteBareUsers(ids: string[]) {
+  for (let start = 0; start < ids.length; start += 7) {
+    await Promise.all(
+      ids.slice(start, start + 7).map(async (id) => {
+        const { error } = await admin.auth.admin.deleteUser(id);
+        if (error) throw error;
+      }),
+    );
+  }
+}
+
 interface FriendCard {
   id: string;
   name: string;
@@ -79,7 +110,8 @@ describe('邀請碼與加好友（FR-FRND-01..06）', () => {
     });
     expect(first.body.code).toMatch(/^[A-HJKMNP-Z2-9]{8}$/);
     expect(first.body.expiresAt - Date.now()).toBeGreaterThan(29 * 60 * 1000);
-    expect(first.body.expiresAt - Date.now()).toBeLessThanOrEqual(30 * 60 * 1000);
+    // 資料庫與這台電腦的時鐘可能差幾毫秒，留 5 秒容許
+    expect(first.body.expiresAt - Date.now()).toBeLessThanOrEqual(30 * 60 * 1000 + 5000);
 
     const second = await callApi<{ code: string }>('POST /friends/invite', { user: alice });
     const current = await callApi<{ invite: { code: string } | null }>('GET /friends/invite', {
@@ -158,31 +190,36 @@ describe('邀請碼與加好友（FR-FRND-01..06）', () => {
     expect(result.body.error.code).toBe('invite_invalid');
   });
 
-  it('輸錯 10 次後暫時不能再試（防暴力猜碼）', async () => {
-    await resetFriends();
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const wrong = await callApi<{ error: { code: string } }>('POST /friends/redeem', {
-        user: carol,
+  it('輸錯 5 次後暫時不能再試（防暴力猜碼）', async () => {
+    // 錯誤次數的紀錄不會被 resetFriends 清掉，用專屬的帳號，避免影響後面用 carol 的測試
+    const guesser = await createTestUser();
+    try {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const wrong = await callApi<{ error: { code: string } }>('POST /friends/redeem', {
+          user: guesser,
+          body: { code: 'ZZZZZZZZ' },
+        });
+        expect(wrong.body.error.code).toBe('invite_invalid');
+      }
+      const locked = await callApi<{ error: { code: string } }>('POST /friends/redeem', {
+        user: guesser,
         body: { code: 'ZZZZZZZZ' },
       });
-      expect(wrong.body.error.code).toBe('invite_invalid');
+      expect(locked.status).toBe(429);
+      expect(locked.body.error.code).toBe('rate_limited');
+    } finally {
+      await guesser.cleanup();
     }
-    const locked = await callApi<{ error: { code: string } }>('POST /friends/redeem', {
-      user: carol,
-      body: { code: 'ZZZZZZZZ' },
-    });
-    expect(locked.status).toBe(429);
-    expect(locked.body.error.code).toBe('rate_limited');
   });
 
   it('任一方好友滿 50 位時加不了', async () => {
     await resetFriends();
     // alice 先有 49 位好友（直接寫資料表，省去一個個產生邀請碼），再加 bob 就滿 50 位
-    const created = await Promise.all(Array.from({ length: 49 }, () => createTestUser()));
+    const created = await createBareUsers(49);
     try {
       await admin
         .from('friendships')
-        .insert(created.map((user) => ({ user_id: alice.id, friend_id: user.id })));
+        .insert(created.map((id) => ({ user_id: alice.id, friend_id: id })));
       await befriend(alice, bob); // 第 50 位
       const invite = await callApi<{ code: string }>('POST /friends/invite', { user: alice });
       const full = await callApi<{ error: { code: string } }>('POST /friends/redeem', {
@@ -192,7 +229,7 @@ describe('邀請碼與加好友（FR-FRND-01..06）', () => {
       expect(full.status).toBe(409);
       expect(full.body.error.code).toBe('friend_limit_reached');
     } finally {
-      await Promise.all(created.map((user) => user.cleanup()));
+      await deleteBareUsers(created);
     }
   }, 120_000);
 });
@@ -278,9 +315,15 @@ describe('好友、黑名單、備註與最愛', () => {
 
   it('沒登入不能用', async () => {
     expect((await callApi('GET /friends')).status).toBe(401);
-    expect((await callApi('POST /friends/redeem', { body: { code: 'ABCDEFGH' } })).status).toBe(
-      401,
-    );
+    // POST 一律要帶 X-Requested-With（否則在檢查登入前就被當成跨站請求擋下，回 403）
+    expect(
+      (
+        await callApi('POST /friends/redeem', {
+          body: { code: 'ABCDEFGH' },
+          headers: { 'X-Requested-With': 'daemon-run' },
+        })
+      ).status,
+    ).toBe(401);
   });
 });
 

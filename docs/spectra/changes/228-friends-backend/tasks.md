@@ -19,9 +19,10 @@
 ## 4. 資料庫測試與驗證專案
 
 - [x] 4.1 撰寫 `supabase/tests/friends.test.ts`（資料庫測試，需要真的資料庫）
-- [ ] 4.2 先清掉驗證專案上手動貼上的版本（清除語句見 PR 說明），再用 `npx supabase db push --remote --yes` 正式套用 migration；驗證：`db push` 沒有錯誤，`supabase migration list` 顯示本 migration 已套用 [after: 4.1]
-- [ ] 4.3 執行 `npm run test:db -- --mode verify`（需要 `.env.verify.local`）；注意 50 位好友上限的測試要建 49 個帳號、最後上線時間確實有寫入；驗證：`friends.test.ts` 全部通過 [after: 4.2]
-- [ ] 4.4 在驗證專案補試目前還沒試過的情境：同一個碼輸入第二次回 `invalid`、輸入自己的碼回 `self`、封鎖會同時移除好友、取消封鎖不自動復原好友、備註設定與清除、連續輸錯 10 次後第 11 次回 `rate_limited`；驗證：每個情境的回傳與規格一致 [after: 4.2]
+- [ ] 4.2 （目前被擋：驗證專案上有 PR #195 尚未合併的 migration `20261222050000` 到 `20261222070000`，等 #195 合併後再做）先清掉驗證專案上手動貼上的版本（清除語句見 PR 說明），再用 `npx supabase db push --remote --yes` 正式套用 migration；驗證：`db push` 沒有錯誤，`supabase migration list` 顯示本 migration 已套用 [after: 4.1]
+- [x] 4.3 在驗證專案執行 `npx vitest run --config vitest.db.config.ts --mode verify supabase/tests/friends.test.ts`（資料庫是手動貼上 migration 的版本，因驗證專案有別人未合併的 migration，`db push` 被擋）；驗證：23 個測試全部通過（含 50 位好友上限、輸錯 10 次、最後上線時間、權限；之後上限改成 5 次，見 4.6）
+- [x] 4.4 同一個碼第二次輸入、輸入自己的碼、封鎖移除好友與備註帶過去、備註設定與清除、連續輸錯後回 `rate_limited`，都已由 `friends.test.ts` 涵蓋並通過（見 4.3；上限改成 5 次後要重跑，見 4.6）
+- [x] 4.6 輸錯邀請碼的上限由 10 次改成 5 次（migration 與測試已改）：在驗證專案更新 `friend_invite_redeem` 後重跑 `friends.test.ts`；驗證：連輸 5 次後第 6 次回 `rate_limited`，測試全部通過（23 個測試通過）
 - [ ] 4.5 部署 `api` 到驗證專案（`npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes`）並執行 `npm run smoke:api`；用 `npm run dev -- --mode verify` 在真實瀏覽器走一遍好友頁、加好友、催運動、個人狀態，手機寬度與電腦版都看；驗證：全流程沒有請求失敗，畫面與範例版一致 [after: 4.3]
 
 ## 5. 後續（不在這次完成）

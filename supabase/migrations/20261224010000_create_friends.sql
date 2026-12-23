@@ -86,7 +86,7 @@ create table internal.friend_invites (
   created_at timestamptz not null default now()
 );
 
--- 輸入錯誤邀請碼的紀錄：10 分鐘內錯 10 次就暫時不能再試（暫定）
+-- 輸入錯誤邀請碼的紀錄：10 分鐘內最多錯 5 次，第 6 次起暫時不能再試（暫定）
 create table internal.friend_invite_attempts (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -310,7 +310,7 @@ begin
   if (
     select count(*) from internal.friend_invite_attempts
     where user_id = v_me and attempted_at > now() - interval '10 minutes'
-  ) >= 10 then
+  ) >= 5 then
     return jsonb_build_object('ok', false, 'reason', 'rate_limited');
   end if;
 
