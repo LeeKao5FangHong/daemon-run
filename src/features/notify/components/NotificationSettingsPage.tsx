@@ -6,7 +6,6 @@ import { SceneryPageFrame } from '@/components/SceneryPageFrame';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 import type { NotificationPrefs } from '@/types/api/account';
-import type { NotificationChannel } from '@/types/enums';
 
 import { useNotificationPrefs } from '../hooks/useNotificationPrefs';
 import { NotificationTypeRow } from './NotificationTypeRow';
@@ -14,12 +13,12 @@ import { QuietHoursPicker } from './QuietHoursPicker';
 
 const text = zhTW.notify;
 
-// MVP 可設定的類型、各自可用的管道與沒存過時的預設管道（notification.md「通知類型」「每週摘要」）。
-// API 會回傳預設值；這裡的 defaultChannels 只在 API 沒有回傳該類型時使用。每週摘要信預設關閉
+// MVP 可設定的類型與各自可用的管道（notification.md「通知類型」）。沒存過時的預設值由 API 回傳
+// （supabase/functions/_shared/notify.ts 的 DEFAULT_TYPE_PREFS），前端不另存一份
 const TYPES = [
-  { type: 'personal_record', channels: ['in_app'], defaultChannels: ['in_app'] },
-  { type: 'badge_earned', channels: ['in_app'], defaultChannels: ['in_app'] },
-  { type: 'weekly_summary', channels: ['in_app', 'email'], defaultChannels: ['in_app'] },
+  { type: 'personal_record', channels: ['in_app'] },
+  { type: 'badge_earned', channels: ['in_app'] },
+  { type: 'weekly_summary', channels: ['in_app', 'email'] },
 ] as const;
 
 export function NotificationSettingsPage() {
@@ -45,14 +44,10 @@ export function NotificationSettingsContent() {
   const update = (next: NotificationPrefs) =>
     save.mutate(next, { onError: () => setError(text.saveFailed) });
 
-  // 沒存過的類型用預設管道（AC-NOTI-13）
-  const enabledChannels = (
-    type: (typeof TYPES)[number]['type'],
-    defaultChannels: readonly NotificationChannel[],
-  ) => {
+  // API 對沒存過的類型回傳預設值（AC-NOTI-13），這裡不用再補
+  const enabledChannels = (type: (typeof TYPES)[number]['type']) => {
     const pref = prefs.typePrefs[type];
-    if (!pref) return defaultChannels;
-    return pref.enabled ? pref.channels : [];
+    return pref?.enabled ? pref.channels : [];
   };
 
   return (
@@ -61,12 +56,12 @@ export function NotificationSettingsContent() {
         <h2 className="text-small font-bold">{text.typesTitle}</h2>
         {/* 放得下兩張時左右兩欄 */}
         <div className="grid gap-4 @xl:grid-cols-2">
-          {TYPES.map(({ type, channels, defaultChannels }) => (
+          {TYPES.map(({ type, channels }) => (
             <NotificationTypeRow
               key={type}
               {...text.types[type]}
               channels={channels}
-              enabledChannels={enabledChannels(type, defaultChannels)}
+              enabledChannels={enabledChannels(type)}
               onChange={(next) =>
                 update({
                   ...prefs,

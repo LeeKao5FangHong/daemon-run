@@ -107,6 +107,39 @@ describe('dispatchPendingEmails', () => {
     expect(messages).toHaveLength(1);
   });
 
+  it('a weekly summary with an incomplete payload is skipped for good and saves no token', async () => {
+    const { weekStart: _omitted, ...withoutWeekStart } = weeklyPayload;
+    const { queue, released, skipped, tokens } = fakeQueue([
+      pending({ id: 'n1', payload: withoutWeekStart }),
+      pending({ id: 'n2', payload: { ...weeklyPayload, newRecords: ['notARecord'] } }),
+    ]);
+    const { sender, messages } = recordingSender();
+
+    const result = await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
+
+    expect(result).toEqual({ sent: 0, failed: 2 });
+    expect(skipped).toEqual(['n1', 'n2']);
+    expect(released).toEqual([]);
+    expect(tokens).toEqual([]);
+    expect(messages).toEqual([]);
+  });
+
+  it('recording a sent email is retried so the email is not claimed and sent again', async () => {
+    const { queue, sent } = fakeQueue([pending({ id: 'n1' })]);
+    let attempts = 0;
+    queue.markSent = async (id) => {
+      attempts += 1;
+      if (attempts < 3) throw new Error('db hiccup');
+      sent.push(id);
+    };
+    const { sender } = recordingSender();
+
+    await dispatchPendingEmails({ queue, sender, appUrl, now: NOW });
+
+    expect(attempts).toBe(3);
+    expect(sent).toEqual(['n1']);
+  });
+
   it('a failure to record a sent email does not stop the batch or put the email back', async () => {
     const { queue, sent, released } = fakeQueue([
       pending({ id: 'n1', email: 'a@example.com' }),

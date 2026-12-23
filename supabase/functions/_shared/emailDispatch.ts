@@ -6,9 +6,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NotificationType } from '../../../src/types/enums.ts';
 import { renderWeeklySummaryEmail } from './email/renderEmail.ts';
 import type { EmailSender } from './email/sender.ts';
-import type { WeeklySummaryData } from './weeklySummaryText.ts';
+import { RECORD_LABELS, type WeeklySummaryData } from './weeklySummaryText.ts';
 
 const CLAIM_LIMIT = 50;
+/** 信已寄出後寫入 sent_at 的嘗試次數；全部失敗時 15 分鐘後會被重新認領而重寄 */
+const MARK_SENT_ATTEMPTS = 3;
 /** 退訂連結有效期（notification.md「參數」） */
 export const UNSUBSCRIBE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -123,9 +125,38 @@ interface RenderedEmail {
   text: string;
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** 通知存的每週摘要數字；欄位缺漏或型別不對時回傳 null（例如資料格式日後改過、手動寫入的列） */
+export function parseWeeklySummaryPayload(
+  payload: Record<string, unknown>,
+): WeeklySummaryData | null {
+  const { weekStart, weekEnd, activityCount, kcal, movingSec, newRecords, streakWeeks } = payload;
+  if (typeof weekStart !== 'string' || !ISO_DATE.test(weekStart)) return null;
+  if (typeof weekEnd !== 'string' || !ISO_DATE.test(weekEnd)) return null;
+  if (![activityCount, kcal, movingSec, streakWeeks].every(isCount)) return null;
+  if (!Array.isArray(newRecords) || !newRecords.every((record) => record in RECORD_LABELS)) {
+    return null;
+  }
+  return {
+    weekStart,
+    weekEnd,
+    activityCount: activityCount as number,
+    kcal: kcal as number,
+    movingSec: movingSec as number,
+    newRecords: newRecords as WeeklySummaryData['newRecords'],
+    streakWeeks: streakWeeks as number,
+  };
+}
+
 async function render(item: PendingEmail, deps: DispatchDeps, now: number): Promise<RenderedEmail> {
   // 帳號安全信由 api 函式當下直接寄出（_shared/accountSecurity.ts），佇列只有每週摘要
   if (item.type !== 'weekly_summary') throw new UnrenderableEmailError(item.type);
+  // 先檢查資料再存 token：資料不完整時重試也不會成功，不該每次都多存一個 token
+  const data = parseWeeklySummaryPayload(item.payload);
+  if (!data) throw new UnrenderableEmailError(item.type);
   const token = randomToken();
   await deps.queue.saveUnsubscribeToken({
     tokenHash: await sha256Hex(token),
@@ -134,7 +165,7 @@ async function render(item: PendingEmail, deps: DispatchDeps, now: number): Prom
     expiresAt: now + UNSUBSCRIBE_TOKEN_TTL_MS,
   });
   return renderWeeklySummaryEmail({
-    ...(item.payload as unknown as WeeklySummaryData),
+    ...data,
     nickname: item.nickname ?? '',
     appUrl: deps.appUrl,
     unsubscribeUrl: `${deps.appUrl}/unsubscribe?token=${token}`,
@@ -177,12 +208,22 @@ export async function dispatchPendingEmails(
       continue;
     }
     sent += 1;
-    // 信已寄出：寫入失敗只記錄，不放回佇列，也不中斷這一批（認領的時間會讓它 15 分鐘內不被重寄）
-    try {
-      await deps.queue.markSent(item.id);
-    } catch (error) {
-      console.error('failed to record a sent email', item.id, error);
-    }
+    await recordSent(deps.queue, item.id);
   }
   return { sent, failed };
+}
+
+/**
+ * 信已寄出：寫入 sent_at，失敗時再試，避免 15 分鐘後被重新認領而重寄（規格「不重複寄送」）。
+ * 全部失敗只記錄，不放回佇列，也不中斷這一批
+ */
+async function recordSent(queue: EmailQueue, id: string): Promise<void> {
+  for (let attempt = 1; attempt <= MARK_SENT_ATTEMPTS; attempt += 1) {
+    try {
+      await queue.markSent(id);
+      return;
+    } catch (error) {
+      if (attempt === MARK_SENT_ATTEMPTS) console.error('failed to record a sent email', id, error);
+    }
+  }
 }

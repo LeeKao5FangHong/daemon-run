@@ -45,7 +45,7 @@ Resend 免費方案每天 100 封，與驗證信共用。使用者決定採用�
 
 - 好處：勿擾時段延後（AC-NOTI-07）與失敗重試。
 - 只認領每週摘要：帳號安全信由 #185 在操作當下直接寄出，它建立的 `account_security` 通知也帶信箱管道且 `sent_at` 為空，認領函式若也認領會再寄一次，所以只認領 `weekly_summary`（待寄索引同樣只含這個類型）。組不出信件的通知（資料不完整）寫入新增的 `email_skipped_at` 後不再認領，不放回佇列，免得一直佔住每次 50 則的認領名額。
-- 不重複寄：每次排程先以 `update ... set dispatching_at = now() where id in (select ... for update skip locked limit 50) returning *` 認領，寄出後寫 `sent_at`；認領超過 15 分鐘未完成的可被下一次重新認領。新增 `dispatching_at` 欄位。信已寄出但寫入 `sent_at` 失敗時只記錄錯誤，不放回佇列，同一批其他信照常處理。
+- 不重複寄：每次排程先以 `update ... set dispatching_at = now() where id in (select ... for update skip locked limit 50) returning *` 認領，寄出後寫 `sent_at`；認領超過 15 分鐘未完成的可被下一次重新認領。新增 `dispatching_at` 欄位。信已寄出但寫入 `sent_at` 失敗時重試 3 次，仍失敗才記錄錯誤，不放回佇列，同一批其他信照常處理。組信前先檢查 `payload` 是否為完整的每週摘要數字，不完整時直接寫 `email_skipped_at`，不存退訂 token。
 - 信箱未驗證：一直留在佇列不寄；90 天後隨通知清除。`sent_at` 只代表信件已寄出，App 內是否可見仍只看 `scheduled_at`（#37 的列表條件不變）。
 - 被替代的做法：每週摘要也在建立時同步寄出。缺點是勿擾延後還是要排程，而且一次排程要寄上百封。
 
@@ -56,7 +56,7 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 - `POST /api/v1/internal/jobs/dispatch-emails`：每 5 分鐘（`*/5 * * * *`），滿足 NFR-NOTI-01 的 5 分鐘內送達。
 - `POST /api/v1/internal/jobs/weekly-summaries`：每小時整點（`0 * * * *`）。
 
-兩個路由都要求 `Authorization: Bearer <JOBS_SECRET>`，密鑰不符時回 401；完全沒帶 Authorization 的 POST 會先被既有的跨站請求防護擋下（403 `csrf_rejected`），兩種情況都不執行任何工作。`JOBS_SECRET`、`RESEND_API_KEY`、`APP_URL` 三個都有時才開放這兩個路由（沒有 `RESEND_API_KEY` 時 `deps.email` 只記錄不寄，照常跑會把摘要信標成已寄出）。`JOBS_SECRET` 存在 Supabase Vault（pg_cron 讀取）與 Edge Function secrets；本機的環境變數檔由使用者自行設定。排程 migration 從 Vault 讀 Edge Function 網址與密鑰，所以 dev、verify、本機可以共用同一份 migration。
+兩個路由都要求 `Authorization: Bearer <JOBS_SECRET>`，密鑰不符時回 401；完全沒帶 Authorization 的 POST 會先被既有的跨站請求防護擋下（403 `csrf_rejected`），兩種情況都不執行任何工作。有 `JOBS_SECRET` 時開放這兩個路由。寄件佇列另外要有 `RESEND_API_KEY` 與 `APP_URL`，缺一個時 `dispatch-emails` 回 `{ sent: 0, failed: 0, disabled: true }`，不認領任何通知（沒有 `RESEND_API_KEY` 時 `deps.email` 只記錄不寄，照常跑會把摘要信標成已寄出）；`weekly-summaries` 照常建立 App 內摘要，本機沒有寄信金鑰時也看得到。`JOBS_SECRET` 存在 Supabase Vault（pg_cron 讀取）與 Edge Function secrets；本機的環境變數檔由使用者自行設定。排程 migration 從 Vault 讀 Edge Function 網址與密鑰，所以 dev、verify、本機可以共用同一份 migration。
 
 ### 每週摘要
 
@@ -95,6 +95,7 @@ pg_cron 透過 pg_net 呼叫 `api` Edge Function 的兩個內部路由，不列�
 - pg_net 呼叫 Edge Function 需要專案網址與密鑰存在 Vault → 每個環境（dev、verify）都要手動設定一次，步驟寫進 supabase/README.md；套用 migration 前向使用者確認。
 - 時區用整點比對，日光節約切換那週可能延後或提早一小時（沿用 #37 `afterQuietHours` 的已知限制）。
 - 寄出後無法收回；佇列的認領機制若有錯可能重複寄 → 以資料庫測試驗證並行認領。
+- 信已交給 Resend，但寫入 `sent_at` 重試後仍失敗，或函式在寫入前被中斷（逾時、重新部署）時，15 分鐘後會被重新認領而再寄一次 → 接受這個例外並寫進 spec；寫入失敗會留 log 供追查。要完全避免需要在寄出前就標記，但那樣寄送失敗時會漏寄，影響比重寄大。
 
 ## Migration Plan
 

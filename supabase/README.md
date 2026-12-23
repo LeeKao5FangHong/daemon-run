@@ -191,7 +191,7 @@ npx supabase config push --remote
 內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
 
 1. 產生一組隨機字串當 `JOBS_SECRET`（例如 `openssl rand -hex 32`），不要寫進任何會 commit 的檔案。
-2. Edge Function secrets：`npx supabase secrets set --project-ref <ref> JOBS_SECRET=<值>`，再加上上面的 `RESEND_API_KEY`、`APP_URL`；三個都有才會開放內部路由（只有 `RESEND_API_KEY` 沒設定時，排程若照常執行會把摘要信標成已寄出，所以整個不開）。
+2. Edge Function secrets：`npx supabase secrets set --project-ref <ref> JOBS_SECRET=<值>`，再加上上面的 `RESEND_API_KEY`、`APP_URL`。有 `JOBS_SECRET` 就會開放內部路由；缺 `RESEND_API_KEY` 或 `APP_URL` 時寄件排程回 `disabled: true`、不寄也不把摘要信標成已寄出，每週摘要仍會建立 App 內通知。
 3. Vault（後台 **Project Settings → Vault**，或 SQL Editor）：
    ```sql
    select vault.create_secret('https://<ref>.supabase.co/functions/v1/api/v1/internal/jobs', 'jobs_base_url');

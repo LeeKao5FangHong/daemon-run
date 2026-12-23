@@ -14,14 +14,18 @@ const text = zhTW.notify.unsubscribe;
 const LINK_CLASS =
   'focus-ring press-bounce inline-flex h-15 w-full items-center justify-center rounded-button border-2 border-primary text-button-xl text-primary hover:shadow-hover';
 
-// 免登入頁面的版面：背景由路由的 AuthBackground 提供，與登入頁相同不放頁首、鈴鐺與選單
+// 免登入頁面的版面：背景由路由的 AuthBackground 提供，與登入頁相同不放頁首、鈴鐺與選單。
+// 三種狀態共用同一個版面，播報區一直在畫面上，只換文字，螢幕閱讀器才會念出狀態變化（NFR-COM-06）
 function UnsubscribeLayout({
   title,
   subtitle,
+  announcement,
   children,
 }: {
   title: string;
   subtitle: string;
+  /** 給螢幕閱讀器的狀態文字 */
+  announcement: string;
   children?: ReactNode;
 }) {
   const titleId = useId();
@@ -39,6 +43,9 @@ function UnsubscribeLayout({
         </hgroup>
         {children}
       </section>
+      <output aria-live="polite" className="sr-only">
+        {announcement}
+      </output>
     </main>
   );
 }
@@ -75,7 +82,11 @@ export function UnsubscribeResultPage() {
 
   if (isLinkInvalid) {
     return (
-      <UnsubscribeLayout title={text.invalidTitle} subtitle={text.invalidDescription}>
+      <UnsubscribeLayout
+        title={text.invalidTitle}
+        subtitle={text.invalidDescription}
+        announcement={text.invalidTitle}
+      >
         {links}
       </UnsubscribeLayout>
     );
@@ -85,15 +96,20 @@ export function UnsubscribeResultPage() {
 
   if (!data) {
     return (
-      <UnsubscribeLayout title={text.processingTitle} subtitle={text.processingDescription}>
-        <output className="sr-only">{text.processingDescription}</output>
-      </UnsubscribeLayout>
+      <UnsubscribeLayout
+        title={text.processingTitle}
+        subtitle={text.processingDescription}
+        announcement={text.processingDescription}
+      />
     );
   }
 
   return (
-    <UnsubscribeLayout title={text.doneTitle} subtitle={text.doneDescription(data.email)}>
-      <output className="sr-only">{text.doneTitle}</output>
+    <UnsubscribeLayout
+      title={text.doneTitle}
+      subtitle={text.doneDescription(data.email)}
+      announcement={text.doneTitle}
+    >
       {links}
     </UnsubscribeLayout>
   );

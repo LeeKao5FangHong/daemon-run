@@ -41,9 +41,14 @@ describe('退訂結果頁', () => {
     renderAt('/unsubscribe?token=abc');
 
     expect(await screen.findByRole('heading', { name: text.processingTitle })).toBeInTheDocument();
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(text.processingDescription);
     resolve({ email: 'so***@example.com' });
 
     expect(await screen.findByRole('heading', { name: text.doneTitle })).toBeInTheDocument();
+    // 同一個播報區換文字，螢幕閱讀器才會念出來
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent(text.doneTitle);
     expect(screen.getByText(text.doneDescription('so***@example.com'))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: text.goToSettings })).toHaveAttribute(
       'href',
@@ -62,6 +67,7 @@ describe('退訂結果頁', () => {
     renderAt('/unsubscribe?token=used');
 
     expect(await screen.findByRole('heading', { name: text.invalidTitle })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(text.invalidTitle);
   });
 
   it('網址沒有 token 時直接顯示連結已失效，不送出', async () => {

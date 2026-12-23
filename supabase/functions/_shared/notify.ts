@@ -5,7 +5,10 @@ import type { NotificationChannel, NotificationType } from '../../../src/types/e
 
 export const NOTIFICATION_RETENTION_DAYS = 90;
 
-/** 沒有存過設定的使用者套用的勿擾時段 */
+/**
+ * 沒有存過設定的使用者套用的勿擾時段。SQL 函式 unsubscribe_weekly_summary
+ * （migration 20261222050000）建立設定時寫死同樣的值，改這裡時要一併改
+ */
 export const DEFAULT_QUIET_HOURS = { quietStart: '22:00', quietEnd: '08:00' } as const;
 
 export interface TypePref {
@@ -15,7 +18,8 @@ export interface TypePref {
 
 // 「通知類型」表的預設值；沒列出的類型是後續版本，不建立。
 // 每週摘要信預設關閉（notification.md「每週摘要」），使用者要自己勾選信箱。
-// 通知設定 API 也用這份預設值，前後端只有一個來源。
+// 通知設定 API 也用這份預設值，前端不另存。例外：SQL 函式 unsubscribe_weekly_summary
+// （migration 20261222050000）沒存過設定時以 ["in_app"] 當每週摘要的預設管道，改這裡時要一併改。
 export const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
   personal_record: { enabled: true, channels: ['in_app'] },
   badge_earned: { enabled: true, channels: ['in_app'] },

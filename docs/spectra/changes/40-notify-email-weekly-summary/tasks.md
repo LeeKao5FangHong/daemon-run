@@ -25,10 +25,11 @@
 
 ## 5. 前端
 
-- [x] 5.1 （Requirement: Weekly summary email is off by default (FR-NOTI-04, FR-NOTI-06)）通知設定頁把各類型的「可用管道」與「預設管道」分開，沒存過時以 API 回傳值為準；沒存過設定時每週摘要顯示 App 內勾選、信箱不勾選。NotificationSettingsPage 的元件測試（名稱帶 AC-NOTI-13）驗證這個預設與既有 AC-NOTI-04、AC-NOTI-05 測試仍通過，npm run test 通過 [after: 3.3]
+- [x] 5.1 （Requirement: Weekly summary email is off by default (FR-NOTI-04, FR-NOTI-06)）通知設定頁只列各類型的「可用管道」，沒存過時的預設值由 API 回傳（`DEFAULT_TYPE_PREFS`），前端不另存；沒存過設定時每週摘要顯示 App 內勾選、信箱不勾選。NotificationSettingsPage 的元件測試（名稱帶 AC-NOTI-13）驗證這個預設與既有 AC-NOTI-04、AC-NOTI-05 測試仍通過，npm run test 通過 [after: 3.3]
 - [x] 5.2 （Requirement: Unsubscribing without signing in turns off the weekly summary email (FR-NOTI-04, FR-NOTI-06, NFR-NOTI-04, NFR-COM-02)）新增公開路由 `/unsubscribe` 與 `UnsubscribeResultPage`（src/features/notify/components/），經 `notifyApi.unsubscribe` 送出一次 token，照設計稿 27-05c 處理中、27-05a 已退訂（遮罩信箱、前往通知設定、回首頁）、27-05b 連結失效；頁首不放鈴鐺與選單；文字在 src/locales/zh-TW.ts。元件測試名稱帶 AC-NOTI-06，驗證三種狀態與只送出一次，npm run test 通過 [after: 4.2]
 
 ## 6. 收尾
 
 - [x] 6.1 NFR-COM 檢查：退訂頁在 360 px 與桌機版面正常（NFR-COM-05）、鍵盤可操作且狀態變化有 `aria-live`（NFR-COM-06）、載入中與錯誤有提示（NFR-COM-08）、摘要的週次依使用者時區（NFR-COM-10）、信件與頁面文字為繁體中文（NFR-COM-11）；npm run lint、npm run format:check、npm run typecheck、npm run test 通過 [after: 3.1, 3.2, 4.3, 5.1, 5.2]
 - [ ] 6.2 在 dev 專案實際走一次：新增破紀錄的紀錄看到通知並點開詳情、開啟每週摘要信後手動觸發 weekly-summaries 收到摘要信並點退訂；結果（送達時間、SPF／DKIM／DMARC）回報在 #40 [after: 6.1]
+- [x] 6.3 處理 verify／review 的建議：每週摘要 `payload` 不完整時直接略過、不存退訂 token；寫入 `sent_at` 失敗時重試 3 次，仍失敗的重寄例外寫進 spec 與 design.md；沒有 `RESEND_API_KEY` 或 `APP_URL` 時只關寄件排程，每週摘要照常建立；SQL 寫死的預設值與 `notify.ts` 互相註明；退訂頁改用常駐的播報區。emailDispatch.test.ts、app.test.ts、notify.test.tsx、UnsubscribeResultPage.test.tsx 補測試，npm run test 通過 [after: 6.1]

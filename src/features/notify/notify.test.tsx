@@ -33,7 +33,13 @@ beforeEach(() => {
   vi.restoreAllMocks();
   items = [];
   prefs = {
-    typePrefs: { account_security: { enabled: true, channels: ['in_app', 'email'] } },
+    // 與 API 一樣，沒存過的類型回傳預設值（DEFAULT_TYPE_PREFS；每週摘要信預設關閉）
+    typePrefs: {
+      personal_record: { enabled: true, channels: ['in_app'] },
+      badge_earned: { enabled: true, channels: ['in_app'] },
+      weekly_summary: { enabled: true, channels: ['in_app'] },
+      account_security: { enabled: true, channels: ['in_app', 'email'] },
+    },
     quietStart: '22:00',
     quietEnd: '08:00',
     workoutReminders: [],

@@ -117,6 +117,7 @@ begin
     return null;
   end if;
 
+  -- 與 supabase/functions/_shared/notify.ts 的 DEFAULT_QUIET_HOURS 相同，改一邊要一併改
   insert into public.notification_prefs (user_id, quiet_start, quiet_end)
   values (v_user_id, '22:00', '08:00')
   on conflict (user_id) do nothing;
@@ -126,7 +127,7 @@ begin
   where user_id = v_user_id
   for update;
 
-  -- 沒存過時的預設是只有 App 內（notification.md「每週摘要」）
+  -- 沒存過時的預設是只有 App 內（notification.md「每週摘要」；notify.ts 的 DEFAULT_TYPE_PREFS）
   select coalesce(jsonb_agg(c), '[]'::jsonb) into v_channels
   from jsonb_array_elements_text(coalesce(v_current -> 'channels', '["in_app"]'::jsonb)) as c
   where c <> 'email';

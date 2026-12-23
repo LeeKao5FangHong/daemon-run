@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { endpointErrorStatus } from '../_shared/errors.ts';
 import { errorCodeSchema } from '../../../src/types/api/errors.ts';
 import { createApp } from './app.ts';
-import type { ApiDeps } from './deps.ts';
+import { createJobs, type ApiDeps } from './deps.ts';
 
 const offlineDeps: ApiDeps = {
   url: 'http://127.0.0.1:1',
@@ -126,6 +126,54 @@ describe('internal jobs', () => {
     expect(await dispatch.json()).toEqual({ sent: 2, failed: 0 });
     expect(await weekly.json()).toEqual({ created: 1, emailLimited: 0 });
     expect(calls).toEqual(['dispatch', 'weekly']);
+  });
+
+  it('without email settings the dispatch job sends nothing while weekly summaries still run', async () => {
+    const { calls } = jobsApp();
+    const jobs = createApp({
+      ...offlineDeps,
+      jobs: {
+        secret: 'jobs-secret',
+        runWeeklySummaries: async () => {
+          calls.push('weekly');
+          return { created: 1, emailLimited: 0 };
+        },
+      },
+    });
+    const headers = { Authorization: 'Bearer jobs-secret' };
+
+    const dispatch = await jobs.request('/api/v1/internal/jobs/dispatch-emails', {
+      method: 'POST',
+      headers,
+    });
+    const weekly = await jobs.request('/api/v1/internal/jobs/weekly-summaries', {
+      method: 'POST',
+      headers,
+    });
+
+    expect(await dispatch.json()).toEqual({ sent: 0, failed: 0, disabled: true });
+    expect(await weekly.json()).toEqual({ created: 1, emailLimited: 0 });
+    expect(calls).toEqual(['weekly']);
+  });
+
+  it('createJobs turns on the email queue only with RESEND_API_KEY and APP_URL', () => {
+    const envOf = (values: Record<string, string>) => ({ get: (name: string) => values[name] });
+    const parts = { admin: offlineDeps.admin, email: offlineDeps.email };
+
+    const noSecret = createJobs(envOf({ RESEND_API_KEY: 're_x' }), {
+      ...parts,
+      appUrl: 'https://daemon-run.app',
+    });
+    const noEmail = createJobs(envOf({ JOBS_SECRET: 's' }), { ...parts, appUrl: undefined });
+    const full = createJobs(envOf({ JOBS_SECRET: 's', RESEND_API_KEY: 're_x' }), {
+      ...parts,
+      appUrl: 'https://daemon-run.app',
+    });
+
+    expect(noSecret).toBeUndefined();
+    expect(noEmail?.dispatchEmails).toBeUndefined();
+    expect(noEmail?.runWeeklySummaries).toBeTypeOf('function');
+    expect(full?.dispatchEmails).toBeTypeOf('function');
   });
 
   it('without jobs configured the routes stay closed', async () => {

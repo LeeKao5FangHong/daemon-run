@@ -25,9 +25,12 @@ export function registerJobRoutes(deps: ApiDeps) {
     return next();
   });
 
-  router.post('/internal/jobs/dispatch-emails', async (c) =>
-    c.json(await deps.jobs!.dispatchEmails(), 200),
-  );
+  // 沒有寄信設定時不認領任何通知，留在佇列等設定好再寄；回 200 免得排程每 5 分鐘記一筆錯誤
+  router.post('/internal/jobs/dispatch-emails', async (c) => {
+    const dispatch = deps.jobs!.dispatchEmails;
+    if (!dispatch) return c.json({ sent: 0, failed: 0, disabled: true }, 200);
+    return c.json(await dispatch(), 200);
+  });
 
   router.post('/internal/jobs/weekly-summaries', async (c) =>
     c.json(await deps.jobs!.runWeeklySummaries(), 200),

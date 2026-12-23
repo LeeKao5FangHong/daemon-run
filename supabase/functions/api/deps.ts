@@ -43,24 +43,31 @@ export interface ApiDeps {
 /** pg_cron 呼叫的排程工作（40-notify-email-weekly-summary design.md「排程入口」） */
 export interface JobsConfig {
   secret: string;
-  dispatchEmails(): Promise<{ sent: number; failed: number }>;
+  /** 沒有 RESEND_API_KEY 或 APP_URL 時為 undefined：寄件佇列不跑，每週摘要照常建立 App 內通知 */
+  dispatchEmails?: () => Promise<{ sent: number; failed: number }>;
   runWeeklySummaries(): Promise<{ created: number; emailLimited: number }>;
 }
 
 /**
- * JOBS_SECRET、RESEND_API_KEY、APP_URL 都有時才開放排程路由。沒有 RESEND_API_KEY 時 deps.email 只記錄不寄，
- * 若照常跑寄件佇列會把每週摘要信標成已寄出，所以排程整個不開。APP_URL 是信中連結回到的前端網址。
+ * 有 JOBS_SECRET 時開放排程路由。寄件佇列另外要有 RESEND_API_KEY 與 APP_URL：沒有 RESEND_API_KEY 時
+ * deps.email 只記錄不寄，照常跑會把每週摘要信標成已寄出；APP_URL 是信中連結回到的前端網址。
+ * 建立每週摘要（App 內通知）不需要這兩個，本機沒有寄信金鑰時也能看到 App 內摘要。
  */
 export function createJobs(
   env: { get(name: string): string | undefined },
   { admin, email, appUrl }: { admin: SupabaseClient; email: EmailSender; appUrl?: string },
 ): JobsConfig | undefined {
   const secret = env.get('JOBS_SECRET');
-  if (!secret || !env.get('RESEND_API_KEY') || !appUrl) return undefined;
+  if (!secret) return undefined;
+  const canSendEmail = Boolean(env.get('RESEND_API_KEY')) && Boolean(appUrl);
   return {
     secret,
-    dispatchEmails: () =>
-      dispatchPendingEmails({ queue: supabaseEmailQueue(admin), sender: email, appUrl }),
+    ...(canSendEmail && appUrl
+      ? {
+          dispatchEmails: () =>
+            dispatchPendingEmails({ queue: supabaseEmailQueue(admin), sender: email, appUrl }),
+        }
+      : {}),
     runWeeklySummaries: () => runWeeklySummaries(supabaseWeeklySummaryStore(admin), Date.now()),
   };
 }
