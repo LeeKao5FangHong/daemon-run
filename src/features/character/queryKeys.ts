@@ -3,4 +3,5 @@ export const characterKeys = {
   colors: ['character', 'colors'] as const,
   accessories: ['character', 'accessories'] as const,
   wallet: ['character', 'wallet'] as const,
+  coinGrants: (day: string) => ['character', 'coin-grants', day] as const,
 };

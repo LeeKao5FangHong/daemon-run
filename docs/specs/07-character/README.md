@@ -106,9 +106,13 @@ status: draft
 | userId          | string                                     |                                            |
 | gems            | enum：30 / 50 / 100 / 150 / 300            | 購買的鹹酥雞數量                           |
 | amountTwd       | number                                     | 下單當下的價格（新台幣，1 元 = 1 個）      |
-| provider        | string                                     | 金流服務代號；服務待定                     |
-| providerOrderId | string \| null                             | 金流服務的訂單編號，用來去除重複回呼       |
+| provider        | string                                     | 金流服務代號，固定 `ecpay`（綠界）         |
+| providerOrderId | string \| null                             | 送給綠界的訂單編號（20 碼內英數、不重複，與訂單 id 對應） |
+| providerTradeNo | string \| null                             | 綠界的交易編號，付款通知帶回，用來去除重複回呼 |
 | status          | enum：pending / paid / failed / canceled / refunded |                                   |
+| paymentType     | string \| null                             | 綠界回報的付款方式（信用卡、ATM、超商代碼、超商條碼），未付款或未取號時為 null |
+| paymentInfo     | object \| null                             | ATM 與超商取號後的繳費資訊（帳號或代碼、條碼）；信用卡為 null |
+| expiresAt       | number（epoch ms）\| null                  | 非即時付款的繳費期限；逾期未繳改為 canceled |
 | createdAt / paidAt | number（epoch ms）                      | paidAt 未付款為 null                       |
 
 資料關聯：User 1→1 CharacterLook、Wallet；User 1→N UserColor、UserAccessory、WalletLedger、GemOrder；Accessory 1→N UserAccessory。
@@ -139,7 +143,7 @@ status: draft
 ## 待討論
 
 - **Penpot 舊稿的「活力」與「碎片」**：荷包蛋的取得規則已定（見 [coins.md](coins.md)），這兩種數值是否保留待確認。
-- **鹹酥雞的金流服務與技術**：確定會串接，暫定綠界，技術待定。第一版是否先用假付款（不收錢、只入帳）驗證流程，也待定。
+- **鹹酥雞的金流**：已決定串接綠界（見 [shop.md](shop.md)）。待向綠界確認：金額上下限（最低方案 30 元是否可行）、手續費與撥款週期、正式商店與信用卡開通流程、電子發票、退款後已兌換鹹酥雞的沖帳。非即時付款的繳費期限（ATM 3 天、超商代碼 7 天、超商條碼 3 天）為暫定，綠界預設分別為 3 天與 7 天；第一版是否先用假付款（不收錢、只入帳）驗證流程，也待定。
 - **退款與法規**：見 [coins.md 待討論](coins.md)。
 - **通知**：購買成功是否發 App 內通知，暫定不發；達成條件獲得道具已決定不發，只在結果畫面提示（見 [coins.md](coins.md)）。
 - **姿勢範圍**：Penpot 目前只畫了正面站姿的配件；側面行進、頭像、跌倒、哭臉要補圖，補齊前這些畫面不顯示配件（見 FR-CHAR-10）。

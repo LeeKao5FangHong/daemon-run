@@ -36,7 +36,14 @@ const fixAt = (t: number, lat: number): GeoFix => ({
   vAccM: null,
   speedMps: null,
 });
-const CREATED = { activityId: 'x', version: 1, kcal: 250, brokenRecords: [], badges: [] };
+const CREATED = {
+  activityId: 'x',
+  version: 1,
+  kcal: 250,
+  brokenRecords: [],
+  badges: [],
+  coins: { items: [], isTooOld: false },
+};
 // 等手機暫存建立完成（非同步）
 const settleAsync = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 // 結算前送兩個定位點，GPS 紀錄才能上傳

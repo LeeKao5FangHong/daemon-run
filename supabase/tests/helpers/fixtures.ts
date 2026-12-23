@@ -43,7 +43,7 @@ export async function seedUserData(userId: string): Promise<SeededData> {
     weight_kg: 60,
     timezone: 'Asia/Taipei',
   });
-  // 改一次目標，兩張目標變更紀錄各有一列（20261222030000_goal_changes_next_period.sql）
+  // 改一次目標，兩張目標變更紀錄各有一列（20261223040000_goal_changes_next_period.sql）
   const { error: goalError } = await admin
     .from('profiles')
     .update({ weekly_goal_count: 3, daily_goal_minutes: 30 })

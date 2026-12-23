@@ -10,7 +10,8 @@ import {
   resetNewBadges,
   useNewBadges,
 } from '@/features/badge/newBadgeStore';
-import { characterApi, shopApi } from '@/features/character/api';
+import { shopApi } from '@/features/character/api';
+import type { CoinGrant } from '@/features/character/types';
 import { resetSampleCharacter } from '@/features/character/api.sample';
 import { activityApi, activityKeys } from '@/features/history';
 import type { ActivitySummary } from '@/features/history/types';
@@ -164,18 +165,6 @@ describe('首頁（#68）', () => {
     ).toBeInTheDocument();
   }, 10000);
 
-  it('按「測試」選「獲得服裝」，播獲得服裝動畫（文字是服裝版）', async () => {
-    resetSampleCharacter();
-    mockData();
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
-    expect(screen.getByRole('button', { name: zhTW.home.testDialog.badge })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
-    expect(
-      await screen.findByRole('dialog', { name: zhTW.home.testDialog.outfitOverlay.intro }),
-    ).toBeInTheDocument();
-  });
-
   it('「測試」的選擇視窗有關閉鈕，按了就關掉', async () => {
     mockData();
     renderPage();
@@ -195,19 +184,6 @@ describe('首頁（#68）', () => {
 
     expect(await screen.findByText(zhTW.home.testDialog.badgesCleared)).toBeInTheDocument();
     expect(screen.getByTestId('granted')).toHaveTextContent('0');
-  });
-
-  it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
-    resetSampleCharacter();
-    mockData();
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
-    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
-    await waitFor(async () => {
-      const items = await characterApi.getAccessories();
-      expect(items.some((item) => item.isOwned)).toBe(false);
-    });
-    expect((await characterApi.getLook()).colorId).toBe('default');
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
@@ -405,25 +381,18 @@ describe('首頁（#68）', () => {
     await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
   });
 
-  it('本週運動獎勵領過了，本週卡片標示「已領取」；本週還沒達標不標示', async () => {
+  it('本週達標也不標示「已領取」：規格沒有每週獎勵（coins.md 只有運動獎勵與目標獎勵）', async () => {
     resetSampleCharacter();
     mockData({ weeklyGoalCount: 1 });
     const weekCard = () => screen.getByRole('link', { name: new RegExp(copy.weekTitle) });
-    const first = renderPage();
-    await screen.findByText('1 / 1 天');
-    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
-    first.unmount();
-
-    // 同一週重進首頁：獎勵不再發，但仍標示已領取
+    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
     renderPage();
-    await screen.findByText('1 / 1 天');
-    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
-    cleanup();
+    expect(await screen.findByText('1 / 1 天')).toBeInTheDocument();
+    // 等每週獎勵的流程跑完再看
+    await waitFor(() => expect(claim).toHaveBeenCalled());
+    await act(() => Promise.resolve());
 
-    resetSampleCharacter();
-    mockData({ weeklyGoalCount: 1 }, []);
-    renderPage();
-    expect(await screen.findByText('0 / 1 天')).toBeInTheDocument();
+    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
     expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 
@@ -453,16 +422,61 @@ describe('首頁（#68）', () => {
 
   const dailyRewardTitle = zhTW.shop.dailyReward.title;
 
+  // 接後端時首頁不發每日獎勵（目標獎勵在新增紀錄時發放），「已領取」看後端的發放紀錄
+  const backendGrants = (grants: CoinGrant[]) => {
+    vi.spyOn(shopApi, 'claimDailyReward').mockResolvedValue({
+      wallet: { coinBalance: 15, gemBalance: 0 },
+      isGranted: false,
+    });
+    return vi.spyOn(shopApi, 'getCoinGrants').mockResolvedValue(grants);
+  };
+
+  it('「已領取」以後端為準：達成每日目標、但還沒有目標獎勵（要 10 分鐘加目標）時不標示', async () => {
+    const grants = backendGrants([{ type: 'activity', amount: 10 }]);
+    // 目標 30 分鐘、運動 30 分鐘：首頁顯示已達成，目標獎勵要合計 40 分鐘才發（FR-COIN-02、06）
+    mockData({ dailyGoalMinutes: 30 }, [record(today(), { movingSec: 30 * 60 })]);
+    renderPage();
+    expect(await screen.findByText('已達成 / 30 分鐘')).toBeInTheDocument();
+    await waitFor(() => expect(grants).toHaveBeenCalledWith(today()));
+    await act(() => Promise.resolve());
+
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  it('「已領取」以後端為準：後端發了今天的目標獎勵就標示，首頁不跳獎勵視窗', async () => {
+    backendGrants([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+    ]);
+    mockData({ dailyGoalMinutes: 30 }, [record(today(), { movingSec: 40 * 60 })]);
+    renderPage();
+    await screen.findByText(copy.dailyTitle);
+
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('沒達成每日目標時不查發放紀錄，也不標示「已領取」', async () => {
+    const grants = backendGrants([{ type: 'daily_goal', amount: 5 }]);
+    mockData({ dailyGoalMinutes: 30 }, []);
+    renderPage();
+    expect(await screen.findByText('0 / 30 分鐘')).toBeInTheDocument();
+    await act(() => Promise.resolve());
+
+    expect(grants).not.toHaveBeenCalled();
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
   it('達成每日運動目標跳出「每日任務完成！」，一個按鈕收下，同一天只跳一次', async () => {
     resetSampleCharacter();
     mockData({}, [record(today(), { movingSec: 40 * 60 })]);
     const first = renderPage(true);
     const dialog = await screen.findByRole('dialog', { name: dailyRewardTitle });
-    expect(dialog).toHaveTextContent('已獲得10 荷包蛋！');
+    expect(dialog).toHaveTextContent('已獲得5 荷包蛋！');
     expect(within(dialog).getAllByRole('button')).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: '開心收下' }));
     // 收下後跳小提示
-    expect(await screen.findByText('已收下 10 荷包蛋')).toBeInTheDocument();
+    expect(await screen.findByText('已收下 5 荷包蛋')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     first.unmount();
 

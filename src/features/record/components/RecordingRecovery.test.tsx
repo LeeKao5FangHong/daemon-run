@@ -19,7 +19,14 @@ vi.mock('@/features/user', async (importOriginal) => ({
 
 const T0 = Date.UTC(2026, 11, 13, 0, 0, 0);
 const MIN = 60_000;
-const CREATED = { activityId: 'x', version: 1, kcal: 1, brokenRecords: [], badges: [] };
+const CREATED = {
+  activityId: 'x',
+  version: 1,
+  kcal: 1,
+  brokenRecords: [],
+  badges: [],
+  coins: { items: [], isTooOld: false },
+};
 
 const meta = (id: string, status: RecordingMeta['status'], userId = USER_ID): RecordingMeta => ({
   id,

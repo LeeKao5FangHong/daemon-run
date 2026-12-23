@@ -1,5 +1,5 @@
 // 每日、每週目標的生效值與待生效值（FR-PROF-06..08）。生效日由資料庫觸發器在儲存時決定
-// （20261222030000_goal_changes_next_period.sql），這裡只依今天找出目前生效與還沒生效的那一筆。
+// （20261223040000_goal_changes_next_period.sql），這裡只依今天找出目前生效與還沒生效的那一筆。
 import type { Profile } from '../../../../src/types/api/account.ts';
 
 export interface GoalChangeRows {

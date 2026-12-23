@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, ReferenceArea, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
 import { SelectField } from '@/components/SelectField';
 import { zhTW } from '@/locales/zh-TW';
@@ -20,10 +20,83 @@ type WeeklyKcalBarChartProps = {
   type?: ActivityType;
 };
 
+type WeekTickProps = {
+  x: number;
+  y: number;
+  label: string;
+  isSelected: boolean;
+  isHidden: boolean;
+};
+
+// 橫軸日期：隔週標示；選到的週用圓框，旁邊沒標的日期讓出位置
+function WeekTick({ x, y, label, isSelected, isHidden }: WeekTickProps) {
+  if (!isSelected && isHidden) return null;
+  return (
+    <g>
+      {isSelected && (
+        <rect x={x - 21} y={y} width={42} height={18} rx={9} fill="var(--color-lime)" />
+      )}
+      <text
+        x={x}
+        y={y + 13}
+        textAnchor="middle"
+        fontSize={12}
+        fontWeight={isSelected ? 700 : 400}
+        fill={isSelected ? 'var(--color-ink)' : AXIS_TEXT_COLOR}
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
+type BarSegmentProps = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill?: string;
+  isSelected: boolean;
+  isTop: boolean;
+  isBottom: boolean;
+};
+
+const OUTLINE_PX = 3;
+
+// 堆疊長條的一段。選到的週畫外框（淺色深藍、深色橘），長條顏色不變。
+// 線畫在長條裡面，不會超出橫軸；段與段之間不畫線，才不會兩條疊成粗線
+function BarSegment({ x, y, width, height, fill, isSelected, isTop, isBottom }: BarSegmentProps) {
+  if (!(height > 0)) return null;
+  const inset = OUTLINE_PX / 2;
+  return (
+    <g>
+      <rect x={x} y={y} width={width} height={height} fill={fill} />
+      {isSelected && (
+        <path
+          d={[
+            `M${x + inset},${y}v${height}`,
+            `M${x + width - inset},${y}v${height}`,
+            isTop && `M${x},${y + inset}h${width}`,
+            isBottom && `M${x},${y + height - inset}h${width}`,
+          ]
+            .filter(Boolean)
+            .join('')}
+          fill="none"
+          stroke="var(--chart-selected-outline, var(--color-primary))"
+          strokeWidth={OUTLINE_PX}
+        />
+      )}
+    </g>
+  );
+}
+
 export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChartProps) {
   const types = onlyType ? [onlyType] : ALL_TYPES;
   const [selected, setSelected] = useState<string>();
   const week = weeks.find((item) => item.weekStart === selected) ?? weeks.at(-1);
+  const selectedIndex = week ? weeks.indexOf(week) : -1;
+  // 選到的週實際有熱量的類型（由下往上），外框只畫在整根長條的最外圈
+  const activeTypes = types.filter((type) => (week?.kcalByType[type] ?? 0) > 0);
   const data = weeks.map((item) => ({
     weekStart: item.weekStart,
     label: shortDate(item.weekStart),
@@ -36,11 +109,32 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
       <div aria-hidden="true" className="h-48">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} accessibilityLayer={false}>
+            {/* 每週一塊看不見的底：點整欄都能選週（沒有熱量的週也是） */}
+            {data.map((item) => (
+              <ReferenceArea
+                key={item.weekStart}
+                x1={item.label}
+                x2={item.label}
+                fillOpacity={0}
+                onClick={() => setSelected(item.weekStart)}
+              />
+            ))}
             <XAxis
               dataKey="label"
               tickLine={false}
-              fontSize={12}
-              tick={{ fill: AXIS_TEXT_COLOR }}
+              // 每週都標日期的話手機放不下；選到的週一定要標
+              interval={0}
+              tick={({ x, y, payload, index }) => (
+                <WeekTick
+                  x={Number(x)}
+                  y={Number(y)}
+                  label={String(payload.value)}
+                  isSelected={index === selectedIndex}
+                  isHidden={
+                    (data.length - 1 - index) % 2 === 1 || Math.abs(index - selectedIndex) === 1
+                  }
+                />
+              )}
             />
             <YAxis
               width={40}
@@ -57,6 +151,18 @@ export function WeeklyKcalBarChart({ weeks, type: onlyType }: WeeklyKcalBarChart
                 fill={`var(--color-activity-${type})`}
                 isAnimationActive={false}
                 onClick={(_, index) => setSelected(data[index]?.weekStart)}
+                shape={(props) => (
+                  <BarSegment
+                    x={Number(props.x)}
+                    y={Number(props.y)}
+                    width={Number(props.width)}
+                    height={Number(props.height)}
+                    fill={props.fill}
+                    isSelected={props.index === selectedIndex}
+                    isTop={type === activeTypes.at(-1)}
+                    isBottom={type === activeTypes[0]}
+                  />
+                )}
               />
             ))}
           </BarChart>
