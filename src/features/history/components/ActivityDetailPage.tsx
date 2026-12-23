@@ -143,7 +143,22 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             兩欄等高：心情圖示的底部和運動類型的底部對齊 */}
         <div className="flex justify-between gap-3 wide:col-span-2">
           <div className="flex min-w-0 flex-col justify-between gap-2">
-            <h2 className="text-title">{activity.title}</h2>
+            {/* 標籤接在標題後面；標題太長時整組換行 */}
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <h2 className="text-title">{activity.title}</h2>
+              {activity.tagNames.length > 0 && (
+                <ul aria-label={zhTW.detail.tags} className="flex flex-wrap gap-1.5">
+                  {activity.tagNames.map((name) => (
+                    <li
+                      key={name}
+                      className="rounded-full border-2 border-primary bg-lime px-2.5 text-small font-bold"
+                    >
+                      #{name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2 text-small text-muted">
               <ActivityTag type={activity.type} />
               {/* 已隱藏的紀錄在「已編輯」左邊標示 */}
