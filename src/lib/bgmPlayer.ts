@@ -1,5 +1,5 @@
 import { getAudioContext, loadSound } from './audioEngine';
-import { isMusicEnabled } from './soundPrefs';
+import { isMusicEnabled, musicGain } from './soundPrefs';
 
 export type BgmTrack = 'login' | 'workout' | 'shop';
 
@@ -9,8 +9,9 @@ const URLS: Record<BgmTrack, string> = {
   shop: '/sounds/03-shop.m4a',
 };
 const FADE_SEC = 1;
-// 音樂比音效小聲約 9 dB，按鈕音效才不會被蓋掉
-const VOLUME = 0.35;
+// 音樂比音效小聲約 9 dB，按鈕音效才不會被蓋掉；再乘上使用者設定的主音量與背景音樂音量
+const BASE_VOLUME = 0.35;
+const volume = () => BASE_VOLUME * musicGain();
 
 type Playback = {
   track: BgmTrack;
@@ -53,13 +54,16 @@ export function syncBgm() {
   if (!current) return;
   if (wanted.isPaused || document.hidden || mutes.size > 0) pause(current);
   else play(current);
+  // 滑桿拉動時，正在播的音樂立即跟著變大小聲
+  const audio = getAudioContext();
+  if (audio && current) current.gain.gain.setValueAtTime(volume(), audio.currentTime);
 }
 
 function load(track: BgmTrack): Playback | null {
   const audio = getAudioContext();
   if (!audio) return null;
   const gain = audio.createGain();
-  gain.gain.setValueAtTime(VOLUME, audio.currentTime);
+  gain.gain.setValueAtTime(volume(), audio.currentTime);
   gain.connect(audio.destination);
   const playback: Playback = {
     track,
@@ -114,7 +118,7 @@ function fadeOut(playback: Playback) {
     return;
   }
   const { gain } = playback.gain;
-  gain.setValueAtTime(VOLUME, audio.currentTime);
+  gain.setValueAtTime(volume(), audio.currentTime);
   gain.linearRampToValueAtTime(0, audio.currentTime + FADE_SEC);
   fading = { playback, timer: setTimeout(endFade, FADE_SEC * 1000) };
 }
@@ -135,7 +139,7 @@ function takeBackFading(track: BgmTrack): Playback | null {
   clearTimeout(timer);
   fading = null;
   playback.gain.gain.cancelScheduledValues(audio.currentTime);
-  playback.gain.gain.setValueAtTime(VOLUME, audio.currentTime);
+  playback.gain.gain.setValueAtTime(volume(), audio.currentTime);
   return playback;
 }
 

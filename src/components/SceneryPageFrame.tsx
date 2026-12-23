@@ -17,6 +17,8 @@ type SceneryPageFrameProps = {
   isSceneryOnDesktop?: boolean;
   // 版面同運動紀錄詳情：內容放在米白圓角卡片、寬度隨螢幕，手機版頁首右邊讓給通知與選單
   isCard?: boolean;
+  // 手機版外殼右上角有按鈕（例如商店與選單）：標題列高度同運動紀錄列表（72px），並讓出按鈕位置
+  hasMobileActions?: boolean;
   // 內容不限手機寬度，隨螢幕變寬（左右留白同其他頁）
   isWide?: boolean;
   // 內容（卡片）在標題列以下的空間水平、垂直置中（再往上 15px）
@@ -38,6 +40,7 @@ export function SceneryPageFrame({
   backFallback = '/',
   isSceneryOnDesktop = false,
   isCard = false,
+  hasMobileActions = false,
   isWide = false,
   isCentered = false,
   isBottomFlush = false,
@@ -90,7 +93,9 @@ export function SceneryPageFrame({
           action={action ? <div className="ml-auto">{action}</div> : undefined}
           hideBackOnDesktop
           // 右上角的通知與選單按鈕（手機版）要留位置；有自己的按鈕時推到它們左邊
-          className={isCard ? 'max-lg:h-18 max-lg:pr-26' : action ? 'pr-26' : ''}
+          className={
+            isCard || hasMobileActions ? 'max-lg:h-18 max-lg:pr-26' : action ? 'pr-26' : ''
+          }
         />
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">

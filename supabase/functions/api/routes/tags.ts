@@ -32,7 +32,8 @@ export function registerTagRoutes(deps: ApiDeps) {
       path: '/tags',
       tags,
       summary: '標籤列表',
-      description: '本人的標籤，依名稱排序；q 不分英文大小寫、名稱包含即符合（FR-REC-15）。',
+      description:
+        '本人的標籤，最近使用的在前（沒用過的排後面）；q 不分英文大小寫、名稱包含即符合（FR-REC-15）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { query: tagListQuerySchema },

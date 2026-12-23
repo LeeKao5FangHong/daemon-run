@@ -23,7 +23,8 @@ type DailyRewardDialogProps = {
   onSettled?: () => void;
 };
 
-// 達成每日運動目標的獎勵：當天第一次達標時領取（同一天只發一次由 API 把關），並跳出提示窗
+// 達成每日運動目標的獎勵：當天第一次達標時領取（同一天只發一次由 API 把關），並跳出提示窗。
+// 接後端時不會發（目標獎勵在新增紀錄時發放，見 api.http.ts），視窗只在範例資料出現
 export function DailyRewardDialog({ day, isAchieved, isReady, onSettled }: DailyRewardDialogProps) {
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
@@ -44,6 +45,8 @@ export function DailyRewardDialog({ day, isAchieved, isReady, onSettled }: Daily
         return;
       }
       queryClient.setQueryData(characterKeys.wallet, wallet);
+      // 發放紀錄跟著變了：首頁卡片的「已領取」看它（useDailyGoalRewarded）
+      void queryClient.invalidateQueries({ queryKey: characterKeys.coinGrants(day) });
       setOpen(true);
     });
   }, [day, isAchieved, isReady, queryClient]);

@@ -49,7 +49,7 @@ export const badgeSchema = z.object({
   progress: z.number().nullable().describe('目前進度；還沒有判斷過時為 null'),
   target: z.number().nullable().describe('取得門檻，取自徽章規則'),
   unit: z
-    .enum(['km', 'kcal', 'min', 'times', 'days', 'weeks'])
+    .enum(['km', 'kcal', 'min', 'times', 'days', 'weeks', 'items'])
     .nullable()
     .describe('progress 與 target 的單位'),
   activityType: activityTypeSchema

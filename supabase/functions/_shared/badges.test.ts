@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { evaluateBadges, judgeBadges, parseBadgeRule, type CountedActivity } from './badges.ts';
+import {
+  evaluateBadges,
+  judgeBadges,
+  parseBadgeConditions,
+  parseBadgeRule,
+  type CountedActivity,
+} from './badges.ts';
 import { createNotification } from './notify.ts';
 
 vi.mock('./notify.ts', () => ({ createNotification: vi.fn(async () => 'notification-id') }));
@@ -77,6 +83,65 @@ describe('judgeBadges', () => {
     expect(judgeBadges(badges, [run(1000)], new Set())).toEqual([]);
   });
 
+  describe('多條件規則（鐵人三項）', () => {
+    const ironman = {
+      id: 'ironman',
+      name: '鐵人三項',
+      rule: {
+        conditions: [
+          { metric: 'distance', threshold: 100, activityType: 'walk' },
+          { metric: 'distance', threshold: 100, activityType: 'run' },
+          { metric: 'distance', threshold: 100, activityType: 'ride' },
+        ],
+      },
+    };
+    const on = (type: CountedActivity['type'], km: number): CountedActivity => ({
+      ...run(km * 1000),
+      type,
+    });
+
+    it('進度是已達標的條件數，三條都達標才取得', () => {
+      const two = [on('walk', 100), on('run', 120), on('ride', 99)];
+      expect(judgeBadges([ironman], two, new Set())[0]).toMatchObject({
+        progress: 2,
+        reached: false,
+      });
+      const all = [...two, on('ride', 1)];
+      expect(judgeBadges([ironman], all, new Set())[0]).toMatchObject({
+        progress: 3,
+        reached: true,
+      });
+    });
+
+    it('每一條只算自己的運動類型，不能用同一種運動湊滿', () => {
+      expect(judgeBadges([ironman], [on('run', 300)], new Set())[0]).toMatchObject({
+        progress: 1,
+        reached: false,
+      });
+    });
+
+    it('已取得的只更新進度，不再回報達標', () => {
+      const result = judgeBadges(
+        [ironman],
+        [on('walk', 100), on('run', 100), on('ride', 100)],
+        new Set(['ironman']),
+      );
+      expect(result[0]).toMatchObject({ progress: 3, reached: false });
+    });
+
+    it('parseBadgeConditions 沒有條件、含連續類 metric 或門檻不對時回傳 null', () => {
+      expect(parseBadgeConditions(ironman.rule)).toHaveLength(3);
+      expect(parseBadgeConditions({ conditions: [] })).toBeNull();
+      expect(
+        parseBadgeConditions({ conditions: [{ metric: 'active_days', threshold: 7 }] }),
+      ).toBeNull();
+      expect(
+        parseBadgeConditions({ conditions: [{ metric: 'distance', threshold: 0 }] }),
+      ).toBeNull();
+      expect(parseBadgeConditions({ metric: 'distance', threshold: 100 })).toBeNull();
+    });
+  });
+
   describe('期間限定', () => {
     const christmas = {
       id: 'xmas',
@@ -99,6 +164,22 @@ describe('judgeBadges', () => {
         progress: 1,
         reached: true,
       });
+    });
+
+    it('三天期間：前兩天、當天都算，結束日不含', () => {
+      const threeDays = {
+        ...christmas,
+        starts_at: '2026-12-23T00:00:00+08:00',
+        ends_at: '2026-12-26T00:00:00+08:00',
+      };
+      for (const time of ['2026-12-23T08:00:00+08:00', '2026-12-25T23:59:00+08:00']) {
+        expect(judgeBadges([threeDays], [at(time)], new Set())[0]).toMatchObject({ reached: true });
+      }
+      for (const time of ['2026-12-22T23:59:00+08:00', '2026-12-26T00:00:00+08:00']) {
+        expect(judgeBadges([threeDays], [at(time)], new Set())[0]).toMatchObject({
+          reached: false,
+        });
+      }
     });
 
     it('沒有設定期間的期間限定徽章不發放', () => {

@@ -9,6 +9,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useTags } from '../hooks/useTags';
 import { addRecentSearch, readRecentSearches, writeRecentSearches } from '../recentSearches';
+import { TagSections } from './TagSections';
 
 type SearchOverlayProps = {
   // 頁首的搜尋列
@@ -54,7 +55,9 @@ export function SearchOverlay({
 
   const text = draft.trim();
   const word = text.replace(/^#/, '').toLowerCase();
-  const matchedTags = word ? tags.filter((tag) => tag.name.toLowerCase().includes(word)) : [];
+  // 以 # 開頭代表要找標籤：只列標籤，還不存在時可直接建立
+  const isTagSearch = text.startsWith('#');
+  const canCreate = isTagSearch && word !== '' && !tags.some((tag) => tag.name === text.slice(1));
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -187,27 +190,17 @@ export function SearchOverlay({
           </div>
         </form>
         <div ref={contentRef}>
-          {matchedTags.length > 0 && (
-            <section className="mt-6">
-              <h2 className={LABEL_CLASS}>{copy.tags}</h2>
-              <ul className="flex flex-wrap gap-2.5">
-                {matchedTags.map((tag) => (
-                  <li key={tag.id}>
-                    <button
-                      type="button"
-                      // 以 # 開頭代表只找標籤
-                      onClick={() => search(`#${tag.name}`)}
-                      className="focus-ring press-bounce h-9 cursor-pointer rounded-full border-2 border-primary bg-lime px-4 text-small font-bold"
-                    >
-                      #{tag.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <TagSections
+            tags={tags}
+            word={word}
+            createName={canCreate ? text.slice(1) : null}
+            // 以 # 開頭代表只找標籤
+            onPick={(tag) => search(`#${tag.name}`)}
+            onCreated={() => {}}
+            sectionClass="mt-6"
+          />
 
-          {word && (
+          {word && !isTagSearch && (
             <section className="mt-6">
               <h2 className={LABEL_CLASS}>{copy.byKeyword}</h2>
               <button

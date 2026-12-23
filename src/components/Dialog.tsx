@@ -8,9 +8,11 @@ type DialogProps = {
   isOpen: boolean;
   title: string;
   description?: ReactNode;
-  tone?: 'warning' | 'delete' | 'success' | 'error' | 'pending';
+  tone?: 'warning' | 'delete' | 'success' | 'error' | 'pending' | 'edit';
   // 自訂的提示圖示，取代 tone
   icon?: ReactNode;
+  // 標題放在圖示上方（預設圖示在上）
+  isTitleFirst?: boolean;
   // 三顆按鈕時改直排
   isStacked?: boolean;
   // 有給時右上角多一顆關閉鈕（點視窗外的空白處任何提示窗都會關閉）
@@ -29,6 +31,7 @@ function ModalDialog({
   description,
   tone,
   icon,
+  isTitleFirst = false,
   isStacked = false,
   closeLabel,
   children,
@@ -92,10 +95,11 @@ function ModalDialog({
         </IconButton>
       )}
       <div className="flex flex-col items-center gap-3">
-        {icon ?? (tone && <StatusIcon tone={tone} />)}
+        {!isTitleFirst && (icon ?? (tone && <StatusIcon tone={tone} />))}
         <h2 id={titleId} className="text-title whitespace-pre-line">
           {title}
         </h2>
+        {isTitleFirst && (icon ?? (tone && <StatusIcon tone={tone} />))}
         {description && (
           <div id={descriptionId} className="text-body whitespace-pre-line">
             {description}

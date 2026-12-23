@@ -21,7 +21,14 @@ const point = (t: number): GeoFix => ({
   vAccM: null,
   speedMps: null,
 });
-const CREATED = { activityId: 'x', version: 1, kcal: 200, brokenRecords: [], badges: [] };
+const CREATED = {
+  activityId: 'x',
+  version: 1,
+  kcal: 200,
+  brokenRecords: [],
+  badges: [],
+  coins: { items: [], isTooOld: false },
+};
 
 beforeEach(async () => {
   vi.useFakeTimers();

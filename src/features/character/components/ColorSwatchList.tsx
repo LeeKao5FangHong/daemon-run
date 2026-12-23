@@ -8,6 +8,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useSeenOnNextPick } from '../hooks/useNewOutfitSeen';
 import type { ColorEntry } from '../types';
+import { CoinAmount } from './CoinAmount';
 import { LockedDetail } from './LockedDetail';
 import { WardrobeStrip } from './WardrobeStrip';
 
@@ -26,7 +27,7 @@ type ColorSwatchListProps = {
   onTryOn: (colorId: string | null) => void;
 };
 
-// 顏色選擇（FR-CHAR-04）。特殊顏色成就解鎖後才能選；沒解鎖的點了只顯示條件與進度，不會選取
+// 顏色選擇（FR-CHAR-04）。特殊顏色擁有後才能選；沒擁有的點了顯示條件、價格與「購買」，不會選取
 export function ColorSwatchList({
   colors,
   selectedId,
@@ -42,7 +43,7 @@ export function ColorSwatchList({
 
   return (
     <div className="flex flex-col gap-1">
-      {/* 解鎖條件在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
+      {/* 取得方式在卡片上方、重置與儲存在最下面；沒有條件時也保留高度，視窗不會跳動 */}
       <div className="h-10">
         {inspected && <LockedDetail name={inspected.name} item={inspected} />}
       </div>
@@ -74,11 +75,15 @@ export function ColorSwatchList({
                   className={`focus-ring press-bounce relative flex h-full w-full cursor-pointer flex-col items-center gap-1.5 rounded-card border-2 bg-surface p-3 shadow-card ${isSelected ? 'border-primary' : isTryingOn ? 'border-dashed border-primary' : 'border-line'}`}
                 >
                   {/* 版面和配件卡片完全一樣：圖在 h-14 的區塊、名稱、狀態；勾與鎖在右上角 */}
-                  <span className="flex h-14 items-center justify-center">
+                  <span className="relative flex h-14 items-center justify-center">
+                    {/* 跟商店一樣：未擁有的半透明色票墊白底、框線維持深藍，深色模式的色調才不會變灰 */}
+                    {!color.isOwned && (
+                      <span aria-hidden="true" className="absolute size-12 rounded-full bg-white" />
+                    )}
                     <span
                       aria-hidden="true"
                       style={{ background: cssColor(color.hex) }}
-                      className={`size-12 rounded-full border-2 border-primary ${color.isOwned ? '' : 'opacity-50'}`}
+                      className={`relative size-12 rounded-full border-2 border-primary ${color.isOwned ? '' : 'opacity-50 night:border-ink'}`}
                     />
                   </span>
                   {newIds?.has(color.id) && (
@@ -92,13 +97,17 @@ export function ColorSwatchList({
                   <span className="text-small font-bold">{color.name}</span>
                   {/* 狀態用文字，不只靠顏色（NFR-COM-06） */}
                   <span className="min-h-5 text-center text-caption text-muted">
-                    {isSelected
-                      ? text.selected
-                      : isTryingOn
-                        ? text.tryingOn
-                        : color.isOwned
-                          ? text.owned
-                          : text.locked}
+                    {isSelected ? (
+                      text.selected
+                    ) : isTryingOn ? (
+                      text.tryingOn
+                    ) : color.isOwned ? (
+                      text.owned
+                    ) : color.price !== null ? (
+                      <CoinAmount amount={color.price} iconClassName="size-4" />
+                    ) : (
+                      text.locked
+                    )}
                   </span>
                 </button>
               </li>

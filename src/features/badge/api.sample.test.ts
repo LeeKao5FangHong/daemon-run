@@ -24,7 +24,7 @@ describe('徽章的範例資料', () => {
   });
 
   it('AC-BADGE-04 範例資料帶目標值：跑步 100 公里的進度為 98 / 100 公里', async () => {
-    const { items } = await sampleBadgeApi.getBadges({ q: '100 公里' });
+    const { items } = await sampleBadgeApi.getBadges({ q: '跑步 100 公里' });
     expect(items[0]).toMatchObject({ progress: 98, target: 100, unit: 'km', earnedAt: null });
   });
 });

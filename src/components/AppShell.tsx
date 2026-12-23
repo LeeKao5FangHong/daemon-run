@@ -52,6 +52,8 @@ type AppShellProps = {
   hasMobileActions?: boolean;
   // 首頁：不畫頁首列與桌機導覽，只在右上角留通知與選單
   isBare?: boolean;
+  // 頁首也放音樂開關（首頁一定有；計時中畫面也要有）
+  hasMusicButton?: boolean;
   // 頁首是否放通知鈕（計時頁、通知頁拿掉；選單裡仍有通知）
   hasNotificationButton?: boolean;
   // 取代通知鈕的位置（例如手機版「我的角色」頁放商店鈕）
@@ -77,6 +79,7 @@ export function AppShell({
   unreadCount = 0,
   hasPageHeader = false,
   isBare = false,
+  hasMusicButton = false,
   hasMobileActions = false,
   hasNotificationButton = true,
   headerAction,
@@ -149,8 +152,8 @@ export function AppShell({
           )}
           {/* 首頁的頭像緊貼在通知左邊；其他頁面仍在最左 */}
           {profileLink(isBare ? 'hidden lg:inline-flex' : 'mr-auto hidden lg:inline-flex')}
-          {/* 音樂開關只放在首頁，在通知左邊 */}
-          {isBare && <MusicToggleButton />}
+          {/* 音樂開關放在首頁與計時中畫面，在通知左邊 */}
+          {(isBare || hasMusicButton) && <MusicToggleButton />}
           {headerAction}
           {hasNotificationButton && (
             <NotificationLink

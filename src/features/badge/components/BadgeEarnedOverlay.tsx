@@ -31,19 +31,17 @@ export type OverlayItem = Pick<Badge, 'id' | 'name' | 'iconUrl'>;
 
 const defaultCopy = zhTW.badge.earnedOverlay;
 
-// 動畫約 1.2 秒，名稱淡入後再停這麼久，才換下一個徽章
+// 動畫約 0.7 秒，名稱淡入後再停這麼久，才換下一個徽章
 const HOLD_MS = 3000;
 // 開場的「獲得新徽章！」停留時間
 const INTRO_MS = 2000;
-// 徽章音效的重點音在開始後 0.8 秒，提早播放讓它對上徽章出現（FR-SND-09）
-const SFX_LEAD_MS = 800;
 // 一次最多並排幾枚：平板（768 px 起）與電腦版（1024 px 起）
 const TABLET_PAGE_SIZE = 3;
 const DESKTOP_PAGE_SIZE = 5;
-// S 形動畫 1.2 秒 ＋ 丟出排列 0.55 秒（index.css 的 badge-throw）
-const SETTLE_MS = 1750;
+// S 形動畫 0.7 秒 ＋ 丟出排列 0.55 秒（index.css 的 badge-throw）
+const SETTLE_MS = 1250;
 // 徽章到畫面正中間的時間（只有一枚時是 S 形動畫；減少動態時是淡入）
-const CENTER_MS = 1200;
+const CENTER_MS = 700;
 const FADE_MS = 400;
 const CAPTION_CLASS =
   'badge-earned-caption text-center text-white drop-shadow-[0_1px_3px_rgb(0_0_0/0.35)]';
@@ -65,7 +63,6 @@ function useReducedMotion() {
 export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
   const [isIntroDone, setIntroDone] = useState(false);
   const isReducedMotion = useReducedMotion();
-  const { playSfx } = useSfx();
   const hasBadges = props.badges.length > 0;
 
   useEffect(() => {
@@ -75,13 +72,6 @@ export function BadgeEarnedOverlay(props: BadgeEarnedOverlayProps) {
 
   // 動畫顯示中先停背景音樂，關掉後接續
   useEffect(() => (hasBadges ? muteBgm() : undefined), [hasBadges]);
-
-  // 只在開場播一次，換下一批徽章時不播
-  useEffect(() => {
-    if (!hasBadges) return undefined;
-    const timer = setTimeout(() => playSfx('badge'), INTRO_MS - SFX_LEAD_MS);
-    return () => clearTimeout(timer);
-  }, [hasBadges, playSfx]);
 
   if (!hasBadges) return null;
   if (!isIntroDone)
@@ -98,10 +88,11 @@ function BadgeEarnedStage({
   const copy = { ...defaultCopy, ...texts };
   const [index, setIndex] = useState(0);
   const isReducedMotion = useReducedMotion();
-  const isDesktop = useMediaQuery('(min-width: 64rem)');
-  const isTablet = useMediaQuery('(min-width: 48rem)');
   const closeRef = useRef<HTMLButtonElement>(null);
   const canDismissRef = useRef(false);
+  const { playSfx } = useSfx();
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
+  const isTablet = useMediaQuery('(min-width: 48rem)');
   const pageSize = isDesktop ? DESKTOP_PAGE_SIZE : isTablet ? TABLET_PAGE_SIZE : 1;
   const shown = badges.slice(index, index + pageSize);
   const hasNext = index + pageSize < badges.length;
@@ -163,6 +154,12 @@ function BadgeEarnedStage({
     return () => clearTimeout(timer);
   }, [hasNext, index, pageSize]);
 
+  // 每一批顯示的同時播一次音效（包含第一批），不比動畫早開始；
+  // 音效長 2.1 秒，結束時 NEW 剛好彈出（見下方 BadgeNewMark 的 popDelayMs）
+  useEffect(() => {
+    playSfx('badge');
+  }, [index, playSfx]);
+
   const first = shown[0];
   if (!first) return null;
 
@@ -171,8 +168,9 @@ function BadgeEarnedStage({
   const slots = shown.slice(1);
   slots.splice(leadSlot, 0, first);
   const isThrowing = isRow && !isReducedMotion;
-  // 丟出去排好之後，名稱與 NEW 才出現
-  const settleStyle = isThrowing ? { animationDelay: `${SETTLE_MS}ms` } : undefined;
+  // 徽章一到定點（並排時是丟出去排好），「新獲得」、名稱與 NEW 就同時出現；音效不跟著動
+  const revealMs = readyMs;
+  const settleStyle = { animationDelay: `${revealMs}ms` };
 
   return (
     <dialog
@@ -237,7 +235,7 @@ function BadgeEarnedStage({
                   <BadgeNewMark
                     isReducedMotion={isReducedMotion}
                     className={isRow ? 'size-12' : 'size-16'}
-                    style={settleStyle}
+                    popDelayMs={revealMs}
                   />
                   <div className={motion}>
                     <BadgeIcon

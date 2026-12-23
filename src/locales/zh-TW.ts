@@ -30,7 +30,7 @@ export const zhTW = {
     main: '主要導覽',
     back: '返回',
     openMenu: '開啟選單',
-    music: '背景音樂',
+    music: '主音量',
     closeMenu: '關閉選單',
     more: '其他',
     menu: '選單',
@@ -52,32 +52,21 @@ export const zhTW = {
     // 暫時的「測試」鈕：選要測哪一種獲得
     testDialog: {
       title: '測試',
-      description: '此次測試包含\n播放動畫並獲得該物品/徽章',
+      description: '此次測試包含\n播放動畫並獲得徽章',
       close: '關閉',
       badge: '獲得徽章',
-      outfit: '獲得服裝',
       tour: '導覽測試',
       clearTours: '清除導覽紀錄',
       clearGoalCycles: '清除目標設定週期',
-      resetDailyReward: '重置今日獎勵領取',
-      dailyRewardReset: '已重置，今天達標後回首頁可再領一次獎勵',
       goalCyclesCleared: '已清除每日、每週目標與設定週期',
       goalCyclesFailed: '清除每日目標失敗，請稍後再試',
       toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
-      clear: '清除所有已擁有物品',
-      cleared: '已清除所有已擁有物品',
-      outfitNone: '所有服裝都已擁有',
-      // 獲得服裝動畫：和獲得徽章同一套，只換文字
-      outfitOverlay: {
-        intro: '獲得新服裝！',
-        label: '新獲得',
-        close: '關閉',
-        next: '下一件服裝',
-        skipToLast: '跳到最後一件服裝',
-        newMark: 'NEW',
-      },
+      clearBadges: '清除已有徽章',
+      badgesCleared: '已清除測試取得的徽章，可以重新測試獲得徽章',
     },
     dailyDone: '已達成',
+    // 規格沒有這個標示，文字暫定
+    rewardClaimed: '已領取',
     unit: { distance: 'km', calories: '大卡', minutes: '分鐘' },
     start: '開始運動',
     selectWorkout: '選擇運動',
@@ -130,6 +119,9 @@ export const zhTW = {
       owned: '已擁有',
       locked: '未解鎖',
       goShop: '前往商店',
+      // 特殊顏色在衣櫃購買
+      buy: '購買',
+      buyColor: (name: string) => `購買 ${name}`,
       // 暫定
       leaveTitle: '放棄未儲存的變更？',
       leaveDescription: '你更換的造型還沒有儲存，離開後會恢復成原本的造型',
@@ -137,23 +129,20 @@ export const zhTW = {
       leaveStay: '繼續編輯',
       loadFailedTitle: '角色資料載入失敗',
     },
-    // 解鎖條件與進度（FR-CHAR-08）
+    // 目標款免費獲得的條件（FR-CHAR-08、coins.md「道具取得方式與價格」）；第一階段只顯示條件，不顯示進度
     unlock: {
       winter_activity_count: (n: number) => `冬季運動 ${n} 次`,
       summer_activity_count: (n: number) => `夏季運動 ${n} 次`,
       night_activity_count: (n: number) => `夜間運動 ${n} 次`,
       activity_count: (n: number) => `累積運動 ${n} 次`,
       walk_count: (n: number) => `健走 ${n} 次`,
-      goal_met_count: (n: number) => `達標 ${n} 次`,
-      goal_streak_days: (n: number) => `連續 ${n} 天完成每日目標`,
+      run_count: (n: number) => `跑步 ${n} 次`,
+      goal_met_count: (n: number) => `達成每日目標 ${n} 次`,
+      goal_streak_days: (n: number) => `連續 ${n} 天達成每日目標`,
       badge_count: (n: number) => `集滿 ${n} 枚徽章`,
-      achievement: () => '完成指定成就',
-      tbd: () => '解鎖條件待定',
-      condition: (text: string) => `解鎖條件：${text}`,
-      progress: (current: number, target: number) => `${current} / ${target}`,
+      week_streak: (n: number) => `連續運動 ${n} 週`,
+      condition: (text: string) => `${text}免費獲得`,
     },
-    price: (amount: number, currency: 'coin' | 'gem') =>
-      `${amount.toLocaleString('en-US')} ${currency === 'coin' ? '荷包蛋' : '鹹酥雞'}`,
     // 解鎖型配件與特殊顏色解鎖時的提示（FR-CHAR-13，由後端判斷；暫定）
     unlockedToast: (name: string) => `解鎖了「${name}」`,
   },
@@ -161,7 +150,7 @@ export const zhTW = {
     weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
     dailyReward: {
       title: '每日任務完成！',
-      // 荷包蛋插圖放在數量前：「已獲得 [蛋] 10 荷包蛋！」
+      // 荷包蛋插圖放在數量前：「已獲得 [蛋] 5 荷包蛋！」
       bodyBefore: '已獲得',
       bodyAfter: (amount: number) => `${amount} 荷包蛋！`,
       confirm: '開心收下',
@@ -202,21 +191,26 @@ export const zhTW = {
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
-      locked: '未獲得',
       viewCondition: '查看條件',
       buy: '購買',
     },
     confirm: {
+      // 第一步標題是物品名稱，按「購買」後才顯示「確認購買？」與購買後餘額
       title: '確認購買？',
+      buy: '購買',
       price: '價格',
       balanceAfter: '購買後餘額',
       confirm: '確認購買',
       buying: '購買中',
       cancel: '取消',
-      // 餘額不足（FR-SHOP-05）
-      shortCoin: '荷包蛋不足，多運動、多累積荷包蛋吧',
+      // 目標款：免費獲得的條件與目前進度（FR-COIN-11）
+      condition: '免費獲得',
+      progress: (current: number, target: number) =>
+        `${current.toLocaleString('en-US')} / ${target.toLocaleString('en-US')}`,
+      // 餘額不足（FR-SHOP-05、FR-COIN-18）：儲值與兌換上線前只顯示差額
+      shortfall: (n: number) => `還差 ${n.toLocaleString('en-US')} 個荷包蛋`,
+      // 兌換視窗用（兌換上線前入口隱藏）
       shortGem: '鹹酥雞不足',
-      goBuyGems: '前往購買鹹酥雞',
       failed: '購買失敗，請稍後再試',
       alreadyOwned: '你已經擁有這件商品',
     },
@@ -253,7 +247,7 @@ export const zhTW = {
     categoryFilter: '依類型篩選',
     all: '全部',
     category: { count: '次數累積', streak: '連續達成', limited: '期間限定' },
-    group: { sport: '運動', record: '紀錄相關', other: '其他' },
+    group: { sport: '運動', record: '紀錄相關', other: '限定' },
     earnedGroup: '已取得',
     lockedGroup: '未取得',
     earned: '已取得',
@@ -275,6 +269,8 @@ export const zhTW = {
       days: '天',
       steps: '步',
       badges: '枚',
+      // 多條件徽章（鐵人三項）：完成幾項條件
+      items: '項',
     },
     testEarned: '測試',
     earnedOverlay: {
@@ -620,7 +616,7 @@ export const zhTW = {
     searchPlaceholder: '搜尋標題、標籤',
     searchOverlay: {
       clearInput: '清除輸入',
-      tags: '偵測到標籤',
+      tags: '最近標籤',
       byKeyword: '以關鍵字搜尋',
       searchFor: (keyword: string) => `搜尋「${keyword}」`,
       recent: '最近搜尋',
@@ -783,6 +779,13 @@ export const zhTW = {
     rewards: '獲得獎勵',
     // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
     brokenRecordsTitle: '破個人紀錄',
+    // 這筆紀錄獲得的荷包蛋（FR-COIN-07）
+    coins: {
+      title: '荷包蛋',
+      earned: (n: number) => `獲得 ${n} 個荷包蛋`,
+      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵' },
+      tooOld: '超過 7 天的紀錄不會獲得荷包蛋',
+    },
     // 完成冒險畫面的「運動目標達成進度」卡片：今日累積（含這次）對每日目標
     goalProgressTitle: '今日運動目標',
     goalProgressValue: (done: number, target: number) => `今日 ${done} / ${target} 分鐘`,
@@ -838,6 +841,11 @@ export const zhTW = {
     },
     create: '建立',
     cancel: '取消',
+    // 暫定：建立或編輯紀錄時有更改的內容還沒儲存，就按返回、取消或點面板外
+    leaveTitle: '有更改內容',
+    leaveText: '確定放棄修改？',
+    leaveStay: '繼續編輯',
+    leaveConfirm: '離開',
     confirm: '確定',
     today: '跳轉到今日',
     closePicker: '收起選擇畫面',
@@ -868,10 +876,24 @@ export const zhTW = {
     reload: '重新載入',
     deleteTag: (name: string) => `刪除標籤 ${name}`,
     deleteTagTitle: (name: string) => `刪除標籤「${name}」？`,
-    deleteTagDescription: '會從所有紀錄移除這個標籤，紀錄本身保留。',
+    deleteTagDescription: '所有紀錄都會移除這個標籤，\n且無法復原。',
     deleteTagConfirm: '刪除',
     deleteTagError: '刪除失敗，請稍後再試',
     myTags: '我的標籤',
+    removeTag: (name: string) => `從這筆紀錄移除標籤 ${name}`,
+    removeTagTitle: (name: string) => `從這筆紀錄移除「${name}」？`,
+    removeTagDescription: '只會從這筆紀錄移除，\n標籤仍保留在標籤列表。',
+    removeTagConfirm: '移除',
+    tagPlaceholder: '輸入或選擇標籤',
+    tagPickerTitle: '選擇標籤',
+    tagPickerAll: '最近標籤',
+    tagRelated: '相關標籤',
+    tagNotFound: '未查詢到此標籤',
+    tagPickerEmpty: '還沒有標籤，輸入名稱就能新增',
+    createTag: (name: string) => `新增標籤 #${name}`,
+    createTagLabel: '新增標籤',
+    createTagError: '建立失敗，請稍後再試',
+    closeTagPicker: '關閉標籤選擇',
     sourceLocked: '以下無法修改',
     tooShort: '未滿 10 分鐘不能儲存，請改用刪除',
     tooShortCreate: '未滿 10 分鐘，無法儲存',
@@ -949,6 +971,7 @@ export const zhTW = {
     copyStatsHint: '點擊複製',
     copied: '已複製成功',
     copyFailed: '複製失敗',
+    tags: '標籤',
     deleteTitle: '刪除本筆紀錄？',
     shareMenu: '分享選項',
     shareToApp: '分享到其他 App',
@@ -1116,6 +1139,10 @@ export const zhTW = {
   user: {
     personal: {
       title: '個人偏好設定',
+      // 分區標題
+      sectionSound: '音效設定',
+      sectionScreen: '畫面',
+      sectionOther: '其他',
       motion: '播放動畫',
       motionHint: '關閉後停用所有動畫',
       night: '深色模式',
@@ -1124,6 +1151,9 @@ export const zhTW = {
       gps: '運動時使用 GPS',
       gpsHint: '關閉後本網站將不讀取定位，開始運動時會再詢問一次。',
       gpsNeverHint: '本網站一律不使用 GPS，且每次運動前都不詢問，運動結果只計時。',
+      // 規格沒有這個設定，文字暫定
+      moreOptionsAutoOpen: '自動打開建立紀錄的更多選項',
+      moreOptionsAutoOpenHint: '開啟後，建立紀錄時會直接展開備註、標籤與心情欄位',
       gpsAskLabel: '關閉 GPS 時是否詢問',
       gpsNever: '一律不',
       gpsAsk: '詢問',
@@ -1131,10 +1161,13 @@ export const zhTW = {
         '若要完全關閉 GPS 權限，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成不允許網站查看你的位置。',
       gpsDenied:
         '定位已被瀏覽器封鎖，請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」，在「權限」找到「位置」，改成允許網站查看你的位置。',
+      // 規格只有「背景音樂」與「音效」兩個開關，改成音量滑桿與主音量，文字暫定
+      master: '主音量',
+      masterHint: '調整所有聲音的大小，拉到 0 就全部靜音',
       music: '背景音樂',
-      musicHint: '使用 App 時播放音樂，運動與商店各有一首',
+      musicHint: '使用 App 時播放音樂，運動與商店各有一首，拉到 0 就關閉',
       sfx: '音效',
-      sfxHint: '按下按鈕、出現錯誤、獲得徽章或服裝時播放',
+      sfxHint: '按下按鈕、出現錯誤、獲得徽章或服裝時播放，拉到 0 就關閉',
       // 單位與預設活動類型沒有設計稿，說明文字暫定
       unitHint: '距離、配速與體重的顯示單位',
       activityHint: '開始紀錄時先幫你選好的運動',

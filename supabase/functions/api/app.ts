@@ -9,6 +9,7 @@ import type { ApiDeps } from './deps.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
+import { registerCharacterRoutes } from './routes/character.ts';
 import { registerJobRoutes } from './routes/jobs.ts';
 import { registerNotificationRoutes } from './routes/notifications.ts';
 import { registerTagRoutes } from './routes/tags.ts';
@@ -24,10 +25,13 @@ export function createApp(deps: ApiDeps) {
 
   app.onError((error, c) => {
     if (error instanceof EndpointError) {
-      const body =
-        error.remainingAttempts === undefined
-          ? { code: error.code }
-          : { code: error.code, remainingAttempts: error.remainingAttempts };
+      const body = {
+        code: error.code,
+        ...(error.remainingAttempts === undefined
+          ? {}
+          : { remainingAttempts: error.remainingAttempts }),
+        ...(error.shortfall === undefined ? {} : { shortfall: error.shortfall }),
+      };
       return c.json({ error: body }, error.status as 400);
     }
     if (error instanceof ZodError) return c.json({ error: { code: 'invalid_request' } }, 400);
@@ -55,6 +59,7 @@ export function createApp(deps: ApiDeps) {
   app.route('/', registerTrendRoutes(deps));
   app.route('/', registerNotificationRoutes(deps));
   app.route('/', registerJobRoutes(deps));
+  app.route('/', registerCharacterRoutes(deps));
 
   app.doc31('/openapi.json', {
     openapi: '3.1.0',
@@ -64,7 +69,7 @@ export function createApp(deps: ApiDeps) {
       description: [
         '前端使用的全部 API。',
         '',
-        '- 失敗時回傳 `{ "error": { "code" } }`，代碼見各路由的錯誤回應；code_invalid 另帶 remainingAttempts。',
+        '- 失敗時回傳 `{ "error": { "code" } }`，代碼見各路由的錯誤回應；code_invalid 另帶 remainingAttempts，insufficient_coins 另帶 shortfall。',
         '- 時間點一律是 epoch 毫秒（UTC）；日期是使用者時區的 YYYY-MM-DD。',
         '- 用 Cookie 登入時，POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`。',
         '- v1 內只做相容的變更；不相容的變更會開 /api/v2。',

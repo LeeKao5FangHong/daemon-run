@@ -181,7 +181,7 @@ npx supabase config push --remote
 
 ### 通知排程
 
-每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261222070000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
+每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261223090000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
 
 | 排程                           | 時間       | 呼叫                                          |
 | ------------------------------ | ---------- | --------------------------------------------- |

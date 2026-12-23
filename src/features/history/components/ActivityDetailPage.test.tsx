@@ -219,6 +219,29 @@ describe('AC-DTL-01 詳情的基本數據', () => {
   });
 });
 
+describe('FR-HIST-09 詳情顯示標籤', () => {
+  it('標籤接在標題後面，沒有標籤時不出現標籤區', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run({ tagNames: ['晨跑', '河濱'] }));
+    renderPage();
+
+    await screen.findByRole('heading', { name: '黃昏的跑步' });
+    const list = screen.getByRole('list', { name: zhTW.detail.tags });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['#晨跑', '#河濱']);
+  });
+
+  it('沒有標籤時不顯示標籤列表', async () => {
+    vi.spyOn(activityApi, 'getActivity').mockResolvedValue(run());
+    renderPage();
+
+    await screen.findByRole('heading', { name: '黃昏的跑步' });
+    expect(screen.queryByRole('list', { name: zhTW.detail.tags })).not.toBeInTheDocument();
+  });
+});
+
 describe('必填資料卡可點擊複製', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'clipboard');
@@ -362,7 +385,7 @@ describe('運動心情與列表一致', () => {
 
     const title = await screen.findByRole('heading', { name: '黃昏的跑步' });
     const mood = screen.getByText(zhTW.history.mood.happy);
-    expect(title.closest('div')?.parentElement).toContainElement(mood);
+    expect(title.closest('div')?.parentElement?.parentElement).toContainElement(mood);
     expect(screen.queryByText(zhTW.history.mood.neutral)).not.toBeInTheDocument();
     expect(screen.queryByText(zhTW.history.mood.sad)).not.toBeInTheDocument();
   });

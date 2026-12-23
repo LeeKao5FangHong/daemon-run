@@ -9,16 +9,20 @@ import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { resolveTagIds, useCreateActivity, type NewActivity } from '@/features/history';
 import { useGoBack } from '@/hooks/useGoBack';
+import { setLeaveGuard } from '@/lib/leaveGuard';
 import { preloadSfx } from '@/lib/sfxPlayer';
 import { floorToMinute } from '@/lib/taipeiTime';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import { brokenRecordSchema } from '@/types/api/activities';
+import { coinRewardSchema } from '@/types/api/character';
 import { activityTypeSchema } from '@/types/enums';
 
 import { discardDraft, isPermanentUploadError, uploadDraft } from '../recordingDraft';
 import { timedRecordSchema } from '../timedRecord';
+import { coinRewardToast } from './CoinRewardSummary';
 import { CreatedResult } from './CreatedResult';
+import { LeaveDialog } from './LeaveDialog';
 import { RecordFormCard } from './RecordFormCard';
 import { WorkoutResult } from './WorkoutResult';
 
@@ -51,6 +55,7 @@ const createdSchema = z.object({
   createdId: z.string(),
   badgeIds: z.array(z.string()).optional(),
   brokenRecords: z.array(brokenRecordSchema).optional(),
+  coins: coinRewardSchema.optional(),
 });
 
 // GPS 紀錄上傳成功後的結果：直接用量到的數字和伺服器回傳的熱量顯示結算頁
@@ -64,6 +69,7 @@ const gpsResultSchema = z.object({
     kcal: z.number().nullable(),
     earnedBadgeIds: z.array(z.string()),
     brokenRecords: z.array(brokenRecordSchema).optional(),
+    coins: coinRewardSchema.optional(),
   }),
 });
 
@@ -80,6 +86,7 @@ export function CreateRecordPage() {
       id={created.createdId}
       badgeIds={created.badgeIds}
       brokenRecords={created.brokenRecords}
+      coins={created.coins}
     />
   ) : (
     <CreateRecordForm />
@@ -101,7 +108,18 @@ function CreateRecordForm() {
   const create = useCreateActivity(measured ? uploadRecording(measured.draftId) : undefined);
   // GPS 紀錄按取消或上一頁：軌跡只在手機上，確認後才丟掉
   const [isGivingUp, setGivingUp] = useState(false);
-  const leave = measured ? () => setGivingUp(true) : goBack;
+  // 手動建立：已有輸入的內容，返回或取消前先詢問
+  const [isDirty, setDirty] = useState(false);
+  const [isLeaving, setLeaving] = useState(false);
+  const leave = measured ? () => setGivingUp(true) : isDirty ? () => setLeaving(true) : goBack;
+  // 桌機版面板點背景或按 Esc 關閉時也要先詢問
+  useEffect(() => {
+    if (measured || !isDirty) return undefined;
+    return setLeaveGuard(() => {
+      setLeaving(true);
+      return true;
+    });
+  }, [measured, isDirty]);
   const giveUp = async () => {
     if (!measured) return;
     await discardDraft(measured.draftId);
@@ -130,13 +148,17 @@ function CreateRecordForm() {
             initial={initial}
             measured={measured}
             onCancel={leave}
+            onDirtyChange={setDirty}
+            onDismissError={create.reset}
             isSaving={create.isPending}
             hasError={create.isError}
             errorCode={create.error instanceof ApiError ? create.error.code : undefined}
             onSubmit={(activity) =>
               create.mutate(activity, {
-                onSuccess: ({ activityId, kcal, badges, brokenRecords }) => {
-                  showToast(zhTW.toast.created);
+                onSuccess: ({ activityId, kcal, badges, brokenRecords, coins }) => {
+                  // 沒有結算頁（從紀錄列表新增、匯入）：荷包蛋接在建立成功的提示後面（FR-COIN-07）
+                  const coinText = initial ? null : coinRewardToast(coins);
+                  showToast(coinText ? `${zhTW.toast.created}，${coinText}` : zhTW.toast.created);
                   if (!initial) return goBack();
                   const badgeIds = badges
                     .filter((badge) => badge.action === 'grant')
@@ -154,9 +176,10 @@ function CreateRecordForm() {
                             kcal,
                             earnedBadgeIds: badgeIds,
                             brokenRecords,
+                            coins,
                           },
                         }
-                      : { createdId: activityId, badgeIds, brokenRecords },
+                      : { createdId: activityId, badgeIds, brokenRecords, coins },
                   });
                 },
                 onError: (error) => {
@@ -174,6 +197,13 @@ function CreateRecordForm() {
           />
         </div>
       </div>
+      <LeaveDialog
+        isOpen={isLeaving}
+        title={zhTW.record.leaveTitle}
+        text={zhTW.record.leaveText}
+        onLeave={goBack}
+        onStay={() => setLeaving(false)}
+      />
       <Dialog
         isOpen={isGivingUp}
         tone="delete"

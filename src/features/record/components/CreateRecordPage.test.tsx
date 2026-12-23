@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { activityApi } from '@/features/history';
 import { ApiError } from '@/lib/apiError';
-import { getToast } from '@/lib/toastStore';
+import { setMoreOptionsAutoOpen } from '@/lib/recordPrefs';
+import { getToast, getToastTone } from '@/lib/toastStore';
+import { isLeaveBlocked } from '@/lib/leaveGuard';
 import { zhTW } from '@/locales/zh-TW';
 
 import { CreateRecordPage } from './CreateRecordPage';
@@ -34,17 +36,21 @@ function renderPage(
 }
 
 const { fields } = zhTW.record;
+const NO_COINS = { items: [], isTooOld: false };
 
 beforeEach(() => {
   // 台灣時間 2026-12-10 07:46
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-09T23:46:00Z'));
+  // 預設會自動展開更多選項；其他測試從收合開始
+  setMoreOptionsAutoOpen(false);
 });
 
 afterEach(() => {
   vi.useRealTimers();
   // 還原對 activityApi 的假實作，免得影響後面要讀回紀錄的測試
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 describe('建立紀錄頁', () => {
@@ -101,6 +107,29 @@ describe('建立紀錄頁', () => {
     expect(
       screen.getByRole('button', { name: `${fields.start}：2026.12.09｜07:46` }),
     ).toBeInTheDocument();
+  });
+
+  it('個人偏好開啟（預設）時，進入頁面就展開更多選項', () => {
+    setMoreOptionsAutoOpen(true);
+    renderPage();
+
+    expect(screen.getByRole('button', { name: zhTW.record.lessOptions })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: zhTW.history.mood.happy })).toBeInTheDocument();
+    expect(screen.getByLabelText(new RegExp(fields.note))).toBeInTheDocument();
+  });
+
+  it('個人偏好關閉時，更多選項維持收合', () => {
+    setMoreOptionsAutoOpen(false);
+    renderPage();
+
+    expect(screen.getByRole('button', { name: zhTW.record.moreOptions })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.queryByRole('button', { name: zhTW.history.mood.happy })).not.toBeInTheDocument();
   });
 
   it('心情在「更多選項」裡，三個圖示切換，再按一次取消', async () => {
@@ -265,12 +294,51 @@ describe('建立紀錄頁', () => {
     );
   });
 
+  it('從列表新增：獲得的荷包蛋接在建立成功的提示後面（FR-COIN-07）', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: { items: [{ type: 'activity', amount: 10 }], isTooOld: false },
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(`${zhTW.toast.created}，${zhTW.workout.coins.earned(10)}`);
+  });
+
+  it('AC-COIN-25 從列表新增超過 7 天的紀錄：提示不會獲得荷包蛋', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: { items: [], isTooOld: true },
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(`${zhTW.toast.created}，${zhTW.workout.coins.tooOld}`);
+  });
+
   it('標籤可用逗號、頓號、空格或 # 分隔，重複的只算一個', async () => {
     const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
       activityId: 'new',
       kcal: 294,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage();
     await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
@@ -287,6 +355,29 @@ describe('建立紀錄頁', () => {
     );
   });
 
+  it('標籤輸入按 Enter 加成「#內容」，儲存時送出', async () => {
+    const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: NO_COINS,
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.moreOptions }));
+    await userEvent.type(screen.getByLabelText(fields.tags), '#河濱{Enter}');
+
+    expect(screen.getByRole('button', { name: zhTW.record.removeTag('河濱') })).toBeInTheDocument();
+    expect(screen.getByLabelText(fields.tags)).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ tagNames: ['河濱'] }));
+  });
+
   it('按「建立」先跳出確認提示窗，取消後關閉', async () => {
     renderPage();
     await userEvent.type(screen.getByLabelText(new RegExp(fields.title)), '晨跑');
@@ -298,6 +389,25 @@ describe('建立紀錄頁', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.cancel }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('建立失敗時關掉確認提示窗、改用小提示告知，再按「建立」不會還顯示舊的失敗訊息', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockRejectedValueOnce(new ApiError(0, 'network'));
+    renderPage();
+    await userEvent.type(screen.getByLabelText(new RegExp(fields.title)), '晨跑');
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '3.5');
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    let dialog = screen.getByRole('dialog', { name: zhTW.record.confirmTitle });
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.create }));
+    await waitFor(() => expect(getToast()).toBe(zhTW.record.createError));
+    expect(getToastTone()).toBe('error');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    dialog = screen.getByRole('dialog', { name: zhTW.record.confirmTitle });
+    expect(dialog).toHaveTextContent(zhTW.record.confirmDescription);
+    expect(dialog).not.toHaveTextContent(zhTW.record.createError);
   });
 });
 
@@ -558,6 +668,52 @@ describe('返回與取消', () => {
     await userEvent.click(screen.getByRole('button', { name: zhTW.record.cancel }));
     expect(await screen.findByText('列表頁')).toBeInTheDocument();
   });
+
+  it('已輸入內容時，返回先跳確認；繼續編輯留在表單、輸入還在', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(zhTW.record.fields.title), '晨間散步');
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.nav.back }));
+    const dialog = await screen.findByRole('dialog', { name: zhTW.record.leaveTitle });
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.leaveStay }));
+
+    expect(screen.queryByText('列表頁')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(zhTW.record.fields.title)).toHaveValue('晨間散步');
+  });
+
+  it('已輸入內容時，確認離開才回到列表；按「取消」鈕也一樣先詢問', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(zhTW.record.fields.distance, { exact: false }), '3');
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.cancel }));
+    const dialog = await screen.findByRole('dialog', { name: zhTW.record.leaveTitle });
+    expect(screen.queryByText('列表頁')).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: zhTW.record.leaveConfirm }));
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+  });
+
+  it('外層面板要關閉（點背景、按 Esc）時，有輸入內容也先詢問', async () => {
+    renderPage();
+    expect(isLeaveBlocked()).toBe(false);
+
+    await userEvent.type(screen.getByLabelText(zhTW.record.fields.title), '晨');
+    let blocked = false;
+    act(() => {
+      blocked = isLeaveBlocked();
+    });
+    expect(blocked).toBe(true);
+    expect(await screen.findByRole('dialog', { name: zhTW.record.leaveTitle })).toBeInTheDocument();
+  });
+
+  it('輸入後又清空，返回不再詢問', async () => {
+    renderPage();
+    const input = screen.getByLabelText(zhTW.record.fields.title);
+    await userEvent.type(input, '晨');
+    await userEvent.clear(input);
+
+    await userEvent.click(screen.getByRole('button', { name: zhTW.nav.back }));
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+  });
 });
 
 // 計時頁帶過來的預填值（#78）。台灣時間 07:00:20 開始、計了 25 分 40 秒
@@ -740,7 +896,13 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     const create = vi
       .spyOn(activityApi, 'createActivity')
       .mockRejectedValueOnce(new ApiError(409, 'possible_duplicate'))
-      .mockResolvedValue({ activityId: 'a1', kcal: 100, brokenRecords: [], badges: [] });
+      .mockResolvedValue({
+        activityId: 'a1',
+        kcal: 100,
+        brokenRecords: [],
+        badges: [],
+        coins: NO_COINS,
+      });
     await submitGpx();
 
     const dialog = await screen.findByRole('dialog');
@@ -849,6 +1011,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
         { badgeId: 'run-100km', action: 'grant' },
         { badgeId: 'calories-300', action: 'revoke' },
       ],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -871,6 +1034,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       kcal: 258,
       brokenRecords: ['longestDistance', 'fastest5kRun'],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -893,6 +1057,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       kcal: 258,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -903,6 +1068,57 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
 
     expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
     expect(screen.queryByText(zhTW.workout.brokenRecordsTitle)).not.toBeInTheDocument();
+  });
+
+  it('AC-COIN-12 計時帶入後建立：結算頁顯示獲得 15 個與運動獎勵 10、目標獎勵 5', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: {
+        items: [
+          { type: 'activity', amount: 10 },
+          { type: 'daily_goal', amount: 5 },
+        ],
+        isTooOld: false,
+      },
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    const coins = zhTW.workout.coins;
+    const section = (await screen.findByText(coins.earned(15))).closest('section')!;
+    expect(within(section).getByText(coins.reasons.activity).parentElement).toHaveTextContent(
+      '+10',
+    );
+    expect(within(section).getByText(coins.reasons.daily_goal).parentElement).toHaveTextContent(
+      '+5',
+    );
+  });
+
+  it('計時帶入後建立：沒有獲得荷包蛋時結算頁不顯示荷包蛋', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: NO_COINS,
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(zhTW.workout.coins.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(/荷包蛋/)).not.toBeInTheDocument();
   });
 
   it('計時帶入後按取消，回到選擇運動頁', async () => {

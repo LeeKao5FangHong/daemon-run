@@ -439,6 +439,11 @@ export const sampleActivityApi: ActivityApi = {
       logEdit(id, [{ field: 'deletedAt', before: at, after: null }]);
     });
   },
+  async createTag(name) {
+    const id = tagIdsOf([name])[0]!;
+    return { id, name };
+  },
+
   async deleteTag(tagId) {
     const found = TAGS.findIndex((tag) => tag.id === tagId);
     if (found === -1) return;
@@ -462,7 +467,9 @@ export const sampleActivityApi: ActivityApi = {
       badgeId,
       action: 'grant' as const,
     }));
-    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges };
+    // 荷包蛋由後端判斷，範例不發
+    const coins = { items: [], isTooOld: false };
+    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges, coins };
   },
   async getTags() {
     return TAGS;

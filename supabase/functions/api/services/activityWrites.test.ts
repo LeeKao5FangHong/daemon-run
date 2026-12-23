@@ -66,6 +66,8 @@ describe('uploadGpsActivity', () => {
       kcal: 52.3,
       brokenRecords: [],
       badges: [],
+      // 荷包蛋在第一次上傳時已發放，重送不再列出
+      coins: { items: [], isTooOld: false },
     });
     expect(saveNewActivity).toHaveBeenCalledTimes(1);
   });

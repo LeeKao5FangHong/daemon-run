@@ -10,6 +10,7 @@ import { HeaderScenery } from '@/components/HeaderScenery';
 import { PageTitleRow } from '@/components/PageTitleRow';
 import { useErrorSfx } from '@/hooks/useErrorSfx';
 import { useGoBack } from '@/hooks/useGoBack';
+import { isLeaveBlocked } from '@/lib/leaveGuard';
 import { ApiError } from '@/lib/apiError';
 import { requestEntryGuide } from '@/lib/entryGuideStore';
 import { formatDate, formatTimeRange } from '@/lib/formatActivity';
@@ -142,7 +143,22 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             兩欄等高：心情圖示的底部和運動類型的底部對齊 */}
         <div className="flex justify-between gap-3 wide:col-span-2">
           <div className="flex min-w-0 flex-col justify-between gap-2">
-            <h2 className="text-title">{activity.title}</h2>
+            {/* 標籤接在標題後面；標題太長時整組換行 */}
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <h2 className="text-title">{activity.title}</h2>
+              {activity.tagNames.length > 0 && (
+                <ul aria-label={zhTW.detail.tags} className="flex flex-wrap gap-1.5">
+                  {activity.tagNames.map((name) => (
+                    <li
+                      key={name}
+                      className="rounded-full border-2 border-primary bg-lime px-2.5 text-small font-bold"
+                    >
+                      #{name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2 text-small text-muted">
               <ActivityTag type={activity.type} />
               {/* 已隱藏的紀錄在「已編輯」左邊標示 */}
@@ -160,7 +176,8 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
               </span>
             </div>
           </div>
-          <div className="flex w-12 shrink-0 flex-col items-center justify-between gap-2">
+          {/* 手機：分享按鈕位置在上、心情在下；網頁版：心情移到分享按鈕左邊，同一排 */}
+          <div className="flex w-12 shrink-0 flex-col items-center justify-between gap-2 wide:w-auto wide:flex-row-reverse wide:items-center wide:justify-start wide:self-start">
             {/* 分享按鈕的位置（按鈕本身放在卡片右上角） */}
             <div aria-hidden="true" className="size-11 print:hidden" />
             {activity.mood && <MoodMark mood={activity.mood} className="size-12 shrink-0" />}
@@ -251,7 +268,14 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
         <PageTitleRow
           title={isEditing ? zhTW.detail.edit : zhTW.detail.title}
           // 編輯中按返回只離開編輯，不儲存
-          onBack={isEditing ? () => setIsEditing(false) : goBack}
+          onBack={
+            isEditing
+              ? () => {
+                  // 編輯中有改動時，由編輯表單先詢問
+                  if (!isLeaveBlocked()) setIsEditing(false);
+                }
+              : goBack
+          }
           // 手機版右側讓出通知與選單按鈕，高度與它們所在的頁首相同
           className="max-lg:h-18 max-lg:pr-26 wide:border-b-2 wide:border-primary/30"
           titleClassName="print:text-body"
@@ -265,7 +289,7 @@ export function ActivityDetailPage({ renderEditor }: ActivityDetailPageProps) {
             // 資料放在與建立紀錄頁相同的米白圓角卡片裡
             <div
               data-tour="detail-content"
-              className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 wide:bg-transparent wide:p-0"
+              className="relative flex flex-col gap-4 rounded-card bg-cream px-3 py-5 wide:grid wide:grid-cols-[calc((100%-0.5rem)/2)_1fr] wide:items-start wide:gap-x-4 wide:gap-y-2 lg:bg-transparent lg:p-0 print:bg-transparent print:p-0"
             >
               {/* 固定同一顆：載入中就能分享，載入完成時打開的選單不會收起來 */}
               <div className="absolute top-5 right-3.5 z-10 wide:top-0 wide:right-0.5">

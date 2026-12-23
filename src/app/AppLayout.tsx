@@ -225,6 +225,8 @@ export function AppLayout() {
         menuGuide={isTouring ? undefined : menuGuide}
         // 電腦版的角色視窗蓋在首頁上，外層版面要和首頁一樣
         isBare={pathname === '/' || isCharacterRoute}
+        // 計時中畫面也有音樂開關
+        hasMusicButton={isLivePage}
         // 通知頁本身不放鈴鐺
         hasNotificationButton={
           !isLivePage && !pathname.startsWith('/notifications') && !isCharacterPhonePage

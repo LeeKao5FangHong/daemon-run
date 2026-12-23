@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 
-import { endpointErrorStatus } from '../_shared/errors.ts';
+import { EndpointError, endpointErrorStatus } from '../_shared/errors.ts';
 import { errorCodeSchema } from '../../../src/types/api/errors.ts';
 import { createApp } from './app.ts';
 import { createJobs, type ApiDeps } from './deps.ts';
@@ -199,5 +199,21 @@ describe('error codes', () => {
     expect([...errorCodeSchema.options].toSorted()).toEqual(
       Object.keys(endpointErrorStatus).toSorted(),
     );
+  });
+});
+
+describe('error body', () => {
+  it('AC-SHOP-06 insufficient_coins carries the shortfall', async () => {
+    const withRoute = createApp(offlineDeps);
+    withRoute.get('/boom', () => {
+      throw new EndpointError('insufficient_coins', { shortfall: 90 });
+    });
+
+    const response = await withRoute.request('/api/v1/boom');
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      error: { code: 'insufficient_coins', shortfall: 90 },
+    });
   });
 });

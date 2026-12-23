@@ -8,14 +8,10 @@ export {
   HomeShopTile,
   HomeShopButton,
 } from './components/HomeCharacterButton';
-export {
-  useClearTestOwned,
-  useGrantTestOutfit,
-  useResetDailyReward,
-} from './hooks/useGrantTestOutfit';
 export { MyCharacterPage } from './components/MyCharacterPage';
 export { ShopPage } from './components/ShopPage';
 export { WardrobePage } from './components/WardrobePage';
 export { useNewOutfits } from './newOutfitStore';
 export { useWeeklyReward } from './hooks/useWeeklyReward';
+export { useDailyGoalRewarded } from './hooks/useDailyGoalRewarded';
 export { DailyRewardDialog } from './components/DailyRewardDialog';
