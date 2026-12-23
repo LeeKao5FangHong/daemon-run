@@ -95,6 +95,10 @@ create table internal.friend_invite_attempts (
 
 create index friend_invite_attempts_user_idx on internal.friend_invite_attempts (user_id, attempted_at);
 
+-- internal 不在 API 開放的 schema，前端本來就讀不到；仍開啟 RLS（不給政策）多一層保護，函式是 security definer 不受影響
+alter table internal.friend_invites enable row level security;
+alter table internal.friend_invite_attempts enable row level security;
+
 -- ───────────────────────── 內部輔助函式 ─────────────────────────
 
 create function internal.friend_default_items() returns jsonb
