@@ -14,6 +14,7 @@ import { HomeIcon } from '@/components/icons/HomeIcon';
 import { NotebookIcon } from '@/components/icons/NotebookIcon';
 import { TimeIcon } from '@/components/icons/TimeIcon';
 import { TrashIcon } from '@/components/icons/TrashIcon';
+import { UserIcon } from '@/components/icons/UserIcon';
 import { ToastHost } from '@/components/ToastHost';
 import { useUnreadCount, NotificationPopup } from '@/features/notify';
 import { MoodCalendarDialog } from '@/features/history';
@@ -59,6 +60,7 @@ const DRAWER_ITEMS = [
   { to: '/badges', label: zhTW.home.links.badges, icon: <BadgeIcon /> },
   { to: '/character', label: zhTW.menu.character, icon: <CharacterIcon /> },
   { to: '/shop', label: zhTW.menu.shop, icon: <ShopBagIcon /> },
+  { to: '/friends', label: zhTW.menu.friends, icon: <UserIcon /> },
   { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
   { to: '/notifications', label: zhTW.nav.notifications, icon: <BellIcon /> },
   { to: '/profile', label: zhTW.menu.settings, icon: <SettingsIcon /> },
@@ -92,6 +94,9 @@ const TITLES: Record<string, string> = {
   '/character': zhTW.menu.character,
   '/character/wardrobe': zhTW.character.wardrobe.title,
   '/shop': zhTW.menu.shop,
+  '/friends': zhTW.menu.friends,
+  '/friends/add': zhTW.friend.add.title,
+  '/friends/blocked': zhTW.friend.blocked.title,
   '/mood-calendar': zhTW.home.weekTitle,
   '/notifications': zhTW.nav.notifications,
   '/profile': zhTW.menu.settings,
@@ -149,6 +154,7 @@ export function AppLayout() {
       pathname === '/character' ||
       pathname === '/character/wardrobe' ||
       pathname === '/shop' ||
+      pathname.startsWith('/friends') ||
       pathname === '/workout/select' ||
       pathname === '/workout/gps' ||
       isLivePage ||
@@ -219,6 +225,7 @@ export function AppLayout() {
           pathname === '/character' ||
           pathname === '/character/wardrobe' ||
           pathname === '/shop' ||
+          pathname === '/friends' ||
           isLivePage
         }
         extraMenuItems={footerItems}

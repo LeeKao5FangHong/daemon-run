@@ -1,0 +1,122 @@
+import { useState } from 'react';
+
+import { Button } from '@/components/Button';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { Switch } from '@/components/Switch';
+import { zhTW } from '@/locales/zh-TW';
+import type { DisplayKey, ProfileDisplay } from '@/types/api/friends';
+import type { ActivityType } from '@/types/enums';
+
+import { moveItem } from '../rules';
+import { SortableList } from './SortableList';
+
+const text = zhTW.friend.status;
+
+const TYPE_OPTIONS = (['walk', 'run', 'ride'] as const).map((value) => ({
+  value,
+  label: zhTW.activityType[value],
+}));
+
+export function itemLabel(key: DisplayKey, type: ActivityType): string {
+  const items = zhTW.friend.items;
+  return key === 'activeDays' ? items.activeDays(zhTW.activityType[type]) : items[key];
+}
+
+type ProfileDisplayEditorProps = {
+  value: ProfileDisplay;
+  isSaving?: boolean;
+  onSave: (display: ProfileDisplay) => void;
+  onCancel: () => void;
+};
+
+// 編輯個人狀態（FR-FRND-15..18）：運動類型三選一、每個項目的顯示開關、拖曳排序（含上移下移按鈕）。
+// 按「儲存」才生效，「取消」放棄
+export function ProfileDisplayEditor({
+  value,
+  isSaving = false,
+  onSave,
+  onCancel,
+}: ProfileDisplayEditorProps) {
+  const [draft, setDraft] = useState<ProfileDisplay>(value);
+
+  const move = (from: number, to: number) =>
+    setDraft((current) => ({ ...current, items: moveItem(current.items, from, to) }));
+
+  return (
+    <form
+      aria-label={text.edit}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(draft);
+      }}
+      className="flex flex-col gap-4"
+    >
+      <SegmentedControl
+        label={text.typeLabel}
+        options={TYPE_OPTIONS}
+        value={draft.activityType}
+        onChange={(activityType) => setDraft((current) => ({ ...current, activityType }))}
+      />
+      <p className="text-caption text-muted">{text.fixed}</p>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-small font-bold">{text.itemsLabel}</h3>
+        <p className="text-caption text-muted">{text.orderHint}</p>
+      </div>
+      <SortableList
+        label={text.itemsLabel}
+        items={draft.items}
+        getKey={(item) => item.key}
+        handleLabel={(item) => text.drag(itemLabel(item.key, draft.activityType))}
+        onMove={move}
+        renderItem={(item, index, { handle }) => {
+          const name = itemLabel(item.key, draft.activityType);
+          return (
+            <div className="flex items-center gap-1 rounded-card border-2 border-line bg-surface px-1 py-1">
+              {handle}
+              <div className="min-w-0 flex-1">
+                <Switch
+                  label={name}
+                  isChecked={item.visible}
+                  onChange={(visible) =>
+                    setDraft((current) => ({
+                      ...current,
+                      items: current.items.map((entry) =>
+                        entry.key === item.key ? { ...entry, visible } : entry,
+                      ),
+                    }))
+                  }
+                />
+              </div>
+              <button
+                type="button"
+                aria-label={text.moveUp(name)}
+                disabled={index === 0}
+                onClick={() => move(index, index - 1)}
+                className="focus-ring size-11 cursor-pointer rounded-full text-small font-bold disabled:cursor-default disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={text.moveDown(name)}
+                disabled={index === draft.items.length - 1}
+                onClick={() => move(index, index + 1)}
+                className="focus-ring size-11 cursor-pointer rounded-full text-small font-bold disabled:cursor-default disabled:opacity-30"
+              >
+                ↓
+              </button>
+            </div>
+          );
+        }}
+      />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="white" size="pill" onClick={onCancel}>
+          {text.cancel}
+        </Button>
+        <Button type="submit" variant="primary" size="pill" disabled={isSaving}>
+          {text.save}
+        </Button>
+      </div>
+    </form>
+  );
+}

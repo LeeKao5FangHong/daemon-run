@@ -17,5 +17,7 @@ export { MyCharacterPage } from './components/MyCharacterPage';
 export { ShopPage } from './components/ShopPage';
 export { WardrobePage } from './components/WardrobePage';
 export { useNewOutfits } from './newOutfitStore';
+export { useMascotLookOf } from './hooks/useMascotLookOf';
+export { CharacterStage } from './components/CharacterStage';
 export { useWeeklyReward } from './hooks/useWeeklyReward';
 export { DailyRewardDialog } from './components/DailyRewardDialog';

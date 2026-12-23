@@ -11,6 +11,7 @@ export { ForgotPasswordPage } from './components/auth/ForgotPasswordPage';
 export { ProfilePage } from './components/profile/ProfilePage';
 export { RegisterPage } from './components/auth/RegisterPage';
 export { SettingsDialog } from './components/profile/SettingsDialog';
+export { SettingsExtraContext } from './components/profile/settingsExtra';
 export { RegisterProfilePage } from './components/auth/RegisterProfilePage';
 export { ResetPasswordPage } from './components/auth/ResetPasswordPage';
 export { VerifyCodePage } from './components/auth/VerifyCodePage';
