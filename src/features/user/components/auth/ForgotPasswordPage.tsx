@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
   LOGIN_PATH,
@@ -8,9 +9,11 @@ import {
   VERIFY_CODE_PATH,
   type ResetFlowState,
 } from '@/features/user/authRoutes';
+import { useCaptchaToken } from '@/features/user/hooks/useCaptchaToken';
 import type { ForgotPasswordFormValues } from '@/features/user/schemas';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
+import { captchaActions } from '@/types/api/auth';
 
 import { AuthLayout } from './AuthLayout';
 import { ForgotPasswordForm } from './ForgotPasswordForm';
@@ -23,12 +26,19 @@ export function ForgotPasswordPage() {
   const location = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
+  const captcha = useCaptchaToken();
 
   async function handleSubmit({ email }: ForgotPasswordFormValues) {
+    const captchaToken = captcha.consume();
+    if (!captchaToken) {
+      // 還沒有驗證結果：不送出，請使用者重新驗證（AC-AUTH-21）
+      setErrorMessage(zhTW.auth.errors.captchaFailed);
+      return;
+    }
     setIsSubmitting(true);
     setErrorMessage(undefined);
     try {
-      await authService.forgotPassword(email);
+      await authService.forgotPassword(email, captchaToken);
       const state: ResetFlowState = { email };
       void navigate(VERIFY_CODE_PATH, { state });
     } catch (error) {
@@ -49,6 +59,11 @@ export function ForgotPasswordPage() {
         isSubmitting={isSubmitting}
         errorMessage={errorMessage}
         defaultEmail={readResetFlowEmail(location.state)}
+      />
+      <TurnstileWidget
+        ref={captcha.widgetRef}
+        action={captchaActions.forgotPassword}
+        onToken={captcha.onToken}
       />
     </AuthLayout>
   );

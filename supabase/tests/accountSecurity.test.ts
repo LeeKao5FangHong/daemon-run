@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { emailHash } from '../functions/api/services/auth.ts';
-import { callApi, cookieHeader, sentEmails, sentMail } from './helpers/api.ts';
+import { callApi, captcha, cookieHeader, sentEmails, sentMail } from './helpers/api.ts';
 import { insertProfile } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -43,7 +43,7 @@ afterAll(async () => {
 /** 用密碼登入；deviceCookie 是這個瀏覽器之前拿到的裝置識別（沒有代表新的瀏覽器） */
 async function logIn(email: string, password: string, deviceCookie?: string) {
   return callApi('POST /auth/login', {
-    body: { email, password },
+    body: { email, password, ...captcha },
     headers: {
       ...csrf,
       'User-Agent': CHROME_WINDOWS,
@@ -109,7 +109,7 @@ describe('new device sign-in', () => {
     const email = `test-${randomUUID()}@example.com`;
     signedUpEmails.push(email);
     const signup = await callApi('POST /auth/signup', {
-      body: { nickname: '新朋友', email, password: 'correct-pass1' },
+      body: { nickname: '新朋友', email, password: 'correct-pass1', ...captcha },
       headers: csrf,
     });
     expect(signup.status).toBe(202);
@@ -143,7 +143,10 @@ describe('password and deletion notices', () => {
   });
 
   it('resetting the password sends a password changed notice (FR-AUTH-10)', async () => {
-    await callApi('POST /auth/password/forgot', { body: { email: user.email }, headers: csrf });
+    await callApi('POST /auth/password/forgot', {
+      body: { email: user.email, ...captcha },
+      headers: csrf,
+    });
     const verified = await callApi('POST /auth/password/verify', {
       body: { email: user.email, code: sentMail.lastResetCode(user.email) },
       headers: csrf,
