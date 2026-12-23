@@ -171,6 +171,20 @@ function seeds(): FriendSource[] {
       badgeCount: 1,
       activities: [26, 27].map((d) => daysAgo(d, 'walk')),
     },
+    {
+      // 示範「對方關閉所有展示項目」：只剩展示區、頭像、名稱、更多與催運動
+      id: '6f1d1c1a-000a-4a7e-9d10-00000000000a',
+      name: '全部隱藏的小安',
+      look: look('peach'),
+      activityType: 'run',
+      period: 'day',
+      items: DEFAULT_DISPLAY_ITEMS.map((item) => ({ ...item, visible: false })),
+      lastSeenAt: now() - 2 * 60 * 60 * 1000,
+      outfitCount: 3,
+      showcaseBadgeIds: ['first-run'],
+      badgeCount: 3,
+      activities: [0, 1, 2].map((d) => daysAgo(d, 'run')),
+    },
   ];
 }
 
@@ -189,6 +203,7 @@ const DEMO_FRIENDS = [
   { id: '6f1d1c1a-0007-4a7e-9d10-000000000007', remark: '鄰居' },
   { id: '6f1d1c1a-0008-4a7e-9d10-000000000008', remark: null },
   { id: '6f1d1c1a-0009-4a7e-9d10-000000000009', remark: null },
+  { id: '6f1d1c1a-000a-4a7e-9d10-00000000000a', remark: null },
 ];
 
 type SampleState = {
@@ -204,7 +219,7 @@ type SampleState = {
   incoming: IncomingNudge[];
 };
 
-const STORAGE_KEY = 'daemon-run:friend-sample:v4';
+const STORAGE_KEY = 'daemon-run:friend-sample:v5';
 
 const initialState = (): SampleState => ({
   friends: [

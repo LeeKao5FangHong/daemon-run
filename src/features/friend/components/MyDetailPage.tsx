@@ -62,17 +62,14 @@ export function MyDetailPage() {
   } else {
     const { activityType, items } = display.data;
     const shown = items.filter((item) => item.visible);
-    // 全部關閉時：上方只留展示區，下方卡片只有大頭貼、名稱與編輯鈕
-    const isAllHidden = shown.length === 0;
     body = (
       <div className="flex flex-col items-center gap-5">
-        {(isAllHidden || shown.some((item) => item.key === 'character')) && (
-          <CharacterStage
-            activityType={activityType}
-            period={display.data.period}
-            {...DISPLAY_STAGE}
-          />
-        )}
+        {/* 展示區、頭像、名稱與編輯鈕固定顯示，不管關閉哪些項目；項目只決定下方的卡片 */}
+        <CharacterStage
+          activityType={activityType}
+          period={display.data.period}
+          {...DISPLAY_STAGE}
+        />
         <section
           aria-label={profile?.nickname ?? text.list.me}
           className="flex w-full flex-col gap-3 rounded-card bg-surface p-3"
@@ -92,7 +89,7 @@ export function MyDetailPage() {
               <PencilIcon className="size-6" />
             </button>
           </header>
-          {!isAllHidden && (
+          {shown.length > 0 && (
             <ul className="@container grid grid-cols-2 gap-3">
               {shown.map((item) =>
                 item.key === 'character' ? (
