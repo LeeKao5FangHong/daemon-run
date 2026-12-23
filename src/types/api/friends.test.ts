@@ -15,11 +15,12 @@ describe('remarkSchema（FR-FRND-11，暫定 20 字）', () => {
 });
 
 describe('profileDisplaySchema（FR-FRND-15..18）', () => {
-  it('預設順序為角色展示、上線狀態、徽章持有數、累積運動日，全部顯示', () => {
+  it('預設順序為角色展示、服飾數量、徽章持有數、徽章展示、累積運動日，全部顯示', () => {
     expect(DEFAULT_DISPLAY_ITEMS.map((item) => item.key)).toEqual([
       'character',
-      'lastSeen',
+      'outfits',
       'badges',
+      'badgeShowcase',
       'activeDays',
     ]);
     expect(DEFAULT_DISPLAY_ITEMS.every((item) => item.visible)).toBe(true);
@@ -31,6 +32,17 @@ describe('profileDisplaySchema（FR-FRND-15..18）', () => {
       expect(profileDisplaySchema.safeParse({ activityType, items }).success).toBe(true);
     }
     expect(profileDisplaySchema.safeParse({ activityType: 'swim', items }).success).toBe(false);
+  });
+
+  it('徽章展示最多 5 枚，沒設定就是空的', () => {
+    const items = [...DEFAULT_DISPLAY_ITEMS];
+    const base = { activityType: 'run', items };
+    expect(profileDisplaySchema.parse(base).showcaseBadgeIds).toEqual([]);
+    const five = ['a', 'b', 'c', 'd', 'e'];
+    expect(profileDisplaySchema.safeParse({ ...base, showcaseBadgeIds: five }).success).toBe(true);
+    expect(
+      profileDisplaySchema.safeParse({ ...base, showcaseBadgeIds: [...five, 'f'] }).success,
+    ).toBe(false);
   });
 
   it('展示項目不可重複或缺少', () => {
@@ -58,11 +70,14 @@ describe('friendSchema（NFR-FRND-01）', () => {
       remark: null,
       look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null },
       activityType: 'run',
+      period: 'day',
+      isFavorite: false,
+      isNudgedToday: false,
       items: ['activeDays'],
       activeDays: 5,
     };
     const parsed = friendSchema.parse(friend);
     expect(parsed.badgeCount).toBeUndefined();
-    expect(parsed.lastSeen).toBeUndefined();
+    expect(parsed.outfitCount).toBeUndefined();
   });
 });

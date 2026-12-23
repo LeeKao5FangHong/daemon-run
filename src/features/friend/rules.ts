@@ -5,6 +5,7 @@ import type {
   Friend,
   FriendLook,
   LastSeenBucket,
+  ScenePeriod,
 } from '@/types/api/friends';
 
 // 好友系統的規則（docs/specs/09-friend/friend.md）。不依賴畫面與儲存，後端完成後可以搬過去共用。
@@ -62,8 +63,11 @@ export type FriendSource = {
   name: string;
   look: FriendLook;
   activityType: ActivityType;
+  period: ScenePeriod;
   items: readonly DisplayItem[];
   lastSeenAt: number | null;
+  outfitCount: number;
+  showcaseBadgeIds: readonly string[];
   badgeCount: number;
   activities: readonly ActivityDay[];
 };
@@ -72,24 +76,29 @@ export type FriendSource = {
  * 依對方的展示設定組出好友卡片（NFR-FRND-01）：隱藏的項目對應的欄位不放進回傳值，
  * items 只含顯示的項目、順序依對方排好的順序。
  */
+/** 還沒補上「最愛」與「今天已催過」的好友卡片，這兩項由儲存端決定 */
+export type FriendBase = Omit<Friend, 'isFavorite' | 'isNudgedToday'>;
+
 export function toFriend(
   source: FriendSource,
   remark: string | null,
   now: number,
   timeZone?: string,
-): Friend {
+): FriendBase {
   const visible: DisplayKey[] = source.items.filter((item) => item.visible).map((item) => item.key);
-  const friend: Friend = {
+  const friend: FriendBase = {
     id: source.id,
     name: source.name,
     remark,
     look: source.look,
     activityType: source.activityType,
+    period: source.period,
     items: visible,
+    // 上線狀態固定顯示（只給區間，FR-FRND-09），不是展示項目
+    lastSeen: lastSeenBucket(source.lastSeenAt, now, timeZone),
   };
-  if (visible.includes('lastSeen')) {
-    friend.lastSeen = lastSeenBucket(source.lastSeenAt, now, timeZone);
-  }
+  if (visible.includes('outfits')) friend.outfitCount = source.outfitCount;
+  if (visible.includes('badgeShowcase')) friend.showcaseBadgeIds = [...source.showcaseBadgeIds];
   if (visible.includes('badges')) friend.badgeCount = source.badgeCount;
   if (visible.includes('activeDays')) {
     friend.activeDays = countActiveDays(source.activities, source.activityType);

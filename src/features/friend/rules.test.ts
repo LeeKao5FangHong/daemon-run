@@ -50,23 +50,27 @@ describe('toFriend（NFR-FRND-01 後端過濾，隱藏的項目不外露）', ()
     name: '小美',
     look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null },
     activityType: 'run',
+    period: 'day',
     items: [
       { key: 'activeDays', visible: true },
       { key: 'character', visible: true },
       { key: 'badges', visible: false },
-      { key: 'lastSeen', visible: true },
+      { key: 'outfits', visible: true },
     ],
     lastSeenAt: at('2026-12-23T08:00:00'),
+    outfitCount: 6,
+    showcaseBadgeIds: ['first-run'],
     badgeCount: 7,
     activities: [{ localDate: '2026-12-20', type: 'run', isHidden: false, isDeleted: false }],
   };
 
   it('AC-FRND-08、09 只含顯示的項目，順序依對方排好的順序', () => {
     const friend = toFriend(source, null, NOW, TZ);
-    expect(friend.items).toEqual(['activeDays', 'character', 'lastSeen']);
+    expect(friend.items).toEqual(['activeDays', 'character', 'outfits']);
     expect(friend.badgeCount).toBeUndefined();
     expect(friend.activeDays).toBe(1);
     expect(friend.lastSeen).toBe('today');
+    expect(friend.outfitCount).toBe(6);
     expect(JSON.stringify(friend)).not.toContain('"badgeCount"');
   });
 

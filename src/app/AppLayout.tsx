@@ -31,6 +31,7 @@ import {
 } from '@/features/user';
 import { NotificationSettingsContext } from '@/components/settingsActions';
 import { CharacterDialog } from '@/features/character';
+import { FriendDialog } from '@/features/friend';
 import { HomePage } from './home/HomePage';
 import { TourGuide } from './TourGuide';
 import { useBgm } from '@/hooks/useBgm';
@@ -55,13 +56,13 @@ const devItems = () => (import.meta.env.DEV ? [{ ...COMPONENTS_ITEM, menuLast: t
 // 側邊選單（Penpot 65）；上方導覽列仍用 NAV_ITEMS
 const DRAWER_ITEMS = [
   { to: '/', label: zhTW.nav.home, icon: <HomeIcon /> },
+  { to: '/character', label: zhTW.menu.character, icon: <CharacterIcon /> },
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
   { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
+  { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
   { to: '/badges', label: zhTW.home.links.badges, icon: <BadgeIcon /> },
-  { to: '/character', label: zhTW.menu.character, icon: <CharacterIcon /> },
   { to: '/shop', label: zhTW.menu.shop, icon: <ShopBagIcon /> },
   { to: '/friends', label: zhTW.menu.friends, icon: <UserIcon /> },
-  { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
   { to: '/notifications', label: zhTW.nav.notifications, icon: <BellIcon /> },
   { to: '/profile', label: zhTW.menu.settings, icon: <SettingsIcon /> },
 ];
@@ -140,11 +141,14 @@ export function AppLayout() {
   const isCharacterRoute =
     isDesktop &&
     (pathname === '/character' || pathname === '/character/wardrobe' || pathname === '/shop');
+  // 好友、加好友、黑名單：電腦版是蓋在首頁上的跳窗（網址照常），較窄時是一頁
+  const isFriendRoute = isDesktop && pathname.startsWith('/friends');
+  const isOverlayRoute = isCharacterRoute || isFriendRoute;
   const isCharacterPhonePage =
     !isDesktop && (pathname === '/character' || pathname === '/character/wardrobe');
   const isLivePage = pathname.startsWith('/workout/live/');
   const hasPageHeader =
-    !isCharacterRoute &&
+    !isOverlayRoute &&
     (pathname === '/history' ||
       /^\/history\/[^/]+$/.test(pathname) ||
       pathname === '/record/new' ||
@@ -225,13 +229,14 @@ export function AppLayout() {
           pathname === '/character' ||
           pathname === '/character/wardrobe' ||
           pathname === '/shop' ||
-          pathname === '/friends' ||
+          // 好友列表、加好友、黑名單、我的詳細、好友詳細：手機版右上都有通知與選單鈕
+          pathname.startsWith('/friends') ||
           isLivePage
         }
         extraMenuItems={footerItems}
         menuGuide={isTouring ? undefined : menuGuide}
         // 電腦版的角色視窗蓋在首頁上，外層版面要和首頁一樣
-        isBare={pathname === '/' || isCharacterRoute}
+        isBare={pathname === '/' || isOverlayRoute}
         // 計時中畫面也有音樂開關
         hasMusicButton={isLivePage}
         // 通知頁本身不放鈴鐺
@@ -251,7 +256,7 @@ export function AppLayout() {
           ) : undefined
         }
         onBack={
-          pathname === '/' || isCharacterRoute
+          pathname === '/' || isOverlayRoute
             ? undefined
             : pathname === '/workout/select'
               ? backFromSelect
@@ -287,7 +292,7 @@ export function AppLayout() {
               else void navigate('/profile?section=notify');
             }}
           >
-            {pathname === '/' || isCharacterRoute ? (
+            {pathname === '/' || isOverlayRoute ? (
               // 首頁固定由這裡繪製（開關角色視窗時位置不變），背景動畫才不會因重新掛載而重播
               <>
                 <AuthGuard require="signedIn">
@@ -297,6 +302,11 @@ export function AppLayout() {
                   <CharacterDialog onClose={() => void navigate('/')}>
                     <Outlet />
                   </CharacterDialog>
+                )}
+                {isFriendRoute && (
+                  <FriendDialog onClose={() => void navigate('/')}>
+                    <Outlet />
+                  </FriendDialog>
                 )}
               </>
             ) : (

@@ -150,11 +150,13 @@ describe('個人狀態（FR-FRND-15..18）', () => {
     expect(initial.items).toEqual(DEFAULT_DISPLAY_ITEMS);
     const next = {
       activityType: 'walk' as const,
+      period: 'night' as const,
+      showcaseBadgeIds: ['first-walk'],
       items: [
         { key: 'activeDays' as const, visible: true },
         { key: 'character' as const, visible: false },
         { key: 'badges' as const, visible: true },
-        { key: 'lastSeen' as const, visible: true },
+        { key: 'outfits' as const, visible: true },
       ],
     };
     await api.saveMyDisplay(next);
@@ -176,7 +178,7 @@ describe('好友卡片只含展示的項目（NFR-FRND-01）', () => {
   it('AC-FRND-08 阿明隱藏徽章持有數，順序依他排的', async () => {
     const list = await api.listFriends();
     const mingming = list.find((item) => item.name === '阿明')!;
-    expect(mingming.items).toEqual(['activeDays', 'character', 'lastSeen']);
+    expect(mingming.items).toEqual(['activeDays', 'character', 'outfits']);
     expect(mingming.badgeCount).toBeUndefined();
   });
 
@@ -186,5 +188,19 @@ describe('好友卡片只含展示的項目（NFR-FRND-01）', () => {
     expect(friend.activityType).toBe('ride');
     expect(friend.activeDays).toBe(5);
     expect(friend.lastSeen).toBe('longAgo');
+  });
+
+  it('舊版存的展示設定沒有時段欄位：讀取時補成白天', async () => {
+    const saved = {
+      display: {
+        activityType: 'walk',
+        items: DEFAULT_DISPLAY_ITEMS.map((item) => ({ ...item })),
+      },
+    };
+    localStorage.setItem('daemon-run:friend-sample:v4', JSON.stringify(saved));
+    // 換帳號會重新從儲存讀取
+    setFriendSampleOwner('someone-else');
+    setFriendSampleOwner(undefined);
+    expect((await api.getMyDisplay()).period).toBe('day');
   });
 });

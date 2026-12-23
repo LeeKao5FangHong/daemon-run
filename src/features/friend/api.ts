@@ -18,6 +18,8 @@ export type FriendApi = {
   getInvite(): Promise<Invite | null>;
   // 產生新碼，舊碼立刻失效（FR-FRND-01）
   createInvite(): Promise<Invite>;
+  // 提前關閉目前的邀請碼，之後輸入這個碼一律是「無效或已過期」
+  closeInvite(): Promise<void>;
   // 輸入對方的碼，直接成為好友（FR-FRND-02）；失敗原因見 FriendError
   redeemInvite(code: string): Promise<Friend>;
   removeFriend(friendId: string): Promise<void>;
@@ -25,6 +27,8 @@ export type FriendApi = {
   blockFriend(friendId: string): Promise<void>;
   unblock(userId: string): Promise<void>;
   // 空字串代表刪除備註（FR-FRND-11）
+  // 標成最愛或取消（暫定）
+  setFavorite(friendId: string, isFavorite: boolean): Promise<void>;
   saveRemark(friendId: string, remark: string): Promise<void>;
   // 一天最多提醒同一位好友一次；其他情況一律回 sent，不洩漏對方的狀態（FR-FRND-21）
   nudge(friendId: string): Promise<NudgeResult>;
@@ -37,6 +41,7 @@ export type FriendApi = {
 };
 
 export type MyStats = {
+  outfitCount: number;
   badgeCount: number;
   activeDays: Record<ActivityType, number>;
 };

@@ -13,6 +13,7 @@ import {
   HomeShopTile,
   useWeeklyReward,
 } from '@/features/character';
+import { HomeFriendButton } from '@/features/friend';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
@@ -26,6 +27,7 @@ import { NotebookIcon } from '@/components/icons/NotebookIcon';
 import { PlayIcon } from '@/components/icons/PlayIcon';
 import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { TargetIcon } from '@/components/icons/TargetIcon';
+import { UserIcon } from '@/components/icons/UserIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { activityKeys, MoodCalendarDialog } from '@/features/history';
@@ -54,6 +56,8 @@ const LINKS = [
   { to: '/trends', label: copy.links.overview, Icon: ChartIcon },
   { to: '/badges', label: copy.links.badges, Icon: BadgeIcon },
   { to: '/notifications', label: zhTW.nav.notifications, Icon: BellIcon },
+  // 手機版用「好友」換掉「通知」（電腦版有獨立的好友大按鈕，通知照舊）
+  { to: '/friends', label: zhTW.menu.friends, Icon: UserIcon },
   { to: '/profile', label: copy.links.settings, Icon: SettingsIcon },
 ];
 
@@ -279,7 +283,9 @@ function HomeContent({ data }: { data: HomeData }) {
             aria-label={copy.shortcuts}
             className="grid grid-cols-3 gap-2 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:grid-rows-2 lg:gap-4"
           >
-            {LINKS.map(({ to, label, Icon }) => {
+            {LINKS.filter(({ to }) =>
+              isDesktop ? to !== '/friends' : to !== '/notifications',
+            ).map(({ to, label, Icon }) => {
               const isNewBadge = to === '/badges' && hasNewBadge;
               // 設定：手機版進設定頁，電腦版在首頁上開視窗
               const isSettings = to === '/profile';
@@ -348,7 +354,11 @@ function HomeContent({ data }: { data: HomeData }) {
           {/* 我的角色、商店大按鈕（FR-CHAR-01）；桌機版放右欄，對齊本週運動進度下方 */}
           {isDesktop && (
             <div className="flex flex-col gap-4">
-              <HomeCharacterButton />
+              {/* 我的角色與好友並排，各占一半 */}
+              <div className="flex gap-4">
+                <HomeCharacterButton className="w-auto! min-w-0 flex-1 gap-2! px-4!" />
+                <HomeFriendButton className="flex-1" />
+              </div>
               <HomeShopButton />
             </div>
           )}

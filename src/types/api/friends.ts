@@ -22,23 +22,41 @@ export const MAX_REMARK_LENGTH = 20;
 export const NUDGE_TOAST_MS = 5000;
 
 /** 展示項目：可以顯示或隱藏、可以排順序（吉祥物頭像與名稱固定顯示，不在其中） */
-export const displayKeySchema = z.enum(['character', 'lastSeen', 'badges', 'activeDays']);
+export const displayKeySchema = z.enum([
+  'character',
+  'outfits',
+  'badges',
+  'badgeShowcase',
+  'activeDays',
+]);
 export type DisplayKey = z.infer<typeof displayKeySchema>;
 
 export const displayItemSchema = z.object({ key: displayKeySchema, visible: z.boolean() });
 export type DisplayItem = z.infer<typeof displayItemSchema>;
 
-/** 預設順序（暫定）：角色展示、上線狀態、徽章持有數、累積運動日，全部顯示 */
+/** 預設順序（暫定）：角色展示、服飾數量、徽章持有數、累積運動日，全部顯示（上線狀態固定顯示，不在其中） */
 export const DEFAULT_DISPLAY_ITEMS: readonly DisplayItem[] = [
   { key: 'character', visible: true },
-  { key: 'lastSeen', visible: true },
+  { key: 'outfits', visible: true },
   { key: 'badges', visible: true },
+  { key: 'badgeShowcase', visible: true },
   { key: 'activeDays', visible: true },
 ];
+
+/** 徽章展示最多選幾枚 */
+export const MAX_SHOWCASE_BADGES = 5;
+
+/** 展示場景的時段：白天、傍晚、晚上（和計時頁的背景時段同名） */
+export const scenePeriodSchema = z.enum(['day', 'dusk', 'night']);
+export type ScenePeriod = z.infer<typeof scenePeriodSchema>;
 
 /** 個人狀態：展示的運動類型與各項目的顯示與順序（FR-FRND-15..18） */
 export const profileDisplaySchema = z.object({
   activityType: activityTypeSchema,
+  /** 展示場景的時段，沒設定就是白天 */
+  period: scenePeriodSchema.default('day'),
+  /** 徽章展示：自己挑的徽章（已取得的），最多 5 枚，依選取順序排 */
+  showcaseBadgeIds: z.array(z.string()).max(MAX_SHOWCASE_BADGES).default([]),
   items: z
     .array(displayItemSchema)
     .length(DEFAULT_DISPLAY_ITEMS.length)
@@ -81,10 +99,18 @@ export const friendSchema = z.object({
   look: friendLookSchema,
   /** 對方展示的運動類型，累積運動日依它計算 */
   activityType: activityTypeSchema,
+  /** 對方展示場景的時段 */
+  period: scenePeriodSchema,
   items: z.array(displayKeySchema),
   lastSeen: lastSeenBucketSchema.optional(),
+  outfitCount: z.number().int().nonnegative().optional(),
+  showcaseBadgeIds: z.array(z.string()).max(MAX_SHOWCASE_BADGES).optional(),
   badgeCount: z.number().int().nonnegative().optional(),
   activeDays: z.number().int().nonnegative().optional(),
+  /** 自己標成最愛（星星）；只有自己看得到（暫定） */
+  isFavorite: z.boolean(),
+  /** 今天已經催過這位好友（一天一次） */
+  isNudgedToday: z.boolean(),
 });
 export type Friend = z.infer<typeof friendSchema>;
 
@@ -109,3 +135,39 @@ export type NudgeResult = 'sent' | 'already_nudged';
 
 /** 被提醒時收到的資料，提示小窗用 */
 export type IncomingNudge = { id: string; fromName: string; fromLook: FriendLook };
+
+// ───────────────────────── /api/v1/friends 端點的請求與回應（#228） ─────────────────────────
+
+export const friendListResponseSchema = z.object({ items: z.array(friendSchema) });
+export const blockedListResponseSchema = z.object({ items: z.array(blockedUserSchema) });
+
+/** 目前有效的邀請碼；沒有或已過期是 null */
+export const inviteResponseSchema = z.object({ invite: inviteSchema.nullable() });
+
+export const redeemInviteRequestSchema = z.object({
+  code: z.string().trim().min(1).max(32).describe('對方給的邀請碼；不分大小寫'),
+});
+
+export const friendRemarkRequestSchema = z.object({ remark: remarkSchema });
+export const friendFavoriteRequestSchema = z.object({ isFavorite: z.boolean() });
+
+export const nudgeResponseSchema = z.object({ result: z.enum(['sent', 'already_nudged']) });
+
+export const incomingNudgeSchema = z.object({
+  id: uuidSchema,
+  fromName: z.string(),
+  fromLook: friendLookSchema,
+});
+export const incomingNudgesResponseSchema = z.object({ items: z.array(incomingNudgeSchema) });
+
+/** 好友看到的自己的數值（編輯個人狀態時預覽用） */
+export const myStatsSchema = z.object({
+  outfitCount: z.number().int().nonnegative(),
+  badgeCount: z.number().int().nonnegative(),
+  activeDays: z.object({
+    walk: z.number().int().nonnegative(),
+    run: z.number().int().nonnegative(),
+    ride: z.number().int().nonnegative(),
+  }),
+});
+export type MyStatsResponse = z.infer<typeof myStatsSchema>;

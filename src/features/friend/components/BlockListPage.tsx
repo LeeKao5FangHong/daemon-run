@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router';
+
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Button } from '@/components/Button';
@@ -14,6 +16,7 @@ const text = zhTW.friend.blocked;
 
 // 黑名單（FR-FRND-14）：可以移出；移出後不會自動成為好友
 export function BlockListPage() {
+  const navigate = useNavigate();
   const blocked = useBlocked();
   const unblock = useUnblock();
 
@@ -29,7 +32,7 @@ export function BlockListPage() {
   } else {
     body = (
       <div className="flex flex-col gap-3">
-        <p className="text-center text-caption text-muted">{text.unblockNote}</p>
+        <p className="text-center text-small text-muted">{text.unblockNote}</p>
         <ul className="flex flex-col gap-3">
           {blocked.data.map((person) => {
             const name = displayNameOf(person);
@@ -40,9 +43,9 @@ export function BlockListPage() {
               >
                 <FriendAvatar look={person.look} className="size-12" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-small font-bold">{name.primary}</p>
+                  <p className="truncate text-[1.125rem] leading-[1.4] font-bold">{name.primary}</p>
                   {name.secondary && (
-                    <p className="truncate text-caption text-muted">
+                    <p className="truncate text-small text-muted">
                       {zhTW.friend.remark.originalName(name.secondary)}
                     </p>
                   )}
@@ -66,8 +69,18 @@ export function BlockListPage() {
   }
 
   return (
-    <SceneryPageFrame title={text.title} backFallback="/friends" isWide isCreamInDialog>
-      {body}
+    <SceneryPageFrame
+      title={text.title}
+      backFallback="/friends"
+      // 返回好友列表（電腦版視窗裡也有返回鍵）
+      onBack={() => void navigate('/friends')}
+      // 手機版標題列高度與右側讓位同「運動紀錄」，標題位置才會對齊
+      hasMobileActions
+      isWide
+      isCreamInDialog
+    >
+      {/* 手機版：內容區是米白色圓角長方形（同建立紀錄的卡片）；電腦版視窗本來就是米白 */}
+      <div className="max-lg:rounded-card max-lg:bg-cream max-lg:p-3">{body}</div>
     </SceneryPageFrame>
   );
 }

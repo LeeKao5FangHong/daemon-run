@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { ProfileDisplay } from '@/types/api/friends';
 
+import { showToast } from '@/lib/toastStore';
+import { zhTW } from '@/locales/zh-TW';
+
 import { friendApi } from '../api';
 import { friendKeys } from '../queryKeys';
 
@@ -40,6 +43,14 @@ export function useCreateInvite() {
   return useMutation({
     mutationFn: () => friendApi.createInvite(),
     onSuccess: (invite) => queryClient.setQueryData(friendKeys.invite, invite),
+  });
+}
+
+export function useCloseInvite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => friendApi.closeInvite(),
+    onSuccess: () => queryClient.setQueryData(friendKeys.invite, null),
   });
 }
 
@@ -85,7 +96,30 @@ export function useSaveRemark() {
 }
 
 export function useNudge() {
-  return useMutation({ mutationFn: (friendId: string) => friendApi.nudge(friendId) });
+  const refresh = useRefreshLists();
+  return useMutation({
+    mutationFn: (friendId: string) => friendApi.nudge(friendId),
+    // 列表上的按鈕要變成「已催過」
+    onSettled: refresh,
+  });
+}
+
+export function useSetFavorite() {
+  const refresh = useRefreshLists();
+  return useMutation({
+    mutationFn: ({
+      friendId,
+      isFavorite,
+    }: {
+      friendId: string;
+      isFavorite: boolean;
+      name: string;
+    }) => friendApi.setFavorite(friendId, isFavorite),
+    onSuccess: (_, { isFavorite, name }) => {
+      showToast(isFavorite ? zhTW.friend.list.favorited(name) : zhTW.friend.list.unfavorited(name));
+      return refresh();
+    },
+  });
 }
 
 export function useSaveMyDisplay() {

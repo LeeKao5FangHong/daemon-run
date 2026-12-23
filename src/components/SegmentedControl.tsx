@@ -7,6 +7,8 @@ type SegmentedControlProps<T extends string> = {
   onChange: (value: T) => void;
   // 較矮的版本（高 40）
   isCompact?: boolean;
+  // 更窄的版本：選項高度 = 一行字高，上下各留 4px
+  isSlim?: boolean;
   className?: string;
   // 底塊與選中文字的顏色
   activeClass?: string;
@@ -22,6 +24,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   isCompact = false,
+  isSlim = false,
   className = '',
   activeClass = 'bg-primary',
   activeTextClass = 'text-surface',
@@ -44,7 +47,7 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => (
         <label
           key={option.value}
-          className={`relative flex ${isCompact ? 'h-8' : 'h-11'} flex-1 cursor-pointer items-center justify-center rounded-full text-body font-bold whitespace-nowrap transition-colors duration-300 has-focus-visible:outline-3 has-focus-visible:outline-primary motion-reduce:transition-none ${option.value === value ? activeTextClass : ''}`}
+          className={`relative flex ${isSlim ? 'h-[calc(1lh+8px)]' : isCompact ? 'h-8' : 'h-11'} flex-1 cursor-pointer items-center justify-center rounded-full text-body font-bold whitespace-nowrap transition-colors duration-300 has-focus-visible:outline-3 has-focus-visible:outline-primary motion-reduce:transition-none ${option.value === value ? activeTextClass : ''}`}
         >
           <input
             type="radio"

@@ -19,16 +19,31 @@ function syncShine(event: { currentTarget: HTMLElement }) {
   }
 }
 
+// 六角形（徽章）與 T 恤剪影（服裝：袖子、領口、衣身）
+const PLACEHOLDER_SHAPE = {
+  badge: '[clip-path:polygon(25%_0,75%_0,100%_50%,75%_100%,25%_100%,0_50%)]',
+  shirt:
+    '[clip-path:polygon(34%_0,42%_7%,58%_7%,66%_0,100%_18%,88%_40%,76%_34%,76%_100%,24%_100%,24%_34%,12%_40%,0_18%)]',
+} as const;
+
 type BadgeIconProps = {
   src: string;
   isEarned: boolean;
   // 圖示的大小與排版，例如 w-full 或 size-20
   className: string;
   isLazy?: boolean;
+  // 圖還沒載好時的灰色佔位形狀：徽章是六角形，服裝是衣服（T 恤）剪影
+  placeholder?: 'badge' | 'shirt';
 };
 
 // 已取得的徽章有閃光效果（CSS，見 styles/index.css 的 badge-shine）
-export function BadgeIcon({ src, isEarned, className, isLazy = false }: BadgeIconProps) {
+export function BadgeIcon({
+  src,
+  isEarned,
+  className,
+  isLazy = false,
+  placeholder = 'badge',
+}: BadgeIconProps) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [isLoaded, setLoaded] = useState(false);
 
@@ -47,7 +62,7 @@ export function BadgeIcon({ src, isEarned, className, isLazy = false }: BadgeIco
       {!isLoaded && (
         <span
           aria-hidden="true"
-          className="skeleton-shimmer absolute inset-x-[2%] inset-y-[4.5%] [clip-path:polygon(25%_0,75%_0,100%_50%,75%_100%,25%_100%,0_50%)]"
+          className={`skeleton-shimmer absolute inset-x-[2%] inset-y-[4.5%] ${PLACEHOLDER_SHAPE[placeholder]}`}
         />
       )}
       <img

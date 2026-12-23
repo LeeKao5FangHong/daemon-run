@@ -6,13 +6,15 @@ import { StatusIcon } from './StatusIcon';
 
 type DialogProps = {
   isOpen: boolean;
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   tone?: 'warning' | 'delete' | 'success' | 'error' | 'pending' | 'edit';
   // 自訂的提示圖示，取代 tone
   icon?: ReactNode;
   // 三顆按鈕時改直排
   isStacked?: boolean;
+  // 自訂視窗寬度的 class（預設 w-82.5）；內容較寬的視窗用
+  widthClass?: string;
   // 有給時右上角多一顆關閉鈕（點視窗外的空白處任何提示窗都會關閉）
   closeLabel?: string;
   // 按鈕；第一顆在開啟時取得焦點，破壞性操作不要放第一顆
@@ -30,6 +32,7 @@ function ModalDialog({
   tone,
   icon,
   isStacked = false,
+  widthClass = 'w-82.5',
   closeLabel,
   children,
   onClose,
@@ -79,7 +82,7 @@ function ModalDialog({
         event.stopPropagation();
         onClose();
       }}
-      className="m-auto w-82.5 dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45"
+      className={`m-auto ${widthClass} max-w-[calc(100vw-2rem)] dialog-fit rounded-dialog border-2 border-primary bg-surface p-6 text-center text-primary shadow-dialog backdrop:bg-overlay/45`}
     >
       {closeLabel && (
         <IconButton

@@ -4,6 +4,7 @@ import {
   INVITE_CODE_LENGTH,
   INVITE_VALID_MS,
   MAX_FRIENDS,
+  profileDisplaySchema,
   remarkSchema,
   type BlockedUser,
   type DisplayItem,
@@ -51,8 +52,11 @@ function seeds(): FriendSource[] {
       name: '小美',
       look: look('default'),
       activityType: 'run',
+      period: 'day',
       items: [...DEFAULT_DISPLAY_ITEMS],
       lastSeenAt: now() - 2 * 60 * 60 * 1000,
+      outfitCount: 6,
+      showcaseBadgeIds: ['first-run', 'run-100km', 'first-walk', 'walk-100km', 'first-ride'],
       badgeCount: 7,
       activities: [0, 1, 2, 4, 5, 8, 9, 10, 15].map((d) => daysAgo(d, 'run')),
     },
@@ -61,14 +65,12 @@ function seeds(): FriendSource[] {
       name: '阿明',
       look: look('sun'),
       activityType: 'walk',
+      period: 'dusk',
       // 隱藏徽章持有數，累積運動日排在最前面
-      items: items(
-        ['activeDays', true],
-        ['character', true],
-        ['lastSeen', true],
-        ['badges', false],
-      ),
+      items: items(['activeDays', true], ['character', true], ['outfits', true], ['badges', false]),
       lastSeenAt: now() - 2 * DAY_MS,
+      outfitCount: 3,
+      showcaseBadgeIds: ['first-walk'],
       badgeCount: 3,
       activities: [1, 2, 3, 6, 7].map((d) => daysAgo(d, 'walk')),
     },
@@ -77,8 +79,11 @@ function seeds(): FriendSource[] {
       name: '小豆',
       look: look('default', 'cap'),
       activityType: 'ride',
+      period: 'night',
       items: [...DEFAULT_DISPLAY_ITEMS],
       lastSeenAt: now() - 10 * DAY_MS,
+      outfitCount: 9,
+      showcaseBadgeIds: [],
       badgeCount: 12,
       activities: [
         ...[11, 12, 13, 20, 21].map((d) => daysAgo(d, 'ride')),
@@ -92,10 +97,79 @@ function seeds(): FriendSource[] {
       name: '大雄',
       look: look('sun'),
       activityType: 'walk',
+      period: 'day',
       items: [...DEFAULT_DISPLAY_ITEMS],
       lastSeenAt: null,
+      outfitCount: 1,
+      showcaseBadgeIds: [],
       badgeCount: 0,
       activities: [],
+    },
+    // 以下是畫面示範用的好友（上線時間、名稱長短、備註、各種運動都有），自動測試的初始好友不含他們
+    {
+      id: '6f1d1c1a-0005-4a7e-9d10-000000000005',
+      name: '小雪',
+      look: look('default', 'cap'),
+      activityType: 'run',
+      period: 'night',
+      items: [...DEFAULT_DISPLAY_ITEMS],
+      lastSeenAt: now() - 20 * 60 * 1000,
+      outfitCount: 5,
+      showcaseBadgeIds: ['first-run', 'first-walk', 'first-ride'],
+      badgeCount: 6,
+      activities: [0, 1, 3, 4, 6, 7].map((d) => daysAgo(d, 'run')),
+    },
+    {
+      id: '6f1d1c1a-0006-4a7e-9d10-000000000006',
+      name: '阿哲',
+      look: look('sun'),
+      activityType: 'ride',
+      period: 'dusk',
+      items: [...DEFAULT_DISPLAY_ITEMS],
+      lastSeenAt: now() - 5 * DAY_MS,
+      outfitCount: 4,
+      showcaseBadgeIds: ['first-ride', 'run-100km'],
+      badgeCount: 4,
+      activities: [5, 6, 9, 12].map((d) => daysAgo(d, 'ride')),
+    },
+    {
+      id: '6f1d1c1a-0007-4a7e-9d10-000000000007',
+      name: '王大明的跑步夥伴小小小名字很長的朋友',
+      look: look('default'),
+      activityType: 'walk',
+      period: 'day',
+      items: [...DEFAULT_DISPLAY_ITEMS],
+      lastSeenAt: now() - 3 * 60 * 60 * 1000,
+      outfitCount: 2,
+      showcaseBadgeIds: ['first-walk'],
+      badgeCount: 2,
+      activities: [0, 2, 3].map((d) => daysAgo(d, 'walk')),
+    },
+    {
+      id: '6f1d1c1a-0008-4a7e-9d10-000000000008',
+      name: 'Amy',
+      look: look('sun', 'cap'),
+      activityType: 'run',
+      period: 'day',
+      items: [...DEFAULT_DISPLAY_ITEMS],
+      lastSeenAt: now() - DAY_MS - 60 * 60 * 1000,
+      outfitCount: 7,
+      showcaseBadgeIds: ['first-run', 'run-100km', 'first-walk', 'walk-100km'],
+      badgeCount: 9,
+      activities: [1, 2, 3, 5, 8, 13].map((d) => daysAgo(d, 'run')),
+    },
+    {
+      id: '6f1d1c1a-0009-4a7e-9d10-000000000009',
+      name: '小林',
+      look: look('default'),
+      activityType: 'walk',
+      period: 'night',
+      items: [...DEFAULT_DISPLAY_ITEMS],
+      lastSeenAt: now() - 25 * DAY_MS,
+      outfitCount: 1,
+      showcaseBadgeIds: [],
+      badgeCount: 1,
+      activities: [26, 27].map((d) => daysAgo(d, 'walk')),
     },
   ];
 }
@@ -108,9 +182,20 @@ const DEMO_INVITES: Record<string, { userId: string; isExpired: boolean }> = {
   OLDCODE9: { userId: '6f1d1c1a-0003-4a7e-9d10-000000000003', isExpired: true },
 };
 
+// 畫面示範用的好友（自動測試的初始好友不含他們，避免數量與名單被改動）
+const DEMO_FRIENDS = [
+  { id: '6f1d1c1a-0005-4a7e-9d10-000000000005', remark: null },
+  { id: '6f1d1c1a-0006-4a7e-9d10-000000000006', remark: '週末騎車的哲哥' },
+  { id: '6f1d1c1a-0007-4a7e-9d10-000000000007', remark: '鄰居' },
+  { id: '6f1d1c1a-0008-4a7e-9d10-000000000008', remark: null },
+  { id: '6f1d1c1a-0009-4a7e-9d10-000000000009', remark: null },
+];
+
 type SampleState = {
   friends: Array<{ id: string; remark: string | null }>;
   blocked: Array<{ id: string; remark: string | null }>;
+  // 標成最愛的好友 id
+  favorites: string[];
   invite: Invite | null;
   usedDemoCodes: string[];
   // 好友 id → 最後一次提醒的日期（YYYY-MM-DD，一天一次）
@@ -119,18 +204,25 @@ type SampleState = {
   incoming: IncomingNudge[];
 };
 
-const STORAGE_KEY = 'daemon-run:friend-sample:v1';
+const STORAGE_KEY = 'daemon-run:friend-sample:v4';
 
 const initialState = (): SampleState => ({
   friends: [
     { id: '6f1d1c1a-0001-4a7e-9d10-000000000001', remark: null },
     { id: '6f1d1c1a-0002-4a7e-9d10-000000000002', remark: null },
+    ...(import.meta.env.MODE === 'test' ? [] : DEMO_FRIENDS),
   ],
   blocked: [],
+  favorites: [],
   invite: null,
   usedDemoCodes: [],
   nudgedOn: {},
-  display: { activityType: 'run', items: DEFAULT_DISPLAY_ITEMS.map((item) => ({ ...item })) },
+  display: {
+    activityType: 'run',
+    period: 'day',
+    showcaseBadgeIds: ['first-run', 'first-walk', 'first-ride', 'run-100km', 'walk-100km'],
+    items: DEFAULT_DISPLAY_ITEMS.map((item) => ({ ...item })),
+  },
   incoming: [],
 });
 
@@ -148,7 +240,12 @@ export function setFriendSampleOwner(userId: string | undefined) {
 function load(): SampleState {
   try {
     const saved = localStorage.getItem(storageKey());
-    if (saved) return { ...initialState(), ...(JSON.parse(saved) as Partial<SampleState>) };
+    if (saved) {
+      const merged = { ...initialState(), ...(JSON.parse(saved) as Partial<SampleState>) };
+      // 舊版存的展示設定沒有「展示背景時段」：補預設值（白天），壞掉的就用初始值
+      const display = profileDisplaySchema.safeParse(merged.display);
+      return { ...merged, display: display.success ? display.data : initialState().display };
+    }
   } catch {
     // 讀不到（隱私模式、壞掉的內容）就從預設開始
   }
@@ -180,7 +277,11 @@ function friendOf(id: string): Friend {
   const seed = seedOf(id);
   if (!seed) throw new FriendError('not_found');
   const entry = state.friends.find((item) => item.id === id);
-  return toFriend(seed, entry?.remark ?? null, now());
+  return {
+    ...toFriend(seed, entry?.remark ?? null, now()),
+    isFavorite: state.favorites.includes(id),
+    isNudgedToday: state.nudgedOn[id] === today(),
+  };
 }
 
 function randomCode(): string {
@@ -221,6 +322,11 @@ export const sampleFriendApi: FriendApi = {
     return state.invite;
   },
 
+  async closeInvite() {
+    state.invite = null;
+    persist();
+  },
+
   async redeemInvite(rawCode) {
     const code = rawCode.trim().toUpperCase();
     const own = currentInvite();
@@ -246,6 +352,7 @@ export const sampleFriendApi: FriendApi = {
   async removeFriend(friendId) {
     state.friends = state.friends.filter((entry) => entry.id !== friendId);
     delete state.nudgedOn[friendId];
+    state.favorites = state.favorites.filter((id) => id !== friendId);
     persist();
   },
 
@@ -261,6 +368,13 @@ export const sampleFriendApi: FriendApi = {
   async unblock(userId) {
     // 移出黑名單不會自動成為好友（FR-FRND-14）
     state.blocked = state.blocked.filter((entry) => entry.id !== userId);
+    persist();
+  },
+
+  async setFavorite(friendId, isFavorite) {
+    if (!state.friends.some((entry) => entry.id === friendId)) throw new FriendError('not_found');
+    state.favorites = state.favorites.filter((id) => id !== friendId);
+    if (isFavorite) state.favorites.push(friendId);
     persist();
   },
 
@@ -294,7 +408,7 @@ export const sampleFriendApi: FriendApi = {
 
   async getMyStats(): Promise<MyStats> {
     // 範例數字，真正的值由後端依紀錄與徽章計算
-    return { badgeCount: 5, activeDays: { walk: 9, run: 12, ride: 3 } };
+    return { outfitCount: 8, badgeCount: 5, activeDays: { walk: 9, run: 12, ride: 3 } };
   },
 
   async takeIncomingNudges() {

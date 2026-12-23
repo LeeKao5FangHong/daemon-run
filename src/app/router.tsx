@@ -2,7 +2,13 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { BadgeListPage } from '@/features/badge';
 import { MyCharacterPage, ShopPage, WardrobePage } from '@/features/character';
-import { AddFriendPage, BlockListPage, FriendsPage } from '@/features/friend';
+import {
+  AddFriendPage,
+  BlockListPage,
+  FriendDetailPage,
+  FriendsPage,
+  MyDetailPage,
+} from '@/features/friend';
 import { HistoryPage, TrendsPage } from '@/features/history';
 import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
 import {
@@ -68,6 +74,8 @@ export const routes: RouteObject[] = [
           { path: '/friends', element: <FriendsPage /> },
           { path: '/friends/add', element: <AddFriendPage /> },
           { path: '/friends/blocked', element: <BlockListPage /> },
+          { path: '/friends/me', element: <MyDetailPage /> },
+          { path: '/friends/:friendId', element: <FriendDetailPage /> },
           { path: '/mood-calendar', element: null },
           // 最近刪除用運動紀錄列表的版面，自己是整頁，不蓋在列表上
           { path: '/history/deleted', element: <HistoryPage isDeletedView /> },

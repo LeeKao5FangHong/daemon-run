@@ -156,6 +156,7 @@ export function HomeTestButton({
             badges={outfit}
             texts={copy.outfitOverlay}
             motion="rise"
+            placeholder="shirt"
             onClose={() => setOutfit(null)}
           />,
           document.body,

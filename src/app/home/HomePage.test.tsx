@@ -345,7 +345,8 @@ describe('首頁（#68）', () => {
     expect(href(copy.links.records)).toBe('/history');
     expect(href(copy.links.overview)).toBe('/trends');
     expect(href(copy.links.badges)).toBe('/badges');
-    expect(href(zhTW.nav.notifications)).toBe('/notifications');
+    // 手機版這一格是好友（通知只在電腦版）
+    expect(href(zhTW.menu.friends)).toBe('/friends');
     // 手機版沒有設定捷徑，原本的位置是「我的角色」，最後一格是「商店」
     expect(href(zhTW.character.homeButton)).toBe('/character');
     expect(href(zhTW.shop.title)).toBe('/shop');
