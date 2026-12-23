@@ -219,6 +219,7 @@ status: draft
 | NFR-COM-09 | 載入速度              |                                    |
 | NFR-COM-10 | 時區與單位顯示        | 明細時間                           |
 | NFR-COM-11 | 繁體中文介面          |                                    |
+| NFR-COM-13 | API 頻率限制            |                                |
 
 ## 驗收條件（AC）
 
