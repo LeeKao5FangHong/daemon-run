@@ -30,6 +30,12 @@ export interface BadgeRule {
   activityType?: ActivityType;
 }
 
+/** 多條件規則：每一條都達標才取得（例如鐵人三項：健走、跑步、自行車各 100 公里）。
+ * 只能用累計類的 metric，不含連續天數、週數；進度是已達標的條件數 */
+export interface BadgeConditionsRule {
+  conditions: BadgeRule[];
+}
+
 export interface BadgeDefinition {
   id: string;
   name: string;
@@ -105,6 +111,17 @@ export function parseBadgeRule(rule: unknown): BadgeRule | null {
   return value as BadgeRule;
 }
 
+/** 多條件規則的解析；格式不對（沒有條件、含連續類 metric、門檻不是正數）回傳 null */
+export function parseBadgeConditions(rule: unknown): BadgeRule[] | null {
+  const conditions = (rule as Partial<BadgeConditionsRule> | null)?.conditions;
+  if (!Array.isArray(conditions) || conditions.length === 0) return null;
+  const parsed = conditions.map((condition) => parseBadgeRule(condition));
+  const isValid = parsed.every(
+    (item) => item !== null && item.metric !== 'active_days' && item.metric !== 'active_weeks',
+  );
+  return isValid ? (parsed as BadgeRule[]) : null;
+}
+
 const totals: Record<
   Exclude<BadgeMetric, StreakMetric>,
   (activities: CountedActivity[]) => number
@@ -127,6 +144,28 @@ export function judgeBadges(
     const { id, name, rule, category, starts_at, ends_at } = badge;
     // 期限沒填齊就不判斷，否則任何一天的紀錄都會拿到
     if (category === 'limited' && (!starts_at || !ends_at)) return [];
+    const conditions = parseBadgeConditions(rule);
+    if (conditions) {
+      // 每一條各自累計；進度是已達標的條數，全部達標才取得
+      const met = conditions.filter((condition) => {
+        const own = activities.filter(
+          (a) =>
+            (!condition.activityType || a.type === condition.activityType) && inPeriod(badge, a),
+        );
+        return (
+          totals[condition.metric as Exclude<BadgeMetric, StreakMetric>](own) + 1e-9 >=
+          condition.threshold
+        );
+      }).length;
+      return [
+        {
+          badgeId: id,
+          name,
+          progress: met,
+          reached: !earnedIds.has(id) && met === conditions.length,
+        },
+      ];
+    }
     const parsed = parseBadgeRule(rule);
     if (!parsed) return [];
     const counted = activities.filter(

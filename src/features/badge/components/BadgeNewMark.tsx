@@ -8,10 +8,14 @@ type BadgeNewMarkProps = {
   // 大小跟著徽章
   className?: string;
   style?: CSSProperties;
+  // 彈出（減少動態時為淡入）前的等待時間；沒給就用預設的 1 秒（徽章停穩後）
+  popDelayMs?: number;
   // alert：紅底白色「!」的圓形（首頁的徽章按鈕用）
   variant?: 'new' | 'alert';
 };
 
+// 彈出動畫結束後到開始放大縮小的間隔（index.css：彈出 1 秒起、放大縮小 1.4 秒起）
+const PULSE_AFTER_POP_MS = 400;
 // 放大縮小一圈的時間（和 index.css 的 badge-new-pulse 一致）
 const PULSE_MS = 1400;
 
@@ -20,6 +24,7 @@ export function BadgeNewMark({
   isReducedMotion = false,
   className = 'size-16',
   style,
+  popDelayMs,
   variant = 'new',
 }: BadgeNewMarkProps) {
   // 「!」：每個提示的放大縮小用同一個時鐘對拍（不管什麼時候出現），畫面上多個「!」會一起跳
@@ -29,11 +34,19 @@ export function BadgeNewMark({
   return (
     <span
       aria-hidden="true"
-      style={style}
+      style={popDelayMs === undefined ? style : { ...style, animationDelay: `${popDelayMs}ms` }}
       className={`pointer-events-none absolute top-[6%] left-[75%] z-10 ${className} -translate-x-1/2 -translate-y-1/2 ${isReducedMotion ? 'badge-earned-fade' : 'badge-new-pop'}`}
     >
       <span
-        style={isReducedMotion ? undefined : pulseStyle}
+        // 彈出之後 0.05 秒開始放大縮小（預設是彈出後 0.4 秒）
+        style={
+          isReducedMotion
+            ? undefined
+            : (pulseStyle ??
+              (popDelayMs === undefined
+                ? undefined
+                : { animationDelay: `${popDelayMs + PULSE_AFTER_POP_MS}ms` }))
+        }
         className={`block size-full ${variant === 'new' ? 'rotate-12' : ''} ${isReducedMotion ? '' : 'badge-new-pulse'}`}
       >
         {variant === 'alert' ? (

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
@@ -9,6 +9,7 @@ import { useProfile } from '@/features/user/hooks/useProfile';
 import { useLocationPermission } from '@/hooks/useLocationPermission';
 import { setGps, setGpsNeverAsked, useGpsNeverAsked, useGpsOff } from '@/lib/gps';
 import { setMotion, useMotionOff } from '@/lib/motion';
+import { setMoreOptionsAutoOpen, useMoreOptionsAutoOpen } from '@/lib/recordPrefs';
 import { setDark, useDark } from '@/lib/theme';
 import { zhTW } from '@/locales/zh-TW';
 import type { UpdateProfileRequest } from '@/types/api/account';
@@ -35,6 +36,7 @@ const ACTIVITY_BG = { walk: 'bg-activity-walk', run: 'bg-activity-run', ride: 'b
 export function PersonalSettings() {
   const isMotionOff = useMotionOff();
   const isDark = useDark();
+  const isMoreAutoOpen = useMoreOptionsAutoOpen();
   const isGpsOff = useGpsOff();
   const isNeverAsked = useGpsNeverAsked();
   const { permission, request } = useLocationPermission();
@@ -49,42 +51,74 @@ export function PersonalSettings() {
   };
 
   return (
-    <div className="flex flex-col gap-1">
-      <Switch label={text.motion} isChecked={!isMotionOff} onChange={setMotion} />
-      <p className="text-small text-muted">{text.motionHint}</p>
-      <Divider />
-      <Switch label={text.night} isChecked={isDark} onChange={setDark} />
-      <p className="text-small text-muted">{text.nightHint}</p>
-      <Divider />
-      <Switch
-        label={text.gps}
-        isChecked={isGpsOn}
-        onChange={changeGps}
-        // 開著 GPS 時用不到，停用
-        before={<AskToggle isNever={isNeverAsked} disabled={isGpsOn} />}
-      />
-      <p className="text-small text-muted">
-        {isGpsOff && isNeverAsked ? (
-          <>
-            {text.gpsNeverHint}
-            {permission !== 'denied' && (
-              <span className="block opacity-70">{text.gpsRevokeHint}</span>
-            )}
-          </>
-        ) : permission === 'denied' ? (
-          text.gpsDenied
-        ) : (
-          <>
-            {text.gpsHint}
-            {!isGpsOn && <span className="block opacity-70">{text.gpsRevokeHint}</span>}
-          </>
-        )}
-      </p>
-      <Divider />
-      <SoundSettings />
-      <Divider />
-      <AccountPreferences />
+    <div className="flex flex-col gap-5">
+      <Section title={text.sectionSound}>
+        <SoundSettings />
+      </Section>
+      <Section title={text.sectionScreen}>
+        <Switch label={text.motion} isChecked={!isMotionOff} onChange={setMotion} />
+        <p className="text-small text-muted">{text.motionHint}</p>
+        <Divider />
+        <Switch label={text.night} isChecked={isDark} onChange={setDark} />
+        <p className="text-small text-muted">{text.nightHint}</p>
+      </Section>
+      <Section title={text.sectionOther}>
+        <Switch
+          label={text.gps}
+          isChecked={isGpsOn}
+          onChange={changeGps}
+          // 開著 GPS 時用不到，停用
+          before={<AskToggle isNever={isNeverAsked} disabled={isGpsOn} />}
+        />
+        <p className="text-small text-muted">
+          {isGpsOff && isNeverAsked ? (
+            <>
+              {text.gpsNeverHint}
+              {permission !== 'denied' && (
+                <span className="block opacity-70">{text.gpsRevokeHint}</span>
+              )}
+            </>
+          ) : permission === 'denied' ? (
+            text.gpsDenied
+          ) : (
+            <>
+              {text.gpsHint}
+              {!isGpsOn && <span className="block opacity-70">{text.gpsRevokeHint}</span>}
+            </>
+          )}
+        </p>
+        <Divider />
+        <Switch
+          label={text.moreOptionsAutoOpen}
+          isChecked={isMoreAutoOpen}
+          onChange={setMoreOptionsAutoOpen}
+        />
+        <p className="text-small text-muted">{text.moreOptionsAutoOpenHint}</p>
+        <Divider />
+        <AccountPreferences />
+      </Section>
     </div>
+  );
+}
+
+type SectionProps = {
+  title: string;
+  children: ReactNode;
+};
+
+// 個人偏好裡的分區：小標題加該區的設定
+function Section({ title, children }: SectionProps) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-1">
+      <h3
+        id={headingId}
+        className="mb-1 self-start rounded-full bg-sky px-3.5 py-0.5 text-small font-bold text-ink"
+      >
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }
 

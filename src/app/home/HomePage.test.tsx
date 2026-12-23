@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
+import { activityKeys } from '@/features/history';
+import {
+  grantBadges,
+  markBadgesSeen,
+  resetNewBadges,
+  useNewBadges,
+} from '@/features/badge/newBadgeStore';
 import { characterApi } from '@/features/character/api';
 import { shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
@@ -27,8 +33,11 @@ function data(overrides: Partial<HomeData> = {}): HomeData {
   };
 }
 
-function renderPage(load: () => Promise<HomeData>, hasToast = false) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderPage(load: () => Promise<HomeData>, hasToast = false, client = newClient()) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -44,9 +53,39 @@ function Where() {
   return <p data-testid="where">{pathname + search}</p>;
 }
 
+// 顯示目前記著的測試徽章數
+function GrantedProbe() {
+  const { grantedAt } = useNewBadges();
+  return <p data-testid="granted">{Object.keys(grantedAt).length}</p>;
+}
+
+const dailyCard = () => screen.getByText(copy.dailyTitle).closest('section') as HTMLElement;
+
 const href = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
 
 describe('首頁（#68）', () => {
+  it('新增、編修或刪除紀錄後（紀錄資料失效），今日運動目標跟著更新', async () => {
+    const now = Date.now();
+    const record = (minutes: number) => ({
+      startedAt: now,
+      movingSec: minutes * 60,
+      distanceM: 1000,
+      kcal: 50,
+    });
+    const load = vi
+      .fn<() => Promise<HomeData>>()
+      .mockResolvedValueOnce(data({ activities: [record(10)] }))
+      .mockResolvedValue(data({ activities: [record(10), record(20)] }));
+    const client = newClient();
+    renderPage(load, false, client);
+    expect(await screen.findByText(/^10 \/ 30/)).toBeInTheDocument();
+
+    await act(() => client.invalidateQueries({ queryKey: activityKeys.all }));
+
+    expect(await screen.findByText(/30 \/ 30/)).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -95,6 +134,18 @@ describe('首頁（#68）', () => {
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.close }));
     expect(screen.queryByRole('button', { name: zhTW.home.testDialog.badge })).toBeNull();
+  });
+
+  it('按「測試」選「清除已有徽章」，測試取得的徽章清空，捷徑不再標示新徽章', async () => {
+    grantBadges(['christmas-2026']);
+    renderPage(() => Promise.resolve(data()), true);
+    render(<GrantedProbe />);
+    expect(screen.getByTestId('granted')).toHaveTextContent('1');
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearBadges }));
+
+    expect(await screen.findByText(zhTW.home.testDialog.badgesCleared)).toBeInTheDocument();
+    expect(screen.getByTestId('granted')).toHaveTextContent('0');
   });
 
   it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
@@ -336,6 +387,28 @@ describe('首頁（#68）', () => {
     expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
   });
 
+  it('本週運動獎勵領過了，本週卡片標示「已領取」；本週還沒達標不標示', async () => {
+    profileWith(30);
+    resetSampleCharacter();
+    localStorage.setItem('daemon-run:weekly-goal:v1:u1', '1');
+    const done = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
+    const first = renderPage(done);
+    await screen.findByText('1 / 1 次');
+    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    first.unmount();
+
+    // 同一週重進首頁：獎勵不再發，但仍標示已領取
+    renderPage(done);
+    await screen.findByText('1 / 1 次');
+    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    cleanup();
+
+    resetSampleCharacter();
+    renderPage(() => Promise.resolve(data({ activities: [] })));
+    expect(await screen.findByText('0 / 1 次')).toBeInTheDocument();
+    expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
   it('沒設定每日目標時，即使有每週次數也維持未設置，有紀錄的日子就算', async () => {
     profileWith(null);
     localStorage.setItem('daemon-run:weekly-goal:v1:u1', '3');
@@ -364,6 +437,30 @@ describe('首頁（#68）', () => {
     renderPage(load);
     await screen.findByText('今日運動目標');
     expect(screen.queryByRole('dialog', { name: copy.dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('已領取每日運動獎勵：剛領到與之前就領過，卡片都標示「已領取」；沒達標不標示', async () => {
+    profileWith(30);
+    resetSampleCharacter();
+    const done = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
+    const first = renderPage(done, true);
+    await userEvent.click(
+      await screen.findByRole('button', { name: '開心收下' }, { timeout: 4000 }),
+    );
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    first.unmount();
+
+    // 同一天重進首頁：不跳視窗，但仍標示已領取
+    renderPage(done);
+    await screen.findByText(copy.dailyTitle);
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    cleanup();
+
+    // 還沒達標：不標示
+    resetSampleCharacter();
+    renderPage(() => Promise.resolve(data({ activities: [] })));
+    await screen.findByText(copy.dailyTitle);
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 
   it('先看過首頁（沒達標）、做完運動再回首頁：快取的舊資料更新後也要跳出獎勵視窗', async () => {

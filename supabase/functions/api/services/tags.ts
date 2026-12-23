@@ -9,14 +9,41 @@ import type { Tag } from '../../../../src/types/api/activities.ts';
 /** like 的萬用字元跳脫，使用者輸入的 \、% 與 _ 當成一般字元 */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
-/** 列出本人的標籤，依名稱排序；q 不分英文大小寫、包含即符合 */
+type TagWithUse = Tag & {
+  created_at: string;
+  activity_tags: { activity: { started_at: string; deleted_at: string | null } | null }[] | null;
+};
+
+/** 標籤最近一次用在哪筆紀錄上（以那筆紀錄的開始時間計，已刪除的紀錄不算）；沒用過回 null */
+function lastUsedAt(tag: TagWithUse): number | null {
+  const times = (tag.activity_tags ?? [])
+    .flatMap((link) => (link.activity && link.activity.deleted_at === null ? [link.activity] : []))
+    .map((activity) => Date.parse(activity.started_at));
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
+/** 最近使用的在前；沒用過的排在後面，依建立時間新的在前，最後依名稱 */
+export function sortByRecentUse(tags: TagWithUse[]): Tag[] {
+  return tags
+    .map((tag) => ({ tag, used: lastUsedAt(tag), created: Date.parse(tag.created_at) }))
+    .toSorted((a, b) => {
+      if (a.used !== b.used) return (b.used ?? -Infinity) - (a.used ?? -Infinity);
+      if (a.created !== b.created) return b.created - a.created;
+      return a.tag.name.localeCompare(b.tag.name);
+    })
+    .map(({ tag }) => ({ id: tag.id, name: tag.name }));
+}
+
+/** 列出本人的標籤，最近使用的在前；q 不分英文大小寫、包含即符合 */
 export async function listTags(db: SupabaseClient, q?: string): Promise<{ items: Tag[] }> {
-  let query = db.from('tags').select('id, name').order('name');
+  let query = db
+    .from('tags')
+    .select('id, name, created_at, activity_tags(activity:activities(started_at, deleted_at))');
   const text = q?.trim();
   if (text) query = query.ilike('name', `%${escapeLike(text)}%`);
-  const { data, error } = await query.returns<Tag[]>();
+  const { data, error } = await query.returns<TagWithUse[]>();
   if (error) throw error;
-  return { items: data };
+  return { items: sortByRecentUse(data) };
 }
 
 /**

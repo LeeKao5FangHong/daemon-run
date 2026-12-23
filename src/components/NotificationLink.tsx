@@ -16,6 +16,8 @@ export function NotificationLink({ to, unreadCount, onOpen }: NotificationLinkPr
   return (
     <Link
       to={to}
+      // 外觀是按鈕，點了播按鈕音效（見 SoundHost）
+      data-sfx="button"
       aria-haspopup={onOpen ? 'dialog' : undefined}
       onClick={(event) => {
         if (!onOpen) return;

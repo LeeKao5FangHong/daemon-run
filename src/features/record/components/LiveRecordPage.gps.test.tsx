@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/apiError';
+import { getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
 import { recordingApi } from '../api';
@@ -441,9 +442,10 @@ describe('GPS 即時紀錄', { timeout: 20_000 }, () => {
     await moveMinutes(12);
     await finishAndSettle();
 
-    // 上傳失敗留在建立紀錄頁，再按一次建立就重送
-    expect(screen.getByText(zhTW.record.createError)).toBeInTheDocument();
+    // 上傳失敗：小提示告知，留在建立紀錄頁，再按一次建立就重送
+    expect(getToast()).toBe(zhTW.record.createError);
     expect(await stored()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: zhTW.record.create, hidden: true }));
     await act(async () => {
       const dialog = screen.getByRole('dialog', { hidden: true });
       fireEvent.click(

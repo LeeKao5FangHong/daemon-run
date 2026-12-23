@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import unknownIcon from '@/assets/badges/badge-unknown.svg';
 
@@ -29,19 +29,36 @@ type BadgeIconProps = {
 
 // 已取得的徽章有閃光效果（CSS，見 styles/index.css 的 badge-shine）
 export function BadgeIcon({ src, isEarned, className, isLazy = false }: BadgeIconProps) {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [isLoaded, setLoaded] = useState(false);
+
+  // 圖已經在快取裡時不會再觸發 load，進來就先看一次
+  useEffect(() => {
+    setLoaded(Boolean(imageRef.current?.complete && imageRef.current.naturalWidth > 0));
+  }, [src]);
+
   return (
     <span
       onAnimationStart={isEarned ? syncShine : undefined}
-      className={`shrink-0 ${className} ${isEarned ? 'badge-shine' : ''}`}
+      className={`relative shrink-0 ${className} ${isEarned ? 'badge-shine' : ''}`}
       style={isEarned ? ({ '--badge-icon': `url("${src}")` } as CSSProperties) : undefined}
     >
+      {/* 圖還沒載好時先顯示六角形的載入中灰色底（大小同徽章：寬 96%、高 91%，高光同運動紀錄列表），載好後圖淡入 */}
+      {!isLoaded && (
+        <span
+          aria-hidden="true"
+          className="skeleton-shimmer absolute inset-x-[2%] inset-y-[4.5%] [clip-path:polygon(25%_0,75%_0,100%_50%,75%_100%,25%_100%,0_50%)]"
+        />
+      )}
       <img
+        ref={imageRef}
         src={src}
         alt=""
         loading={isLazy ? 'lazy' : undefined}
         decoding="async"
+        onLoad={() => setLoaded(true)}
         onError={fallbackToUnknown}
-        className={`aspect-[600/550] size-full object-contain ${isEarned ? '' : LOCKED_CLASS}`}
+        className={`aspect-[600/550] size-full object-contain transition-opacity duration-200 ${isLoaded ? 'opacity-100' : 'opacity-0'} ${isEarned ? '' : LOCKED_CLASS}`}
       />
     </span>
   );

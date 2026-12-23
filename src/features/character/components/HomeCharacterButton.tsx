@@ -24,7 +24,7 @@ function useHasNewOutfit() {
 export function HomeCharacterButton({ className = '' }: { className?: string }) {
   const hasNew = useHasNewOutfit();
   return (
-    <Link to="/character" className={`${BUTTON_CLASS} relative ${className}`}>
+    <Link to="/character" data-sfx="button" className={`${BUTTON_CLASS} relative ${className}`}>
       {/* 線條粗細以運動紀錄圖示為準（畫面上約 2.7px）；這個圖示的畫布較大，縮到 size-8 會變細，所以補粗 */}
       <CharacterIcon className={`size-8 **:stroke-3 ${hasNew ? FILLED : ''}`} />
       <span className="flex-1 text-title font-bold">{text.homeButton}</span>
@@ -38,7 +38,7 @@ export function HomeCharacterButton({ className = '' }: { className?: string }) 
 // 首頁的大按鈕「商店」（FR-SHOP-01 的入口之一；暫定）
 export function HomeShopButton({ className = '' }: { className?: string }) {
   return (
-    <Link to="/shop" className={`${BUTTON_CLASS} ${className}`}>
+    <Link to="/shop" data-sfx="button" className={`${BUTTON_CLASS} ${className}`}>
       <ShopBagIcon className="size-8" />
       <span className="flex-1 text-title font-bold">{zhTW.shop.title}</span>
       <ChevronRightIcon className="size-6" />
@@ -52,7 +52,7 @@ const TILE_ICON = 'mx-auto mb-1 flex size-12 items-center justify-center';
 export function HomeCharacterTile({ className }: { className: string }) {
   const hasNew = useHasNewOutfit();
   return (
-    <Link to="/character" className={className}>
+    <Link to="/character" data-sfx="button" className={className}>
       <span className={TILE_ICON}>
         <CharacterIcon className={`size-12 ${hasNew ? FILLED : ''}`} />
       </span>
@@ -64,7 +64,7 @@ export function HomeCharacterTile({ className }: { className: string }) {
 
 export function HomeShopTile({ className }: { className: string }) {
   return (
-    <Link to="/shop" className={className}>
+    <Link to="/shop" data-sfx="button" className={className}>
       <span className={TILE_ICON}>
         <ShopBagIcon className="size-12" />
       </span>

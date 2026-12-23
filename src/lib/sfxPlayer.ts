@@ -1,5 +1,5 @@
 import { getAudioContext, loadSound, unlockAudio } from './audioEngine';
-import { isSfxEnabled } from './soundPrefs';
+import { isSfxEnabled, sfxGain } from './soundPrefs';
 
 export type SfxName = 'button' | 'error' | 'badge';
 
@@ -53,7 +53,11 @@ function start(buffer: AudioBuffer) {
   if (audio?.state !== 'running') return;
   const source = audio.createBufferSource();
   source.buffer = buffer;
-  source.connect(audio.destination);
+  // 主音量乘上音效音量
+  const gain = audio.createGain();
+  gain.gain.value = sfxGain();
+  source.connect(gain);
+  gain.connect(audio.destination);
   source.addEventListener('ended', () => playing.delete(source));
   playing.add(source);
   source.start();

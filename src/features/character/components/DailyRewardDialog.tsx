@@ -21,15 +21,25 @@ type DailyRewardDialogProps = {
   isReady: boolean;
   // 獎勵流程處理完：沒有獎勵、或視窗按掉之後。首頁用它決定何時接後面的導覽
   onSettled?: () => void;
+  // 今天的獎勵已領取（剛領到，或之前就領過了）；首頁卡片用它顯示「已領取」
+  onClaimed?: () => void;
 };
 
 // 達成每日運動目標的獎勵：當天第一次達標時領取（同一天只發一次由 API 把關），並跳出提示窗
-export function DailyRewardDialog({ day, isAchieved, isReady, onSettled }: DailyRewardDialogProps) {
+export function DailyRewardDialog({
+  day,
+  isAchieved,
+  isReady,
+  onSettled,
+  onClaimed,
+}: DailyRewardDialogProps) {
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const onSettledRef = useRef(onSettled);
+  const onClaimedRef = useRef(onClaimed);
   useEffect(() => {
     onSettledRef.current = onSettled;
+    onClaimedRef.current = onClaimed;
   });
 
   useEffect(() => {
@@ -39,6 +49,7 @@ export function DailyRewardDialog({ day, isAchieved, isReady, onSettled }: Daily
       return;
     }
     void shopApi.claimDailyReward(day).then(({ wallet, isGranted }) => {
+      onClaimedRef.current?.();
       if (!isGranted) {
         onSettledRef.current?.();
         return;
