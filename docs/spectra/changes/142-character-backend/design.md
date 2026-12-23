@@ -10,7 +10,7 @@
 
 ## Decisions
 
-### 資料表（migration `20261222050000_create_character_system.sql`）
+### 資料表（migration `20261223030000_create_character_system.sql`）
 
 檔名的時間晚於 dev 與其他開著的 PR（#185 用 `20261220010000`、#40 第二部分用 `20261221010000`），避免版本號重複或排在已部署的 migration 之前。
 
