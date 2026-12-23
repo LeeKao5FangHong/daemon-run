@@ -6,6 +6,8 @@ import { createEmailSender, type EmailSender } from '../_shared/email/sender.ts'
 import { dispatchPendingEmails, supabaseEmailQueue } from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
 import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
+import { hostnamesOf, turnstileVerifier, type CaptchaVerifier } from './captcha.ts';
+import { DEFAULT_RATE_LIMITS, type RateLimits } from './rateLimit.ts';
 
 export interface ApiDeps {
   url: string;
@@ -22,6 +24,13 @@ export interface ApiDeps {
    * test:db 換成記錄呼叫的版本。
    */
   email: EmailSender;
+  /**
+   * 機器人驗證（NFR-AUTH-07）：正式環境以 TURNSTILE_SECRET_KEY 向 Cloudflare Turnstile 確認；
+   * test:db 換成不連外網的假實作。
+   */
+  captcha: CaptchaVerifier;
+  /** 登入後 API 每分鐘的上限（NFR-COM-13）；test:db 的共用 app 調高，避免其他測試被擋 */
+  rateLimits: RateLimits;
   /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕 */
   appUrl?: string;
   /**
@@ -140,6 +149,11 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     admin,
     email,
     appUrl,
+    captcha: turnstileVerifier({
+      secret: env.get('TURNSTILE_SECRET_KEY'),
+      hostnames: hostnamesOf(env.get('TURNSTILE_HOSTNAMES')),
+    }),
+    rateLimits: DEFAULT_RATE_LIMITS,
     secretKey: authSecretKey(env),
     testEndpoints: env.get('ENABLE_TEST_ENDPOINTS') === 'true',
     jobs: createJobs(env, { admin, email, appUrl }),

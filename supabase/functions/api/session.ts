@@ -6,6 +6,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
 import { touchLastSeen } from './services/friends.ts';
+import { enforceRateLimit } from './rateLimit.ts';
 
 export const ACCESS_COOKIE = 'dr_access';
 export const REFRESH_COOKIE = 'dr_refresh';
@@ -136,6 +137,7 @@ export const csrfGuard: MiddlewareHandler = async (c, next) => {
 /**
  * 需要登入的路由：先用 Bearer 或 access cookie；無效時用 refresh cookie 換新並回寫 Cookie。
  * 用 auth.getUser 向 Supabase Auth 確認，所以登出或改密碼撤銷的 session 會立即失效（AC-AUTH-10、AC-ACC-02）。
+ * 確認使用者後依使用者計次，超過每分鐘上限回傳 rate_limited（NFR-COM-13）。
  */
 export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
@@ -152,6 +154,7 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
           accessToken: token,
           db: createUserClient(deps, token),
         });
+        await enforceRateLimit(deps, c.req.method, c.req.path, data.user.id);
         // 好友看到的「上線區間」用（5 分鐘內不重複寫）；失敗不影響請求
         touchLastSeen(c.get('session').db);
         return next();
@@ -174,6 +177,7 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
           accessToken: data.session.access_token,
           db: createUserClient(deps, data.session.access_token),
         });
+        await enforceRateLimit(deps, c.req.method, c.req.path, data.user.id);
         touchLastSeen(c.get('session').db);
         return next();
       }

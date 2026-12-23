@@ -91,6 +91,8 @@ async function openApiDocument() {
       sendPasswordResetCode: async () => undefined,
     },
     email: { send: async () => undefined },
+    captcha: { verify: async () => false },
+    rateLimits: { read: 1, write: 1, heavy: 1 },
   });
   const response = await app.request('/api/v1/openapi.json');
   return (await response.json()) as {

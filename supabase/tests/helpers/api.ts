@@ -1,5 +1,6 @@
 // 在 Node 直接呼叫 api 函式的 Hono app（app.request），連 dev 專案；與部署後走同一段程式（index.ts 只是包裝）。
 import { createApp } from '../../functions/api/app.ts';
+import type { CaptchaVerifier } from '../../functions/api/captcha.ts';
 import { createDeps, type ApiDeps, type AuthMail } from '../../functions/api/deps.ts';
 import type { EmailSender, OutgoingEmail } from '../../functions/_shared/email/sender.ts';
 import { EndpointError } from '../../functions/_shared/errors.ts';
@@ -90,11 +91,27 @@ const recordingEmail: EmailSender = {
   },
 };
 
+/**
+ * 機器人驗證的假實作（NFR-AUTH-07）：不連 Cloudflare，只有 TEST_CAPTCHA_TOKEN 通過。
+ * 會呼叫註冊、重寄、登入、忘記密碼 API 的測試要帶 captcha（215-abuse-protection 任務 2.2）。
+ */
+export const TEST_CAPTCHA_TOKEN = 'test-captcha-pass';
+export const captcha = { captchaToken: TEST_CAPTCHA_TOKEN };
+
+const testCaptcha: CaptchaVerifier = {
+  async verify(token) {
+    return token === TEST_CAPTCHA_TOKEN;
+  },
+};
+
 export function createTestDeps(mail: AuthMail = recordingMail): ApiDeps {
   return {
     ...createDeps({ get: (name) => process.env[name] }),
     mail,
     email: recordingEmail,
+    captcha: testCaptcha,
+    // 頻率限制（NFR-COM-13）調高到不影響其他測試；rateLimit.test.ts 另建低上限的 app
+    rateLimits: { read: 100_000, write: 100_000, heavy: 100_000 },
     appUrl: 'https://app.example.com',
   };
 }
@@ -112,17 +129,19 @@ export interface CallOptions {
   user?: TestUser | null;
   body?: Record<string, unknown> | FormData;
   headers?: Record<string, string>;
+  /** 改用這個 app（例如上限較低的頻率限制測試）；預設為共用的 api */
+  app?: ReturnType<typeof createApp>;
 }
 
 /** route 例如 'POST /activities/manual'；路徑不含 /api/v1 */
 export async function callApi<T = Record<string, unknown>>(
   route: string,
-  { user, body, headers = {} }: CallOptions = {},
+  { user, body, headers = {}, app = api }: CallOptions = {},
 ): Promise<ApiResult<T>> {
   const [method, path] = route.split(' ') as [string, string];
   const token = user ? (await user.client.auth.getSession()).data.session?.access_token : undefined;
   const isForm = body instanceof FormData;
-  const response = await api.request(`/api/v1${path}`, {
+  const response = await app.request(`/api/v1${path}`, {
     method,
     headers: {
       'X-Forwarded-For': randomTestIp(),

@@ -34,6 +34,7 @@ export function createApp(deps: ApiDeps) {
           : { remainingAttempts: error.remainingAttempts }),
         ...(error.shortfall === undefined ? {} : { shortfall: error.shortfall }),
       };
+      if (error.retryAfterSec !== undefined) c.header('Retry-After', String(error.retryAfterSec));
       return c.json({ error: body }, error.status as 400);
     }
     if (error instanceof ZodError) return c.json({ error: { code: 'invalid_request' } }, 400);
@@ -76,6 +77,7 @@ export function createApp(deps: ApiDeps) {
         '- 失敗時回傳 `{ "error": { "code" } }`，代碼見各路由的錯誤回應；code_invalid 另帶 remainingAttempts，insufficient_coins 另帶 shortfall。',
         '- 時間點一律是 epoch 毫秒（UTC）；日期是使用者時區的 YYYY-MM-DD。',
         '- 用 Cookie 登入時，POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`。',
+        '- 登入後的 API 依使用者每分鐘限制次數（讀取 120、一般寫入 30、GPX 匯入與 GPS 上傳 10），超過時回 429 rate_limited 並帶 Retry-After（秒）。',
         '- v1 內只做相容的變更；不相容的變更會開 /api/v2。',
       ].join('\n'),
     },

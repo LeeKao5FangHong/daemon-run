@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emailHash } from '../functions/api/services/auth.ts';
 import { createApp } from '../functions/api/app.ts';
 import { EndpointError } from '../functions/_shared/errors.ts';
-import { callApi, cookieHeader, createTestDeps, sentMail } from './helpers/api.ts';
+import { callApi, captcha, cookieHeader, createTestDeps, sentMail } from './helpers/api.ts';
 import { insertProfile } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -53,12 +53,18 @@ async function accountId(email: string): Promise<string | null> {
 }
 
 async function logIn(email: string, password: string) {
-  return callApi<{ id: string }>('POST /auth/login', { body: { email, password }, headers: csrf });
+  return callApi<{ id: string }>('POST /auth/login', {
+    body: { email, password, ...captcha },
+    headers: csrf,
+  });
 }
 
 async function signUp(body: Record<string, unknown>) {
   if (typeof body.email === 'string') signedUpEmails.push(body.email);
-  return callApi<{ email: string }>('POST /auth/signup', { body, headers: csrf });
+  return callApi<{ email: string }>('POST /auth/signup', {
+    body: { ...captcha, ...body },
+    headers: csrf,
+  });
 }
 
 const signupBody = () => ({ nickname: '新朋友', email: newEmail(), password: 'correct-pass1' });
@@ -86,7 +92,10 @@ describe('test mail helper', () => {
   it('test mail helper records the verification token and reset code without sending mail', async () => {
     const body = signupBody();
     await signUp(body);
-    await callApi('POST /auth/password/forgot', { body: { email: user.email }, headers: csrf });
+    await callApi('POST /auth/password/forgot', {
+      body: { email: user.email, ...captcha },
+      headers: csrf,
+    });
 
     expect(sentMail.lastVerification(body.email)).toMatch(/\w{20,}/);
     expect(sentMail.lastResetCode(user.email)).toMatch(/^\d{6}$/);
@@ -152,15 +161,15 @@ describe('sign-up step one', () => {
     sentMail.clear();
 
     const unverified = await callApi('POST /auth/signup/resend', {
-      body: { email: body.email },
+      body: { email: body.email, ...captcha },
       headers: csrf,
     });
     const verified = await callApi('POST /auth/signup/resend', {
-      body: { email: user.email },
+      body: { email: user.email, ...captcha },
       headers: csrf,
     });
     const unknown = await callApi('POST /auth/signup/resend', {
-      body: { email: newEmail() },
+      body: { email: newEmail(), ...captcha },
       headers: csrf,
     });
 
@@ -187,7 +196,7 @@ describe('resend when Supabase Auth refuses', () => {
     const response = await throttled.request('/api/v1/auth/signup/resend', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...csrf },
-      body: JSON.stringify({ email: body.email }),
+      body: JSON.stringify({ email: body.email, ...captcha }),
     });
 
     expect(response.status).toBe(429);
@@ -245,10 +254,16 @@ describe('verification link origin', () => {
       signedUpEmails.push(body.email);
       const headers = { ...csrf, ...(origin ? { Origin: origin } : {}) };
 
-      expect((await callApi('POST /auth/signup', { body, headers })).status).toBe(202);
       expect(
-        (await callApi('POST /auth/signup/resend', { body: { email: body.email }, headers }))
-          .status,
+        (await callApi('POST /auth/signup', { body: { ...body, ...captcha }, headers })).status,
+      ).toBe(202);
+      expect(
+        (
+          await callApi('POST /auth/signup/resend', {
+            body: { email: body.email, ...captcha },
+            headers,
+          })
+        ).status,
       ).toBe(204);
 
       expect(sentMail.verifications.map((mail) => mail.redirectTo)).toEqual([expected, expected]);
@@ -428,7 +443,7 @@ describe('sign-out', () => {
 });
 
 async function forgot(email: string) {
-  return callApi('POST /auth/password/forgot', { body: { email }, headers: csrf });
+  return callApi('POST /auth/password/forgot', { body: { email, ...captcha }, headers: csrf });
 }
 
 async function verifyCode(email: string, code: string | undefined) {
@@ -613,5 +628,62 @@ describe('changing the password', () => {
     });
 
     expect(response).toMatchObject({ status: 400, body: { error: { code: 'invalid_request' } } });
+  });
+});
+
+// NFR-AUTH-07：註冊、重寄驗證信、登入、申請忘記密碼驗證碼要先通過機器人驗證（215-abuse-protection）
+describe('bot check', () => {
+  const rejected = { captchaToken: 'rejected-by-turnstile' };
+
+  it.each([
+    ['POST /auth/signup', 'missing', () => signupBody(), {}],
+    ['POST /auth/signup/resend', 'rejected', () => ({ email: newEmail() }), rejected],
+    [
+      'POST /auth/login',
+      'rejected',
+      () => ({ email: newEmail(), password: 'correct-pass1' }),
+      rejected,
+    ],
+    ['POST /auth/password/forgot', 'missing', () => ({ email: newEmail() }), {}],
+  ])(
+    'AC-AUTH-21 a failed or missing bot check is rejected without email or lockout：%s（token %s）',
+    async (route, _kind, body, token) => {
+      const request = body();
+      if (route === 'POST /auth/signup') signedUpEmails.push(request.email as string);
+
+      const response = await callApi(route, { body: { ...request, ...token }, headers: csrf });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: { code: 'captcha_failed' } });
+      expect(sentMail.verifications).toEqual([]);
+      expect(sentMail.resetCodes).toEqual([]);
+    },
+  );
+
+  it('AC-AUTH-21 failed bot checks do not lock the account', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await callApi('POST /auth/login', {
+        body: { email: user.email, password: 'wrong-pass1', ...rejected },
+        headers: csrf,
+      });
+      expect(response.body).toEqual({ error: { code: 'captcha_failed' } });
+    }
+
+    expect((await logIn(user.email, user.password)).status).toBe(200);
+  });
+
+  it('AC-AUTH-22 a passing bot check keeps the existing behavior', async () => {
+    const body = signupBody();
+    expect((await signUp(body)).status).toBe(202);
+    expect(sentMail.lastVerification(body.email)).toBeDefined();
+
+    const signedIn = await logIn(user.email, user.password);
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.body.id).toBe(user.id);
+    const cookies = signedIn.headers.getSetCookie().map((cookie) => cookie.split('=')[0]);
+    expect(cookies).toEqual(expect.arrayContaining(['dr_access', 'dr_refresh']));
+
+    expect((await forgot(user.email)).status).toBe(204);
+    expect(sentMail.lastResetCode(user.email)).toMatch(/^\d{6}$/);
   });
 });

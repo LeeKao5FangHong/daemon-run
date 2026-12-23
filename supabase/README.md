@@ -201,6 +201,24 @@ node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 
 Resend 免費方案每天 100 封與驗證信共用，每週摘要信 24 小時最多 70 封（`WEEKLY_SUMMARY_EMAIL_DAILY_LIMIT`），超過的人只收 App 內摘要，函式 log 會出現 `weekly summary email limit reached`；常出現時評估升級方案。
 
+### 機器人驗證（Cloudflare Turnstile）
+
+註冊、重寄驗證信、登入、申請忘記密碼驗證碼要先通過 Turnstile（NFR-AUTH-07）。`api` 函式向 Turnstile 確認前端送來的 `captchaToken`，不使用 Supabase Auth 內建的 `[auth.captcha]`（會擋到確認目前密碼與重設密碼後自動登入，見 215-abuse-protection design.md）。
+
+| Secret                 | 內容                                                                                                                        | 沒設定時                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `TURNSTILE_SECRET_KEY` | dev 專案：widget 的 secret key。verify 專案與本機：Cloudflare 測試 secret `1x0000000000000000000000000000000AA`（永遠通過） | 四個 API 一律回 `captcha_failed`，函式日誌記錄原因 |
+| `TURNSTILE_HOSTNAMES`  | 選填，逗號分隔的網域，例如 `beta.daemon-run.app`；有設定時 Turnstile 回報的網域要在清單內                                   | 不檢查網域                                         |
+
+- 設定方式同上：`npx supabase secrets set TURNSTILE_SECRET_KEY=... --project-ref <ref>`；本機寫在 `supabase/functions` 的環境檔。secret 不進 repo、不貼在 issue 或 PR。
+- 前端的 site key 是公開值，寫在 `src/components/TurnstileWidget.tsx`：正式建置用 widget 的 site key，`npm run dev` 用 Cloudflare 測試 site key（只配得上測試 secret）。要在本機用真正的 widget 時，設定 `VITE_TURNSTILE_SITE_KEY` 覆寫。
+- widget 的網域清單要包含前端網址（目前是 `beta.daemon-run.app`）。
+- `test:db` 用不連外網的假驗證器，測試帶 `supabase/tests/helpers/api.ts` 的 `captcha`。
+
+### 登入後 API 的頻率限制
+
+登入後的 API 依使用者每分鐘計次（NFR-COM-13，暫定：讀取 120、一般寫入 30、GPX 匯入與 GPS 上傳 10），超過回 429 `rate_limited` 並帶 `Retry-After`。次數存在 `public.api_request_counts`（只有 service role 讀寫），由 `consume_api_quota` 計算；計次失敗時放行。`test:db` 的共用 app 把上限調高，頻率限制自己的測試在 `supabase/tests/rateLimit.test.ts`。
+
 ### Auth 頻率限制與 secret key
 
 Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式代發，所以要轉送使用者 IP，否則全站共用一個額度（見 design.md「Auth 頻率限制依使用者 IP 計算」）。設定步驟：
@@ -230,7 +248,7 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
 ### 轉發
 
 - 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
-- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
+- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數（Turnstile 的 site key 寫在程式裡，見「機器人驗證」）。
 
   Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 

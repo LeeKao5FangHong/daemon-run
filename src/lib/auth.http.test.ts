@@ -18,11 +18,17 @@ afterEach(() => {
 it('FR-AUTH-06 登入呼叫 POST /auth/login 並回傳使用者', async () => {
   const post = vi.spyOn(apiClient, 'post').mockResolvedValue(USER);
 
-  const user = await httpAuthService.login({ email: USER.email, password: 'abcd1234' });
+  const user = await httpAuthService.login({
+    email: USER.email,
+    password: 'abcd1234',
+    captchaToken: 'token-1',
+  });
 
   expect(post).toHaveBeenCalledWith(
     '/auth/login',
-    expect.objectContaining({ body: { email: USER.email, password: 'abcd1234' } }),
+    expect.objectContaining({
+      body: { email: USER.email, password: 'abcd1234', captchaToken: 'token-1' },
+    }),
   );
   expect(user).toEqual(USER);
 });
@@ -56,7 +62,12 @@ it('其他錯誤照常丟出', async () => {
 
 it('FR-AUTH-01 註冊呼叫 POST /auth/signup', async () => {
   const post = vi.spyOn(apiClient, 'post').mockResolvedValue(undefined);
-  const input = { nickname: '小明', email: USER.email, password: 'abcd1234' };
+  const input = {
+    nickname: '小明',
+    email: USER.email,
+    password: 'abcd1234',
+    captchaToken: 'token-1',
+  };
 
   await httpAuthService.signup(input);
 
@@ -66,9 +77,11 @@ it('FR-AUTH-01 註冊呼叫 POST /auth/signup', async () => {
 it('FR-AUTH-03 重寄驗證信呼叫 POST /auth/signup/resend', async () => {
   const post = vi.spyOn(apiClient, 'post').mockResolvedValue(undefined);
 
-  await httpAuthService.resendSignup(USER.email);
+  await httpAuthService.resendSignup(USER.email, 'token-1');
 
-  expect(post).toHaveBeenCalledWith('/auth/signup/resend', { body: { email: USER.email } });
+  expect(post).toHaveBeenCalledWith('/auth/signup/resend', {
+    body: { email: USER.email, captchaToken: 'token-1' },
+  });
 });
 
 it('AC-AUTH-06 驗證連結送出 tokenHash 並回傳登入的使用者', async () => {
@@ -100,12 +113,12 @@ it('FR-AUTH-02 建立角色呼叫 POST /me/profile', async () => {
 it('FR-AUTH-09 忘記密碼、驗證碼與重設密碼呼叫對應的路徑', async () => {
   const post = vi.spyOn(apiClient, 'post').mockResolvedValue(undefined);
 
-  await httpAuthService.forgotPassword(USER.email);
+  await httpAuthService.forgotPassword(USER.email, 'token-1');
   await httpAuthService.verifyResetCode({ email: USER.email, code: '123456' });
   await httpAuthService.resetPassword({ password: 'newpass99' });
 
   expect(post).toHaveBeenNthCalledWith(1, '/auth/password/forgot', {
-    body: { email: USER.email },
+    body: { email: USER.email, captchaToken: 'token-1' },
   });
   expect(post).toHaveBeenNthCalledWith(2, '/auth/password/verify', {
     body: { email: USER.email, code: '123456' },

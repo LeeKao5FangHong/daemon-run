@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import type * as TurnstileWidgetModule from '@/components/TurnstileWidget';
 import { badgeApi } from '@/features/badge/api';
 import { sampleBadgeApi } from '@/features/badge/api.sample';
 import { characterApi, shopApi, type CharacterApi, type ShopApi } from '@/features/character/api';
@@ -17,6 +18,16 @@ import { sampleActivityApi } from '@/features/history/api.sample';
 import { setTourAutoStart } from '@/lib/tourStore';
 
 import { installIntersectionObserver, resetIntersectionObservers } from './intersection';
+import { turnstileDouble } from './turnstileDouble';
+
+type TurnstileModule = typeof TurnstileWidgetModule;
+
+// 機器人驗證元件換成測試替身，不載入 Cloudflare 的 script（TurnstileWidget.test.tsx 自己 unmock）
+vi.mock('@/components/TurnstileWidget', async (importOriginal) => ({
+  ...(await importOriginal<TurnstileModule>()),
+  TurnstileWidget: (await import('./turnstileDouble')).TurnstileWidget,
+}));
+beforeEach(() => turnstileDouble.reset());
 
 // 沒有開啟 Vitest globals，需要自己在每個測試後清除 render 的畫面
 afterEach(() => {

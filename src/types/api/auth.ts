@@ -18,11 +18,30 @@ export const currentUserSchema = z.object({
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 
+/**
+ * Cloudflare Turnstile 的 action（NFR-AUTH-07）：前端 render 驗證元件與 api 函式檢查 siteverify 回應用同一組值，
+ * 避免一個畫面取得的驗證結果被拿去呼叫另一個 API（215-abuse-protection design.md）。
+ */
+export const captchaActions = {
+  signup: 'signup',
+  resendSignup: 'resend_signup',
+  login: 'login',
+  forgotPassword: 'forgot_password',
+} as const;
+export type CaptchaAction = (typeof captchaActions)[keyof typeof captchaActions];
+
+/** 機器人驗證結果；選填，缺少時 API 回傳 captcha_failed 而不是 invalid_request（AC-AUTH-21） */
+const captchaTokenSchema = z
+  .string()
+  .optional()
+  .describe('Cloudflare Turnstile 的驗證結果；缺少或沒通過時回傳 captcha_failed');
+
 /** 註冊第一步（FR-AUTH-01）：建立未驗證的帳號並寄驗證信 */
 export const signupRequestSchema = z.object({
   nickname: z.string().trim().min(1),
   email: z.email(),
   password: passwordSchema,
+  captchaToken: captchaTokenSchema,
 });
 export type SignupRequest = z.infer<typeof signupRequestSchema>;
 
@@ -31,7 +50,10 @@ export const signupResponseSchema = z.object({
 });
 export type SignupResponse = z.infer<typeof signupResponseSchema>;
 
-export const resendSignupRequestSchema = z.object({ email: z.string().min(1) });
+export const resendSignupRequestSchema = z.object({
+  email: z.string().min(1),
+  captchaToken: captchaTokenSchema,
+});
 export type ResendSignupRequest = z.infer<typeof resendSignupRequestSchema>;
 
 export const verifyEmailRequestSchema = z.object({
@@ -42,10 +64,14 @@ export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
 export const loginRequestSchema = z.object({
   email: z.string().min(1),
   password: z.string().min(1),
+  captchaToken: captchaTokenSchema,
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
-export const forgotPasswordRequestSchema = z.object({ email: z.string().min(1) });
+export const forgotPasswordRequestSchema = z.object({
+  email: z.string().min(1),
+  captchaToken: captchaTokenSchema,
+});
 export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
 
 /** FR-AUTH-09：6 位數驗證碼 */

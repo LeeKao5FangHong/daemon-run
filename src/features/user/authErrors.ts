@@ -6,6 +6,7 @@ export function generalAuthErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === 'network') return zhTW.state.errorDescription;
     if (error.code === 'rate_limited') return zhTW.auth.errors.rateLimited;
+    if (error.code === 'captcha_failed') return zhTW.auth.errors.captchaFailed;
   }
   return zhTW.auth.errors.failed;
 }

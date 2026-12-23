@@ -5,6 +5,10 @@
 //   npm run smoke:api      # 或 npm run smoke:api -- https://<部署網址>
 //
 // 需要 .env.test.local 的 SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY（只用來刪除測試帳號）。
+//
+// 註冊要帶機器人驗證結果（NFR-AUTH-07）：送 SMOKE_CAPTCHA_TOKEN，預設 Cloudflare 的測試 token。
+// 只在 TURNSTILE_SECRET_KEY 是測試 secret 的環境（verify 專案、本機）能通過；
+// dev 專案用正式 secret，註冊會回 captcha_failed。
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
@@ -63,6 +67,7 @@ try {
     email,
     password: randomUUID(),
     nickname: '冒煙測試',
+    captchaToken: process.env.SMOKE_CAPTCHA_TOKEN ?? 'XXXX.DUMMY.TOKEN.XXXX',
     weightKg: 60,
     timezone: 'Asia/Taipei',
   });
