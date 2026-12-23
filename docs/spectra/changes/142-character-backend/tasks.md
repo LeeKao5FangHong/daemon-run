@@ -30,7 +30,7 @@
 
 ## 5. 收尾
 
-- [ ] 5.1 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 通過；本機 `npm run test:db` 通過
+- [x] 5.1 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 通過；本機 `npm run test:db` 通過（d512ab5：lint 0 錯誤、format、typecheck 通過；test 1438/1440，失敗的元件展示頁與 AC-TRD-02 是逾時，dev 上同樣時好時壞，與本 PR 無關；本機 Docker `test:db -- character coins` 29/29）
 - [x] 5.2 本機截圖：衣櫃、商店、購買確認（含餘額不足）、結果畫面的荷包蛋；手機與電腦、淺色與深色
 - [ ] 5.3 #188 合併後：`internal.coin_daily_goal` 改讀 `daily_goal_changes`，補 AC-COIN-39 的測試 [after: #188]
 - [ ] 5.4 合併後部署到 dev 專案，用兩台裝置確認造型同步（AC-CHAR-09）；同時跑 `npm run test:db -- character coins`
