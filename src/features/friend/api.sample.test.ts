@@ -197,7 +197,7 @@ describe('好友卡片只含展示的項目（NFR-FRND-01）', () => {
         items: DEFAULT_DISPLAY_ITEMS.map((item) => ({ ...item })),
       },
     };
-    localStorage.setItem('daemon-run:friend-sample:v4', JSON.stringify(saved));
+    localStorage.setItem('daemon-run:friend-sample:v5', JSON.stringify(saved));
     // 換帳號會重新從儲存讀取
     setFriendSampleOwner('someone-else');
     setFriendSampleOwner(undefined);
