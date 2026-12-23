@@ -962,6 +962,7 @@ export const zhTW = {
     copyStatsHint: '點擊複製',
     copied: '已複製成功',
     copyFailed: '複製失敗',
+    tags: '標籤',
     deleteTitle: '刪除本筆紀錄？',
     shareMenu: '分享選項',
     shareToApp: '分享到其他 App',
