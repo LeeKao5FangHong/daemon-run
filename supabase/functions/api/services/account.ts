@@ -2,6 +2,7 @@
 // 個人資料與通知設定以使用者 token 讀寫（RLS 限制在本人那一列）；建立角色與刪除帳號要用 service role。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import { DEFAULT_QUIET_HOURS } from '../../_shared/notify.ts';
 import type {
@@ -185,8 +186,8 @@ export async function updateProfile(
 }
 
 /**
- * 申請刪除帳號（FR-ACC-02、AC-ACC-03）：確認密碼後進入 30 天待刪除期，並登出這個使用者所有 session。
- * 通知信與期滿後的永久刪除排程不在本 change。
+ * 申請刪除帳號（FR-ACC-02、AC-ACC-03）：確認密碼後進入 30 天待刪除期，登出這個使用者所有 session，
+ * 並發帳號安全通知（#40）。期滿後的永久刪除排程不在這裡。
  */
 export async function requestAccountDeletion(
   deps: ApiDeps,
@@ -213,7 +214,17 @@ export async function requestAccountDeletion(
   );
   if (signOutError) throw signOutError;
 
-  return { deletionRequestedAt: requestedAt, deletionScheduledAt: requestedAt + DELETION_GRACE_MS };
+  const deletionScheduledAt = requestedAt + DELETION_GRACE_MS;
+  // 待刪除期間登入後仍可在 App 內取消，所以 App 內與信箱都發；失敗不影響回應
+  await notifyAccountSecurity(deps, {
+    userId: session.userId,
+    email: session.email,
+    kind: 'deletion_requested',
+    at: requestedAt,
+    deletionScheduledAt,
+  });
+
+  return { deletionRequestedAt: requestedAt, deletionScheduledAt };
 }
 
 /** 取消刪除（FR-ACC-03、AC-ACC-04）：呼叫只更新 auth.uid() 那一列的 Postgres function */

@@ -51,6 +51,10 @@ const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
+// 「已領取」標籤：今日運動目標與本週運動進度共用，大小與間距一致
+const CLAIMED_CLASS = 'rounded-full bg-sky px-3 text-[1rem] leading-6 font-bold text-ink';
+// 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）。兩張卡的標題一樣寬，標籤就會上下對成一條線
+const CLAIMED_OFFSET = 'ml-2.5';
 const LINKS = [
   { to: '/history', label: copy.links.records, Icon: NotebookIcon },
   { to: '/trends', label: copy.links.overview, Icon: ChartIcon },
@@ -84,6 +88,8 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   // 點今日運動目標開設定並展開「設定目標」；其他入口開設定時不指定區塊
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
+  // 今天的每日運動獎勵已領取（剛領到或之前就領過）
+  const [isRewardClaimed, setRewardClaimed] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
   // 目標一律用目前生效的值；待生效的修改不影響首頁（FR-PROF-08）
   const { nickname, dailyGoalMinutes: goal, weeklyGoalCount } = profile;
@@ -97,7 +103,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   const markCount = Math.max(weeklyGoalCount, days.length);
   const isWeekDone = days.length >= weeklyGoalCount;
   // 週獎勵：本週有紀錄的天數達到本週生效的每週目標就領，一週只發一次
-  useWeeklyReward(mondayOf(today), isWeekDone);
+  const isWeeklyClaimed = useWeeklyReward(mondayOf(today), isWeekDone);
   // 離開首頁就重設，下次回來再等一次獎勵視窗
   useEffect(() => () => setHomeSettled(false), []);
 
@@ -118,6 +124,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
         isAchieved={isDailyDone}
         isReady
         onSettled={() => setHomeSettled(true)}
+        onClaimed={() => setRewardClaimed(true)}
       />
       {!isDesktop && (
         <HomeTestButton
@@ -125,15 +132,6 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
           className="focus-ring press-bounce absolute top-3.5 left-0 z-30 flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-lime text-ink hover:shadow-hover"
         />
       )}
-      {/* 滿版背景，固定在內容後面。雲的飄動與運動紀錄頁相同；地景另外組，不用 HeaderScenery 的山 */}
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-sky-morning">
-        <LandscapeScenery />
-        <div className="[&_[data-testid=mountain]]:hidden">
-          <HeaderScenery />
-        </div>
-        {/* 模糊遮罩：蓋在背景上、內容下面。數字越大越模糊 */}
-        <div className="absolute inset-0 backdrop-blur-[3px]" />
-      </div>
       <div className="row-start-1 flex flex-col justify-end gap-4 pt-18 pb-4 lg:col-start-1 lg:p-0">
         {/* -mb-4 抵掉群組間距，讓角色的腳貼著下方卡片 */}
         <div className="-mb-4 flex items-end justify-between gap-3">
@@ -169,13 +167,17 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
             }}
             className="focus-ring absolute inset-0 z-10 cursor-pointer rounded-card"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="flex items-center gap-1.5 text-button">
               <TargetIcon className="size-5" />
               {dailyTitle}
             </h3>
+            {/* 規格沒有，文字暫定：領過每日運動獎勵就標示。離標題固定距離，和本週卡片上下對齊 */}
+            {isDailyDone && isRewardClaimed && (
+              <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
+            )}
             {!isGoalUnset && (
-              <span className="rounded-full bg-lime px-3 text-button">{percent}%</span>
+              <span className="ml-auto rounded-full bg-lime px-3 text-button">{percent}%</span>
             )}
           </div>
           {/* 有無目標兩種版面的下半部同高（16 + 數字 36.4 + 間距 8 + 進度條 12 px），卡片大小才不會跳動 */}
@@ -224,6 +226,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
       <div className="row-start-3 flex flex-col gap-4 py-4 lg:contents">
         <Link
           to="/mood-calendar"
+          data-sfx="button"
           aria-haspopup="dialog"
           // 原地開視窗：換頁的話首頁會卸載再重畫，背景會閃一下
           onClick={(event) => {
@@ -232,13 +235,17 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
           }}
           className={`focus-ring press-bounce lg:col-start-1 lg:row-start-2 ${CARD_CLASS}`}
         >
-          <span className="flex flex-wrap justify-between gap-2 text-button">
+          <span className="flex flex-wrap items-center gap-2 text-button">
             <span className="flex items-center gap-1.5">
               {/* 線寬加粗到和上面標靶的色環差不多（約 2.5px） */}
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
               {copy.weekTitle}
             </span>
-            <span className="flex items-center gap-2">
+            {/* 離標題的距離同今日運動目標卡片，兩張卡的標籤上下對齊 */}
+            {isWeeklyClaimed && (
+              <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
+            )}
+            <span className="ml-auto flex items-center gap-2">
               {isWeekDone && <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>}
               {copy.weekCount(days.length, weeklyGoalCount)}
             </span>
@@ -293,6 +300,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   ) : (
                     <Link
                       to={to}
+                      data-sfx="button"
                       data-tour={to === '/history' ? 'history-link' : undefined}
                       className={`${TILE_CLASS} relative`}
                     >
@@ -339,19 +347,42 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   );
 }
 
+// 滿版背景，固定在內容後面。雲的飄動與運動紀錄頁相同；地景另外組，不用 HeaderScenery 的山。
+// 放在 HomePage 而不是 HomeContent：從其他頁面回來、資料還在載入時背景也要在，花叢才不會消失再冒出來
+function HomeBackground() {
+  return (
+    <div className="pointer-events-none fixed inset-0 -z-10 bg-sky-morning">
+      <LandscapeScenery />
+      <div className="[&_[data-testid=mountain]]:hidden">
+        <HeaderScenery />
+      </div>
+      {/* 模糊遮罩：蓋在背景上、內容下面。數字越大越模糊 */}
+      <div className="absolute inset-0 backdrop-blur-[3px]" />
+    </div>
+  );
+}
+
 // 首頁（FR-HOME-01..07）：個人資料（暱稱、目標、時區）與本週紀錄都讀到才顯示
 export function HomePage() {
   const { profile, isLoading, refetch: refetchProfile } = useProfile();
   const week = useHomeActivities(profile?.timezone);
 
-  if (profile && week.data) return <HomeContent profile={profile} activities={week.data} />;
-  if ((!isLoading && !profile) || week.isError) {
-    return (
+  const body =
+    profile && week.data ? (
+      <HomeContent profile={profile} activities={week.data} />
+    ) : (!isLoading && !profile) || week.isError ? (
       <ErrorState
         // 沒有個人資料時只重讀它；讀到時區後本週紀錄會自己開始讀
         onRetry={() => void (profile ? week.refetch() : refetchProfile())}
       />
+    ) : (
+      <LoadingState />
     );
-  }
-  return <LoadingState />;
+  // relative z-10 讓背景（-z-10）留在這一層裡，不會被外殼的米白底蓋住
+  return (
+    <div className="relative z-10">
+      <HomeBackground />
+      {body}
+    </div>
+  );
 }

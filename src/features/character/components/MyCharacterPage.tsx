@@ -126,6 +126,7 @@ export function MyCharacterPage() {
     <SceneryPageFrame
       title={text.title}
       backFallback="/"
+      hasMobileActions
       isWide
       isCreamInDialog
       onBack={isInDialog ? undefined : () => void navigate('/')}

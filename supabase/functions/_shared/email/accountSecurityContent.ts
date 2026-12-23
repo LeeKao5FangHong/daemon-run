@@ -1,0 +1,146 @@
+// 帳號安全通知的文字（#40；05-notification/notification.md「帳號安全通知」、FR-NOTI-10）。
+// 信件文字照 Penpot「#27 通知」27-04c1／c2／c3（D04c1／c2／c3）。App 內通知與通知信共用，
+// Edge Function 不載入前端的 src/locales，所以文字放在這裡。
+
+export type AccountSecurityKind = 'new_device' | 'password_changed' | 'deletion_requested';
+
+export interface AccountSecurityDetails {
+  /** 事件發生的時間（epoch ms） */
+  at: number;
+  /** 使用者時區，例如 Asia/Taipei（NFR-COM-10） */
+  timeZone: string;
+  /** 暱稱；還沒有個人資料時為 undefined */
+  nickname?: string;
+  /** 新裝置登入、密碼變更：操作的裝置，例如 Windows・Chrome */
+  deviceLabel?: string;
+  /** deletion_requested：預定刪除的時間（epoch ms） */
+  deletionScheduledAt?: number;
+}
+
+export interface AccountSecurityContent {
+  subject: string;
+  /** 信箱列表的預覽文字 */
+  preview: string;
+  heading: string;
+  /** 問候與說明，每個元素一行 */
+  intro: string[];
+  /** 框起來的資訊：變更資訊、登入資訊，或待刪除的「改變心意了嗎？」 */
+  box: { title: string; lines: string[] };
+  /** 框下方的一句話，例如「如果是你本人操作，不需要做任何事。」 */
+  reassurance?: string;
+  /** 「不是你本人？」 */
+  warning: { title: string; text: string };
+  /** 信中按鈕：文字與前端路徑；placement 決定放在資訊框後面或「不是你本人？」後面 */
+  action: { label: string; path: string; placement: 'afterBox' | 'afterWarning' };
+  /** App 內通知 */
+  inApp: { title: string; body: string; link: string | null };
+}
+
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+function partsOf(at: number, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(part('weekday'));
+  return {
+    year: part('year'),
+    month: Number(part('month')),
+    day: Number(part('day')),
+    weekday: WEEKDAYS[weekday] ?? '',
+    time: `${part('hour')}:${part('minute')}`,
+  };
+}
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** 2026/12/06（六）14:32（依使用者時區，24 小時制） */
+export function formatDateTime(at: number, timeZone: string): string {
+  const { year, month, day, weekday, time } = partsOf(at, timeZone);
+  return `${year}/${pad(month)}/${pad(day)}（${weekday}）${time}`;
+}
+
+/** 2027/1/5 */
+export function formatDate(at: number, timeZone: string): string {
+  const { year, month, day } = partsOf(at, timeZone);
+  return `${year}/${month}/${day}`;
+}
+
+const SECURITY_ACTION = { label: '重設密碼', path: '/forgot-password' } as const;
+const NOT_YOU = { title: '不是你本人？', text: '請立即重設密碼，保護你的帳號安全。' } as const;
+
+export function accountSecurityContent(
+  kind: AccountSecurityKind,
+  { at, timeZone, nickname, deviceLabel, deletionScheduledAt }: AccountSecurityDetails,
+): AccountSecurityContent {
+  const greeting = nickname ? `嗨，${nickname}：` : '嗨：';
+  const time = formatDateTime(at, timeZone);
+  const device = deviceLabel ?? '未知的裝置';
+  switch (kind) {
+    case 'new_device':
+      return {
+        subject: '你的 daemon run 帳號在新裝置登入',
+        preview: `${time} 在 ${device} 登入。如果不是你，請立即重設密碼。`,
+        heading: '你的帳號在新裝置登入',
+        intro: [greeting, '你的 daemon run 帳號剛剛在一台新裝置上登入。'],
+        box: { title: '登入資訊', lines: [`時間：${time}`, `裝置：${device}`] },
+        reassurance: '如果是你本人登入，不需要做任何事。',
+        warning: NOT_YOU,
+        action: { ...SECURITY_ACTION, placement: 'afterWarning' },
+        inApp: {
+          title: '新裝置登入',
+          body: `你的帳號在 ${time} 於 ${device} 登入。如果不是你，請立即修改密碼。`,
+          link: '/profile',
+        },
+      };
+    case 'password_changed':
+      return {
+        subject: '你的 daemon run 密碼已變更',
+        preview: `密碼已在 ${time} 變更。如果不是你，請立即重設密碼。`,
+        heading: '你的密碼已變更',
+        intro: [greeting, '你的 daemon run 帳號密碼剛剛變更了。'],
+        box: { title: '變更資訊', lines: [`時間：${time}`, `裝置：${device}`] },
+        reassurance: '如果是你本人操作，不需要做任何事。',
+        warning: NOT_YOU,
+        action: { ...SECURITY_ACTION, placement: 'afterWarning' },
+        inApp: {
+          title: '密碼已變更',
+          body: `你的密碼已在 ${time} 於 ${device} 變更，其他裝置都已登出。`,
+          link: null,
+        },
+      };
+    case 'deletion_requested': {
+      const date = formatDate(deletionScheduledAt ?? at, timeZone);
+      return {
+        subject: `你的 daemon run 帳號將於 ${date} 刪除`,
+        preview: `在 ${date} 前登入並按「取消刪除」，帳號就會恢復。`,
+        heading: `你的帳號將於 ${date} 刪除`,
+        intro: [
+          greeting,
+          '我們已收到你刪除帳號的申請。',
+          '30 天後帳號會永久刪除，所有紀錄、軌跡與徽章都無法復原。',
+        ],
+        box: {
+          title: '改變心意了嗎？',
+          lines: [`在 ${date} 前登入並按「取消刪除」，帳號就會恢復，所有紀錄照常保留。`],
+        },
+        warning: { title: '不是你本人申請？', text: '請立即登入取消刪除，並重設密碼。' },
+        action: { label: '登入並取消刪除', path: '/login', placement: 'afterBox' },
+        inApp: {
+          title: `帳號將於 ${date} 刪除`,
+          body: `在 ${date} 前到設定按「取消刪除」，帳號就會恢復，所有紀錄照常保留。`,
+          link: '/profile',
+        },
+      };
+    }
+  }
+}

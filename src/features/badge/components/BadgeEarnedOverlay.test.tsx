@@ -69,23 +69,51 @@ describe('徽章音效', () => {
     localStorage.clear();
   });
 
-  it('AC-SND-11 第一個徽章在音效開始後 0.8 秒出現，第二個徽章顯示時沒有音效', async () => {
+  it('AC-SND-11 每個徽章各播一次音效，和徽章動畫同時開始，不提早', async () => {
     const audio = installFakeAudio();
     vi.useFakeTimers();
-    render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
+    const { container } = render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
 
-    await advance(1199);
+    // 開場的「獲得新徽章！」2 秒內沒有徽章音效，徽章動畫一開始才播
+    await advance(1999);
     expect(audio.played('badge')).toHaveLength(0);
-    await advance(1);
-    expect(audio.played('badge')).toHaveLength(1);
-    await advance(799);
     expect(screen.queryByText('第一次跑步')).not.toBeInTheDocument();
     await advance(1);
-    expect(screen.getByText('第一次跑步')).toBeInTheDocument();
-
-    await advance(3000);
-    expect(screen.getByText('第一次健走')).toBeInTheDocument();
     expect(audio.played('badge')).toHaveLength(1);
+    expect(screen.getByText('第一次跑步')).toBeInTheDocument();
+    // 音效照常播（長 2.1 秒、不跟著動畫縮短）；徽章 0.7 秒就到定點，NEW 與「新獲得」一到定點就一起出現
+    expect(container.querySelector('.badge-new-pop[style*="700ms"]')).not.toBeNull();
+    // 「新獲得」、名稱和 NEW 同時出現
+    const captions = container.querySelectorAll('.badge-earned-caption[style*="700ms"]');
+    expect(captions.length).toBeGreaterThan(0);
+    expect([...captions].every((el) => el.textContent !== '')).toBe(true);
+
+    // 第二批：停留 3 秒後換，音效跟著第二批的動畫一起開始
+    await advance(2999);
+    expect(audio.played('badge')).toHaveLength(1);
+    expect(screen.queryByText('第一次健走')).not.toBeInTheDocument();
+    await advance(1);
+    expect(audio.played('badge')).toHaveLength(2);
+    expect(screen.getByText('第一次健走')).toBeInTheDocument();
+    // 每批只播一次
+    await advance(1500);
+    expect(audio.played('badge')).toHaveLength(2);
+  });
+
+  it('用點的跳到下一批時，音效跟著下一批的動畫立刻播一次', async () => {
+    const audio = installFakeAudio();
+    vi.useFakeTimers();
+    const three = [...two, badge('ride', '第一次騎車')];
+    render(<BadgeEarnedOverlay badges={three} onClose={() => undefined} />);
+    await advance(2000);
+    expect(audio.played('badge')).toHaveLength(1);
+    // 第一枚到中間之後才能點
+    await advance(700);
+
+    fireEvent.click(screen.getByRole('button', { name: zhTW.badge.earnedOverlay.next }));
+    await advance(10);
+    expect(screen.getByText('第一次健走')).toBeInTheDocument();
+    expect(audio.played('badge')).toHaveLength(2);
   });
 
   it('AC-SND-12 系統開啟「減少動態」時徽章淡入，音效照常播放', async () => {
@@ -94,10 +122,11 @@ describe('徽章音效', () => {
     vi.useFakeTimers();
     const { container } = render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
 
-    await advance(1200);
-    await advance(800);
+    await advance(2000);
     expect(container.querySelector('.badge-earned-fade')).not.toBeNull();
     expect(audio.played('badge')).toHaveLength(1);
+    // 減少動態：NEW 與「新獲得」在徽章淡入完成（0.4 秒）時一起淡入
+    expect(container.querySelector('.badge-earned-fade[style*="400ms"]')).not.toBeNull();
   });
 
   it('AC-SND-13 音效關閉時沒有聲音，動畫照常顯示', async () => {
@@ -106,8 +135,7 @@ describe('徽章音效', () => {
     vi.useFakeTimers();
     render(<BadgeEarnedOverlay badges={two} onClose={() => undefined} />);
 
-    await advance(1200);
-    await advance(800);
+    await advance(2000);
     expect(audio.sources).toHaveLength(0);
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();
   });
@@ -123,7 +151,7 @@ describe('徽章音效', () => {
     const overlay = render(
       <BadgeEarnedOverlay badges={two} motion="rise" onClose={() => undefined} />,
     );
-    await advance(1200);
+    await advance(2000);
     expect(audio.isPlaying('login')).toBe(false);
     expect(audio.played('badge')).toHaveLength(1);
 
@@ -138,7 +166,7 @@ describe('徽章音效', () => {
     vi.useFakeTimers();
     render(<BadgeEarnedOverlay badges={two} motion="rise" onClose={() => undefined} />);
 
-    await advance(1200);
+    await advance(2000);
     expect(audio.played('badge')).toHaveLength(1);
   });
 });
@@ -173,7 +201,7 @@ describe('獲得徽章動畫', () => {
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();
     expect(screen.queryByTestId('badge-next-dots')).not.toBeInTheDocument();
     const close = screen.getByRole('button', { name: copy.close });
-    act(() => vi.advanceTimersByTime(1199));
+    act(() => vi.advanceTimersByTime(699));
     fireEvent.click(close);
     expect(onClose).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
@@ -276,20 +304,20 @@ describe('獲得徽章動畫', () => {
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();
     expect(screen.getByTestId('badge-next-dots')).toBeInTheDocument();
 
-    act(() => vi.advanceTimersByTime(1200));
+    act(() => vi.advanceTimersByTime(700));
     fireEvent.click(screen.getByRole('listitem'));
     expect(screen.getByText('第一次健走')).toBeInTheDocument();
     // 換了一個要重新等它到中間
     fireEvent.click(screen.getByRole('button', { name: copy.next }));
     expect(screen.getByText('第一次健走')).toBeInTheDocument();
 
-    act(() => vi.advanceTimersByTime(1200));
+    act(() => vi.advanceTimersByTime(700));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByText('第一次騎車')).toBeInTheDocument();
     expect(screen.queryByTestId('badge-next-dots')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 
-    act(() => vi.advanceTimersByTime(1200));
+    act(() => vi.advanceTimersByTime(700));
     fireEvent.click(screen.getByRole('dialog'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -302,7 +330,7 @@ describe('獲得徽章動畫', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.skipToLast }));
     expect(screen.getByText('第一次跑步')).toBeInTheDocument();
 
-    act(() => vi.advanceTimersByTime(1200));
+    act(() => vi.advanceTimersByTime(700));
     fireEvent.click(screen.getByRole('button', { name: copy.skipToLast }));
     expect(screen.getByText('第一次騎車')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: copy.skipToLast })).not.toBeInTheDocument();

@@ -5,17 +5,19 @@ import { IconButton } from './IconButton';
 import { MusicNoteIcon } from './icons/MusicNoteIcon';
 import { MusicOffIcon } from './icons/MusicOffIcon';
 
-// 首頁右上角的背景音樂開關，和設定裡的「背景音樂」是同一個偏好（FR-SND-12）
+// 首頁與計時中右上角的聲音開關：開關的是主音量，和設定裡的「主音量」是同一個偏好，
+// 關閉時背景音樂與音效都沒有聲音（暫定，規格 FR-SND-12 原為只開關背景音樂）
 export function MusicToggleButton() {
-  const { musicEnabled, setMusicEnabled } = useSoundPrefs();
+  const { masterEnabled, setMasterEnabled } = useSoundPrefs();
 
   return (
     <IconButton
       aria-label={zhTW.nav.music}
-      aria-pressed={musicEnabled}
-      onClick={() => setMusicEnabled(!musicEnabled)}
+      aria-pressed={masterEnabled}
+      data-music-button
+      onClick={() => setMasterEnabled(!masterEnabled)}
     >
-      {musicEnabled ? <MusicNoteIcon className="size-6" /> : <MusicOffIcon className="size-6" />}
+      {masterEnabled ? <MusicNoteIcon className="size-6" /> : <MusicOffIcon className="size-6" />}
     </IconButton>
   );
 }

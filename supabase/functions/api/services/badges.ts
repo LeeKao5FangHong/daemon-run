@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BadgeListResponse } from '../../../../src/types/api/notifications.ts';
 import type { BadgeCategory } from '../../../../src/types/enums.ts';
-import { parseBadgeRule, type BadgeMetric } from '../../_shared/badges.ts';
+import { parseBadgeConditions, parseBadgeRule, type BadgeMetric } from '../../_shared/badges.ts';
 import { localDateOf } from '../../_shared/time.ts';
 import { toEpochMsOrNull } from './convert.ts';
 
@@ -70,7 +70,8 @@ export async function listBadges(
     .from('badges')
     .select('id, name, description, icon_url, category, rule')
     .eq('status', 'active')
-    .order('category')
+    // 分區內的順序由 sort_order 決定，同值再依名稱
+    .order('sort_order')
     .order('name');
   if (q) badges = badges.ilike('name', `%${q.replace(/[%_\\]/g, '\\$&')}%`);
 
@@ -99,6 +100,8 @@ export async function listBadges(
       // 撤銷的徽章視為未取得（FR-BADGE-06）
       const earnedAt = own && own.revoked_at === null ? toEpochMsOrNull(own.granted_at) : null;
       const rule = parseBadgeRule(badge.rule);
+      // 多條件規則：目標是條件數，單位是「項」，不指定運動類型
+      const conditions = parseBadgeConditions(badge.rule);
       return {
         id: badge.id,
         name: badge.name,
@@ -114,8 +117,8 @@ export async function listBadges(
               isStreakBroken(rule.metric)
             ? 0
             : Number(own.progress),
-        target: rule?.threshold ?? null,
-        unit: rule ? UNITS[rule.metric] : null,
+        target: conditions ? conditions.length : (rule?.threshold ?? null),
+        unit: conditions ? ('items' as const) : rule ? UNITS[rule.metric] : null,
         activityType: rule?.activityType ?? null,
       };
     }),

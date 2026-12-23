@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushAudio, installFakeAudio, setPageHidden, uninstallFakeAudio } from '@/test/fakeAudio';
 
 import { muteBgm, resetBgm, setBgm, syncBgm } from './bgmPlayer';
-import { setMusicEnabled } from './soundPrefs';
+import { setMasterVolume, setMusicEnabled, setMusicVolume } from './soundPrefs';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -136,7 +136,9 @@ it('NFR-SND-03 音樂檔載入失敗時不拋出例外', async () => {
   expect(audio.sources).toHaveLength(0);
 });
 
-it('NFR-SND-05 背景音樂的音量約為音效的 1/3，淡出也從這個音量開始', async () => {
+it('NFR-SND-05 音量拉滿時，背景音樂的音量約為音效的 1/3，淡出也從這個音量開始', async () => {
+  setMasterVolume(100);
+  setMusicVolume(100);
   const audio = installFakeAudio();
   setBgm('login');
   await flushAudio();
@@ -146,6 +148,21 @@ it('NFR-SND-05 背景音樂的音量約為音效的 1/3，淡出也從這個音�
   await flushAudio();
   expect(audio.gains[0]?.value).toBe(0.35);
   expect(audio.gains[0]?.ramps).toEqual([[0, 1]]);
+});
+
+it('音量依主音量乘上背景音樂音量（預設都是 50），拉動時正在播的音樂立即跟著變', async () => {
+  const audio = installFakeAudio();
+  setBgm('login');
+  await flushAudio();
+  expect(audio.gains[0]?.value).toBeCloseTo(0.35 * 0.5 * 0.5);
+
+  setMusicVolume(100);
+  syncBgm();
+  expect(audio.gains[0]?.value).toBeCloseTo(0.35 * 0.5);
+
+  setMasterVolume(100);
+  syncBgm();
+  expect(audio.gains[0]?.value).toBeCloseTo(0.35);
 });
 
 it('FR-SND-11 獲得動畫顯示時音樂暫停，全部關閉後從暫停的地方接續', async () => {

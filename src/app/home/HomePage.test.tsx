@@ -4,10 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { grantBadges, markBadgesSeen, resetNewBadges } from '@/features/badge/newBadgeStore';
+import {
+  grantBadges,
+  markBadgesSeen,
+  resetNewBadges,
+  useNewBadges,
+} from '@/features/badge/newBadgeStore';
 import { characterApi, shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
-import { activityApi } from '@/features/history';
+import { activityApi, activityKeys } from '@/features/history';
 import type { ActivitySummary } from '@/features/history/types';
 import { userApi, type Profile } from '@/features/user/api';
 import { ToastHost } from '@/components/ToastHost';
@@ -71,8 +76,11 @@ function mockData(profile: Partial<Profile> = {}, items?: ActivitySummary[]) {
     .mockResolvedValue({ items: items ?? [record(today())], nextCursor: null });
 }
 
-function renderPage(hasToast = false) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderPage(hasToast = false, client = newClient()) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -88,6 +96,14 @@ function Where() {
   return <p data-testid="where">{pathname + search}</p>;
 }
 
+// 顯示目前記著的測試徽章數
+function GrantedProbe() {
+  const { grantedAt } = useNewBadges();
+  return <p data-testid="granted">{Object.keys(grantedAt).length}</p>;
+}
+
+const dailyCard = () => screen.getByText(copy.dailyTitle).closest('section') as HTMLElement;
+
 const href = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
 
 // 電腦版（lg 以上）才有「設定」捷徑
@@ -100,6 +116,22 @@ function asDesktop() {
 }
 
 describe('首頁（#68）', () => {
+  it('新增、編修或刪除紀錄後（紀錄資料失效），今日運動目標跟著更新', async () => {
+    const getActivities = mockData({}, [record(today(), { movingSec: 10 * 60 })]);
+    const client = newClient();
+    renderPage(false, client);
+    expect(await screen.findByText('10 / 30 分鐘')).toBeInTheDocument();
+
+    getActivities.mockResolvedValue({
+      items: [record(today(), { movingSec: 10 * 60 }), record(today(), { movingSec: 20 * 60 })],
+      nextCursor: null,
+    });
+    await act(() => client.invalidateQueries({ queryKey: activityKeys.all }));
+
+    expect(await screen.findByText('已達成 / 30 分鐘')).toBeInTheDocument();
+    expect(getActivities).toHaveBeenCalledTimes(2);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -150,6 +182,19 @@ describe('首頁（#68）', () => {
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.close }));
     expect(screen.queryByRole('button', { name: zhTW.home.testDialog.badge })).toBeNull();
+  });
+
+  it('按「測試」選「清除已有徽章」，測試取得的徽章清空，捷徑不再標示新徽章', async () => {
+    grantBadges(['christmas-2026']);
+    mockData();
+    renderPage(true);
+    render(<GrantedProbe />);
+    expect(screen.getByTestId('granted')).toHaveTextContent('1');
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearBadges }));
+
+    expect(await screen.findByText(zhTW.home.testDialog.badgesCleared)).toBeInTheDocument();
+    expect(screen.getByTestId('granted')).toHaveTextContent('0');
   });
 
   it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
@@ -358,6 +403,52 @@ describe('首頁（#68）', () => {
     renderPage();
     await vi.waitFor(() => expect(claim.mock.calls.length).toBeGreaterThan(1));
     await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
+  });
+
+  it('本週運動獎勵領過了，本週卡片標示「已領取」；本週還沒達標不標示', async () => {
+    resetSampleCharacter();
+    mockData({ weeklyGoalCount: 1 });
+    const weekCard = () => screen.getByRole('link', { name: new RegExp(copy.weekTitle) });
+    const first = renderPage();
+    await screen.findByText('1 / 1 天');
+    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    first.unmount();
+
+    // 同一週重進首頁：獎勵不再發，但仍標示已領取
+    renderPage();
+    await screen.findByText('1 / 1 天');
+    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    cleanup();
+
+    resetSampleCharacter();
+    mockData({ weeklyGoalCount: 1 }, []);
+    renderPage();
+    expect(await screen.findByText('0 / 1 天')).toBeInTheDocument();
+    expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  it('已領取每日運動獎勵：剛領到與之前就領過，卡片都標示「已領取」；沒達標不標示', async () => {
+    resetSampleCharacter();
+    mockData({}, [record(today(), { movingSec: 40 * 60 })]);
+    const first = renderPage(true);
+    await userEvent.click(
+      await screen.findByRole('button', { name: '開心收下' }, { timeout: 4000 }),
+    );
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    first.unmount();
+
+    // 同一天重進首頁：不跳視窗，但仍標示已領取
+    renderPage();
+    await screen.findByText(copy.dailyTitle);
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    cleanup();
+
+    // 還沒達標：不標示
+    resetSampleCharacter();
+    mockData({}, []);
+    renderPage();
+    await screen.findByText(copy.dailyTitle);
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 
   const dailyRewardTitle = zhTW.shop.dailyReward.title;

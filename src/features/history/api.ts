@@ -15,6 +15,8 @@ export type ActivityApi = {
   // 不存在或不屬於自己的紀錄都丟出 status 404 的 ApiError（NFR-COM-02）
   getActivity(id: string): Promise<ActivityDetail>;
   getTags(): Promise<Tag[]>;
+  // 同名標籤回傳既有的那一個，所以不會重複（FR-REC-15）
+  createTag(name: string): Promise<Tag>;
   // 回傳新紀錄的 id 與後端算出的熱量、破紀錄、徽章；沒出現過的標籤名稱一併建立
   createActivity(input: NewActivity): Promise<CreatedActivity>;
   // GPS 與匯入紀錄的時間、距離不可改（FR-EDIT-02）；改類型或時間時重算熱量（FR-EDIT-01）

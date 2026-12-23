@@ -58,6 +58,21 @@ export function clearResetCookie(c: Context): void {
   deleteCookie(c, RESET_COOKIE, { path: cookieOptions.path, secure: true });
 }
 
+/**
+ * 裝置識別（#40；notification.md「帳號安全通知」）：判斷新裝置登入用，效期 1 年、每次登入延長，登出不清除。
+ * 只放隨機值，資料庫存它的雜湊（services/devices.ts）。
+ */
+export const DEVICE_COOKIE = 'dr_device';
+const DEVICE_MAX_AGE_SEC = 365 * 24 * 60 * 60;
+
+export function readDeviceCookie(c: Context): string | undefined {
+  return getCookie(c, DEVICE_COOKIE);
+}
+
+export function setDeviceCookie(c: Context, token: string): void {
+  setCookie(c, DEVICE_COOKIE, token, { ...cookieOptions, maxAge: DEVICE_MAX_AGE_SEC });
+}
+
 export function clearSessionCookies(c: Context): void {
   deleteCookie(c, ACCESS_COOKIE, { path: cookieOptions.path, secure: true });
   deleteCookie(c, REFRESH_COOKIE, { path: cookieOptions.path, secure: true });
@@ -93,7 +108,12 @@ export function requestOriginOf(c: Context): string | undefined {
 
 /** 帶上這個請求的使用者 IP 與前端 origin，呼叫 Supabase Auth 時轉送 */
 export function requestDeps(deps: ApiDeps, c: Context): ApiDeps {
-  return { ...deps, clientIp: clientIpOf(c), requestOrigin: requestOriginOf(c) };
+  return {
+    ...deps,
+    clientIp: clientIpOf(c),
+    requestOrigin: requestOriginOf(c),
+    userAgent: c.req.header('User-Agent'),
+  };
 }
 
 function bearerToken(c: Context): string | undefined {
