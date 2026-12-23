@@ -6,7 +6,7 @@
 
 - `vercel.json` 新增回應標頭：
   - 強制套用：`Strict-Transport-Security`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy`（定位只允許本站，其餘不需要的功能一律關閉）
-  - `Content-Security-Policy-Report-Only`（只回報、不擋）：主站一組；`/api-docs` 另一組（Swagger UI 要載入 jsDelivr 並有內嵌腳本）
+  - `Content-Security-Policy-Report-Only`（只回報、不擋）：主站一組（腳本與 iframe 預先放行 Cloudflare Turnstile 的 `https://challenges.cloudflare.com`，供 #215 第二部分的機器人驗證使用）；`/api-docs` 另一組（Swagger UI 要載入 jsDelivr 並有內嵌腳本）
   - `/api-docs/*` 加 `X-Robots-Tag: noindex`
 - 新增 `public/robots.txt`：不讓守規矩的爬蟲抓 `/api/` 與 `/api-docs/`
 - 維持 `/api-docs` 公開：api-gateway 規格明寫兩者「不需登入」，這次不改

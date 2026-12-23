@@ -57,6 +57,19 @@ describe('#215 安全標頭', () => {
     expect(csp[0]).not.toContain('cdn.jsdelivr.net');
   });
 
+  it('主站 CSP 放行 Cloudflare Turnstile 的腳本與 iframe（#215 機器人驗證）', () => {
+    const [csp] = headersFor('/').get('Content-Security-Policy-Report-Only') ?? [];
+    const directive = (name: string) =>
+      csp
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(`${name} `));
+    expect(directive('script-src')).toBe("script-src 'self' https://challenges.cloudflare.com");
+    expect(directive('frame-src')).toBe("frame-src 'self' https://challenges.cloudflare.com");
+    // siteverify 由後端呼叫，瀏覽器不需要連線到 Cloudflare
+    expect(directive('connect-src')).toBe("connect-src 'self'");
+  });
+
   it('/api-docs 恰好一組自己的 CSP，允許 jsDelivr，且不被收錄', () => {
     const headers = headersFor('/api-docs/index.html');
     const csp = headers.get('Content-Security-Policy-Report-Only') ?? [];
