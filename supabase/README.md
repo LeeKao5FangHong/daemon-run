@@ -146,10 +146,10 @@ npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes
 
 ```bash
 npx supabase config diff --remote
-npx supabase config push --remote
+node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 ```
 
-不加 `=<ref>` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`。
+`config diff` 不加 `=<ref>` 時是驗證用專案。推送一律用 `push-config.mjs`，不要直接 `config push`：寄信密碼寫成 `env(RESEND_API_KEY)`，沒有這個環境變數時會把雲端的寄信密碼清空（見「手動推送」與「寄信」）。dev 專案的 `site_url` 是 `http://localhost:5173`。
 
 註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
 
