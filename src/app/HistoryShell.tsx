@@ -44,6 +44,8 @@ export function HistoryShell() {
       {!isList && (
         <BottomSheet
           isPage
+          // 詳情開著時頁首的通知與選單還能點；建立紀錄有輸入內容時換頁會遺失，仍鎖住
+          keepHeaderUsable={location.pathname !== '/record/new'}
           title={location.pathname === '/record/new' ? zhTW.record.createTitle : zhTW.detail.title}
           onCancel={close}
         >
