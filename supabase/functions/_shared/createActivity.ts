@@ -1,4 +1,5 @@
-// 新增紀錄的共用流程（手動輸入與 GPX 匯入）：計算、重算當日後續紀錄、單一交易寫入、徽章判斷、破紀錄判斷。
+// 新增紀錄的共用流程（手動輸入、GPX 匯入與 GPS）：計算、重算當日後續紀錄、單一交易寫入、徽章判斷、破紀錄判斷、
+// 荷包蛋獎勵（FR-COIN-01..05；只在新增時發放，編修不發放）。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
@@ -7,7 +8,9 @@ import {
   trackLoader,
   type ActivityWrite,
 } from './activityStore.ts';
+import type { CoinReward } from '../../../src/types/api/character.ts';
 import { evaluateBadges, type BadgeGrant } from './badges.ts';
+import { grantActivityCoins } from './coins.ts';
 import type { TrackPoints } from './compute.ts';
 import { findBrokenRecords, getPersonalRecordsFor, type BrokenRecord } from './personalRecords.ts';
 import { recomputeAffectedDays } from './recompute.ts';
@@ -19,6 +22,7 @@ export interface CreatedActivity {
   /** 這筆打破的個人紀錄（FR-TRD-05） */
   brokenRecords: BrokenRecord[];
   badges: BadgeGrant[];
+  coins: CoinReward;
 }
 
 export async function saveNewActivity(
@@ -74,5 +78,6 @@ export async function saveNewActivity(
     kcal: own.computation.kcal,
     brokenRecords: findBrokenRecords(recordsBefore, activity),
     badges: await evaluateBadges(admin, userId, activity.id),
+    coins: await grantActivityCoins(admin, userId, activity.id),
   };
 }

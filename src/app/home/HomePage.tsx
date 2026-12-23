@@ -11,6 +11,7 @@ import {
   HomeCharacterTile,
   HomeShopButton,
   HomeShopTile,
+  useDailyGoalRewarded,
   useWeeklyReward,
 } from '@/features/character';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
@@ -45,9 +46,9 @@ const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, ok: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
-// 「已領取」標籤：今日運動目標與本週運動進度共用，大小與間距一致
+// 今日運動目標的「已領取」標籤
 const CLAIMED_CLASS = 'rounded-full bg-sky px-3 text-[1rem] leading-6 font-bold text-ink';
-// 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）。兩張卡的標題一樣寬，標籤就會上下對成一條線
+// 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）
 const CLAIMED_OFFSET = 'ml-2.5';
 const LINKS = [
   { to: '/history', label: copy.links.records, Icon: NotebookIcon },
@@ -88,8 +89,6 @@ function HomeContent({ data }: { data: HomeData }) {
   // 點今日運動目標開設定並展開「設定目標」；其他入口開設定時不指定區塊
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
-  // 今天的每日運動獎勵已領取（剛領到或之前就領過）
-  const [isRewardClaimed, setRewardClaimed] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
   const { activities } = data;
   const { profile, isLoading: isProfileLoading } = useProfile();
@@ -112,7 +111,7 @@ function HomeContent({ data }: { data: HomeData }) {
   const isWeekRewarded =
     profile !== undefined &&
     (weekTarget ? days.length >= weekTarget : getWeekProgress(activities, null, now).length > 0);
-  const isWeeklyClaimed = useWeeklyReward(weekStartOf(now), isWeekRewarded);
+  useWeeklyReward(weekStartOf(now), isWeekRewarded);
   // 離開首頁就重設，下次回來再等一次獎勵視窗
   useEffect(() => () => setHomeSettled(false), []);
   // 設了每日目標且今天達標：領獎勵並跳出提示窗
@@ -125,6 +124,9 @@ function HomeContent({ data }: { data: HomeData }) {
   // 達成後百分比最多顯示 100%，左邊的完成量改顯示「已達成」
   const percent = Math.min(today.percent, 100);
   const isDailyDone = !isGoalUnset && today.percent >= 100;
+  const day = todayDate(now);
+  // 後端發了今天的目標獎勵才標「已領取」：門檻是 10 分鐘加上每日目標，比「已達成」高（FR-COIN-02、06）
+  const isRewardClaimed = useDailyGoalRewarded(day, isDailyDone);
   const dailyTitle = isGoalUnset ? copy.dailyTitleUnset : copy.dailyTitle;
 
   // 上下兩列等高，「開始運動」落在畫面正中央，其他內容依它往上、往下排。
@@ -134,11 +136,10 @@ function HomeContent({ data }: { data: HomeData }) {
     // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
     <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
       <DailyRewardDialog
-        day={todayDate(now)}
+        day={day}
         isAchieved={isDailyAchieved}
         isReady={!isProfileLoading}
         onSettled={() => setHomeSettled(true)}
-        onClaimed={() => setRewardClaimed(true)}
       />
       {!isDesktop && (
         <HomeTestButton
@@ -182,7 +183,7 @@ function HomeContent({ data }: { data: HomeData }) {
               <TargetIcon className="size-5" />
               {dailyTitle}
             </h3>
-            {/* 規格沒有，文字暫定：領過每日運動獎勵就標示。離標題固定距離，和本週卡片上下對齊 */}
+            {/* 規格沒有，文字暫定：後端已發今天的目標獎勵才標示，離標題固定距離 */}
             {isDailyDone && isRewardClaimed && (
               <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
             )}
@@ -254,10 +255,7 @@ function HomeContent({ data }: { data: HomeData }) {
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
               {weekTitle}
             </span>
-            {/* 離標題的距離同今日運動目標卡片，兩張卡的標籤上下對齊 */}
-            {isWeeklyClaimed && (
-              <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
-            )}
+            {/* 規格沒有每週獎勵，所以本週卡片不標「已領取」 */}
             <span className="ml-auto flex items-center gap-2">
               {weekTarget > 0 && days.length >= weekTarget && (
                 <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>

@@ -52,32 +52,17 @@ export const zhTW = {
     // 暫時的「測試」鈕：選要測哪一種獲得
     testDialog: {
       title: '測試',
-      description: '此次測試包含\n播放動畫並獲得該物品/徽章',
+      description: '此次測試包含\n播放動畫並獲得徽章',
       close: '關閉',
       badge: '獲得徽章',
-      outfit: '獲得服裝',
       tour: '導覽測試',
       clearTours: '清除導覽紀錄',
       clearGoalCycles: '清除目標設定週期',
-      resetDailyReward: '重置今日獎勵領取',
-      dailyRewardReset: '已重置，今天達標後回首頁可再領一次獎勵',
       goalCyclesCleared: '已清除每日、每週目標與設定週期',
       goalCyclesFailed: '清除每日目標失敗，請稍後再試',
       toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
       clearBadges: '清除已有徽章',
       badgesCleared: '已清除測試取得的徽章，可以重新測試獲得徽章',
-      clear: '清除所有已擁有物品',
-      cleared: '已清除所有已擁有物品',
-      outfitNone: '所有服裝都已擁有',
-      // 獲得服裝動畫：和獲得徽章同一套，只換文字
-      outfitOverlay: {
-        intro: '獲得新服裝！',
-        label: '新獲得',
-        close: '關閉',
-        next: '下一件服裝',
-        skipToLast: '跳到最後一件服裝',
-        newMark: 'NEW',
-      },
     },
     dailyDone: '已達成',
     // 規格沒有這個標示，文字暫定
@@ -134,6 +119,9 @@ export const zhTW = {
       owned: '已擁有',
       locked: '未解鎖',
       goShop: '前往商店',
+      // 特殊顏色在衣櫃購買
+      buy: '購買',
+      buyColor: (name: string) => `購買 ${name}`,
       // 暫定
       leaveTitle: '放棄未儲存的變更？',
       leaveDescription: '你更換的造型還沒有儲存，離開後會恢復成原本的造型',
@@ -141,23 +129,20 @@ export const zhTW = {
       leaveStay: '繼續編輯',
       loadFailedTitle: '角色資料載入失敗',
     },
-    // 解鎖條件與進度（FR-CHAR-08）
+    // 目標款免費獲得的條件（FR-CHAR-08、coins.md「道具取得方式與價格」）；第一階段只顯示條件，不顯示進度
     unlock: {
       winter_activity_count: (n: number) => `冬季運動 ${n} 次`,
       summer_activity_count: (n: number) => `夏季運動 ${n} 次`,
       night_activity_count: (n: number) => `夜間運動 ${n} 次`,
       activity_count: (n: number) => `累積運動 ${n} 次`,
       walk_count: (n: number) => `健走 ${n} 次`,
-      goal_met_count: (n: number) => `達標 ${n} 次`,
-      goal_streak_days: (n: number) => `連續 ${n} 天完成每日目標`,
+      run_count: (n: number) => `跑步 ${n} 次`,
+      goal_met_count: (n: number) => `達成每日目標 ${n} 次`,
+      goal_streak_days: (n: number) => `連續 ${n} 天達成每日目標`,
       badge_count: (n: number) => `集滿 ${n} 枚徽章`,
-      achievement: () => '完成指定成就',
-      tbd: () => '解鎖條件待定',
-      condition: (text: string) => `解鎖條件：${text}`,
-      progress: (current: number, target: number) => `${current} / ${target}`,
+      week_streak: (n: number) => `連續運動 ${n} 週`,
+      condition: (text: string) => `${text}免費獲得`,
     },
-    price: (amount: number, currency: 'coin' | 'gem') =>
-      `${amount.toLocaleString('en-US')} ${currency === 'coin' ? '荷包蛋' : '鹹酥雞'}`,
     // 解鎖型配件與特殊顏色解鎖時的提示（FR-CHAR-13，由後端判斷；暫定）
     unlockedToast: (name: string) => `解鎖了「${name}」`,
   },
@@ -165,7 +150,7 @@ export const zhTW = {
     weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
     dailyReward: {
       title: '每日任務完成！',
-      // 荷包蛋插圖放在數量前：「已獲得 [蛋] 10 荷包蛋！」
+      // 荷包蛋插圖放在數量前：「已獲得 [蛋] 5 荷包蛋！」
       bodyBefore: '已獲得',
       bodyAfter: (amount: number) => `${amount} 荷包蛋！`,
       confirm: '開心收下',
@@ -206,21 +191,26 @@ export const zhTW = {
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
-      locked: '未獲得',
       viewCondition: '查看條件',
       buy: '購買',
     },
     confirm: {
+      // 第一步標題是物品名稱，按「購買」後才顯示「確認購買？」與購買後餘額
       title: '確認購買？',
+      buy: '購買',
       price: '價格',
       balanceAfter: '購買後餘額',
       confirm: '確認購買',
       buying: '購買中',
       cancel: '取消',
-      // 餘額不足（FR-SHOP-05）
-      shortCoin: '荷包蛋不足，多運動、多累積荷包蛋吧',
+      // 目標款：免費獲得的條件與目前進度（FR-COIN-11）
+      condition: '免費獲得',
+      progress: (current: number, target: number) =>
+        `${current.toLocaleString('en-US')} / ${target.toLocaleString('en-US')}`,
+      // 餘額不足（FR-SHOP-05、FR-COIN-18）：儲值與兌換上線前只顯示差額
+      shortfall: (n: number) => `還差 ${n.toLocaleString('en-US')} 個荷包蛋`,
+      // 兌換視窗用（兌換上線前入口隱藏）
       shortGem: '鹹酥雞不足',
-      goBuyGems: '前往購買鹹酥雞',
       failed: '購買失敗，請稍後再試',
       alreadyOwned: '你已經擁有這件商品',
     },
@@ -777,6 +767,13 @@ export const zhTW = {
     rewards: '獲得獎勵',
     // FR-TRD-05：破個人紀錄時在結果畫面提示（Penpot 44 沒有這張卡片，樣式沿用徽章卡片）
     brokenRecordsTitle: '破個人紀錄',
+    // 這筆紀錄獲得的荷包蛋（FR-COIN-07）
+    coins: {
+      title: '荷包蛋',
+      earned: (n: number) => `獲得 ${n} 個荷包蛋`,
+      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵' },
+      tooOld: '超過 7 天的紀錄不會獲得荷包蛋',
+    },
     // 完成冒險畫面的「運動目標達成進度」卡片：今日累積（含這次）對每日目標
     goalProgressTitle: '今日運動目標',
     goalProgressValue: (done: number, target: number) => `今日 ${done} / ${target} 分鐘`,

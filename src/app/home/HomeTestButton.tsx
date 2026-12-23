@@ -1,26 +1,19 @@
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import {
-  BadgeEarnedOverlay,
-  resetNewBadges,
-  useTestBadgeGrant,
-  type OverlayItem,
-} from '@/features/badge';
-import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
-import { showToast } from '@/lib/toastStore';
+import { resetNewBadges, useTestBadgeGrant } from '@/features/badge';
 import { clearDailyGoalCycles, clearWeeklyGoalCycles, useProfile } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
+import { showToast } from '@/lib/toastStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
 import { zhTW } from '@/locales/zh-TW';
 
 const copy = zhTW.home.testDialog;
 
-// 暫時：首頁捷徑裡的「測試」鈕。按下後選要模擬「獲得徽章」或「獲得服裝」；
-// 獲得動畫接上紀錄結果畫面、後端（#142）完成後移除
+// 暫時：首頁捷徑裡的「測試」鈕，模擬「獲得徽章」的動畫。
+// 原本的「獲得服裝」「清除已擁有」「重置今日獎勵領取」只對前端範例資料有效，角色系統接上後端（#142）時移除
 export function HomeTestButton({
   className,
   isRound = false,
@@ -31,11 +24,7 @@ export function HomeTestButton({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { play, overlay } = useTestBadgeGrant();
-  const grantOutfit = useGrantTestOutfit();
-  const clearOwned = useClearTestOwned();
-  const resetDailyReward = useResetDailyReward();
   const { updateProfile } = useProfile();
-  const [outfit, setOutfit] = useState<OverlayItem[] | null>(null);
 
   return (
     <>
@@ -69,17 +58,6 @@ export function HomeTestButton({
           }}
         >
           {copy.badge}
-        </Button>
-        <Button
-          onClick={() => {
-            setIsOpen(false);
-            void grantOutfit().then((granted) => {
-              if (granted) setOutfit([granted]);
-              else showToast(copy.outfitNone);
-            });
-          }}
-        >
-          {copy.outfit}
         </Button>
         <Button
           onClick={() => {
@@ -121,16 +99,6 @@ export function HomeTestButton({
           variant="white"
           onClick={() => {
             setIsOpen(false);
-            resetDailyReward();
-            showToast(copy.dailyRewardReset);
-          }}
-        >
-          {copy.resetDailyReward}
-        </Button>
-        <Button
-          variant="white"
-          onClick={() => {
-            setIsOpen(false);
             // 「獲得徽章」測試給的徽章只存在記憶體，清掉後可以再測一次
             resetNewBadges();
             showToast(copy.badgesCleared);
@@ -138,28 +106,8 @@ export function HomeTestButton({
         >
           {copy.clearBadges}
         </Button>
-        <Button
-          variant="white"
-          onClick={() => {
-            setIsOpen(false);
-            void clearOwned().then(() => showToast(copy.cleared));
-          }}
-        >
-          {copy.clear}
-        </Button>
       </Dialog>
       {overlay}
-      {/* 放到 body 底下，才會蓋住頁首的通知與選單鈕（同徽章動畫） */}
-      {outfit &&
-        createPortal(
-          <BadgeEarnedOverlay
-            badges={outfit}
-            texts={copy.outfitOverlay}
-            motion="rise"
-            onClose={() => setOutfit(null)}
-          />,
-          document.body,
-        )}
     </>
   );
 }

@@ -47,6 +47,13 @@ const designRoutes = [
   'post /notifications/{id}/read',
   'post /notifications/read-all',
   'get /badges',
+  'get /character/look',
+  'put /character/look',
+  'get /character/colors',
+  'get /character/accessories',
+  'get /wallet',
+  'get /wallet/grants',
+  'post /shop/purchases',
   'get /openapi.json',
 ];
 

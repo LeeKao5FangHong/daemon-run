@@ -25,6 +25,9 @@ export const errorCodeSchema = z.enum([
   'profile_required',
   'csrf_rejected',
   'rate_limited',
+  'item_not_owned',
+  'already_owned',
+  'insufficient_coins',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -38,6 +41,11 @@ export const errorResponseSchema = z
         .int()
         .optional()
         .describe('只有 code_invalid 會帶：驗證碼還能輸錯的次數（AC-AUTH-15）'),
+      shortfall: z
+        .number()
+        .int()
+        .optional()
+        .describe('只有 insufficient_coins 會帶：還差幾個荷包蛋（FR-SHOP-06）'),
     }),
   })
   .meta({ id: 'ErrorResponse' });

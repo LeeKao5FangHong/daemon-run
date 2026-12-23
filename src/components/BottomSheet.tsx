@@ -161,6 +161,8 @@ export function BottomSheet({
         // 面板裡再開的視窗取消時，事件會冒泡上來，不能連外層一起關
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
+        // 疊在其他視窗上時只關自己（同 Dialog）
+        event.stopPropagation();
         onCancel();
       }}
       style={{

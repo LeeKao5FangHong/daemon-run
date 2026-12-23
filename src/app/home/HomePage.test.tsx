@@ -11,9 +11,9 @@ import {
   resetNewBadges,
   useNewBadges,
 } from '@/features/badge/newBadgeStore';
-import { characterApi } from '@/features/character/api';
 import { shopApi } from '@/features/character/api';
 import { resetSampleCharacter } from '@/features/character/api.sample';
+import type { CoinGrant } from '@/features/character/types';
 import { userApi, type Profile } from '@/features/user/api';
 import { ToastHost } from '@/components/ToastHost';
 import { zhTW } from '@/locales/zh-TW';
@@ -118,17 +118,6 @@ describe('首頁（#68）', () => {
     ).toBeInTheDocument();
   }, 10000);
 
-  it('按「測試」選「獲得服裝」，播獲得服裝動畫（文字是服裝版），關掉後衣櫃多一件', async () => {
-    resetSampleCharacter();
-    renderPage(() => Promise.resolve(data()));
-    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
-    expect(screen.getByRole('button', { name: zhTW.home.testDialog.badge })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
-    expect(
-      await screen.findByRole('dialog', { name: zhTW.home.testDialog.outfitOverlay.intro }),
-    ).toBeInTheDocument();
-  });
-
   it('「測試」的選擇視窗有關閉鈕，按了就關掉', async () => {
     renderPage(() => Promise.resolve(data()));
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
@@ -146,18 +135,6 @@ describe('首頁（#68）', () => {
 
     expect(await screen.findByText(zhTW.home.testDialog.badgesCleared)).toBeInTheDocument();
     expect(screen.getByTestId('granted')).toHaveTextContent('0');
-  });
-
-  it('按「測試」選「清除所有已擁有物品」，已擁有的服裝與顏色都清空', async () => {
-    resetSampleCharacter();
-    renderPage(() => Promise.resolve(data()));
-    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
-    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
-    await waitFor(async () => {
-      const items = await characterApi.getAccessories();
-      expect(items.some((item) => item.isOwned)).toBe(false);
-    });
-    expect((await characterApi.getLook()).colorId).toBe('default');
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
@@ -387,25 +364,18 @@ describe('首頁（#68）', () => {
     expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
   });
 
-  it('本週運動獎勵領過了，本週卡片標示「已領取」；本週還沒達標不標示', async () => {
+  it('本週達標也不標示「已領取」：規格沒有每週獎勵（coins.md 只有運動獎勵與目標獎勵）', async () => {
     profileWith(30);
     resetSampleCharacter();
     localStorage.setItem('daemon-run:weekly-goal:v1:u1', '1');
-    const done = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
-    const first = renderPage(done);
-    await screen.findByText('1 / 1 次');
-    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
-    first.unmount();
+    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
+    renderPage(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] })));
+    expect(await screen.findByText('1 / 1 次')).toBeInTheDocument();
+    // 等每週獎勵的流程跑完再看
+    await waitFor(() => expect(claim).toHaveBeenCalled());
+    await act(() => Promise.resolve());
 
-    // 同一週重進首頁：獎勵不再發，但仍標示已領取
-    renderPage(done);
-    await screen.findByText('1 / 1 次');
-    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
-    cleanup();
-
-    resetSampleCharacter();
-    renderPage(() => Promise.resolve(data({ activities: [] })));
-    expect(await screen.findByText('0 / 1 次')).toBeInTheDocument();
+    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
     expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 
@@ -425,11 +395,11 @@ describe('首頁（#68）', () => {
     const load = () => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] }));
     const first = renderPage(load, true);
     const dialog = await screen.findByRole('dialog', { name: copy.dailyRewardTitle });
-    expect(dialog).toHaveTextContent('已獲得10 荷包蛋！');
+    expect(dialog).toHaveTextContent('已獲得5 荷包蛋！');
     expect(within(dialog).getAllByRole('button')).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: '開心收下' }));
     // 收下後跳小提示
-    expect(await screen.findByText('已收下 10 荷包蛋')).toBeInTheDocument();
+    expect(await screen.findByText('已收下 5 荷包蛋')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     first.unmount();
 
@@ -460,6 +430,57 @@ describe('首頁（#68）', () => {
     resetSampleCharacter();
     renderPage(() => Promise.resolve(data({ activities: [] })));
     await screen.findByText(copy.dailyTitle);
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  // 接後端時首頁不發每日獎勵（目標獎勵在新增紀錄時發放），「已領取」看後端的發放紀錄
+  const backendGrants = (grants: CoinGrant[]) => {
+    vi.spyOn(shopApi, 'claimDailyReward').mockResolvedValue({
+      wallet: { coinBalance: 15, gemBalance: 0 },
+      isGranted: false,
+    });
+    return vi.spyOn(shopApi, 'getCoinGrants').mockResolvedValue(grants);
+  };
+
+  it('「已領取」以後端為準：達成每日目標、但還沒有目標獎勵（要 10 分鐘加目標）時不標示', async () => {
+    profileWith(30);
+    const grants = backendGrants([{ type: 'activity', amount: 10 }]);
+    // 目標 30 分鐘、運動 30 分鐘：首頁顯示已達成，目標獎勵要合計 40 分鐘才發（FR-COIN-02、06）
+    renderPage(() =>
+      Promise.resolve(
+        data({ activities: [{ ...DONE, movingSec: 30 * 60, startedAt: Date.now() }] }),
+      ),
+    );
+    expect(await screen.findByText(/已達成 30 \/ 30/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(grants).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
+    );
+    await act(() => Promise.resolve());
+
+    expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  it('「已領取」以後端為準：後端發了今天的目標獎勵就標示，首頁不跳獎勵視窗', async () => {
+    profileWith(30);
+    backendGrants([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+    ]);
+    renderPage(() => Promise.resolve(data({ activities: [{ ...DONE, startedAt: Date.now() }] })));
+    await screen.findByText(copy.dailyTitle);
+
+    expect(await within(dailyCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: copy.dailyRewardTitle })).not.toBeInTheDocument();
+  });
+
+  it('沒達成每日目標時不查發放紀錄，也不標示「已領取」', async () => {
+    profileWith(30);
+    const grants = backendGrants([{ type: 'daily_goal', amount: 5 }]);
+    renderPage(() => Promise.resolve(data({ activities: [] })));
+    expect(await screen.findByText('0 / 30 分鐘')).toBeInTheDocument();
+    await act(() => Promise.resolve());
+
+    expect(grants).not.toHaveBeenCalled();
     expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 

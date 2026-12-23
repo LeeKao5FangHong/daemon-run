@@ -16,8 +16,10 @@ import { formatDistanceKm, formatKcal } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 import type { BrokenRecord } from '@/types/api/activities';
+import { noCoinReward, type CoinReward } from '@/types/api/character';
 
 import { BrokenRecords } from './BrokenRecords';
+import { CoinRewardSummary } from './CoinRewardSummary';
 import { EarnedBadges } from './EarnedBadges';
 import { GoalProgressCard } from './GoalProgressCard';
 
@@ -112,6 +114,8 @@ type WorkoutResultProps = {
   earnedBadgeIds?: string[];
   // 這筆紀錄打破的個人紀錄（FR-TRD-05）
   brokenRecords?: BrokenRecord[];
+  // 這筆紀錄獲得的荷包蛋（FR-COIN-07）；沒有保存紀錄就沒有
+  coins?: CoinReward;
 };
 
 // 結算頁（Penpot 44）。距離與熱量來自建立的紀錄，沒有紀錄時顯示「—」；獎勵數值還沒有資料顯示「—」，徽章是這筆紀錄取得的
@@ -124,6 +128,7 @@ export function WorkoutResult({
   kcal = null,
   earnedBadgeIds = NO_BADGES,
   brokenRecords = NO_RECORDS,
+  coins = noCoinReward,
 }: WorkoutResultProps) {
   // 回應只有 id，名稱與圖示從徽章列表取得
   const { data } = useBadges({});
@@ -203,6 +208,8 @@ export function WorkoutResult({
           <GoalProgressCard startedAt={startedAt} durationSec={durationSec} className={CARD} />
 
           <BrokenRecords records={brokenRecords} className={CARD} />
+
+          <CoinRewardSummary coins={coins} className={CARD} />
 
           {SHOW_REWARDS && (
             <section className={CARD}>
