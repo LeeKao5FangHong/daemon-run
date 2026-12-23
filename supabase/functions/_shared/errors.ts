@@ -23,6 +23,11 @@ export const endpointErrorStatus = {
   profile_required: 409,
   csrf_rejected: 403,
   rate_limited: 429,
+  invite_invalid: 422,
+  invite_self: 422,
+  already_friend: 409,
+  blocked_by_me: 409,
+  friend_limit_reached: 409,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;

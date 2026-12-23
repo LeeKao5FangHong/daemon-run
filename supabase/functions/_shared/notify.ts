@@ -19,6 +19,7 @@ const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
   badge_earned: { enabled: true, channels: ['in_app'] },
   weekly_summary: { enabled: true, channels: ['in_app', 'email'] },
   account_security: { enabled: true, channels: ['in_app', 'email'] },
+  friend_nudge: { enabled: true, channels: ['in_app'] },
 };
 
 export interface NewNotification {

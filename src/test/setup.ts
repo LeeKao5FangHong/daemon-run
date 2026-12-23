@@ -4,6 +4,8 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import { badgeApi } from '@/features/badge/api';
 import { sampleBadgeApi } from '@/features/badge/api.sample';
+import { friendApi, type FriendApi } from '@/features/friend/api';
+import { sampleFriendApi } from '@/features/friend/api.sample';
 import { activityApi, type ActivityApi } from '@/features/history/api';
 import { sampleActivityApi } from '@/features/history/api.sample';
 import { setTourAutoStart } from '@/lib/tourStore';
@@ -25,6 +27,7 @@ setTourAutoStart(false);
 // 測試裡再 vi.spyOn 同一個方法即可改成自己的回應。先複製一份，避免 spy 呼叫到自己
 const sampleMethods: ActivityApi = { ...sampleActivityApi };
 const sampleGetBadges = sampleBadgeApi.getBadges.bind(sampleBadgeApi);
+const sampleFriendMethods: FriendApi = { ...sampleFriendApi };
 beforeEach(() => {
   for (const name of Object.keys(sampleMethods) as (keyof ActivityApi)[]) {
     vi.spyOn(activityApi, name).mockImplementation(
@@ -33,6 +36,12 @@ beforeEach(() => {
   }
   // badgeApi 也接後端，同樣預設改用範例版
   vi.spyOn(badgeApi, 'getBadges').mockImplementation(sampleGetBadges);
+  // friendApi 也接後端，同樣預設改用範例版
+  for (const name of Object.keys(sampleFriendMethods) as (keyof FriendApi)[]) {
+    vi.spyOn(friendApi, name).mockImplementation(
+      sampleFriendMethods[name] as (...args: unknown[]) => Promise<never>,
+    );
+  }
 });
 
 // jsdom 還沒有實作 <dialog> 的開關方法
