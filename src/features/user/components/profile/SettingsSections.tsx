@@ -7,6 +7,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { Toast } from '@/components/Toast';
 import { NotificationSettingsContent } from '@/features/notify';
 import { useProfile } from '@/features/user/hooks/useProfile';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { UpdateProfileRequest } from '@/types/api/account';
@@ -24,6 +25,8 @@ export function SettingsSections({ openSection }: { openSection?: SettingsSectio
   // 個人資料預設鎖定，按筆才能改；存好後鎖回去
   const [isEditing, setIsEditing] = useState(false);
   const extraSections = use(SettingsExtraContext);
+  // 手機版的設定不放其他功能的區塊（好友的「我的個人狀態」改從好友頁進入）
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
 
   return (
     <div className="flex flex-col gap-4">
@@ -50,7 +53,7 @@ export function SettingsSections({ openSection }: { openSection?: SettingsSectio
       <CollapsibleCard title={zhTW.user.goal.title} isLazy defaultOpen={openSection === 'goal'}>
         <GoalSettings />
       </CollapsibleCard>
-      {extraSections}
+      {isDesktop && extraSections}
       <CollapsibleCard title={zhTW.notify.settings} isLazy defaultOpen={openSection === 'notify'}>
         <NotificationSettingsContent />
       </CollapsibleCard>

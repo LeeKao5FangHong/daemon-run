@@ -60,7 +60,7 @@ const DRAWER_ITEMS = [
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
   { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
   { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
-  { to: '/badges', label: zhTW.home.links.badges, icon: <BadgeIcon /> },
+  { to: '/badges', label: zhTW.home.links.badges, icon: <BadgeIcon />, hasDividerAfter: true },
   { to: '/shop', label: zhTW.menu.shop, icon: <ShopBagIcon /> },
   { to: '/friends', label: zhTW.menu.friends, icon: <UserIcon /> },
   { to: '/notifications', label: zhTW.nav.notifications, icon: <BellIcon /> },
