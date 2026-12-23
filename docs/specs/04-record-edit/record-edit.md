@@ -113,6 +113,7 @@ status: draft
 | NFR-COM-10 | 時區與單位顯示        |                                        |
 | NFR-COM-11 | 繁體中文介面          |                                        |
 | NFR-COM-12 | 計算結果可重現        | 編修後重算亦適用                       |
+| NFR-COM-13 | API 頻率限制            |                                    |
 
 ## 驗收條件（AC）
 
