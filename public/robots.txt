@@ -1,0 +1,4 @@
+# 只對守規矩的爬蟲有效，擋不了惡意程式；API 與 API 文件不需要被收錄
+User-agent: *
+Disallow: /api/
+Disallow: /api-docs/

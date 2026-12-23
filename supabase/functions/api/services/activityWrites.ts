@@ -35,6 +35,7 @@ import {
   type CreateManualActivityRequest,
   type UpdateActivityRequest,
 } from '../../../../src/types/api/activities.ts';
+import { noCoinReward } from '../../../../src/types/api/character.ts';
 import type { ActivityType, Mood } from '../../../../src/types/enums.ts';
 
 /** FR-EDIT-08：刪除後 30 天內可還原 */
@@ -240,7 +241,8 @@ export async function uploadGpsActivity(
 
 /**
  * 已上傳過的 GPS 紀錄（FR-REC-21）。沒有這個 id 時回傳 null；屬於其他使用者、不是 GPS 紀錄或已刪除時
- * 回傳 not_found。重送時無法再判斷打破了哪些個人紀錄，brokenRecords 與 badges 為空陣列。
+ * 回傳 not_found。重送時無法再判斷打破了哪些個人紀錄，brokenRecords 與 badges 為空陣列，coins 沒有項目
+ * （荷包蛋在第一次上傳時已發放）。
  */
 async function findUploadedGpsActivity(
   admin: SupabaseClient,
@@ -263,6 +265,7 @@ async function findUploadedGpsActivity(
     kcal: Number(data.kcal),
     brokenRecords: [],
     badges: [],
+    coins: noCoinReward,
   };
 }
 

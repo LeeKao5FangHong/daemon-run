@@ -8,10 +8,10 @@ const text = zhTW.shop;
 
 type WalletBarProps = {
   wallet: Wallet;
-  // 儲值幣旁的「+」：直接進入購買儲值幣
-  onAddGems: () => void;
-  // 荷包蛋旁的「+」：用鹹酥雞換荷包蛋
-  onAddCoins: () => void;
+  // 儲值幣旁的「+」：直接進入購買儲值幣。儲值上線前不傳，不顯示（FR-COIN-18）
+  onAddGems?: () => void;
+  // 荷包蛋旁的「+」：用鹹酥雞換荷包蛋。兌換上線前不傳，不顯示
+  onAddCoins?: () => void;
 };
 
 const addButton =
@@ -24,21 +24,34 @@ export function WalletBar({ wallet, onAddGems, onAddCoins }: WalletBarProps) {
       className="m-0 flex min-w-0 flex-wrap items-center gap-3 border-0 p-0"
       aria-label={zhTW.shop.balanceLabel}
     >
-      <div className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface py-1 pr-1 pl-4 text-button">
+      <div
+        className={`flex h-11 items-center gap-1 rounded-full border-2 border-primary bg-surface py-1 pl-4 text-button ${onAddCoins ? 'pr-1' : 'pr-4'}`}
+      >
         <FriedEgg className="size-6" />
         <span className="sr-only">{text.currency.coin}</span>
         <span className="tabular-nums">{wallet.coinBalance.toLocaleString('en-US')}</span>
-        <button type="button" aria-label={text.addCoins} onClick={onAddCoins} className={addButton}>
-          +
-        </button>
+        {onAddCoins && (
+          <button
+            type="button"
+            aria-label={text.addCoins}
+            onClick={onAddCoins}
+            className={addButton}
+          >
+            +
+          </button>
+        )}
       </div>
-      <div className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface py-1 pr-1 pl-4 text-button">
+      <div
+        className={`flex h-11 items-center gap-1 rounded-full border-2 border-primary bg-surface py-1 pl-4 text-button ${onAddGems ? 'pr-1' : 'pr-4'}`}
+      >
         <PopcornChicken className="h-7" />
         <span className="sr-only">{text.currency.gem}</span>
         <span className="tabular-nums">{wallet.gemBalance.toLocaleString('en-US')}</span>
-        <button type="button" aria-label={text.addGems} onClick={onAddGems} className={addButton}>
-          +
-        </button>
+        {onAddGems && (
+          <button type="button" aria-label={text.addGems} onClick={onAddGems} className={addButton}>
+            +
+          </button>
+        )}
       </div>
     </fieldset>
   );
