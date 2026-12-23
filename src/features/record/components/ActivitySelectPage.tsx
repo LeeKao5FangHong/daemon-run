@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { ActivityIcon } from '@/components/ActivityIcon';
 import { HeaderScenery } from '@/components/HeaderScenery';
 import { BackIcon } from '@/components/icons/BackIcon';
+import { IconButton } from '@/components/IconButton';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
 import { useGoBack } from '@/hooks/useGoBack';
 import { isGpsNeverAsked, isGpsOff } from '@/lib/gps';
@@ -24,6 +25,12 @@ export function ActivitySelectPage() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* 手機與平板的返回鈕，位置與樣式同定位頁、計時頁；電腦版由頁首提供 */}
+      <div className="absolute top-0 left-4 z-30 flex h-18 items-center lg:hidden">
+        <IconButton aria-label={zhTW.nav.back} onClick={goBack}>
+          <BackIcon />
+        </IconButton>
+      </div>
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-sky-morning">
         <LandscapeScenery />
         <div className="[&_[data-testid=mountain]]:hidden">
@@ -33,16 +40,8 @@ export function ActivitySelectPage() {
         <div className="absolute inset-0 backdrop-blur-[3px]" />
       </div>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto flex w-full max-w-100 flex-col px-6 pt-10 pb-10 lg:pt-20">
-          <button
-            type="button"
-            aria-label={zhTW.nav.back}
-            onClick={goBack}
-            className="focus-ring press-bounce -ml-3 inline-flex size-11 cursor-pointer items-center justify-center self-start rounded-full lg:hidden"
-          >
-            <BackIcon className="size-7" />
-          </button>
-          <h1 className="mt-4 text-left text-h1 whitespace-pre-line">{zhTW.workout.selectTitle}</h1>
+        <div className="mx-auto flex w-full max-w-100 flex-col px-6 pt-25 pb-10 lg:pt-24">
+          <h1 className="text-left text-h1 whitespace-pre-line">{zhTW.workout.selectTitle}</h1>
           <ul className="mt-10 flex flex-col gap-6">
             {CARDS.map(({ type, color }) => (
               <li key={type}>

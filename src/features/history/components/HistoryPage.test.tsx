@@ -263,8 +263,10 @@ describe('歷史列表', () => {
     expect(screen.queryByText(zhTW.state.loading)).not.toBeInTheDocument();
 
     expect(await screen.findByText(zhTW.state.loading, undefined, WAIT)).toBeInTheDocument();
+    // 排滿整個畫面：3 天各 4 張，電腦版兩欄
     const cards = document.querySelectorAll('.h-28\\.25');
-    expect(cards).toHaveLength(3);
+    expect(cards).toHaveLength(12);
+    expect(document.querySelector('.lg\\:grid-cols-2')).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: zhTW.history.search })).toBeInTheDocument();
   });
 
@@ -273,8 +275,9 @@ describe('歷史列表', () => {
     renderPage('/history?view=grid');
 
     await screen.findByText(zhTW.state.loading, undefined, WAIT);
-    expect(document.querySelectorAll('.h-49\\.75')).toHaveLength(4);
-    expect(document.querySelector('.grid-cols-2')).toBeInTheDocument();
+    // 排滿整個畫面：12 張，手機兩欄、電腦四欄
+    expect(document.querySelectorAll('.h-49\\.75')).toHaveLength(12);
+    expect(document.querySelector('.grid-cols-2.lg\\:grid-cols-4')).toBeInTheDocument();
   });
 
   it('NFR-COM-08 首批載入失敗時用一般用語說明，按「重試」重新查詢', async () => {
@@ -1294,6 +1297,59 @@ describe('歷史列表', () => {
       reopened.getByRole('button', { name: zhTW.history.searchOverlay.remove('#河濱公園') }),
     );
     expect(reopened.queryByText(zhTW.history.searchOverlay.recent)).not.toBeInTheDocument();
+  });
+
+  it('搜尋畫面還沒輸入就列出全部標籤，按 X 確認後刪除該標籤', async () => {
+    const getTags = vi.spyOn(activityApi, 'getTags').mockResolvedValue([
+      { id: 't1', name: '河濱公園' },
+      { id: 't2', name: '通勤' },
+    ]);
+    const remove = vi.spyOn(activityApi, 'deleteTag').mockResolvedValue();
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+
+    expect(await overlay.findByRole('button', { name: '#河濱公園' })).toBeInTheDocument();
+    expect(overlay.getByRole('button', { name: '#通勤' })).toBeInTheDocument();
+
+    getTags.mockResolvedValue([{ id: 't2', name: '通勤' }]);
+    await userEvent.click(overlay.getByRole('button', { name: zhTW.record.deleteTag('河濱公園') }));
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', {
+        name: zhTW.record.deleteTagConfirm,
+      }),
+    );
+
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledWith('t1'));
+    await vi.waitFor(() =>
+      expect(overlay.queryByRole('button', { name: '#河濱公園' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('輸入 # 時只找標籤；標籤還不存在就出現「+」建立，建立後出現在列表', async () => {
+    const getTags = vi
+      .spyOn(activityApi, 'getTags')
+      .mockResolvedValue([{ id: 't1', name: '通勤' }]);
+    const create = vi.spyOn(activityApi, 'createTag').mockResolvedValue({ id: 't9', name: '夜跑' });
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+
+    await userEvent.type(overlay.getByRole('searchbox'), '#夜');
+    expect(overlay.queryByText(zhTW.history.searchOverlay.byKeyword)).not.toBeInTheDocument();
+    getTags.mockResolvedValue([
+      { id: 't1', name: '通勤' },
+      { id: 't9', name: '夜跑' },
+    ]);
+    await userEvent.type(overlay.getByRole('searchbox'), '跑');
+    await userEvent.click(overlay.getByRole('button', { name: zhTW.record.createTag('夜跑') }));
+
+    expect(create).toHaveBeenCalledWith('夜跑');
+    expect(await overlay.findByRole('button', { name: '#夜跑' })).toBeInTheDocument();
+    expect(overlay.queryByRole('button', { name: zhTW.record.createTag('夜跑') })).toBeNull();
   });
 
   it('AC-HIST-07 切換鈕在清單顯示格狀圖示，在圖鑑顯示三線圖示', async () => {

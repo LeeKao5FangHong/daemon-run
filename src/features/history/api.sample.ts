@@ -439,6 +439,11 @@ export const sampleActivityApi: ActivityApi = {
       logEdit(id, [{ field: 'deletedAt', before: at, after: null }]);
     });
   },
+  async createTag(name) {
+    const id = tagIdsOf([name])[0]!;
+    return { id, name };
+  },
+
   async deleteTag(tagId) {
     const found = TAGS.findIndex((tag) => tag.id === tagId);
     if (found === -1) return;

@@ -19,6 +19,8 @@ import { useUnreadCount, NotificationPopup } from '@/features/notify';
 import { MoodCalendarDialog } from '@/features/history';
 import { RecordingRecovery } from '@/features/record';
 import {
+  AddToHomeBanner,
+  AddToHomePrompt,
   AuthGuard,
   LogoutDialog,
   PendingDeletionNotice,
@@ -223,6 +225,8 @@ export function AppLayout() {
         menuGuide={isTouring ? undefined : menuGuide}
         // 電腦版的角色視窗蓋在首頁上，外層版面要和首頁一樣
         isBare={pathname === '/' || isCharacterRoute}
+        // 計時中畫面也有音樂開關
+        hasMusicButton={isLivePage}
         // 通知頁本身不放鈴鐺
         hasNotificationButton={
           !isLivePage && !pathname.startsWith('/notifications') && !isCharacterPhonePage
@@ -304,6 +308,8 @@ export function AppLayout() {
         {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
         {/* 放在版面上，換頁後提示仍看得到 */}
         <ToastHost />
+        <AddToHomePrompt />
+        <AddToHomeBanner />
         <PendingDeletionNotice />
         {/* 未上傳的 GPS 紀錄自動重送、紀錄中的恢復（#82） */}
         <RecordingRecovery />

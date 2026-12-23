@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { useTestBadgeGrant } from '@/features/badge';
+import { resetNewBadges, useTestBadgeGrant } from '@/features/badge';
 import { clearDailyGoalCycles, clearWeeklyGoalCycles, useProfile } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
@@ -94,6 +94,17 @@ export function HomeTestButton({
           }}
         >
           {copy.clearGoalCycles}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            // 「獲得徽章」測試給的徽章只存在記憶體，清掉後可以再測一次
+            resetNewBadges();
+            showToast(copy.badgesCleared);
+          }}
+        >
+          {copy.clearBadges}
         </Button>
       </Dialog>
       {overlay}

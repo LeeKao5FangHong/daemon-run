@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -58,6 +58,28 @@ function mockUpdate() {
     .mockImplementation((changes) => Promise.resolve({ ...PROFILE, ...changes }));
 }
 
+it('分成「音效設定」「畫面」「其他」三區，每個設定放在對的區塊', async () => {
+  renderSettings();
+  await screen.findByRole('group', { name: '單位' });
+
+  const inSection = (name: string) => within(screen.getByRole('region', { name }));
+  expect(inSection('音效設定').getByRole('slider', { name: '主音量' })).toBeInTheDocument();
+  expect(inSection('音效設定').getByRole('slider', { name: '背景音樂' })).toBeInTheDocument();
+  expect(inSection('音效設定').getByRole('slider', { name: '音效' })).toBeInTheDocument();
+  expect(inSection('畫面').getByRole('switch', { name: '播放動畫' })).toBeInTheDocument();
+  expect(inSection('畫面').getByRole('switch', { name: '深色模式' })).toBeInTheDocument();
+  expect(inSection('其他').getByRole('switch', { name: '運動時使用 GPS' })).toBeInTheDocument();
+  expect(
+    inSection('其他').getByRole('switch', { name: '自動打開建立紀錄的更多選項' }),
+  ).toBeInTheDocument();
+  expect(inSection('其他').getByRole('group', { name: '單位' })).toBeInTheDocument();
+  expect(inSection('其他').getByRole('group', { name: '預設活動類型' })).toBeInTheDocument();
+  // 順序：音效設定、畫面、其他
+  expect(
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+  ).toEqual(['音效設定', '畫面', '其他']);
+});
+
 it('「深色模式」開關：打開後記在這個瀏覽器，重新載入頁面仍是開啟', async () => {
   const first = renderSettings();
   const night = () => screen.getByRole('switch', { name: '深色模式' });
@@ -86,6 +108,16 @@ it('「運動時使用 GPS」開關：關掉後記在這個瀏覽器', async () 
   await userEvent.click(gps());
   expect(gps()).not.toBeChecked();
   expect(localStorage.getItem('daemon-run:gps')).toBe('off');
+});
+
+it('「自動打開建立紀錄的更多選項」預設開啟，關掉後記在這個瀏覽器', async () => {
+  renderSettings();
+  const autoOpen = () => screen.getByRole('switch', { name: '自動打開建立紀錄的更多選項' });
+  expect(autoOpen()).toBeChecked();
+
+  await userEvent.click(autoOpen());
+  expect(autoOpen()).not.toBeChecked();
+  expect(localStorage.getItem('daemon-run:record-more-open')).toBe('off');
 });
 
 it('瀏覽器封鎖定位時開關顯示為關，並說明如何開啟', async () => {

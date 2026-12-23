@@ -8,7 +8,7 @@ type DialogProps = {
   isOpen: boolean;
   title: string;
   description?: ReactNode;
-  tone?: 'warning' | 'delete' | 'success' | 'error' | 'pending';
+  tone?: 'warning' | 'delete' | 'success' | 'error' | 'pending' | 'edit';
   // 自訂的提示圖示，取代 tone
   icon?: ReactNode;
   // 標題放在圖示上方（預設圖示在上）

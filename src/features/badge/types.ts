@@ -3,7 +3,8 @@ import type { ActivityType, BadgeCategory } from '@/types/enums';
 export type { BadgeCategory };
 
 // 目標值的單位（badge.md 的 rule.metric：次數、距離、時長、熱量、連續週數）
-export type BadgeUnit = 'km' | 'kcal' | 'min' | 'times' | 'weeks' | 'days' | 'steps' | 'badges';
+export type BadgeUnit =
+  'km' | 'kcal' | 'min' | 'times' | 'weeks' | 'days' | 'steps' | 'badges' | 'items';
 
 // 列表的分區（運動、紀錄相關、其他），規則見 badge.md「列表分區」；
 // HTTP 版由 api.http.ts 依類型、單位與運動類型判斷

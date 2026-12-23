@@ -180,6 +180,10 @@ export const httpActivityApi: ActivityApi = {
     return items;
   },
 
+  async createTag(name) {
+    return apiClient.post('/tags', { body: { name }, schema: tagSchema });
+  },
+
   // 手動輸入與 GPX 匯入；FIT、Apple Health 屬後續
   async createActivity(input) {
     if (input.source === 'gpx' && input.file) return importGpx(input, input.file);
