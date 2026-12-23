@@ -58,6 +58,8 @@ type BottomSheetProps = {
   isPage?: boolean;
   // 加在置中視窗上的 class（isPage 時）
   pageClassName?: string;
+  // 置中視窗不鎖住後面的畫面：頁首的通知、選單仍可點。點背景與 Esc 照舊收起
+  keepHeaderUsable?: boolean;
 };
 
 // 從畫面下方升起的面板
@@ -69,7 +71,9 @@ export function BottomSheet({
   children,
   isPage,
   pageClassName = '',
+  keepHeaderUsable = false,
 }: BottomSheetProps) {
+  const isNonModal = Boolean(isPage && keepHeaderUsable);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const dragStart = useRef<number | null>(null);
@@ -85,7 +89,15 @@ export function BottomSheet({
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return undefined;
-    dialog.showModal();
+    if (isNonModal) dialog.show();
+    else dialog.showModal();
+    // 非模態時瀏覽器不會處理 Esc；視窗裡再開的模態視窗（確認提示）自己會處理，不能連外層一起關
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('dialog[open]:not([data-page-sheet])')) return;
+      onCancelRef.current();
+    };
+    if (isNonModal) document.addEventListener('keydown', closeOnEscape);
     // 點到畫面外的半透明背景也收起（背景的點擊會落在 dialog 本身，位置在它的範圍外）
     // 在視窗裡按下、拖到外面才放開（例如選取文字）不算點背景
     let pressedOn: EventTarget | null = null;
@@ -111,10 +123,11 @@ export function BottomSheet({
     return () => {
       dialog.removeEventListener('pointerdown', rememberPress);
       dialog.removeEventListener('click', closeOnBackdrop);
+      document.removeEventListener('keydown', closeOnEscape);
       dialog.close();
       slideOut(dialog);
     };
-  }, []);
+  }, [isNonModal]);
 
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
     dragStart.current = event.clientY;
@@ -138,9 +151,10 @@ export function BottomSheet({
     else setDragY(0);
   }
 
-  return (
+  const sheet = (
     <dialog
       ref={dialogRef}
+      data-page-sheet={isNonModal ? '' : undefined}
       aria-labelledby={isPage ? undefined : titleId}
       aria-label={isPage ? title : undefined}
       onCancel={(event) => {
@@ -155,7 +169,7 @@ export function BottomSheet({
       }}
       className={`motion-reduce:animate-none border-primary text-primary shadow-dialog backdrop:bg-overlay/45 ${
         isPage
-          ? `${pageClassName} animate-modal-up m-auto h-fit max-h-[calc(100dvh-4rem)] w-[calc(100%-4rem)] max-w-260 flex-col overflow-hidden rounded-[28px] border-2 bg-cream py-3 open:flex print:static print:inset-0 print:bottom-auto print:m-0 print:h-auto print:max-h-none print:w-full print:max-w-none print:transform-none! print:animate-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none print:backdrop:hidden`
+          ? `${pageClassName} ${isNonModal ? 'fixed inset-0 z-30' : ''} animate-modal-up m-auto h-fit max-h-[calc(100dvh-4rem)] w-[calc(100%-4rem)] max-w-260 flex-col overflow-hidden rounded-[28px] border-2 bg-cream py-3 open:flex print:static print:inset-0 print:bottom-auto print:m-0 print:h-auto print:max-h-none print:w-full print:max-w-none print:transform-none! print:animate-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none print:backdrop:hidden`
           : 'animate-sheet-up m-0 mx-auto mt-auto w-full max-w-100 rounded-t-[28px] border-2 border-b-0 bg-surface px-5 pt-3 pb-6'
       }`}
     >
@@ -186,5 +200,18 @@ export function BottomSheet({
       )}
       {children}
     </dialog>
+  );
+
+  if (!isNonModal) return sheet;
+  return (
+    <>
+      {/* 半透明背景放在頁首下面（頁首 z-20），所以頁首不會被蓋住也不會被擋 */}
+      <div
+        aria-hidden="true"
+        onClick={() => onCancelRef.current()}
+        className="fixed inset-0 z-10 bg-overlay/45 print:hidden"
+      />
+      {sheet}
+    </>
   );
 }
