@@ -2,7 +2,7 @@
 import type { ActivityType } from '@/types/activity';
 
 import { ApiError } from '@/lib/apiError';
-import { DAY_MS } from '@/lib/taipeiTime';
+import { DAY_MS, toParts } from '@/lib/taipeiTime';
 
 import type { ActivityApi } from './api';
 import type {
@@ -44,6 +44,12 @@ const FIRST_START = Date.parse('2026-12-04T23:30:00Z');
 const HOUR_MS = 3_600_000;
 const DURATION_SEC = 1920;
 
+// 範例資料的時區固定台灣
+function taipeiDate(at: number): string {
+  const { year, month, day } = toParts(at);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 // 由新到舊排列
 const ACTIVITIES: SampleActivity[] = Array.from({ length: 67 }, (_, index) => {
   const type = TYPES[index % TYPES.length];
@@ -57,6 +63,8 @@ const ACTIVITIES: SampleActivity[] = Array.from({ length: 67 }, (_, index) => {
     type,
     startedAt,
     endedAt: startedAt + DURATION_SEC * 1000,
+    movingSec: DURATION_SEC,
+    localDate: taipeiDate(startedAt),
     distanceM: hasDistance ? SPEED_MPS[type] * DURATION_SEC : null,
     avgSpeedMps: hasDistance ? SPEED_MPS[type] : null,
     kcal: KCAL[type],
@@ -202,7 +210,16 @@ function calculatedDetail({ type, startedAt, endedAt }: NewActivity) {
 }
 
 function summaryFields({ title, type, startedAt, endedAt, distanceM, mood }: NewActivity) {
-  return { title, type, startedAt, endedAt, distanceM, mood };
+  return {
+    title,
+    type,
+    startedAt,
+    endedAt,
+    movingSec: (endedAt - startedAt) / 1000,
+    localDate: taipeiDate(startedAt),
+    distanceM,
+    mood,
+  };
 }
 
 // 手動建立的紀錄沒有軌跡與爬升

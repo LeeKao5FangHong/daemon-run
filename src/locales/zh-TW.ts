@@ -57,9 +57,6 @@ export const zhTW = {
       badge: '獲得徽章',
       tour: '導覽測試',
       clearTours: '清除導覽紀錄',
-      clearGoalCycles: '清除目標設定週期',
-      goalCyclesCleared: '已清除每日、每週目標與設定週期',
-      goalCyclesFailed: '清除每日目標失敗，請稍後再試',
       toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
       clearBadges: '清除已有徽章',
       badgesCleared: '已清除測試取得的徽章，可以重新測試獲得徽章',
@@ -67,17 +64,16 @@ export const zhTW = {
     dailyDone: '已達成',
     // 規格沒有這個標示，文字暫定
     rewardClaimed: '已領取',
-    unit: { distance: 'km', calories: '大卡', minutes: '分鐘' },
+    // 今日運動只用分鐘（FR-HOME-02）
+    unit: '分鐘',
     start: '開始運動',
     selectWorkout: '選擇運動',
     weekTitle: '本週運動進度',
-    weekCount: (done: number, goal: number) => `${done} / ${goal} 次`,
-    // 沒設定每週次數（或每日目標）時
-    weekTitleUnset: '本週運動天數',
-    weekDays: (days: number) => `${days} 日`,
+    // 每週目標是天數（FR-HOME-05）
+    weekCount: (done: number, goal: number) => `${done} / ${goal} 天`,
     weekDone: '已完成',
     achieved: '已達成',
-    mood: { happy: '開心', ok: '普通', sad: '難過' },
+    mood: { happy: '開心', neutral: '普通', sad: '難過' },
     empty: '還沒有運動紀錄，從今天開始吧！',
     shortcuts: '功能捷徑',
     links: {
@@ -1234,18 +1230,17 @@ export const zhTW = {
       confirm: '確定設定',
       cancel: '再想想',
     },
+    // 每週目標（FR-PROF-07）：1–7 天，預設 1
     weeklyGoal: {
-      label: '每週運動次數',
-      unset: '未設置',
-      value: (count: number) => `${count} 次`,
+      label: '每週目標',
+      value: (days: number) => `${days} 天`,
       intro: {
-        before: '設定每週想運動的次數，',
+        before: '設定每週想運動幾天（當天有一筆紀錄就算），',
         bold: '達成後可獲得額外獎勵，若目標愈高獎勵愈多。',
-        home: '設定完畢首頁將顯示目標與進度，若無設定則顯示當週運動日曆。',
+        home: '首頁的本週運動進度會依這個天數顯示。',
         first: '初次設定時立即生效',
         next: '每次設定皆為下週一 00:00 生效',
       },
-      needsDaily: '需先設定每日運動目標，才可設置每週運動次數',
       // 欄位旁的淺色小字：目前生效的次數用到週日 23:59（M/D）
       period: (until: string) => `本次目標只到 ${until} 23:59`,
       // from 是 YYYY-MM-DD；後面接「新設定」（粗體）
@@ -1253,8 +1248,7 @@ export const zhTW = {
         const [, month, day] = from.split('-').map(Number);
         return `下週一 ${month}/${day} 00:00 起改為`;
       },
-      confirmTitle: (count: number) =>
-        count === 0 ? '確定改為未設置嗎？' : `確定每週 ${count} 次嗎？`,
+      confirmTitle: (days: number) => `確定每週 ${days} 天嗎？`,
       confirmFirst: {
         before: '新目標將',
         bold: '立即生效',
@@ -1267,13 +1261,13 @@ export const zhTW = {
         after: '',
         ask: '確定更改？',
       },
-      confirm: '確定設置',
+      confirm: '確定設定',
       cancel: '再想想',
-      unitPerWeek: '次 / 週',
-      decrease: '減少 1 次',
-      increase: '增加 1 次',
-      edit: '編輯每週運動次數',
-      dialogTitle: '每週運動次數',
+      unitPerWeek: '天 / 週',
+      decrease: '減少 1 天',
+      increase: '增加 1 天',
+      edit: '編輯每週目標',
+      dialogTitle: '每週目標',
       close: '關閉',
       save: '儲存目標',
     },

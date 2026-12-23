@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -29,21 +28,28 @@ import { SettingsIcon } from '@/components/icons/SettingsIcon';
 import { TargetIcon } from '@/components/icons/TargetIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
-import { activityKeys, MoodCalendarDialog } from '@/features/history';
-import { SettingsDialog, useDailyGoal, useProfile, useWeeklyGoal } from '@/features/user';
-import { toParts } from '@/lib/taipeiTime';
+import { MoodCalendarDialog } from '@/features/history';
+import { SettingsDialog, useProfile } from '@/features/user';
 import { setHomeSettled } from '@/lib/tourStore';
-import { weekStartOf } from '@/lib/week';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 
-import { loadHome, type HomeData } from './api';
-import { HomeTestButton } from './HomeTestButton';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
-import { getTodayProgress, getWeekProgress, type AchievedDay, type DailyGoal } from './progress';
+import type { Profile } from '@/types/api/account';
+
+import { HomeTestButton } from './HomeTestButton';
+import {
+  getTodayProgress,
+  getWeekProgress,
+  localToday,
+  mondayOf,
+  type AchievedDay,
+  type HomeActivity,
+} from './progress';
+import { useHomeActivities } from './useHomeActivities';
 
 const copy = zhTW.home;
-const MOOD_ICONS = { happy: MoodHappyIcon, ok: MoodOkIcon, sad: MoodSadIcon };
+const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
 // 今日運動目標的「已領取」標籤
@@ -75,13 +81,7 @@ function DayMark({ day }: { day?: AchievedDay }) {
   );
 }
 
-// 台灣時間的日期 YYYY-MM-DD
-function todayDate(at: number) {
-  const { year, month, day } = toParts(at);
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function HomeContent({ data }: { data: HomeData }) {
+function HomeContent({ profile, activities }: { profile: Profile; activities: HomeActivity[] }) {
   const [now] = useState(Date.now);
   const navigate = useNavigate();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -90,43 +90,27 @@ function HomeContent({ data }: { data: HomeData }) {
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
-  const { activities } = data;
-  const { profile, isLoading: isProfileLoading } = useProfile();
-  const weeklyGoal = useWeeklyGoal(profile?.id, now);
-  // 招呼語跟著個人資料的暱稱；網路慢、還沒載到時名稱留空，載入後才出現
-  const nickname = profile?.nickname ?? '';
-  // 今日運動目標跟著設定裡的每日運動分鐘數（FR-PROF-06）；沒設定時用首頁資料的預設
-  // 修改過的目標隔天才生效，今天仍用原本的
-  const { minutes } = useDailyGoal(profile?.id, profile?.dailyGoalMinutes ?? null, now);
-  const dailyGoal: DailyGoal = minutes ? { type: 'minutes', target: minutes } : data.dailyGoal;
-  // 已載到個人資料但沒設定每日目標：標題改「今日運動時數」，只顯示今日進度，不寫目標
-  const isGoalUnset = profile !== undefined && !minutes;
+  // 目標一律用目前生效的值；待生效的修改不影響首頁（FR-PROF-08）
+  const { nickname, dailyGoalMinutes: goal, weeklyGoalCount } = profile;
+  const isGoalUnset = goal === null;
   // 有暱稱的第一句和後面分開，手機版第一句多往上 16 px
   const [hello, ...rest] = copy.greeting(nickname).split('\n');
-  const today = getTodayProgress(activities, dailyGoal, now);
-  const days = getWeekProgress(activities, isGoalUnset ? null : dailyGoal, now);
-  // 沒設定每日目標時，本週進度一律當作未設置
-  const weekTarget = isGoalUnset ? 0 : weeklyGoal.count;
-  // 週獎勵：有週目標要達成天數；未設置只要本週有紀錄。個人資料載到前不判斷，免得用錯目標
-  const isWeekRewarded =
-    profile !== undefined &&
-    (weekTarget ? days.length >= weekTarget : getWeekProgress(activities, null, now).length > 0);
-  useWeeklyReward(weekStartOf(now), isWeekRewarded);
+  const today = localToday(now, profile.timezone);
+  const { done, percent: rawPercent } = getTodayProgress(activities, goal, today);
+  const days = getWeekProgress(activities, today);
+  // 格數為每週目標；達成天數超過目標時多的天數也顯示（FR-HOME-05）
+  const markCount = Math.max(weeklyGoalCount, days.length);
+  const isWeekDone = days.length >= weeklyGoalCount;
+  // 週獎勵：本週有紀錄的天數達到本週生效的每週目標就領，一週只發一次
+  useWeeklyReward(mondayOf(today), isWeekDone);
   // 離開首頁就重設，下次回來再等一次獎勵視窗
   useEffect(() => () => setHomeSettled(false), []);
-  // 設了每日目標且今天達標：領獎勵並跳出提示窗
-  const isDailyAchieved = profile !== undefined && !isGoalUnset && today.percent >= 100;
-  const weekTitle = weekTarget ? copy.weekTitle : copy.weekTitleUnset;
-  // 距離保留 1 位小數；無條件捨去，避免未達標卻顯示成目標值
-  const done =
-    dailyGoal.type === 'distance' ? Math.floor(today.done * 10) / 10 : Math.floor(today.done);
 
   // 達成後百分比最多顯示 100%，左邊的完成量改顯示「已達成」
-  const percent = Math.min(today.percent, 100);
-  const isDailyDone = !isGoalUnset && today.percent >= 100;
-  const day = todayDate(now);
+  const percent = Math.min(rawPercent ?? 0, 100);
+  const isDailyDone = !isGoalUnset && (rawPercent ?? 0) >= 100;
   // 後端發了今天的目標獎勵才標「已領取」：門檻是 10 分鐘加上每日目標，比「已達成」高（FR-COIN-02、06）
-  const isRewardClaimed = useDailyGoalRewarded(day, isDailyDone);
+  const isRewardClaimed = useDailyGoalRewarded(today, isDailyDone);
   const dailyTitle = isGoalUnset ? copy.dailyTitleUnset : copy.dailyTitle;
 
   // 上下兩列等高，「開始運動」落在畫面正中央，其他內容依它往上、往下排。
@@ -135,10 +119,11 @@ function HomeContent({ data }: { data: HomeData }) {
   return (
     // 欄寬用 minmax(0,1fr)：跟著內容撐開的話，本週七個圈會把整頁擠出右邊；放不下時讓圈縮小
     <div className="relative z-10 mx-auto grid min-h-dvh max-w-120 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto_1fr] lg:max-w-240 lg:grid-cols-2 lg:grid-rows-[auto_auto_auto] lg:content-center lg:gap-x-6 lg:gap-y-4 lg:py-18">
+      {/* 設了每日目標且今天達標：領獎勵並跳出提示窗 */}
       <DailyRewardDialog
-        day={day}
-        isAchieved={isDailyAchieved}
-        isReady={!isProfileLoading}
+        day={today}
+        isAchieved={isDailyDone}
+        isReady
         onSettled={() => setHomeSettled(true)}
       />
       {!isDesktop && (
@@ -155,6 +140,10 @@ function HomeContent({ data }: { data: HomeData }) {
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
+            {/* 沒設定每日目標時，鼓勵文字改放在今日卡片裡 */}
+            {activities.length === 0 && !isGoalUnset && (
+              <p className="mt-4 text-body">{copy.empty}</p>
+            )}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
@@ -164,8 +153,8 @@ function HomeContent({ data }: { data: HomeData }) {
           {/* 整張卡片可點：開設定並展開「設定目標」；按鈕蓋在卡片上，卡片裡的標題與進度條維持原本的語意 */}
           <button
             type="button"
-            data-tour="daily-goal"
             aria-haspopup="dialog"
+            data-tour="daily-goal"
             aria-label={copy.dailyEdit}
             onClick={() => {
               // 設定在電腦版是視窗，較窄時是一頁（和「設定」捷徑一樣）
@@ -194,19 +183,16 @@ function HomeContent({ data }: { data: HomeData }) {
           {/* 有無目標兩種版面的下半部同高（16 + 數字 36.4 + 間距 8 + 進度條 12 px），卡片大小才不會跳動 */}
           <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
             {isGoalUnset ? (
-              // 沒設定目標：沒有進度條，今日時數靠右、字放大
-              // 數字固定在右下角，距離卡片右、下邊和標題距上、左邊相同；今日還沒運動（0）時改顯示提示（1.25rem，同樣靠右下）
+              // 沒設定目標：沒有進度條，今日時數靠右、字放大；今日還沒運動（0）時改顯示鼓勵文字
               <p
-                className={`font-bold ${done === 0 ? 'text-right text-[1.25rem]' : 'text-right text-[2.5rem] leading-none'}`}
+                className={`text-right font-bold ${done === 0 ? 'text-[1.25rem]' : 'text-[2.5rem] leading-none'}`}
               >
-                {done === 0 ? copy.empty : `${done} ${copy.unit[dailyGoal.type]}`}
+                {done === 0 ? copy.empty : `${done} ${copy.unit}`}
               </p>
             ) : (
               <>
                 <p className="pt-4 text-stat">
-                  {isDailyDone
-                    ? `${copy.dailyDone} ${done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`
-                    : `${done} / ${dailyGoal.target} ${copy.unit[dailyGoal.type]}`}
+                  {`${isDailyDone ? copy.dailyDone : done} / ${goal} ${copy.unit}`}
                 </p>
                 {/* 內陰影蓋在整條進度條（軌道與綠色進度）上面，所以疊一層不擋操作的外框 */}
                 <div className="relative mt-2">
@@ -253,19 +239,17 @@ function HomeContent({ data }: { data: HomeData }) {
             <span className="flex items-center gap-1.5">
               {/* 線寬加粗到和上面標靶的色環差不多（約 2.5px） */}
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
-              {weekTitle}
+              {copy.weekTitle}
             </span>
             {/* 規格沒有每週獎勵，所以本週卡片不標「已領取」 */}
             <span className="ml-auto flex items-center gap-2">
-              {weekTarget > 0 && days.length >= weekTarget && (
-                <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>
-              )}
-              {weekTarget ? copy.weekCount(days.length, weekTarget) : copy.weekDays(days.length)}
+              {isWeekDone && <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>}
+              {copy.weekCount(days.length, weeklyGoalCount)}
             </span>
           </span>
           {/* 不論幾個圈，間距都和七個圈時一樣（7 × 2.75rem = 19.25rem），整組置中 */}
           <ul className="mt-3 flex justify-center gap-[max(0.25rem,calc((100%-19.25rem)/6))]">
-            {Array.from({ length: weekTarget || 7 }, (_, index) => (
+            {Array.from({ length: markCount }, (_, index) => (
               <DayMark key={index} day={days[index]} />
             ))}
           </ul>
@@ -375,16 +359,22 @@ function HomeBackground() {
   );
 }
 
-export function HomePage({ load = loadHome }: { load?: () => Promise<HomeData> }) {
-  const { data, isError, refetch } = useQuery({ queryKey: activityKeys.home, queryFn: load });
+// 首頁（FR-HOME-01..07）：個人資料（暱稱、目標、時區）與本週紀錄都讀到才顯示
+export function HomePage() {
+  const { profile, isLoading, refetch: refetchProfile } = useProfile();
+  const week = useHomeActivities(profile?.timezone);
 
-  const body = data ? (
-    <HomeContent data={data} />
-  ) : isError ? (
-    <ErrorState onRetry={() => void refetch()} />
-  ) : (
-    <LoadingState />
-  );
+  const body =
+    profile && week.data ? (
+      <HomeContent profile={profile} activities={week.data} />
+    ) : (!isLoading && !profile) || week.isError ? (
+      <ErrorState
+        // 沒有個人資料時只重讀它；讀到時區後本週紀錄會自己開始讀
+        onRetry={() => void (profile ? week.refetch() : refetchProfile())}
+      />
+    ) : (
+      <LoadingState />
+    );
   // relative z-10 讓背景（-z-10）留在這一層裡，不會被外殼的米白底蓋住
   return (
     <div className="relative z-10">

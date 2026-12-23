@@ -1,6 +1,6 @@
 // #142 荷包蛋的運動獎勵：新增紀錄的端點、grant_activity_coins 與某一天的發放紀錄 GET /wallet/grants
 // （07-character/coins.md FR-COIN-01..05、22、23，NFR-COIN-01、02）。每個情境用自己的帳號，餘額從 0 開始。
-// #188 合併前目標獎勵用個人資料目前的每日目標（internal.coin_daily_goal），AC-COIN-39 等 #188 再補。
+// 目標獎勵用當天生效中的每日目標（internal.coin_daily_goal 讀 daily_goal_changes，FR-COIN-23）。
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { callApi } from './helpers/api.ts';
@@ -32,6 +32,14 @@ async function newUser(dailyGoal: number | null) {
   users.push(user);
   await insertProfile(user.id);
   await setDailyGoal(user, dailyGoal);
+  if (dailyGoal !== null) {
+    // 第一次設定從今天生效；紀錄多半補在前幾天，所以把生效日往前移，當作已經生效一段時間
+    const { error } = await admin
+      .from('daily_goal_changes')
+      .update({ effective_from: addDays(taipeiToday(), -30) })
+      .eq('user_id', user.id);
+    if (error) throw error;
+  }
   return user;
 }
 
@@ -230,13 +238,35 @@ describe('之後的變動不補發也不收回（FR-COIN-05）', () => {
 
   it('AC-COIN-38 從未設定目標、今天已得 10 個；設定 10 分鐘後再新增 10 分鐘，再 +5', async () => {
     const user = await newUser(null);
-    await addRecord(user, { minutes: 10 });
+    await addRecord(user, { minutes: 10, daysAgo: 0 });
 
+    // 第一次設定當天生效（FR-PROF-06）
     await setDailyGoal(user, 10);
-    const second = await addRecord(user, { minutes: 10, hour: 12, type: 'run' });
+    const second = await addRecord(user, { minutes: 10, daysAgo: 0, hour: 12, type: 'run' });
 
     expect(second.coins.items).toEqual([{ type: 'daily_goal', amount: 5 }]);
     expect(await coinsOf(user)).toBe(15);
+  });
+
+  it('AC-COIN-39 目標 10 分鐘（已生效）改為 5 分鐘，今天健走 15 分鐘：今天仍以 10 分鐘判斷，只 +10', async () => {
+    const user = await newUser(10);
+
+    await setDailyGoal(user, 5);
+    const created = await addRecord(user, { minutes: 15, daysAgo: 0 });
+
+    expect(created.coins.items).toEqual([{ type: 'activity', amount: 10 }]);
+    expect(await coinsOf(user)).toBe(10);
+    // 修改從明天起生效
+    const { data, error } = await admin
+      .from('daily_goal_changes')
+      .select('daily_goal_minutes, effective_from')
+      .eq('user_id', user.id)
+      .order('effective_from');
+    if (error) throw error;
+    expect(data.at(-1)).toEqual({
+      daily_goal_minutes: 5,
+      effective_from: addDays(taipeiToday(), 1),
+    });
   });
 
   it('隱藏的紀錄不算進當天合計：目標 10 分鐘，隱藏第一筆後再新增 10 分鐘，沒有目標獎勵', async () => {

@@ -8,7 +8,7 @@ import { createAdminClient, createTestUser, type TestUser } from './helpers/test
 const admin = createAdminClient();
 const users: TestUser[] = [];
 
-async function newUser(weeklyGoalCount = 3): Promise<TestUser> {
+async function newUser(weeklyGoalCount = 1): Promise<TestUser> {
   const user = await createTestUser();
   users.push(user);
   await insertProfile(user.id, weeklyGoalCount);
@@ -204,15 +204,17 @@ describe('personal records', () => {
     expect(after.longestDistance).toEqual({ activityId: second, value: 10000 });
   });
 
-  it('AC-TRD-06 four completed weeks count as a streak of 4', async () => {
-    const user = await newUser(3);
+  /** weeksAgo 週前那一週，從週一起連續 days 天各一筆 */
+  async function recordDays(userId: string, weeksAgo: number, days: number) {
     const thisMonday = mondayOf(taipeiToday());
-    for (const weeksAgo of [4, 3, 2, 1]) {
-      for (let day = 0; day < 3; day += 1) {
-        await insertRecord(user.id, { localDate: addDays(thisMonday, -7 * weeksAgo + day) });
-      }
+    for (let day = 0; day < days; day += 1) {
+      await insertRecord(userId, { localDate: addDays(thisMonday, -7 * weeksAgo + day) });
     }
-    await insertRecord(user.id, { localDate: thisMonday });
+  }
+
+  it('AC-TRD-06 four weeks with the default goal of 1 day count as 4', async () => {
+    const user = await newUser();
+    for (const weeksAgo of [4, 3, 2, 1]) await recordDays(user.id, weeksAgo, 1);
 
     const records = await rpc<PersonalRecords>(user, 'get_personal_records');
 
@@ -220,21 +222,58 @@ describe('personal records', () => {
     expect(records.longestStreakWeeks).toBe(4);
   });
 
-  it('AC-TRD-07 a missed week resets the current streak', async () => {
-    const user = await newUser(3);
-    const thisMonday = mondayOf(taipeiToday());
-    for (const weeksAgo of [5, 4, 3, 2]) {
-      for (let day = 0; day < 3; day += 1) {
-        await insertRecord(user.id, { localDate: addDays(thisMonday, -7 * weeksAgo + day) });
-      }
-    }
-    await insertRecord(user.id, { localDate: addDays(thisMonday, -7) });
-    await insertRecord(user.id, { localDate: addDays(thisMonday, -6) });
+  it('AC-TRD-07 a week without records resets the current streak', async () => {
+    const user = await newUser();
+    for (const weeksAgo of [5, 4, 3, 2]) await recordDays(user.id, weeksAgo, 1);
 
     const records = await rpc<PersonalRecords>(user, 'get_personal_records');
 
     expect(records.currentStreakWeeks).toBe(0);
     expect(records.longestStreakWeeks).toBe(4);
+  });
+
+  it('AC-TRD-10 changing the goal this week keeps earlier weeks judged by their goal', async () => {
+    const user = await newUser(3);
+    for (const weeksAgo of [3, 2, 1]) await recordDays(user.id, weeksAgo, 3);
+    const { error } = await admin.from('weekly_goal_changes').insert({
+      user_id: user.id,
+      weekly_goal_count: 4,
+      effective_week_start: mondayOf(taipeiToday()),
+    });
+    if (error) throw error;
+    // profiles 存的是最後一次儲存的值；判斷過去的週不能看它
+    const { error: updateError } = await admin
+      .from('profiles')
+      .update({ weekly_goal_count: 4 })
+      .eq('id', user.id);
+    if (updateError) throw updateError;
+
+    const records = await rpc<PersonalRecords>(user, 'get_personal_records');
+
+    expect(records.currentStreakWeeks).toBe(3);
+  });
+
+  it('AC-TRD-12 a week below its goal breaks the streak', async () => {
+    const user = await newUser(3);
+    await recordDays(user.id, 3, 3);
+    await recordDays(user.id, 2, 3);
+    await recordDays(user.id, 1, 2);
+
+    const records = await rpc<PersonalRecords>(user, 'get_personal_records');
+
+    expect(records.currentStreakWeeks).toBe(0);
+    expect(records.longestStreakWeeks).toBe(2);
+  });
+
+  it('FR-TRD-06 several records on one day count as one day', async () => {
+    const user = await newUser(3);
+    const lastMonday = addDays(mondayOf(taipeiToday()), -7);
+    for (let i = 0; i < 3; i += 1) await insertRecord(user.id, { localDate: lastMonday });
+
+    const records = await rpc<PersonalRecords>(user, 'get_personal_records');
+
+    expect(records.currentStreakWeeks).toBe(0);
+    expect(records.longestStreakWeeks).toBe(0);
   });
 
   it('AC-TRD-09 fastest 5 km is 30:00 from a 10 km / 60 min run; a 4 km run is not counted', async () => {

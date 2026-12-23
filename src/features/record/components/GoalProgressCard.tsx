@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { TargetIcon } from '@/components/icons/TargetIcon';
 import { activityApi } from '@/features/history';
-import { useDailyGoal, useProfile } from '@/features/user';
+import { useProfile } from '@/features/user';
 import { startOfDay } from '@/lib/taipeiTime';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -45,7 +45,8 @@ type GoalProgressCardProps = {
 // 完成冒險畫面的「運動目標達成進度」：今日累積（含這次）對每日運動目標。沒設定每日目標就不顯示
 export function GoalProgressCard({ startedAt, durationSec, className }: GoalProgressCardProps) {
   const { profile } = useProfile();
-  const { minutes: target } = useDailyGoal(profile?.id, profile?.dailyGoalMinutes ?? null);
+  // 個人資料的每日目標就是今天生效的值；待生效的修改明天才算（FR-PROF-08）
+  const target = profile?.dailyGoalMinutes ?? null;
   const { data: otherMinutes } = useQuery({
     queryKey: ['workout-result', 'day-minutes', startedAt],
     queryFn: () => loadOtherMinutes(startedAt),

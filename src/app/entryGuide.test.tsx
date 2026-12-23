@@ -199,6 +199,7 @@ describe('引導的觸發點', () => {
       route: null,
       source: 'manual',
       movingSec: 1800,
+      localDate: '2026-12-10',
       ascentM: null,
       weightKg: 60,
       kcalBreakdown: [],

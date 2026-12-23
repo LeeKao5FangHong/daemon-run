@@ -1,11 +1,24 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { userApi, type Profile } from '@/features/user/api';
 import { authService } from '@/lib/auth';
 
 import { zhTW } from '@/locales/zh-TW';
 
 import { App } from './App';
+
+// 首頁要讀個人資料（暱稱、目標、時區）
+const HOME_PROFILE = {
+  nickname: '阿明',
+  timezone: 'Asia/Taipei',
+  dailyGoalMinutes: null,
+  weeklyGoalCount: 1,
+  pendingDailyGoal: null,
+  pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
+} as Profile;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,6 +31,7 @@ it('已登入時開啟 / 顯示首頁', async () => {
     emailVerified: true,
     hasProfile: true,
   });
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(HOME_PROFILE);
   render(<App />);
 
   // 第一次渲染要載入整個首頁，跑全部測試時常超過預設的 1 秒
