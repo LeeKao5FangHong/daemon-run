@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { activityTypeSchema, badgeCategorySchema, notificationTypeSchema } from '../enums.ts';
 import { epochMsSchema, pageQuerySchema } from './common.ts';
+import { friendLookSchema } from './friends.ts';
 
 export const notificationListQuerySchema = pageQuerySchema;
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
@@ -15,6 +16,10 @@ export const notificationSchema = z.object({
   link: z.string().nullable().describe('點擊後前往的前端路徑'),
   createdAt: epochMsSchema,
   readAt: epochMsSchema.nullable(),
+  fromLook: friendLookSchema
+    .nullable()
+    .default(null)
+    .describe('觸發這則通知的好友的造型（好友催促）；其他通知是 null'),
 });
 export type Notification = z.infer<typeof notificationSchema>;
 

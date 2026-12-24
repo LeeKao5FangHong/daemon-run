@@ -12,6 +12,8 @@ import type {
 import type { NotificationType } from '../../../../src/types/enums.ts';
 import { decodeCursor, encodeCursor, toEpochMs, toEpochMsOrNull } from './convert.ts';
 
+type NotificationLook = NonNullable<NotificationListResponse['items'][number]['fromLook']>;
+
 interface NotificationRow {
   id: string;
   type: NotificationType;
@@ -29,6 +31,17 @@ function visibleWindow() {
     since: new Date(now - NOTIFICATION_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
     due: `scheduled_at.is.null,scheduled_at.lte.${new Date(now).toISOString()}`,
   };
+}
+
+/** 好友催促通知的觸發者造型（通知 id → 造型）；沒有可查的通知時不呼叫資料庫 */
+async function senderLooks(
+  db: SupabaseClient,
+  ids: string[],
+): Promise<Record<string, NotificationLook>> {
+  if (ids.length === 0) return {};
+  const { data, error } = await db.rpc('notification_sender_looks', { p_notification_ids: ids });
+  if (error) throw error;
+  return (data ?? {}) as Record<string, NotificationLook>;
 }
 
 export async function listNotifications(
@@ -62,7 +75,12 @@ export async function listNotifications(
   if (list.error) throw list.error;
   if (count.error) throw count.error;
 
-  const items = list.data.slice(0, limit).map((row) => ({
+  const rows = list.data.slice(0, limit);
+  const looks = await senderLooks(
+    db,
+    rows.filter((row) => row.type === 'friend_nudge').map((row) => row.id),
+  );
+  const items = rows.map((row) => ({
     id: row.id,
     type: row.type,
     title: row.title,
@@ -70,6 +88,7 @@ export async function listNotifications(
     link: row.link,
     createdAt: toEpochMs(row.created_at),
     readAt: toEpochMsOrNull(row.read_at),
+    fromLook: looks[row.id] ?? null,
   }));
   const last = items.at(-1);
   return {

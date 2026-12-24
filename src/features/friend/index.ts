@@ -9,3 +9,4 @@ export { NudgeToastHost } from './components/NudgeToastHost';
 export { simulateIncomingNudge } from './api.sample';
 export { FriendDialog } from './components/FriendDialog';
 export { HomeFriendButton } from './components/HomeFriendButton';
+export { FriendAvatar } from './components/FriendAvatar';

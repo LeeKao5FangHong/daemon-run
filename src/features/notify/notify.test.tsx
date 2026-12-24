@@ -25,6 +25,7 @@ const record = (id: string): Notification => ({
   link: '/activities/1',
   createdAt: Date.now(),
   readAt: null,
+  fromLook: null,
 });
 
 const unread = () => items.filter((item) => item.readAt === null).length;
