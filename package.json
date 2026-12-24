@@ -9,6 +9,7 @@
     "build:app": "tsc -b && vite build --mode app",
     "cap:android": "npm run build:app && cap sync android",
     "cap:ios": "npm run build:app && cap sync ios",
+    "codemagic": "node scripts/codemagic.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "format": "prettier --write .",

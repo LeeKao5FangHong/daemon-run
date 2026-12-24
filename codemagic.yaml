@@ -1,5 +1,5 @@
 # Codemagic 建置設定（#241 技術驗證）：iOS 一定要在 macOS 上建置，開發機是 Windows，所以交給 Codemagic。
-# 只在 Codemagic 網頁手動觸發，不跟著 push 自動跑，省下免費額度（個人帳號每月 500 分鐘 macOS）。
+# 只手動觸發（Codemagic 網頁或 npm run codemagic），不跟著 push 自動跑，省下免費額度（個人帳號每月 500 分鐘 macOS）。
 #
 # 第一次使用前要在 Codemagic 連結這個 GitHub repo。各流程的用法見 docs/conventions/app-development.md。
 #

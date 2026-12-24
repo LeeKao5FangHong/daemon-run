@@ -46,7 +46,7 @@
 
 ### 機敏檔案
 
-`.env.test.local`、`.env.cloud.local` 等檔案內含金鑰，不進版控，也不能讓 AI 工具讀進對話。Claude Code 的 PreToolUse hook（`.claude/hooks/protect-secrets.mjs`）會擋下：
+`.env.test.local`、`.env.cloud.local`、`.env.codemagic.local` 等檔案內含金鑰，不進版控，也不能讓 AI 工具讀進對話。Claude Code 的 PreToolUse hook（`.claude/hooks/protect-secrets.mjs`）會擋下：
 
 - 機敏檔案：`.env`、`.env.*`、`.secret`、`.secrets`、`*.secret`、`secrets.*`。結尾是 `.example`、`.sample`、`.template` 的範例檔不算。
 - 擋下的操作：Read、Edit、Write 等工具讀寫這些檔案；Grep 指定這些檔案；Bash、PowerShell 指令中出現這些檔名。

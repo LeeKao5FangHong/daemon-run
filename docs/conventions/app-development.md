@@ -69,7 +69,7 @@ App 用 Capacitor 把網頁版包成 iOS、Android App，畫面和網頁版是�
 
 ## iOS：沒有 Mac
 
-iOS 只能在 macOS 上建置，所以交給 Codemagic（[codemagic.yaml](../../codemagic.yaml)）。流程只能在 Codemagic 網頁手動執行，不會跟著 push 自動跑，以免用掉免費額度。每改一次都要等雲端建置，原生設定以外的修改盡量先在瀏覽器確認。
+iOS 只能在 macOS 上建置，所以交給 Codemagic（[codemagic.yaml](../../codemagic.yaml)）。流程要手動執行（Codemagic 網頁或下面的 [`npm run codemagic`](#用指令操作-codemagic)），不會跟著 push 自動跑，以免用掉免費額度。每改一次都要等雲端建置，原生設定以外的修改盡量先在瀏覽器確認。
 
 第一次使用前，在 Codemagic 連結這個 GitHub repo。要建置的分支必須已推送到 GitHub。
 
@@ -94,7 +94,7 @@ TestFlight 版是 Release 建置，WebView 不能用網頁檢閱工具除錯；�
 
 ### 沒有 Apple 開發者帳號：`ios-unsigned`
 
-1. 執行 `ios-unsigned`，下載 `daemon-run-unsigned.ipa`（沒有簽章，Bundle ID 為 `app.daemonrun.sideload`）。
+1. 執行 `ios-unsigned`，下載 `daemon-run-unsigned.ipa`（沒有簽章，Bundle ID 為 `app.daemonrun.sideload`）。用 `npm run codemagic -- run ios-unsigned` 會自動下載。
 2. Windows 安裝 iTunes（或 Apple 裝置 App）與 Sideloadly，iPhone 用 USB 接上電腦。
 3. 在 Sideloadly 選 ipa，用 Apple ID 登入後安裝。**用另外申請的測試用 Apple ID**，不要用平常的帳號，Sideloadly 是第三方工具。
 4. iPhone 開啟「開發者模式」，並在「VPN 與裝置管理」信任這個 Apple ID。
@@ -108,6 +108,32 @@ iPhone 開啟網頁檢閱器後用 USB 接上電腦，再用下面其中一個�
 
 - [ios-safari-remote-debug-kit](https://github.com/HimbeersaftLP/ios-safari-remote-debug-kit)：免費，Windows 要先安裝 iTunes 並信任這台 iPhone
 - inspect.dev：付費
+
+## 用指令操作 Codemagic
+
+`npm run codemagic`（[scripts/codemagic.mjs](../../scripts/codemagic.mjs)）用 Codemagic API 觸發流程、等建置結束、下載產物，不必開網頁。AI 工具也用這個指令操作 Codemagic。
+
+第一次使用前：
+
+1. 在 Codemagic 的使用者設定（Account settings）找到 API token，按 Show 顯示並複製。
+2. 在 repo 根目錄建立 `.env.codemagic.local`，寫一行 `CODEMAGIC_API_TOKEN=<token>`。建議放在主要 checkout 的根目錄，worktree 刪掉後還在；script 會依序找環境變數、目前 checkout、主要 checkout。
+3. 執行 `npm run codemagic -- check`，列出 Codemagic 上的 App 就表示可以用。
+
+這個 token 能操作整個 Codemagic 帳號：不要貼到對話或 commit；外流時到同一個頁面按 Revoke 重新產生。Codemagic 上有不只一個 App 時，再加一行 `CODEMAGIC_APP_ID=<App 的 id>`（`check` 會列出 id）。
+
+| 指令                                                | 做什麼                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run codemagic -- run ios-unsigned`             | 觸發目前分支的流程，等它結束；成功就下載產物到 `build/codemagic/<流程>-<編號>/` |
+| `npm run codemagic -- run android-dev --branch dev` | 指定分支                                                                        |
+| `npm run codemagic -- start <流程>`                 | 只觸發，印出 build id 和建置頁面的網址                                          |
+| `npm run codemagic -- wait <build id>`              | 等建置結束；失敗時印出失敗步驟的最後 40 行                                      |
+| `npm run codemagic -- status <build id>`            | 狀態與產物                                                                      |
+| `npm run codemagic -- download <build id>`          | 下載已結束的建置的產物                                                          |
+| `npm run codemagic -- log <build id>`               | 失敗步驟的記錄                                                                  |
+| `npm run codemagic -- cancel <build id>`            | 取消建置                                                                        |
+
+- Codemagic 建置的是 GitHub 上的版本：分支要先推送，本機還沒推送的 commit 不會包含在內（指令會提醒）。
+- 用指令觸發的建置不開遠端連線（SSH／VNC），結束時不會停在 Cleaning up 10 分鐘。在網頁上勾了遠端連線、卡在 Cleaning up 時可以取消，產物在這之前就已經上傳。
 
 ## 驗證信連結
 

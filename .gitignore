@@ -39,3 +39,6 @@ test-results
 playwright-report
 blob-report
 playwright/.cache
+
+# npm run codemagic 下載的建置產物（#241）
+/build/codemagic
