@@ -15,11 +15,12 @@ const FILLET_RIGHT =
 const OUTER_CORNERS =
   "first:before:absolute first:before:-left-0.5 first:before:-bottom-3 first:before:size-3 first:before:content-[''] first:before:bg-cream first:before:bg-[radial-gradient(circle_at_100%_100%,var(--color-surface)_10px,var(--color-primary)_10px_12px,transparent_12px),linear-gradient(90deg,color-mix(in_srgb,var(--color-primary)_30%,var(--color-surface))_2px,transparent_2px)] last:after:absolute last:after:-right-0.5 last:after:-bottom-3 last:after:size-3 last:after:content-[''] last:after:bg-cream last:after:bg-[radial-gradient(circle_at_0_100%,var(--color-surface)_10px,var(--color-primary)_10px_12px,transparent_12px),linear-gradient(270deg,color-mix(in_srgb,var(--color-primary)_30%,var(--color-surface))_2px,transparent_2px)]";
 
-export const tabClass = (isSelected: boolean) =>
+// hasOuterCorners=false：分頁沒貼到面板左右邊（手機版兩側有翻頁箭頭，面板自己做圓角）時不畫外側圓角
+export const tabClass = (isSelected: boolean, hasOuterCorners = true) =>
   `relative min-w-0 flex-1 outline-none cursor-pointer rounded-t-card border-2 px-2 text-button font-bold ${
     isSelected
       ? `z-10 min-h-12 border-b-0 border-primary bg-surface pb-0.5 ${FILLET} ${FILLET_LEFT} ${FILLET_RIGHT} first:before:hidden last:after:hidden`
-      : `mt-1.5 min-h-10.5 border-primary/30 border-b-primary bg-surface/50 text-primary/50 hover:bg-surface/75 ${OUTER_CORNERS}`
+      : `mt-1.5 min-h-10.5 border-primary/30 border-b-primary bg-surface/50 text-primary/50 hover:bg-surface/75 ${hasOuterCorners ? OUTER_CORNERS : ''}`
   }`;
 
 // 分頁排滿整列，最左與最右的分頁邊線和內容框的左右邊線在同一條直線上；

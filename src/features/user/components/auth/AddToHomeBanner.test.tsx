@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
 
-import { AddToHomeBanner } from './AddToHomeBanner';
+import { AddToHomeBanner, showAddToHomeBanner } from './AddToHomeBanner';
 
 const text = zhTW.auth.addToHome;
 
@@ -31,6 +31,16 @@ describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
     await userEvent.click(screen.getByRole('button', { name: text.bannerAction }));
 
     expect(screen.getByRole('dialog')).toHaveTextContent(text.iosSteps[1]);
+  });
+
+  it('測試按鈕：桌面瀏覽器、關閉過也能立刻顯示', async () => {
+    localStorage.setItem('addToHomeBannerDismissed', '1');
+    renderAt('/', 'Macintosh');
+    expect(banner()).not.toBeInTheDocument();
+
+    act(() => showAddToHomeBanner());
+
+    expect(banner()).toBeInTheDocument();
   });
 
   it('關掉後不再顯示', async () => {

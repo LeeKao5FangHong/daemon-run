@@ -4,7 +4,13 @@ import { useCharacterLook } from '../hooks/useCharacterLook';
 import { useShopItems } from '../hooks/useShopItems';
 import { AccessoryThumb } from './AccessoryThumb';
 
-type WornLook = { faceId: string | null; hatId: string | null; accessoryId: string | null };
+type WornLook = {
+  faceId: string | null;
+  hatId: string | null;
+  accessoryId: string | null;
+  sockId: string | null;
+  specialId: string | null;
+};
 
 // 好友系統「角色展示」最多顯示的物品數
 const MAX_ITEMS = 5;
@@ -23,6 +29,8 @@ export function WornItems({ look }: { look?: WornLook }) {
     { key: 'face', label: tabs.face, id: source.faceId },
     { key: 'hat', label: tabs.hat, id: source.hatId },
     { key: 'accessory', label: tabs.accessory, id: source.accessoryId },
+    { key: 'sock', label: tabs.sock, id: source.sockId },
+    { key: 'special', label: tabs.special, id: source.specialId },
   ];
   const worn = slots
     .flatMap((slot) => {

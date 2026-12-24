@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { CloseIcon } from '@/components/icons/CloseIcon';
+import { ChevronRightIcon } from '@/components/icons/ChevronRightIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
 import { Switch } from '@/components/Switch';
 import { zhTW } from '@/locales/zh-TW';
@@ -13,9 +14,10 @@ const text = zhTW.shop;
 type Ownership = 'all' | 'unowned';
 const OWNERSHIPS: readonly Ownership[] = ['all', 'unowned'];
 type Category = 'color' | AccessoryCategory;
-const CATEGORIES: readonly Category[] = ['color', 'face', 'hat', 'accessory'];
+const FILTER_PAGE_SIZE = 4;
+const CATEGORIES: readonly Category[] = ['color', 'face', 'hat', 'accessory', 'sock', 'special'];
 // 排序時顏色放在配件後面：預設畫面先看到可以買的服飾
-const SORT_ORDER: readonly Category[] = ['face', 'hat', 'accessory', 'color'];
+const SORT_ORDER: readonly Category[] = ['face', 'hat', 'accessory', 'sock', 'special', 'color'];
 
 // 排序：可購買 > 已擁有。所有道具都能用荷包蛋購買（FR-COIN-10），沒有「只能解鎖」的狀態
 const stateRank = (item: AccessoryEntry | ColorEntry) => (item.isOwned ? 1 : 0);
@@ -38,6 +40,29 @@ function Chip({ isSelected, onClick, children }: ChipProps) {
   );
 }
 
+// 類別篩選一次最多顯示四個選項，左右箭頭翻頁；翻到頭的那一側箭頭變灰
+function PageArrow({
+  direction,
+  isDisabled,
+  onClick,
+}: {
+  direction: 'prev' | 'next';
+  isDisabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={direction === 'prev' ? text.prevFilters : text.nextFilters}
+      disabled={isDisabled}
+      onClick={onClick}
+      className="focus-ring press-bounce flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-surface text-primary disabled:cursor-not-allowed disabled:border-disabled-line disabled:text-disabled-text"
+    >
+      <ChevronRightIcon className={`size-4 ${direction === 'prev' ? 'rotate-180' : ''}`} />
+    </button>
+  );
+}
+
 type ShopOutfitTabProps = {
   items: readonly AccessoryEntry[];
   colors: readonly ColorEntry[];
@@ -51,6 +76,7 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
   const [category, setCategory] = useState<Category | null>(null);
   const [keyword, setKeyword] = useState('');
   const [hideOwned, setHideOwned] = useState(false);
+  const [filterPage, setFilterPage] = useState(0);
   const trimmed = keyword.trim().toLowerCase();
   const shown = [...items, ...colors]
     .filter((item) => !item.isOwned || (ownership === 'all' && !hideOwned))
@@ -66,9 +92,9 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 手機：搜尋一行／擁有狀態與最右的開關一行／類別靠左一行。
-          電腦：搜尋與開關一行／擁有狀態靠左、類別靠右一行 */}
-      <div className="grid grid-cols-[1fr_auto] items-center gap-2 lg:grid-cols-[1fr_auto_auto]">
+      {/* 手機：搜尋一行／擁有狀態與最右的開關一行／類別整條一行（左右箭頭固定在兩端，每頁最多四個選項）。
+          電腦：搜尋與開關一行／擁有狀態靠左、類別靠右同一行（類別區固定寬度，箭頭位置不隨頁面移動） */}
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         {/* 搜尋框樣式同徽章成就：白色圓角、淺陰影、聚焦時綠框；有字時右邊多一個清除鈕 */}
         <div className="col-span-2 row-start-1 mb-2 flex h-11 min-w-0 items-center gap-1 rounded-full border-2 border-transparent bg-surface pr-1.5 pl-3 shadow-chip focus-within:border-green-deep focus-within:bg-surface-hover night:focus-within:border-sky">
           <SearchIcon />
@@ -112,26 +138,41 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
             </Chip>
           ))}
         </fieldset>
-        <fieldset
-          aria-label={text.filterLabel}
-          className="col-span-2 row-start-3 m-0 flex gap-1 border-0 p-0 lg:col-start-2 lg:row-start-2 lg:justify-self-end"
-        >
-          {CATEGORIES.map((key) => (
-            <Chip
-              key={key}
-              isSelected={key === category}
-              onClick={() => setCategory(key === category ? null : key)}
-            >
-              {text.filters[key]}
-            </Chip>
-          ))}
-        </fieldset>
+        <div className="col-span-full row-start-3 flex min-w-0 items-center gap-1 lg:col-span-2 lg:col-start-2 lg:row-start-2 lg:justify-end">
+          <PageArrow
+            direction="prev"
+            isDisabled={filterPage === 0}
+            onClick={() => setFilterPage(filterPage - 1)}
+          />
+          <fieldset
+            aria-label={text.filterLabel}
+            className="m-0 flex min-w-0 flex-1 gap-1 border-0 p-0 py-1 lg:w-60 lg:flex-none"
+          >
+            {CATEGORIES.slice(
+              filterPage * FILTER_PAGE_SIZE,
+              (filterPage + 1) * FILTER_PAGE_SIZE,
+            ).map((key) => (
+              <Chip
+                key={key}
+                isSelected={key === category}
+                onClick={() => setCategory(key === category ? null : key)}
+              >
+                {text.filters[key]}
+              </Chip>
+            ))}
+          </fieldset>
+          <PageArrow
+            direction="next"
+            isDisabled={(filterPage + 1) * FILTER_PAGE_SIZE >= CATEGORIES.length}
+            onClick={() => setFilterPage(filterPage + 1)}
+          />
+        </div>
       </div>
       {shown.length === 0 ? (
         <p className="py-10 text-center text-body text-muted">{text.empty}</p>
       ) : (
         // 預設兩行，高度固定；商品更多時往右滑。窄手機兩欄置中，較寬時左右各留一點點，不要出現大片空白
-        <ul className="grid auto-cols-[8.5rem] auto-rows-[9.5rem] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 pb-3 h-[23.5rem] max-sm:px-[clamp(0.25rem,calc((100%-17.5rem)/2),0.75rem)]">
+        <ul className="grid auto-cols-[8.5rem] auto-rows-[10.625rem] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 pb-3 h-[25.75rem] max-sm:px-[clamp(0.25rem,calc((100%-17.5rem)/2),0.75rem)]">
           {shown.map((item) => (
             <li key={item.id} className="flex">
               <ShopItemCard item={item} onBuy={onBuy} />

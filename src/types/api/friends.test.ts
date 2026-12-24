@@ -68,7 +68,7 @@ describe('friendSchema（NFR-FRND-01）', () => {
       id: '2f6a4b0e-6f0b-4a64-9a43-0c5b9f1d2a11',
       name: '小美',
       remark: null,
-      look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null },
+      look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null, sockId: null },
       activityType: 'run',
       period: 'day',
       isFavorite: false,

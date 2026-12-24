@@ -141,6 +141,7 @@ export function PurchaseConfirmModal({
               </>
             )}
           </dl>
+          {rule && <p className="my-1 text-center text-small text-muted">{text.or}</p>}
           {priceRow}
         </>
       }

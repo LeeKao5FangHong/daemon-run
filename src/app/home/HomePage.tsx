@@ -278,7 +278,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   ) : (
                     <span className="mx-auto mb-1 flex size-12 items-center justify-center">
                       {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
-                      <Icon className={to === '/profile' ? 'size-10' : 'size-12'} />
+                      <Icon
+                        className={`${to === '/profile' ? 'size-10' : 'size-12'} ${to === '/friends' ? '**:[stroke-width:1.22]' : ''}`}
+                      />
                     </span>
                   )}
                   {/* 有還沒看過的徽章：圖示上色，按鈕右上角加紅色「!」（不蓋住圖示）；進過徽章列表後恢復 */}

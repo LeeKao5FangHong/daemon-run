@@ -1,5 +1,5 @@
 // 會員功能對外公開的項目（naming-and-structure.md：其他功能只能從這裡引用）
-export { AddToHomeBanner } from './components/auth/AddToHomeBanner';
+export { AddToHomeBanner, showAddToHomeBanner } from './components/auth/AddToHomeBanner';
 export { AddToHomePrompt } from './components/auth/AddToHomePrompt';
 export { AuthGuard } from './components/auth/AuthGuard';
 export { AuthProvider } from './components/auth/AuthProvider';

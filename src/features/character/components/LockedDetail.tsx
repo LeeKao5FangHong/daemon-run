@@ -38,7 +38,7 @@ export function LockedDetail({ name, item }: LockedDetailProps) {
           )}
           {item.unlockRule && (
             <>
-              <span aria-hidden="true"> ・ </span>
+              <span> {zhTW.shop.card.or} </span>
               {text.unlock.condition(unlockConditionText(item.unlockRule))}
             </>
           )}

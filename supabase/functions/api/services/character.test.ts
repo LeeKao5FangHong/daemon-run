@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   accessoryListResponseSchema,
@@ -79,7 +79,14 @@ describe('getLook', () => {
 });
 
 describe('saveLook', () => {
-  const input = { colorId: 'default', faceId: null, hatId: 'cap', accessoryId: 'scarf' };
+  const input = {
+    colorId: 'default',
+    faceId: null,
+    hatId: 'cap',
+    accessoryId: 'scarf',
+    sockId: 'red-stripe-socks',
+    specialId: null,
+  };
 
   it('AC-CHAR-03 把造型交給資料庫判斷，回傳儲存後的造型', async () => {
     const saved = { ...input, updatedAt: 1797825927480 };
@@ -92,6 +99,7 @@ describe('saveLook', () => {
       p_face_id: null,
       p_hat_id: 'cap',
       p_accessory_id: 'scarf',
+      p_sock_id: 'red-stripe-socks',
     });
   });
 
@@ -198,6 +206,74 @@ describe('listAccessories', () => {
       { id: 'cap', isOwned: true, unlockRule: null },
       { id: 'scarf', isOwned: false, acquire: 'goal', price: 150 },
     ]);
+  });
+});
+
+describe('listAccessories 活動款', () => {
+  const event = {
+    id: 'santa-hat',
+    name: '聖誕帽',
+    category: 'hat',
+    acquire: 'event',
+    price: 150,
+    unlock_rule: { metric: 'event_activity_count', threshold: 5 },
+    event_start: '2026-12-01',
+    event_end: '2027-01-31',
+    sort_order: 11,
+  };
+  const at = (iso: string) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(iso));
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it('活動期間內顯示「期間限定」與活動進度', async () => {
+    at('2026-12-24T04:00:00Z');
+    const result = await listAccessories(
+      fakeDb(
+        { accessories: [event], profiles: [{ timezone: 'Asia/Taipei' }] },
+        { event_activity_count: 3 },
+      ),
+    );
+
+    expect(accessoryListResponseSchema.parse(result).items).toMatchObject([
+      { id: 'santa-hat', isEventActive: true, eventEnd: '2027-01-31', progress: 3 },
+    ]);
+  });
+
+  it('活動結束後，未擁有的人看不到', async () => {
+    at('2027-02-01T04:00:00Z');
+    const result = await listAccessories(
+      fakeDb({ accessories: [event], profiles: [{ timezone: 'Asia/Taipei' }] }),
+    );
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('活動結束後，已擁有的照常顯示且不再標示期間限定', async () => {
+    at('2027-02-01T04:00:00Z');
+    const result = await listAccessories(
+      fakeDb({
+        accessories: [event],
+        user_accessories: [{ accessory_id: 'santa-hat' }],
+        profiles: [{ timezone: 'Asia/Taipei' }],
+      }),
+    );
+
+    expect(result.items).toMatchObject([{ id: 'santa-hat', isOwned: true, isEventActive: false }]);
+  });
+
+  it('依使用者時區判斷最後一天：台北已是 2/1，洛杉磯還是 1/31', async () => {
+    at('2027-01-31T20:00:00Z');
+    const taipei = await listAccessories(
+      fakeDb({ accessories: [event], profiles: [{ timezone: 'Asia/Taipei' }] }),
+    );
+    const la = await listAccessories(
+      fakeDb({ accessories: [event], profiles: [{ timezone: 'America/Los_Angeles' }] }),
+    );
+
+    expect(taipei.items).toEqual([]);
+    expect(la.items).toHaveLength(1);
   });
 });
 

@@ -33,12 +33,12 @@ function NoneIcon() {
 // 畫面矮到整頁（含「換角色衣櫃」按鈕）放不下時，四張卡片改排一列：只壓寬度、高度不變。
 // 門檻是兩列剛好放得下的畫面高度：電腦版視窗 808px、整頁 784px
 const ONE_ROW_IN_DIALOG = {
-  list: '[@media(max-height:807px)]:grid-cols-4 [@media(max-height:807px)]:gap-2',
-  card: '[@media(max-height:807px)]:px-1',
+  list: 'lg:[@media(max-height:807px)]:grid-cols-4 lg:[@media(max-height:807px)]:gap-2',
+  card: 'lg:[@media(max-height:807px)]:px-1',
 };
 const ONE_ROW_IN_PAGE = {
-  list: '[@media(max-height:783px)]:grid-cols-4 [@media(max-height:783px)]:gap-2',
-  card: '[@media(max-height:783px)]:px-1',
+  list: 'lg:[@media(max-height:783px)]:grid-cols-4 lg:[@media(max-height:783px)]:gap-2',
+  card: 'lg:[@media(max-height:783px)]:px-1',
 };
 
 // 我的角色（FR-CHAR-03）：穿著目前造型的吉祥物，可進入角色衣櫃；右上角有「商店」入口（FR-CHAR-02）
@@ -78,17 +78,21 @@ export function MyCharacterPage() {
       { key: 'face', label: text.wardrobe.tabs.face, item: worn(look.data.faceId) },
       { key: 'hat', label: text.wardrobe.tabs.hat, item: worn(look.data.hatId) },
       { key: 'accessory', label: text.wardrobe.tabs.accessory, item: worn(look.data.accessoryId) },
+      { key: 'sock', label: text.wardrobe.tabs.sock, item: worn(look.data.sockId) },
+      { key: 'special', label: text.wardrobe.tabs.special, item: worn(look.data.specialId) },
     ];
     body = (
       <div className="flex flex-col items-center gap-6">
         <CharacterStage />
         <section aria-label={text.currentLook} className="w-full rounded-card bg-surface p-3 pt-0">
           <h2 className="flex h-10 items-center justify-center text-button">{text.currentLook}</h2>
-          <ul className={`grid grid-cols-2 gap-3 ${oneRow.list}`}>
+          <ul
+            className={`grid grid-cols-2 gap-3 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:justify-center ${oneRow.list}`}
+          >
             {slots.map(({ key, label, name, swatch, item }) => (
               <li
                 key={key}
-                className={`flex min-h-28 min-w-0 flex-col items-center justify-center gap-1.5 rounded-card border-2 border-line bg-surface p-3 text-center ${oneRow.card}`}
+                className={`flex min-h-28 min-w-0 flex-col items-center justify-center gap-1.5 rounded-card border-2 border-line bg-surface p-3 text-center max-lg:w-[calc(4em+2rem)] max-lg:px-4 max-lg:break-all ${oneRow.card}`}
               >
                 <span className="flex h-12 w-full items-center justify-center">
                   {swatch ? (

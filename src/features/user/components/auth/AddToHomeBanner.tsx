@@ -11,6 +11,13 @@ import { zhTW } from '@/locales/zh-TW';
 import { AddToHomeDialog } from './AddToHomeDialog';
 
 const DISMISSED_KEY = 'addToHomeBannerDismissed';
+const SHOW_EVENT = 'add-to-home-banner:show';
+
+/** 測試用：不管裝置、是否關過，立刻在首頁顯示橫幅 */
+export function showAddToHomeBanner() {
+  localStorage.removeItem(DISMISSED_KEY);
+  window.dispatchEvent(new Event(SHOW_EVENT));
+}
 
 /** 用手機瀏覽器開啟（不是從主畫面開）才需要提示 */
 function isMobileBrowser() {
@@ -37,11 +44,21 @@ export function AddToHomeBanner() {
   const { pathname, state } = useLocation();
   const [isDismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY) !== null);
   const [isGuideOpen, setGuideOpen] = useState(false);
+  const [isForced, setForced] = useState(false);
   const text = zhTW.auth.addToHome;
 
-  // 剛註冊完時已經跳出教學彈窗，不同時顯示橫幅
-  if (pathname !== '/' || isDismissed || readJustRegistered(state) || !isMobileBrowser())
-    return null;
+  useEffect(() => {
+    const show = () => {
+      setForced(true);
+      setDismissed(false);
+    };
+    window.addEventListener(SHOW_EVENT, show);
+    return () => window.removeEventListener(SHOW_EVENT, show);
+  }, []);
+
+  // 剛註冊完時已經跳出教學彈窗，不同時顯示橫幅；測試按鈕強制顯示時略過裝置判斷
+  if (pathname !== '/' || isDismissed) return null;
+  if (!isForced && (readJustRegistered(state) || !isMobileBrowser())) return null;
 
   function dismiss() {
     localStorage.setItem(DISMISSED_KEY, '1');
@@ -51,8 +68,7 @@ export function AddToHomeBanner() {
   return (
     <>
       <LiftToasts />
-      {/* 橫幅固定在底部；墊高頁面，捲到底時最後一排按鈕不被蓋住 */}
-      <div aria-hidden="true" className="h-28 print:hidden" />
+      {/* 橫幅固定浮在底部，不佔版面：不墊高頁面，首頁才不會多出一塊空白（關掉橫幅就不會蓋到內容） */}
       <aside
         aria-label={text.title}
         className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-105 items-center gap-3 rounded-card border-2 border-primary bg-surface px-4 py-3 text-primary shadow-card print:hidden"
@@ -60,6 +76,7 @@ export function AddToHomeBanner() {
         <p className="flex-1 text-small">{text.banner}</p>
         <Button
           size="dialog"
+          className="h-11! w-24!"
           onClick={() => (canPromptInstall() ? void promptInstall() : setGuideOpen(true))}
         >
           {text.bannerAction}
