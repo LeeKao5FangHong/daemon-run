@@ -5,4 +5,4 @@ export { CreateRecordPage } from './components/CreateRecordPage';
 export { EditRecordForm } from './components/EditRecordForm';
 export { RecordingRecovery } from './components/RecordingRecovery';
 export { PeriodScenery } from './components/PeriodScenery';
-export { dayPeriod } from './dayPeriod';
+export { dayPeriod, type DayPeriod } from './dayPeriod';

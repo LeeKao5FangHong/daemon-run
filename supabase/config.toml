@@ -455,7 +455,7 @@ verify_jwt = false
 
 # 雲端專案的寄信設定：Supabase Auth 經由 Resend 的 SMTP 寄出驗證信與驗證碼信
 # （111-resend-auth-email design.md「Supabase Auth 經由自訂 SMTP 接 Resend」）。
-# 金鑰只放在環境變數：執行 config push 前先在 shell 設定 RESEND_API_KEY（見 supabase/README.md「寄信」）。
+# 金鑰只放在環境變數：推送一律用 push-config.mjs，不要直接 config push（見 supabase/README.md「手動推送」「寄信」）。
 # dev 專案（npm run dev 與 Vercel 連這個專案）
 [remotes.dev]
 project_id = "xxvzvihyaqmjwamtwdwa"

@@ -1,9 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { resetNewBadges, useTestBadgeGrant } from '@/features/badge';
+import { badgeApi, badgeKeys, resetNewBadges, useTestBadgeGrant } from '@/features/badge';
+import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
+import { useTestGoals } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
@@ -24,6 +27,11 @@ export function HomeTestButton({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { play, overlay } = useTestBadgeGrant();
+  const queryClient = useQueryClient();
+  const grantOutfit = useGrantTestOutfit();
+  const clearOwned = useClearTestOwned();
+  const resetDailyReward = useResetDailyReward();
+  const goals = useTestGoals();
 
   return (
     <>
@@ -69,6 +77,65 @@ export function HomeTestButton({
           {copy.tour}
         </Button>
         <Button
+          onClick={() => {
+            setIsOpen(false);
+            // 後端隨機送一件還沒擁有的服裝或顏色（只有開發、驗證環境有這支 API）
+            void grantOutfit().then(
+              (granted) => showToast(granted ? copy.outfitGranted(granted.name) : copy.outfitNone),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.outfit}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            void goals.apply().then(
+              () => showToast(copy.goalsApplied),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.applyGoals}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void resetDailyReward().then(
+              () => showToast(copy.dailyRewardReset),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.resetDailyReward}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void goals.clear().then(
+              () => showToast(copy.goalsCleared),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.clearGoals}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void clearOwned().then(
+              () => showToast(copy.cleared),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.clear}
+        </Button>
+        <Button
           variant="white"
           onClick={() => {
             setIsOpen(false);
@@ -89,6 +156,22 @@ export function HomeTestButton({
           }}
         >
           {copy.clearBadges}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            // 刪掉後端的徽章紀錄（只有開發、驗證環境有這支 API），再重新讀徽章列表
+            void badgeApi.clearMyBadges().then(
+              () => {
+                void queryClient.invalidateQueries({ queryKey: badgeKeys.all });
+                showToast(copy.backendBadgesCleared);
+              },
+              () => showToast(copy.backendBadgesFailed),
+            );
+          }}
+        >
+          {copy.clearBackendBadges}
         </Button>
       </Dialog>
       {overlay}

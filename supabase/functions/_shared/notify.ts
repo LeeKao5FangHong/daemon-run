@@ -25,6 +25,7 @@ export const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
   badge_earned: { enabled: true, channels: ['in_app'] },
   weekly_summary: { enabled: true, channels: ['in_app'] },
   account_security: { enabled: true, channels: ['in_app', 'email'] },
+  friend_nudge: { enabled: true, channels: ['in_app'] },
 };
 
 /** 有信件樣板的類型；其他類型即使設定裡有信箱，也只建立 App 內通知（否則寄件佇列寄不出去） */

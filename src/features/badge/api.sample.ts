@@ -238,4 +238,8 @@ export const sampleBadgeApi: BadgeApi = {
       : SAMPLE_BADGES;
     return Promise.resolve({ items: items.map((badge) => ({ ...badge })) });
   },
+  // 範例資料沒有後端的徽章紀錄可清
+  clearMyBadges() {
+    return Promise.resolve();
+  },
 };

@@ -50,6 +50,8 @@ export const notificationTypeSchema = z.enum([
   'ramp_up',
   'badge_earned',
   'account_security',
+  // 好友催運動（#228、09-friend/friend.md FR-FRND-19）
+  'friend_nudge',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

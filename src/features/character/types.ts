@@ -80,6 +80,9 @@ export type PurchaseItemInput = {
 
 export type PurchaseItemResult = { wallet: Wallet; itemKind: ItemKind; itemId: string };
 
+// 測試用：送出的物品
+export type TestOutfit = { kind: 'accessory' | 'color'; id: string; name: string };
+
 export type BuyGemsInput = { gems: GemPack; requestId: string };
 export type BuyGemsResult = { wallet: Wallet };
 

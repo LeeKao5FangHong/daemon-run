@@ -10,6 +10,7 @@ import {
   resetNewBadges,
   useNewBadges,
 } from '@/features/badge/newBadgeStore';
+import { badgeApi } from '@/features/badge';
 import { shopApi } from '@/features/character/api';
 import type { CoinGrant } from '@/features/character/types';
 import { resetSampleCharacter } from '@/features/character/api.sample';
@@ -184,6 +185,79 @@ describe('首頁（#68）', () => {
 
     expect(await screen.findByText(zhTW.home.testDialog.badgesCleared)).toBeInTheDocument();
     expect(screen.getByTestId('granted')).toHaveTextContent('0');
+  });
+
+  it('按「測試」選「清除後端徽章資料」，呼叫後端清除並提示；失敗時提示失敗', async () => {
+    const clear = vi.spyOn(badgeApi, 'clearMyBadges');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearBackendBadges }));
+    expect(await screen.findByText(zhTW.home.testDialog.backendBadgesCleared)).toBeInTheDocument();
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    clear.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearBackendBadges }));
+    expect(await screen.findByText(zhTW.home.testDialog.backendBadgesFailed)).toBeInTheDocument();
+  });
+
+  it('按「測試」選「獲得服裝」，向後端要一件並提示名稱；都已擁有時提示', async () => {
+    const grant = vi
+      .spyOn(shopApi, 'grantTestOutfit')
+      .mockResolvedValueOnce({ kind: 'accessory', id: 'cap', name: '棒球帽' });
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
+    expect(
+      await screen.findByText(zhTW.home.testDialog.outfitGranted('棒球帽')),
+    ).toBeInTheDocument();
+
+    grant.mockResolvedValueOnce(null);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
+    expect(await screen.findByText(zhTW.home.testDialog.outfitNone)).toBeInTheDocument();
+  });
+
+  it('按「測試」選「清除所有已擁有物品」，呼叫後端；失敗時提示', async () => {
+    const clear = vi.spyOn(shopApi, 'clearTestOutfits');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
+    expect(await screen.findByText(zhTW.home.testDialog.cleared)).toBeInTheDocument();
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    clear.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clear }));
+    expect(await screen.findByText(zhTW.home.testDialog.testFailed)).toBeInTheDocument();
+  });
+
+  it('按「測試」選「重置今日獎勵領取」「清除目標與生效紀錄」「讓待生效的目標立即生效」，各呼叫後端', async () => {
+    const reset = vi.spyOn(shopApi, 'resetTodayCoinGrants');
+    const clearGoals = vi.spyOn(userApi, 'clearTestGoals').mockResolvedValue(undefined);
+    const applyGoals = vi.spyOn(userApi, 'applyTestGoals').mockResolvedValue(undefined);
+    mockData();
+    renderPage(true);
+    const open = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.resetDailyReward }));
+    expect(await screen.findByText(zhTW.home.testDialog.dailyRewardReset)).toBeInTheDocument();
+    expect(reset).toHaveBeenCalledTimes(1);
+
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearGoals }));
+    expect(await screen.findByText(zhTW.home.testDialog.goalsCleared)).toBeInTheDocument();
+    expect(clearGoals).toHaveBeenCalledTimes(1);
+
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.applyGoals }));
+    expect(await screen.findByText(zhTW.home.testDialog.goalsApplied)).toBeInTheDocument();
+    expect(applyGoals).toHaveBeenCalledTimes(1);
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
@@ -552,7 +626,8 @@ describe('首頁（#68）', () => {
     expect(href(copy.links.records)).toBe('/history');
     expect(href(copy.links.overview)).toBe('/trends');
     expect(href(copy.links.badges)).toBe('/badges');
-    expect(href(zhTW.nav.notifications)).toBe('/notifications');
+    // 手機版這一格是好友（通知只在電腦版）
+    expect(href(zhTW.menu.friends)).toBe('/friends');
     // 手機版沒有設定捷徑，原本的位置是「我的角色」，最後一格是「商店」
     expect(href(zhTW.character.homeButton)).toBe('/character');
     expect(href(zhTW.shop.title)).toBe('/shop');

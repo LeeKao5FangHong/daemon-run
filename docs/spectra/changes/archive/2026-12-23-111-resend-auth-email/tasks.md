@@ -37,3 +37,5 @@
 2026-12-15：3.3 從 `http://localhost:5174` 註冊時連結回到 5174。查 Supabase Auth 原始碼（`IsRedirectURLValid`）確認本機網址不檢查埠號、本機 IP 一律接受，屬預期行為；退回 `site_url` 的測試要改用不在允許清單內的非本機網域（例如 Vercel 預覽網址）。design.md Risks 已補充。
 
 2026-12-15：使用者決定 3.3 以已完成的項目結案，其餘記為未測：Outlook 收件、`AC-AUTH-17` 從登入頁重寄、`AC-AUTH-11` 忘記密碼只寄給已註冊信箱、以非本機網域測試退回 `site_url`。已測：Gmail 從 `https://beta.daemon-run.app` 註冊，幾秒內進收件匣，連結回到 beta 並完成驗證；SPF、DKIM、DMARC 皆 PASS。未測項目在 PR 說明列出。
+
+2026-12-23：使用者確認 `AC-AUTH-11`（忘記密碼只寄給已註冊信箱）與 `AC-AUTH-17`（從登入頁重寄驗證信）已實測沒有問題。仍未測：Outlook 收件、以非本機網域測試退回 `site_url`，封存時列為已知缺口。

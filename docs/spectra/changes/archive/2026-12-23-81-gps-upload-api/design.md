@@ -43,7 +43,7 @@
 
 軌跡用欄式而不是物件陣列：與資料庫儲存格式相同，不必轉換，JSON 也較小。
 
-Zod 的請求層檢查：`lat` 在 ±90、`lon` 在 ±180、`hAccM`、`vAccM`、`speedMps` 不小於 0 且小於 1000（`max_speed_mps` 欄位是 `numeric(6,3)`），點數 2 到 100,000（12 小時每秒一點為 43,200 點，留兩倍以上空間）。回應沿用 `createdActivityResponseSchema`。
+Zod 的請求層檢查：`lat` 在 ±90、`lon` 在 ±180、`hAccM`、`vAccM` 不小於 0 且小於 1000，`speedMps` 不小於 0 且不大於 999.99（`max_speed_mps` 欄位是 `numeric(6,3)`，四捨五入到 2 位後仍要存得進去；#135 由「小於 1000」改為此上限），點數 2 到 100,000（12 小時每秒一點為 43,200 點，留兩倍以上空間）。回應沿用 `createdActivityResponseSchema`。
 
 ### 驗證規則與錯誤代碼
 
@@ -90,7 +90,7 @@ GPS 上傳不檢查與既有紀錄的時間重疊，也不回 `possible_duplicat
 
 - `elapsedSec` = `round((endedAt − startedAt) ÷ 1000)`，含暫停。
 - 以最新 ParamSet 呼叫 #29 的 `buildSegments`（與初次計算同一個版本）：`distanceM` = 各區段距離加總（`signal_lost` 為 0、暫停不在區段內）；`movingSec` = 非 `idle` 區段秒數加總，也就是扣掉暫停與閒置（README「movingSec 扣掉閒置與暫停」）。
-- `ascentM`、`descentM`：走訪 `[startedAt, endedAt]` 內相鄰兩個可用點（偵測訊號中斷時排除精度差的點），跳過跨暫停與間隔不小於中斷門檻的兩點，累計正負高度差；沒有高度時為 0。
+- `ascentM`、`descentM`：走訪 `[startedAt, endedAt]` 內相鄰兩個可用點（偵測訊號中斷時排除精度差的點），跳過跨暫停與間隔不小於中斷門檻的兩點，累計正負高度差；沒有高度時為 0。之後 #170（163-ascent-filter）改為門檻濾波，以 `docs/spectra/specs/ascent-filter/` 為準。
 - `avgSpeedMps` = `distanceM ÷ movingSec`（`movingSec` 為 0 時為 0）；`maxSpeedMps` = 範圍內、不在暫停中的可用點 `speedMps` 最大值，沒有任何速度時用區段平均速度的最大值。
 - `rawStartedAt` / `rawEndedAt` 等於 `startedAt` / `endedAt`。`idle_auto` 時 `endedAt` 之後的點照樣存進軌跡，但不在計算範圍內。
 
