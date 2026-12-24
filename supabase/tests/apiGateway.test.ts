@@ -57,7 +57,12 @@ describe('api gateway', () => {
     });
 
     const cookies = response.headers.getSetCookie();
-    expect(cookies).toHaveLength(2);
+    // 登入的兩個 Cookie，加上新裝置通知用來辨識瀏覽器的 dr_device（#40）
+    expect(cookies.map((cookie) => cookie.split('=')[0]).toSorted()).toEqual([
+      'dr_access',
+      'dr_device',
+      'dr_refresh',
+    ]);
     for (const cookie of cookies) {
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/Secure/);
