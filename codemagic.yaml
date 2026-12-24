@@ -1,11 +1,60 @@
 # Codemagic 建置設定（#241 技術驗證）：iOS 一定要在 macOS 上建置，開發機是 Windows，所以交給 Codemagic。
 # 只在 Codemagic 網頁手動觸發，不跟著 push 自動跑，省下免費額度（個人帳號每月 500 分鐘 macOS）。
 #
-# 第一次使用前要在 Codemagic 設定：
-# 1. 連結這個 GitHub repo
-# 2. Team settings > Integrations > Developer Portal 加入 App Store Connect API key，名稱填 daemon-run
-# 3. 在 Apple Developer 登記要安裝的 iPhone（UDID），開發版只能裝在登記過的裝置上
+# 第一次使用前要在 Codemagic 連結這個 GitHub repo。
+#
+# 還沒有 Apple 開發者帳號時用 ios-unsigned：產生沒有簽章的 ipa，在 Windows 用 Sideloadly 等工具以免費 Apple ID
+# 簽章後裝到自己的 iPhone。免費簽章 7 天後失效要重裝，也不支援 Associated Domains（驗證信連結測不了）。
+#
+# 有開發者帳號後改用 ios-dev，另外要：
+# 1. Team settings > Integrations > Developer Portal 加入 App Store Connect API key，名稱填 daemon-run
+# 2. 在 Apple Developer 登記要安裝的 iPhone（UDID），開發版只能裝在登記過的裝置上
 workflows:
+  ios-unsigned:
+    name: iOS 未簽章版（免費 Apple ID 自行安裝）
+    # Capacitor 9 需要 Node 24 以上、Xcode 27 以上
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 24
+      xcode: latest
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        # 免費 Apple ID 會登記這個 Bundle ID；用另一個，避免正式的 app.daemonrun 先被個人帳號登記走
+        BUNDLE_ID: app.daemonrun.sideload
+        VITE_API_ORIGIN: https://beta.daemon-run.app
+        VITE_ENABLE_GPS_REPLAY: 'true'
+    scripts:
+      - name: 安裝套件
+        script: npm ci
+      - name: 建置網頁
+        script: npm run build
+      - name: 同步到 iOS 專案
+        script: npx cap sync ios
+      - name: 建置 App（不簽章）
+        # Debug 組態：WebView 可以用網頁檢閱工具除錯
+        script: |
+          xcodebuild build \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios/derived \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+      - name: 打包成 ipa
+        script: |
+          rm -rf build/ios/unsigned
+          mkdir -p build/ios/unsigned/Payload
+          cp -R build/ios/derived/Build/Products/Debug-iphoneos/App.app build/ios/unsigned/Payload/
+          cd build/ios/unsigned && zip -qry ../daemon-run-unsigned.ipa Payload
+    artifacts:
+      - build/ios/daemon-run-unsigned.ipa
+
   ios-dev:
     name: iOS 開發版（技術驗證）
     # Capacitor 9 需要 Node 24 以上、Xcode 27 以上
