@@ -34,7 +34,9 @@
 - `action` 等於該路由的 action：`signup`、`resend_signup`、`login`、`forgot_password`（前端 render 時帶同一個值），避免一個畫面取得的 token 被拿去打另一個 API。
 - 有設定 `TURNSTILE_HOSTNAMES`（逗號分隔，例如 `beta.daemon-run.app`）時，`hostname` 必須在清單內；沒設定時不檢查（本機與 `test:db`）。
 
-token 不是字串、空字串或超過 2048 字元時，不呼叫 siteverify 直接視為沒通過。檢查放在 service 函式最前面（`signUp`、`resendSignup`、`logIn`、`requestPasswordResetCode`），在登入鎖定查詢與任何寄信之前，所以沒通過時不會寄信、也不會動到登入失敗次數。
+token 不是字串、空字串或超過 2048 字元時，不呼叫 siteverify 直接視為沒通過。
+
+使用 Cloudflare 測試 secret（本機、verify 專案）時，siteverify 的回應沒有 `action`、`hostname` 固定為 `example.com`，並帶 `metadata.result_with_testing_key: true`（2026-12-23 實測）。這種回應只檢查 `success`，不檢查 action 與 hostname；正式 secret 不會回傳這個標記。檢查放在 service 函式最前面（`signUp`、`resendSignup`、`logIn`、`requestPasswordResetCode`），在登入鎖定查詢與任何寄信之前，所以沒通過時不會寄信、也不會動到登入失敗次數。
 
 驗證器以 `ApiDeps.captcha`（`CaptchaVerifier` 介面，`verify(token, action, clientIp?)`）注入：正式環境由 `createDeps` 依 `TURNSTILE_SECRET_KEY` 建立；`test:db` 換成不連外網的假實作。
 

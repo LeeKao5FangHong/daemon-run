@@ -40,6 +40,30 @@ describe('turnstile verifier treats rejection, mismatches, network error, timeou
     await expect(verifier.verify('token', 'login')).resolves.toBe(false);
   });
 
+  it('accepts results from Cloudflare testing keys, which carry no action and hostname example.com', async () => {
+    // 2026-12-23 以測試 secret 實測 siteverify 的回應
+    const testing = {
+      success: true,
+      'error-codes': [],
+      hostname: 'example.com',
+      metadata: { result_with_testing_key: true },
+    };
+    const verifier = turnstileVerifier({
+      secret: '1x0000000000000000000000000000000AA',
+      hostnames: ['beta.daemon-run.app'],
+      fetchImpl: fakeFetch(testing),
+    });
+    await expect(verifier.verify('XXXX.DUMMY.TOKEN.XXXX', 'login')).resolves.toBe(true);
+  });
+
+  it('still rejects a failed result from a testing key', async () => {
+    const verifier = turnstileVerifier({
+      secret: '2x0000000000000000000000000000000AA',
+      fetchImpl: fakeFetch({ success: false, metadata: { result_with_testing_key: true } }),
+    });
+    await expect(verifier.verify('token', 'login')).resolves.toBe(false);
+  });
+
   it('checks hostname only when an allowlist is configured', async () => {
     const other = { ...passing, hostname: 'evil.example.com' };
     const strict = turnstileVerifier({
