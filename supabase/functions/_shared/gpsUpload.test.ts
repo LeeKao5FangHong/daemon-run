@@ -353,6 +353,29 @@ describe('summarizeGpsTrack', () => {
     expect(summary.descentM).toBeCloseTo(20, 0);
   });
 
+  it('精度差的點不參與爬升：精度 80 m 的點比前後高 50 m 時爬升為 0', () => {
+    const input = walk20();
+    input.track.altM = input.track.t.map(() => 100);
+    input.track.altM[600] = 150;
+    input.track.hAccM[600] = 80;
+    const summary = summarizeGpsTrack(input, params);
+
+    expect(summary.ascentM).toBe(0);
+    expect(summary.descentM).toBe(0);
+  });
+
+  it('訊號中斷後爬升重新起算：40 秒沒有定位點、前後高度差 50 m 時爬升為 0', () => {
+    const input = upload([
+      { sec: 600, kmh: 5 },
+      { sec: 40, kmh: 5, gap: true, altGainM: 50 },
+      { sec: 600, kmh: 5 },
+    ]);
+    const summary = summarizeGpsTrack(input, params);
+
+    expect(summary.ascentM).toBe(0);
+    expect(summary.descentM).toBe(0);
+  });
+
   it('counts ascent and descent inside the recording only, skipping pauses', () => {
     const input = upload([
       { sec: 600, kmh: 5, altGainM: 30 },
