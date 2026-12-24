@@ -1,14 +1,14 @@
 # Codemagic 建置設定（#241 技術驗證）：iOS 一定要在 macOS 上建置，開發機是 Windows，所以交給 Codemagic。
 # 只在 Codemagic 網頁手動觸發，不跟著 push 自動跑，省下免費額度（個人帳號每月 500 分鐘 macOS）。
 #
-# 第一次使用前要在 Codemagic 連結這個 GitHub repo。
+# 第一次使用前要在 Codemagic 連結這個 GitHub repo。各流程的用法見 docs/conventions/app-development.md。
 #
 # 還沒有 Apple 開發者帳號時用 ios-unsigned：產生沒有簽章的 ipa，在 Windows 用 Sideloadly 等工具以免費 Apple ID
 # 簽章後裝到自己的 iPhone。免費簽章 7 天後失效要重裝，也不支援 Associated Domains（驗證信連結測不了）。
 #
-# 有開發者帳號後改用 ios-dev，另外要：
+# 有開發者帳號後改用 ios-testflight：上傳到 TestFlight，用 iPhone 的 TestFlight App 安裝，不必登記裝置。另外要：
 # 1. Team settings > Integrations > Developer Portal 加入 App Store Connect API key，名稱填 daemon-run
-# 2. 在 Apple Developer 登記要安裝的 iPhone（UDID），開發版只能裝在登記過的裝置上
+# 2. App Store Connect 先建立 Bundle ID 為 app.daemonrun 的 App
 workflows:
   ios-unsigned:
     name: iOS 未簽章版（免費 Apple ID 自行安裝）
@@ -23,13 +23,13 @@ workflows:
         XCODE_SCHEME: App
         # 免費 Apple ID 會登記這個 Bundle ID；用另一個，避免正式的 app.daemonrun 先被個人帳號登記走
         BUNDLE_ID: app.daemonrun.sideload
-        VITE_API_ORIGIN: https://beta.daemon-run.app
         VITE_ENABLE_GPS_REPLAY: 'true'
     scripts:
       - name: 安裝套件
         script: npm ci
       - name: 建置網頁
-        script: npm run build
+        # app 模式：API 指向 beta（vite.config.ts）
+        script: npm run build:app
       - name: 同步到 iOS 專案
         script: npx cap sync ios
       - name: 建置 App（不簽章）
@@ -55,8 +55,8 @@ workflows:
     artifacts:
       - build/ios/daemon-run-unsigned.ipa
 
-  ios-dev:
-    name: iOS 開發版（技術驗證）
+  ios-testflight:
+    name: iOS TestFlight（內部測試）
     # Capacitor 9 需要 Node 24 以上、Xcode 27 以上
     instance_type: mac_mini_m2
     max_build_duration: 60
@@ -66,30 +66,40 @@ workflows:
       node: 24
       xcode: latest
       ios_signing:
-        distribution_type: development
+        distribution_type: app_store
         bundle_identifier: app.daemonrun
       vars:
         # Capacitor 8 起預設用 Swift Package Manager，沒有 .xcworkspace
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
-        # App 的頁面在手機本機，API 要用完整網址（src/lib/apiClient.ts）
-        VITE_API_ORIGIN: https://beta.daemon-run.app
         # 技術驗證時可用 GPX 重播測試紀錄流程，不必每次到戶外
         VITE_ENABLE_GPS_REPLAY: 'true'
     scripts:
       - name: 安裝套件
         script: npm ci
       - name: 建置網頁
-        script: npm run build
+        # app 模式：API 指向 beta（vite.config.ts）
+        script: npm run build:app
       - name: 同步到 iOS 專案
         script: npx cap sync ios
       - name: 套用簽章設定
-        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+        # 只給內部測試人員，不送 TestFlight 外部測試的審核
+        script: |
+          xcode-project use-profiles --project "$XCODE_PROJECT" \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}'
       - name: 建置 ipa
-        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+        # 每次上傳的 build 號碼要遞增：用 Codemagic 內建的 BUILD_NUMBER（這個流程第幾次建置）
+        script: |
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" \
+            --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
 
   # Android 建議在本機用 Android Studio 建置與除錯；這個流程給還沒裝好環境時先拿到可安裝的 APK。
   # 每次建置的除錯簽章不同，App Links 的網域驗證要用本機或固定的簽章
@@ -101,13 +111,13 @@ workflows:
       node: 24
       java: 21
       vars:
-        VITE_API_ORIGIN: https://beta.daemon-run.app
         VITE_ENABLE_GPS_REPLAY: 'true'
     scripts:
       - name: 安裝套件
         script: npm ci
       - name: 建置網頁
-        script: npm run build
+        # app 模式：API 指向 beta（vite.config.ts）
+        script: npm run build:app
       - name: 同步到 Android 專案
         script: npx cap sync android
       - name: 建置 APK
