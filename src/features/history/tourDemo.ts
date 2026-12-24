@@ -54,6 +54,9 @@ function summaryOf(state: DemoState): ActivitySummary {
     kcal: 294,
     isHidden: state.isHidden,
     mood: null,
+    movingSec: DURATION_SEC,
+    // 範例紀錄的時區是台灣
+    localDate: new Date(state.startedAt + 8 * 3_600_000).toISOString().slice(0, 10),
   };
 }
 

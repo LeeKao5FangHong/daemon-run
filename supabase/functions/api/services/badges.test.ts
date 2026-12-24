@@ -14,9 +14,21 @@ const badge = (id: string, rule: unknown) => ({
 });
 
 // 只做出 listBadges 用到的查詢鏈
-function fakeDb(badges: unknown[], mine: unknown[], activities: unknown[] = []) {
+// activities 是最近一筆紀錄（連續天數用）；currentStreakWeeks 是趨勢的目前持續週數
+function fakeDb(
+  badges: unknown[],
+  mine: unknown[],
+  {
+    activities = [],
+    currentStreakWeeks = 1,
+  }: { activities?: unknown[]; currentStreakWeeks?: number } = {},
+) {
   const tables: Record<string, unknown[]> = { badges, user_badges: mine, activities };
   return {
+    rpc: async (name: string) => ({
+      data: name === 'get_personal_records' ? { currentStreakWeeks } : null,
+      error: null,
+    }),
     from: (table: string) => {
       const builder = {
         select: () => builder,
@@ -71,34 +83,27 @@ describe('listBadges', () => {
   });
 });
 
-const weeklyProgress = async (lastDate: string, granted_at: string | null = null) => {
+const weeklyProgress = async (currentStreakWeeks: number, granted_at: string | null = null) => {
   const db = fakeDb(
     [badge(ID, { metric: 'active_weeks', threshold: 4 })],
     [{ badge_id: ID, progress: 3, granted_at, revoked_at: null }],
-    [{ local_date: lastDate, timezone: 'Asia/Taipei' }],
+    { currentStreakWeeks },
   );
   return (await listBadges(db, 'user-1')).items[0].progress;
 };
 
+// 是否中斷看趨勢的目前持續週數（get_personal_records，依每週目標判斷，FR-TRD-06）
 describe('listBadges 連續週數', () => {
-  beforeEach(() => {
-    // 2026-12-09（週三）
-    vi.useFakeTimers({ now: Date.parse('2026-12-09T04:00:00Z') });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
+  it('目前持續週數不為 0，照存的週數顯示', async () => {
+    await expect(weeklyProgress(3)).resolves.toBe(3);
   });
 
-  it('上週有紀錄，照存的週數顯示', async () => {
-    await expect(weeklyProgress('2026-11-30')).resolves.toBe(3);
-  });
-
-  it('上週和本週都沒有紀錄，未取得的週數顯示 0', async () => {
-    await expect(weeklyProgress('2026-11-29')).resolves.toBe(0);
+  it('AC-TRD-12 目前持續週數為 0（例如上週沒達到每週目標），未取得的週數顯示 0', async () => {
+    await expect(weeklyProgress(0)).resolves.toBe(0);
   });
 
   it('已取得的徽章不歸零', async () => {
-    await expect(weeklyProgress('2026-11-01', '2026-11-02T00:00:00Z')).resolves.toBe(3);
+    await expect(weeklyProgress(0, '2026-11-02T00:00:00Z')).resolves.toBe(3);
   });
 });
 
@@ -106,7 +111,7 @@ const dailyProgress = async (lastDate: string, granted_at: string | null = null)
   const db = fakeDb(
     [badge(ID, { metric: 'active_days', threshold: 7 })],
     [{ badge_id: ID, progress: 3, granted_at, revoked_at: null }],
-    [{ local_date: lastDate, timezone: 'Asia/Taipei' }],
+    { activities: [{ local_date: lastDate, timezone: 'Asia/Taipei' }] },
   );
   return (await listBadges(db, 'user-1')).items[0];
 };

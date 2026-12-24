@@ -4,6 +4,12 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import { badgeApi } from '@/features/badge/api';
 import { sampleBadgeApi } from '@/features/badge/api.sample';
+import { characterApi, shopApi, type CharacterApi, type ShopApi } from '@/features/character/api';
+import {
+  resetSampleCharacter,
+  sampleCharacterApi,
+  sampleShopApi,
+} from '@/features/character/api.sample';
 import { activityApi, type ActivityApi } from '@/features/history/api';
 import { sampleActivityApi } from '@/features/history/api.sample';
 import { setTourAutoStart } from '@/lib/tourStore';
@@ -25,6 +31,8 @@ setTourAutoStart(false);
 // 測試裡再 vi.spyOn 同一個方法即可改成自己的回應。先複製一份，避免 spy 呼叫到自己
 const sampleMethods: ActivityApi = { ...sampleActivityApi };
 const sampleGetBadges = sampleBadgeApi.getBadges.bind(sampleBadgeApi);
+const sampleCharacter: CharacterApi = { ...sampleCharacterApi };
+const sampleShop: ShopApi = { ...sampleShopApi };
 beforeEach(() => {
   for (const name of Object.keys(sampleMethods) as (keyof ActivityApi)[]) {
     vi.spyOn(activityApi, name).mockImplementation(
@@ -33,6 +41,19 @@ beforeEach(() => {
   }
   // badgeApi 也接後端，同樣預設改用範例版
   vi.spyOn(badgeApi, 'getBadges').mockImplementation(sampleGetBadges);
+  vi.spyOn(badgeApi, 'clearMyBadges').mockResolvedValue(undefined);
+  // 角色系統（#142）也接後端；每個測試從範例的初始狀態開始
+  resetSampleCharacter();
+  for (const name of Object.keys(sampleCharacter) as (keyof CharacterApi)[]) {
+    vi.spyOn(characterApi, name).mockImplementation(
+      sampleCharacter[name] as (...args: unknown[]) => Promise<never>,
+    );
+  }
+  for (const name of Object.keys(sampleShop) as (keyof ShopApi)[]) {
+    vi.spyOn(shopApi, name).mockImplementation(
+      sampleShop[name] as (...args: unknown[]) => Promise<never>,
+    );
+  }
 });
 
 // jsdom 還沒有實作 <dialog> 的開關方法

@@ -36,6 +36,30 @@ const darkModeCss = `
   .dm-box { background-color: #0b1a2e !important; border-color: #2e4f78 !important; }
 }`;
 
+/**
+ * 一列滿版區塊。內距要寫在儲存格上：Section 的 style 會落在 <table>，Gmail 會忽略表格的 padding，
+ * 內容就會貼齊卡片邊緣
+ */
+function Band({
+  className,
+  backgroundColor,
+  padding,
+  children,
+}: {
+  className?: string;
+  backgroundColor?: string;
+  padding: string;
+  children: ReactNode;
+}) {
+  return (
+    <Section className={className} style={backgroundColor ? { backgroundColor } : undefined}>
+      <Row>
+        <Column style={{ padding }}>{children}</Column>
+      </Row>
+    </Section>
+  );
+}
+
 type EmailLayoutProps = {
   /** 信箱列表的預覽文字 */
   preview: string;
@@ -76,10 +100,7 @@ export function EmailLayout({
             color: colors.primary,
           }}
         >
-          <Section
-            className="dm-header"
-            style={{ backgroundColor: colors.primary, padding: '14px 40px' }}
-          >
+          <Band className="dm-header" backgroundColor={colors.primary} padding="14px 40px">
             <Row>
               <Column style={{ width: '60px', verticalAlign: 'top' }}>
                 <Img
@@ -118,12 +139,9 @@ export function EmailLayout({
                 </Text>
               </Column>
             </Row>
-          </Section>
-          <Section style={{ padding: '32px 40px' }}>{children}</Section>
-          <Section
-            className="dm-footer"
-            style={{ backgroundColor: colors.cream, padding: '20px 40px' }}
-          >
+          </Band>
+          <Band padding="32px 40px">{children}</Band>
+          <Band className="dm-footer" backgroundColor={colors.cream} padding="20px 40px">
             <Text
               style={{ margin: 0, fontSize: '12px', lineHeight: '26px', color: colors.footerText }}
             >
@@ -136,7 +154,7 @@ export function EmailLayout({
               這封信由 daemon run 自動寄出，請勿直接回覆。
             </Text>
             {footerExtra}
-          </Section>
+          </Band>
         </Container>
       </Body>
     </Html>

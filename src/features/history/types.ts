@@ -13,6 +13,10 @@ export type ActivitySummary = {
   type: ActivityType;
   startedAt: number;
   endedAt: number;
+  // 移動時間（秒），首頁的今日運動分鐘用
+  movingSec: number;
+  // 紀錄時區的當地日期（YYYY-MM-DD），首頁分今天與本週用
+  localDate: string;
   distanceM: number | null;
   avgSpeedMps: number | null;
   // 未四捨五入，由後端計算（NFR-KCAL-01）
@@ -88,10 +92,10 @@ export type ActivitySource = 'web_gps' | 'gpx' | 'fit' | 'healthkit' | 'manual';
 // GPS 軌跡點（WGS84）；順序即行進順序
 export type RoutePoint = { lat: number; lng: number };
 
-// 建立紀錄後的結果，給結果畫面顯示熱量、破紀錄與徽章（FR-REC-06、FR-TRD-05）
+// 建立紀錄後的結果，給結果畫面顯示熱量、破紀錄、徽章與荷包蛋（FR-REC-06、FR-TRD-05、FR-COIN-07）
 export type CreatedActivity = Pick<
   CreatedActivityResponse,
-  'activityId' | 'kcal' | 'brokenRecords' | 'badges'
+  'activityId' | 'kcal' | 'brokenRecords' | 'badges' | 'coins'
 >;
 
 // 建立或編輯紀錄時送出的欄位；熱量、速度由後端計算

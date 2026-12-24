@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/apiError';
 import type { ActivityDetailResponse, ActivitySummary } from '@/types/api/activities';
 
-import { httpActivityApi as api } from './api.http';
+import { httpActivityApi as api, toActivitySummary } from './api.http';
 import type { GetActivitiesParams, NewActivity } from './types';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -166,6 +166,8 @@ describe('httpActivityApi 建立紀錄', () => {
       kcal: 294,
       brokenRecords: ['longestDistance'],
       badges: [],
+      // 回應沒有 coins（舊版後端）時當成沒有獲得荷包蛋
+      coins: { items: [], isTooOld: false },
     });
     expect(calls).toHaveLength(1);
     expect(calls[0].body).toMatchObject({
@@ -615,5 +617,12 @@ describe('httpActivityApi 錯誤', () => {
     serve({ [`GET /activities/${ID}`]: { body: detail({ snapshot: null }) } });
 
     await expect(api.getActivity(ID)).rejects.toMatchObject({ code: 'unknown' });
+  });
+});
+
+describe('toActivitySummary', () => {
+  it('帶上移動時間與紀錄的當地日期（首頁計算今天與本週用，FR-HOME-02、05）', () => {
+    const item = toActivitySummary(summary({ movingSec: 1290, localDate: '2026-12-18' }));
+    expect(item).toMatchObject({ movingSec: 1290, localDate: '2026-12-18' });
   });
 });

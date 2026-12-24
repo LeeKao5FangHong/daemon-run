@@ -7,14 +7,24 @@ import {
   badgeListResponseSchema,
   notificationListQuerySchema,
   notificationListResponseSchema,
+  unsubscribeRequestSchema,
+  unsubscribeResponseSchema,
 } from '../../../../src/types/api/notifications.ts';
 import type { ApiDeps } from '../deps.ts';
-import { createRouter, errorResponses, jsonResponse, noContent, signedIn } from '../openapi.ts';
+import {
+  createRouter,
+  errorResponses,
+  jsonBody,
+  jsonResponse,
+  noContent,
+  signedIn,
+} from '../openapi.ts';
 import { listBadges } from '../services/badges.ts';
 import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  unsubscribeWeeklySummary,
 } from '../services/notifications.ts';
 import { requireSession } from '../session.ts';
 
@@ -95,6 +105,23 @@ export function registerNotificationRoutes(deps: ApiDeps) {
       const { db, userId } = c.get('session');
       return c.json(await listBadges(db, userId, c.req.valid('query').q), 200);
     },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/unsubscribe',
+      tags: ['通知'],
+      summary: '一鍵退訂每週摘要信',
+      description:
+        '免登入。用每週摘要信中的一次性 token 關閉每週摘要的信箱管道，App 內管道不變（FR-NOTI-06、NFR-NOTI-04、AC-NOTI-06）。token 未知、已用或超過 30 天一律回傳 unsubscribe_link_invalid。',
+      request: { body: jsonBody(unsubscribeRequestSchema) },
+      responses: {
+        200: jsonResponse(unsubscribeResponseSchema, '已退訂'),
+        ...errorResponses('invalid_request', 'unsubscribe_link_invalid'),
+      },
+    }),
+    async (c) => c.json(await unsubscribeWeeklySummary(deps.admin, c.req.valid('json').token), 200),
   );
 
   return router;

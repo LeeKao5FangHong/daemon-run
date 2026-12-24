@@ -25,6 +25,16 @@ export const notificationListResponseSchema = z.object({
 });
 export type NotificationListResponse = z.infer<typeof notificationListResponseSchema>;
 
+export const unsubscribeRequestSchema = z.object({
+  token: z.string().min(1).describe('每週摘要信退訂連結裡的一次性 token'),
+});
+export type UnsubscribeRequest = z.infer<typeof unsubscribeRequestSchema>;
+
+export const unsubscribeResponseSchema = z.object({
+  email: z.string().describe('遮罩後的信箱，例如 so***@example.com'),
+});
+export type UnsubscribeResponse = z.infer<typeof unsubscribeResponseSchema>;
+
 export const badgeListQuerySchema = z.object({
   q: z.string().optional().describe('依名稱搜尋（FR-BADGE-02）'),
 });

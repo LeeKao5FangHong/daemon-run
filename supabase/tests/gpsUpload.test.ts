@@ -272,6 +272,7 @@ describe('activities-gps-upload re-upload', () => {
       kcal: first.body.kcal,
       brokenRecords: [],
       badges: [],
+      coins: { items: [], isTooOld: false },
     });
     expect(await countActivities(user.id)).toBe(before + 1);
   });
