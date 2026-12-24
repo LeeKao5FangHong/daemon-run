@@ -53,7 +53,6 @@ export const zhTW = {
     // 暫時的「測試」鈕：選要測哪一種獲得
     testDialog: {
       title: '測試',
-      description: '此次測試包含\n播放動畫並獲得徽章',
       close: '關閉',
       badge: '獲得徽章',
       tour: '導覽測試',
@@ -63,6 +62,8 @@ export const zhTW = {
       badgesCleared: '已清除瀏覽器裡測試取得的徽章，可以重新測試獲得徽章',
       outfit: '獲得服裝',
       outfitIntro: '獲得新服裝！',
+      coins: '獲得 100 荷包蛋',
+      coinsGranted: '已獲得 100 荷包蛋',
       outfitNone: '所有服裝都已擁有',
       clear: '清除所有已擁有物品',
       cleared: '已清除所有已擁有物品',

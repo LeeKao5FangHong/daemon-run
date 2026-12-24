@@ -9,6 +9,7 @@ import {
   applyPendingGoals,
   clearGoalChanges,
   grantTestOutfit,
+  grantTestCoins,
   resetSentNudges,
   resetTodayCoinGrants,
 } from '../services/testTools.ts';
@@ -24,6 +25,9 @@ const grantedOutfitSchema = z.object({
     .nullable()
     .describe('送出的物品；已經全部擁有時為 null'),
 });
+
+// 「獲得荷包蛋」測試鈕一次給的數量
+const TEST_COINS = 100;
 
 export function registerTestToolRoutes(deps: ApiDeps) {
   const router = createRouter();
@@ -76,6 +80,23 @@ export function registerTestToolRoutes(deps: ApiDeps) {
     }),
     async (c) => {
       await clearTestOutfits(deps.admin, c.get('session').userId);
+      return c.body(null, 204);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/test/coins',
+      tags: ['測試工具'],
+      summary: '獲得 100 荷包蛋（只在開發、驗證環境）',
+      description: '直接加 100 荷包蛋並記一筆流水（adjust），不經過運動紀錄。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: { 204: noContent, ...errorResponses('unauthorized') },
+    }),
+    async (c) => {
+      await grantTestCoins(deps.admin, c.get('session').userId, TEST_COINS);
       return c.body(null, 204);
     },
   );

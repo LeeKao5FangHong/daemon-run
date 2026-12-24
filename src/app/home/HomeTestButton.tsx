@@ -13,7 +13,12 @@ import {
   useTestBadgeGrant,
   type OverlayItem,
 } from '@/features/badge';
-import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
+import {
+  useClearTestOwned,
+  useGrantTestCoins,
+  useGrantTestOutfit,
+  useResetDailyReward,
+} from '@/features/character';
 import { simulateNudge, useResetTestNudges } from '@/features/friend';
 import { useTestGoals } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
@@ -40,6 +45,7 @@ export function HomeTestButton({
   const { play, overlay } = useTestBadgeGrant();
   const queryClient = useQueryClient();
   const grantOutfit = useGrantTestOutfit();
+  const grantCoins = useGrantTestCoins();
   const clearOwned = useClearTestOwned();
   const resetDailyReward = useResetDailyReward();
   const goals = useTestGoals();
@@ -66,7 +72,6 @@ export function HomeTestButton({
         isOpen={isOpen}
         title={copy.title}
         closeLabel={copy.close}
-        description={copy.description}
         isStacked
         onClose={() => setIsOpen(false)}
       >
@@ -87,6 +92,17 @@ export function HomeTestButton({
           }}
         >
           {copy.tour}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            void grantCoins().then(
+              () => showToast(copy.coinsGranted),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.coins}
         </Button>
         <Button
           onClick={() => {

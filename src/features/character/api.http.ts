@@ -84,4 +84,7 @@ export const httpShopApi: ShopApi = {
   async resetTodayCoinGrants() {
     await apiClient.delete('/test/coin-grants');
   },
+  async grantTestCoins() {
+    await apiClient.post('/test/coins');
+  },
 };

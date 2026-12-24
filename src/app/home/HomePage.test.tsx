@@ -204,6 +204,21 @@ describe('首頁（#68）', () => {
     expect(await screen.findByText(zhTW.home.testDialog.backendBadgesFailed)).toBeInTheDocument();
   });
 
+  it('按「測試」選「獲得 100 荷包蛋」，呼叫後端並提示；失敗時提示失敗', async () => {
+    const grant = vi.spyOn(shopApi, 'grantTestCoins');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.coins }));
+    expect(await screen.findByText(zhTW.home.testDialog.coinsGranted)).toBeInTheDocument();
+    expect(grant).toHaveBeenCalledTimes(1);
+
+    grant.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.coins }));
+    expect(await screen.findByText(zhTW.home.testDialog.testFailed)).toBeInTheDocument();
+  });
+
   it('按「測試」選「獲得服裝」，向後端要一件並提示名稱；都已擁有時提示', async () => {
     const grant = vi
       .spyOn(shopApi, 'grantTestOutfit')
