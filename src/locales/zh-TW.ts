@@ -326,7 +326,6 @@ export const zhTW = {
     },
   },
   shop: {
-    weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
     dailyReward: {
       title: '每日任務完成！',
       // 荷包蛋插圖放在數量前：「已獲得 [蛋] 5 荷包蛋！」

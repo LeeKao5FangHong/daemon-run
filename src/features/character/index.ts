@@ -15,7 +15,7 @@ export { useNewOutfits } from './newOutfitStore';
 export { useMascotLookOf } from './hooks/useMascotLookOf';
 export { WornItems } from './components/WornItems';
 export { CharacterStage } from './components/CharacterStage';
-export { useWeeklyReward } from './hooks/useWeeklyReward';
 export { useDailyGoalRewarded } from './hooks/useDailyGoalRewarded';
+export { useWeeklyGoalRewarded } from './hooks/useWeeklyGoalRewarded';
 export { DailyRewardDialog } from './components/DailyRewardDialog';
 export { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from './hooks/useTestTools';

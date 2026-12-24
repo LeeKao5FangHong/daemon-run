@@ -32,7 +32,7 @@
 
 ## 3. 首頁本週卡片
 
-- [ ] 3.1 首頁本週卡片依發放紀錄標「已領取」（design「首頁本週卡片用 useWeeklyGoalRewarded 判斷「已領取」」；規格沒有這個標示的 AC，見 proposal 的 Open questions）。 [after: 2.1]
+- [x] 3.1 首頁本週卡片依發放紀錄標「已領取」（design「首頁本週卡片用 useWeeklyGoalRewarded 判斷「已領取」」；規格沒有這個標示的 AC，見 proposal 的 Open questions）。 [after: 2.1]
   - 新增 `useWeeklyGoalRewarded(weekStart, isEnabled)`，從 `src/features/character/index.ts` 匯出。
   - 本週達成每週目標時，查這週週一的發放紀錄；有 `weekly_goal` 才在標題旁標「已領取」，樣式與位置同每日卡片。「已完成」與「N / M 天」照舊。
   - 「規格沒有每週獎勵，所以本週卡片不標「已領取」」的註解，改成說明這是規格沒有的暫定標示。
@@ -42,7 +42,7 @@
     - 沒達成時不查這週的發放紀錄，也不標示。
     - 查詢失敗時不標示，也不顯示錯誤（NFR-COM-08）。
     - 原本「本週達標也不標示「已領取」」的測試改寫成上面的測試。
-- [ ] 3.2 拿掉 #158 的暫定每週獎勵：首頁不再自己發每週獎勵，也不再跳出「本週達標！獲得 N 荷包蛋」（design「拿掉 #158 的暫定每週獎勵」）。 [after: 3.1]
+- [x] 3.2 拿掉 #158 的暫定每週獎勵：首頁不再自己發每週獎勵，也不再跳出「本週達標！獲得 N 荷包蛋」（design「拿掉 #158 的暫定每週獎勵」）。 [after: 3.1]
   - 刪除：
     - `shopApi.claimWeeklyReward`（`api.ts` 介面、`api.http.ts`、`api.sample.ts`）
     - `useWeeklyReward` 和它的匯出
