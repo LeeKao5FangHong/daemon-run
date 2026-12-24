@@ -55,7 +55,7 @@
 
 新增 `supabase/functions/_shared/ecpay.ts`，不依賴 Hono，方便單元測試：
 
-- `ecpayConfigOf(env)`：讀 `ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`（`stage` 或 `production`，其他值或缺任一項回 `undefined`）。付款網址依 `ECPAY_ENV` 選 `https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5` 或 `https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5`。
+- `ecpayConfigOf(env)`：讀 `ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`（`stage` 或 `production`，其他值或缺任一項回 `undefined`），以及選填的 `ECPAY_CALLBACK_BASE_URL`（見「本機以 Cloudflare Tunnel 測試綠界」；有設定但不是 https 網址時也回 `undefined`）。付款網址依 `ECPAY_ENV` 選 `https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5` 或 `https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5`。
 - `computeCheckMacValue(params, hashKey, hashIV)`：排除 `CheckMacValue`，參數名稱不分大小寫 A→Z 排序，`&` 串接，前加 `HashKey=`、後加 `&HashIV=`，URL encode 後依綠界轉換表把 `%2d %5f %2e %21 %2a %28 %29` 還原、空白為 `+`，轉小寫，SHA-256，轉大寫。
 - `verifyCheckMacValue(params, config)`：重算後以固定時間比較（雙方轉大寫）。
 - `buildCheckoutFields(order, config, urls)`：`MerchantID`、`MerchantTradeNo`、`MerchantTradeDate`（台灣時間 `yyyy/MM/dd HH:mm:ss`）、`PaymentType=aio`、`TotalAmount`、`TradeDesc`、`ItemName`（例如「鹹酥雞 30 個」，不含 `;`、`|`、反引號等會被綠界 CDN 擋下的字元）、`ReturnURL`、`OrderResultURL`、`ClientBackURL`、`ChoosePayment=Credit`、`EncryptType=1`、`CustomField1`（訂單 id），最後加上 `CheckMacValue`。
@@ -81,12 +81,37 @@
 綠界的付款頁取消與付款完成都不一定有通知，回到商店時訂單可能都還是 pending，所以用「從哪個網址回來」區分：
 
 - `ClientBackURL` = `${APP_URL}/shop?tab=gem&order=<訂單 id>&result=back`：使用者在付款頁按返回商店 → 顯示「未完成付款」（AC-SHOP-12）。
-- `OrderResultURL` = `${SUPABASE_URL}/functions/v1/api/v1/payments/ecpay/return`：付款流程結束後綠界讓瀏覽器 POST 到這裡。後端驗檢查碼後以 303 轉到 `${APP_URL}/shop?tab=gem&order=<CustomField1>&result=done`；檢查碼錯或欄位缺少時轉到 `${APP_URL}/shop?tab=gem`（不帶訂單）。這個端點不改訂單狀態，入帳只看通知。
-- `ReturnURL` = `${SUPABASE_URL}/functions/v1/api/v1/payments/ecpay/notify`：直接打 Supabase，不經 Vercel 轉發（綠界要求填主機網址而非 CDN）。
+- `OrderResultURL` = `<回呼前綴>/v1/payments/ecpay/return`：付款流程結束後綠界讓瀏覽器 POST 到這裡。後端驗檢查碼後以 303 轉到 `${APP_URL}/shop?tab=gem&order=<CustomField1>&result=done`；檢查碼錯或欄位缺少時轉到 `${APP_URL}/shop?tab=gem`（不帶訂單）。這個端點不改訂單狀態，入帳只看通知。
+- `ReturnURL` = `<回呼前綴>/v1/payments/ecpay/notify`。
+
+`<回呼前綴>` 是外部能連到 api 函式 `/api` 的公開網址：有設定 `ECPAY_CALLBACK_BASE_URL` 時用它，否則用 `${SUPABASE_URL}/functions/v1/api`。雲端不設定，直接打 Supabase、不經 Vercel 轉發（綠界要求填主機網址而非 CDN）；本機設定為 tunnel 網址（見下一節）。
 
 前端看到 `result=done` 時以 `GET /gem-orders/{id}` 的狀態為準：paid → 成功並更新餘額；failed → 付款失敗；pending → 「處理中」並每 1 秒重查，30 秒後仍 pending 就停止重查、保留「處理中」並提示稍後再查看。
 
 替代方案：只用 `ClientBackURL` → 付款成功後使用者要自己按返回，且無法區分取消與完成，不採用。
+
+### 本機以 Cloudflare Tunnel 測試綠界
+
+綠界的通知只送 80／443 port 的公開網址，本機的 `127.0.0.1:54321`、`localhost:5173` 都收不到，而且帶 port 的返回網址可能被綠界拒絕。本機開發改用 Cloudflare 的 quick tunnel（`cloudflared`，不需要 Cloudflare 帳號），把 Vite 開發伺服器開成一個公開的 HTTPS 網址：
+
+```
+瀏覽器 / 綠界 ──HTTPS──▶ https://<隨機>.trycloudflare.com ──▶ cloudflared ──▶ Vite (localhost:5173)
+                                                                            ├─ 前端頁面
+                                                                            └─ /api/* ──API_PROXY_TARGET──▶ 本機 Supabase 的 api 函式
+```
+
+- 只開一條 tunnel 指向 Vite：`cloudflared tunnel --url http://localhost:5173`。前端、返回網址、通知都走同一個網址，和正式環境「前端與 `/api` 同源」一致，登入 Cookie 也在同一個網域。
+- `API_PROXY_TARGET` 指向本機 Supabase（`http://127.0.0.1:54321`），這樣綠界的通知會打到本機正在開發的函式，而不是雲端已部署的版本。
+- `vite.config.ts` 的 `server.allowedHosts` 加上 `.trycloudflare.com`：Vite 預設擋下 Host 不是 localhost 的請求，不加的話 tunnel 進來的請求會被拒。這個設定只影響開發伺服器，不影響打包結果。
+- 本機函式的環境變數：`APP_URL` = tunnel 網址；`ECPAY_CALLBACK_BASE_URL` = `<tunnel 網址>/api`；`ECPAY_*` 用綠界測試環境的公開測試帳號、`ECPAY_ENV=stage`。這些都由使用者自己寫進本機的環境變數檔（AI 工具被擋，不能讀寫）。
+- 使用者要從 tunnel 網址開前端並登入，不能從 `localhost:5173`，否則返回商店時是另一個網域，沒有登入 Cookie。
+- quick tunnel 每次啟動網址都不同：要更新 `APP_URL`、`ECPAY_CALLBACK_BASE_URL` 並重啟 `supabase functions serve`。只在測試綠界時開啟，測完關掉。
+- `cloudflared` 是安裝在電腦上的開發工具，不是 npm 套件，不加進 `package.json`；由使用者自行安裝（Windows：`winget install --id Cloudflare.cloudflared`）。安裝與測試步驟寫進 `docs/conventions/README.md` 的「本機測試綠界付款」一節，PR 說明也要寫用途與注意事項。
+
+替代方案：
+- 只 tunnel 本機 Supabase（54321）、前端留在 `localhost:5173` → 返回網址帶 port，可能被綠界拒絕，而且前端與 API 不同源，不採用。
+- 只在雲端開發專案測 → 每改一次都要部署才能測通知，開發太慢；保留為最後的整合確認（task 5.1）。
+- 具名 tunnel（固定網址）→ 需要 Cloudflare 帳號與自己的網域，目前沒有，不採用。
 
 ### 鹹酥雞訂單 API
 
@@ -117,7 +142,8 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 - 資料表 `public.gem_orders` 與函式 `public.create_gem_order`、`public.settle_gem_order`（簽章見上）。
 - API：`POST /api/v1/gem-orders`、`GET /api/v1/gem-orders/{id}`、`POST /api/v1/payments/ecpay/notify`（回 `text/plain`）、`POST /api/v1/payments/ecpay/return`（303）。四個都寫進 OpenAPI 文件。
 - 前端：`ShopApi.buyGems(input: { gems: GemPack }) → { orderId, action, fields }`、`ShopApi.getGemOrder(id) → GemOrder`；`GemPack = 30 | 50 | 100 | 150 | 300`。
-- 環境變數：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`。
+- 環境變數：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`；選填 `ECPAY_CALLBACK_BASE_URL`（必須是 https 網址，預設 `${SUPABASE_URL}/functions/v1/api`）。
+- 開發伺服器：`vite.config.ts` 的 `server.allowedHosts` 包含 `.trycloudflare.com`。
 
 **Failure modes**
 
@@ -130,21 +156,23 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 - `supabase/functions/_shared/ecpay.test.ts`：檢查碼用綠界文件的範例值得到相同結果；轉換表字元；驗證失敗與大小寫。
 - `supabase/tests/gemOrders.test.ts`（`npm run test:db`）：AC-SHOP-11、13、16、17 與 RtnCode 不是 1、正式環境模擬付款、他人訂單 404。
 - 前端 Vitest：AC-SHOP-10、12、18 與成功返回（AC-SHOP-11 的畫面部分）。
-- 雲端開發專案以綠界測試環境實際走一次信用卡付款與取消（手動）。
+- 本機透過 Cloudflare Tunnel 以綠界測試環境走一次信用卡付款成功、取消與通知重送（手動）；雲端開發專案再走一次付款與取消（手動）。
 - `npm run lint`、`npm run format:check`、`npm run typecheck` 通過。
 
 **Scope boundaries**
 
-- In scope：信用卡付款、訂單、通知、返回、商店分頁與「+」、五種方案。
+- In scope：信用卡付款、訂單、通知、返回、商店分頁與「+」、五種方案；本機 tunnel 測試需要的 `allowedHosts`、`ECPAY_CALLBACK_BASE_URL` 與文件。
+- Out of scope：把 `cloudflared` 加進 npm 指令或自動化腳本、具名 tunnel。
 - Out of scope：見 Non-Goals。
 
 ## Risks / Trade-offs
 
-- [綠界的 `OrderResultURL`／`ClientBackURL` 實際行為與文件理解不同（例如取消時不帶回、或付款失敗時不 POST）] → 第一個實作任務先在綠界測試環境手動驗證，不符就回來修改這段 design。
-- [檢查碼的 URL encode 與綠界不一致導致所有通知被擋] → 用綠界文件的範例值寫單元測試；整合測試看雲端函式的記錄。
+- [綠界的 `OrderResultURL`／`ClientBackURL` 實際行為與文件理解不同（例如取消時不帶回、或付款失敗時不 POST）] → 後端端點與導向付款頁完成後，先在本機透過 tunnel 實測（task 4.3），不符就回來修改這段 design，再做前端的結果顯示。
+- [檢查碼的 URL encode 與綠界不一致導致所有通知被擋] → 用綠界文件的範例值寫單元測試；本機 tunnel 實測時看 `supabase functions serve` 的記錄。
+- [quick tunnel 開著時，本機開發伺服器任何人拿到網址都能連] → 網址是隨機的，只在測試時開、測完關；本機資料庫只有測試資料。
+- [trycloudflare.com 被綠界或公司網路擋下] → 改在雲端開發專案測（task 5.1 的做法）。
 - [使用者在付款頁關掉分頁，訂單永遠 pending] → 不影響餘額；規格沒有 pending 訂單的清理規則，列為待確認。
 - [Facebook、LINE 等 iOS 內建瀏覽器可能無法 POST 表單] → 本 change 不處理，列為待確認。
-- [`SUPABASE_URL` 在本機是 `http://127.0.0.1:54321`] → 本機的通知與返回網址本來就收不到，只在雲端測；本機只跑單元測試與 test:db。
 
 ## Migration Plan
 

@@ -33,5 +33,7 @@
 - 後端：supabase/functions/_shared/ 新增綠界模組（檢查碼、付款參數）；supabase/functions/api/routes/ 與 services/ 新增鹹酥雞訂單與綠界通知；supabase/functions/api/session.ts 的 CSRF 檢查排除綠界的兩個端點；supabase/functions/api/deps.ts 讀綠界的環境變數
 - 共用型別：src/types/api/character.ts 新增訂單的請求與回應 schema
 - 前端：src/features/character/ 的 types.ts、api.ts、api.http.ts、api.sample.ts、ShopPage、ShopGemTab、GemPackCard、WalletBar 的使用方式、useBuyGems，新增查詢訂單狀態的 Hook；src/locales/zh-TW 的商店文字
-- 環境變數（由使用者設定，不進 repo）：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`；需要既有的 `APP_URL`
-- 外部服務：綠界測試環境（payment-stage.ecpay.com.tw）；綠界通知只送 80／443 port，整合測試在雲端開發專案進行
+- 環境變數（由使用者設定，不進 repo）：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`，選填 `ECPAY_CALLBACK_BASE_URL`；需要既有的 `APP_URL`
+- 本機開發：vite.config.ts 的 `server.allowedHosts` 允許 `.trycloudflare.com`；docs/conventions/README.md 新增「本機測試綠界付款」
+- 開發工具：Cloudflare Tunnel（`cloudflared`，使用者自行安裝，不是 npm 套件），讓綠界能從公開的 HTTPS 網址連到本機
+- 外部服務：綠界測試環境（payment-stage.ecpay.com.tw）；綠界通知只送 80／443 port 的公開網址，本機透過 tunnel 測試，雲端開發專案再做一次整合確認
