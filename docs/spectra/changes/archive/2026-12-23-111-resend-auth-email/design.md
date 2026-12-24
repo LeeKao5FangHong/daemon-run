@@ -117,9 +117,9 @@ Resend 驗證網域完成前，可先把 `admin_email` 設成 Resend 的測試�
 ## Migration Plan
 
 1. 在 Resend 驗證 `daemon-run.app`，加上 DNS 記錄。
-2. 合併前，先推到驗證用專案（`npx supabase config push`）並手動測試，再推到 dev 專案（`--remote=xxvzvihyaqmjwamtwdwa`）。推送前都先看 `config diff`，只應出現 SMTP、範本與寄信上限。
+2. 合併前，先推到驗證用專案並手動測試，再推到 dev 專案。推送一律用 `node .claude/skills/cloud-update/scripts/push-config.mjs <ref> .`，不要直接 `config push`，以免清空寄信密碼（見 `supabase/README.md`「手動推送」）。推送前都先看 `config diff`，只應出現 SMTP、範本與寄信上限。
 3. 部署 `api` 函式。
-4. 退回：把 `[auth.email.smtp]` 與兩個範本設定改回註解並推送，即恢復內建寄信服務；`api` 函式多傳的 `emailRedirectTo` 不影響內建寄信服務。
+4. 退回：實作把 SMTP 放在 `config.toml` 最後的 `[remotes.dev.auth.email.smtp]` 與 `[remotes.verify.auth.email.smtp]`。把這兩段的 `enabled` 改為 `false`、兩個範本設定改回註解並推送，即恢復內建寄信服務；`api` 函式多傳的 `emailRedirectTo` 不影響內建寄信服務。
 
 ## Open Questions
 
