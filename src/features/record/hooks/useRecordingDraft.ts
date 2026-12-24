@@ -15,7 +15,8 @@ type UseRecordingDraftOptions = {
 };
 
 // 紀錄中資料的手機暫存（useRecordingDraft）：每 30 秒、切到背景與呼叫 flush 時，
-// 把還沒存的定位點新增一段（不重寫前面的段），並覆寫 meta
+// 把還沒存的定位點新增一段（不重寫前面的段），並覆寫 meta。
+// App 在背景一陣子後 WebView 會凍結頁面，計時器不會跑，所以收到新定位點時也檢查是否已滿 30 秒
 export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecordingDraftOptions) {
   const latest = useRef({ meta, points });
   useEffect(() => {
@@ -24,8 +25,11 @@ export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecording
   const saved = useRef(savedCount);
   // 依序寫入，避免兩次 flush 同時新增同一段
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // 上一次 flush 的時間
+  const flushedAt = useRef(0);
 
   const flush = useCallback((override?: RecordingMeta) => {
+    flushedAt.current = Date.now();
     const run = async () => {
       const current = override ?? latest.current.meta;
       if (!current) return;
@@ -66,6 +70,7 @@ export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecording
   const isRecording = meta?.status === 'recording';
   useEffect(() => {
     if (!isRecording) return undefined;
+    flushedAt.current = Date.now();
     const timer = setInterval(() => void flush(), SAVE_INTERVAL_MS);
     const handleHidden = () => {
       if (document.visibilityState === 'hidden') void flush();
@@ -79,6 +84,11 @@ export function useRecordingDraft({ meta, points, savedCount = 0 }: UseRecording
       window.removeEventListener('pagehide', handlePageHide);
     };
   }, [isRecording, flush]);
+
+  const pointCount = points.length;
+  useEffect(() => {
+    if (isRecording && Date.now() - flushedAt.current >= SAVE_INTERVAL_MS) void flush();
+  }, [isRecording, pointCount, flush]);
 
   return { flush, rewrite };
 }

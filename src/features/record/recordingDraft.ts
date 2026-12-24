@@ -1,5 +1,6 @@
 import type { ActivityType } from '@/types/activity';
 import { ApiError } from '@/lib/apiError';
+import { isNativeApp } from '@/lib/platform';
 import type {
   CreateGpsActivityRequest,
   CreatedActivityResponse,
@@ -27,7 +28,8 @@ export function newDraftMeta(type: ActivityType, startedAt: number, userId: stri
   };
 }
 
-// 開始 GPS 紀錄並存進暫存，並請瀏覽器不要在空間不足時清掉暫存（NFR-REC-04）
+// 開始 GPS 紀錄並存進暫存，並請瀏覽器不要在空間不足時清掉暫存（NFR-REC-04）。
+// App 存在手機檔案（store/filesystemRecordingStore.ts），不需要也不向 WebView 要求
 export async function createDraft(
   type: ActivityType,
   startedAt: number,
@@ -35,7 +37,7 @@ export async function createDraft(
 ): Promise<RecordingMeta> {
   const meta = newDraftMeta(type, startedAt, userId);
   try {
-    void navigator.storage?.persist?.().catch(() => undefined);
+    if (!isNativeApp()) void navigator.storage?.persist?.().catch(() => undefined);
   } catch {
     // 不支援時照常紀錄
   }

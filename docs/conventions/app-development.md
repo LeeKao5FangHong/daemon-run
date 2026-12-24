@@ -11,8 +11,29 @@ App 用 Capacitor 把網頁版包成 iOS、Android App，畫面和網頁版是�
 - 背景定位（鎖螢幕、切到其他 App 時繼續紀錄）：`features/record/geo/nativeLocationSource.ts`
 - 驗證信連結開啟 App：`app/appUrlOpen.ts`
 - 登入與 API（App 走 CapacitorHttp，請求改由原生 HTTP 送出）
+- 下面「App 與網頁版不同的行為」列的項目
 
-程式裡判斷是否在 App 一律用 `lib/platform.ts` 的 `isNativeApp()`。
+程式裡判斷是否在 App 一律用 `lib/platform.ts` 的 `isNativeApp()`；只有 Android 才有的行為用 `isAndroidApp()`。
+
+## App 與網頁版不同的行為
+
+畫面和網頁版相同，但下面這些行為在 App 裡不同（#238 的平台差異，規格定案前先在 #241 分支實作）。iOS 目前只有背景定位與暫存，其他項目的原生部分還沒做，iOS 上照網頁版的行為。
+
+| 項目                  | 網頁版                                          | App                                                                                          | 程式                                                                |
+| --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 紀錄中螢幕常亮        | 保持常亮（FR-REC-09）                           | 不保持常亮，鎖定螢幕也會繼續紀錄；倒數提示改成「可以鎖定螢幕」                               | `LiveRecordPage.tsx`                                                |
+| 手機暫存              | IndexedDB，並要求 `navigator.storage.persist()` | 存在 App 自己的資料夾（`recordings/<id>/`），不用 IndexedDB                                  | `features/record/store/filesystemRecordingStore.ts`                 |
+| 定位權限              | 瀏覽器的 Permissions API                        | 問原生的權限；被拒時說明改成 App 設定，並有「前往設定」，回到 App 已開啟就直接定位           | `features/record/native/recordingSetup.ts`、`GpsGatePage.tsx`       |
+| 常駐通知（Android）   | 沒有                                            | 紀錄中顯示運動方式、時間（系統計時器）、距離，可在通知上暫停、繼續；定位成功後問一次通知權限 | `hooks/useWorkoutNotification.ts`、`WorkoutNotificationPlugin.java` |
+| 電池最佳化（Android） | 沒有                                            | 定位成功後若電池用量是「最佳化」，提示一次到 App 設定改成「不受限制」                        | `GpsGatePage.tsx`、`RecordingSetupPlugin.java`                      |
+| 返回鍵（Android）     | 瀏覽器的上一頁                                  | 先關最上層的視窗；紀錄中退到背景繼續紀錄；倒數中取消倒數；首頁退到背景；其他回上一頁         | `app/androidBackButton.ts`、`lib/backHandlers.ts`                   |
+| 其他 App 的音樂       | 照常播放運動音樂                                | 按下開始時其他 App 正在播放，這次紀錄不播運動音樂（FR-SND-03）                               | `lib/otherAudio.ts`、`AudioSessionPlugin.java`                      |
+| 觸覺回饋              | 沒有                                            | 倒數、暫停、繼續輕震；結算成功震一下                                                         | `lib/haptics.ts`                                                    |
+| 加到主畫面提示        | 手機瀏覽器顯示                                  | 不顯示                                                                                       | `AddToHomeBanner.tsx`、`AddToHomePrompt.tsx`                        |
+| 狀態列（Android）     | 瀏覽器的 theme-color                            | 狀態列用天空最上緣的顏色，跟著白天、夜間背景切換                                             | `lib/systemBars.ts`、`SystemBarColorsPlugin.java`                   |
+| 驗證信連結            | 瀏覽器自己帶 Origin                             | API 請求帶 `X-Client-Origin: <API 的網站>`，驗證信連結才會指向 App Links 的網域              | `lib/apiClient.ts`、`supabase/functions/api/session.ts`             |
+
+Android 自己寫的原生 plugin 在 `android/app/src/main/java/app/daemonrun/`，在 `MainActivity` 登記；JS 端用 `registerPlugin` 呼叫，呼叫前用 `hasNativePlugin()` 確認（iOS 還沒有對應的實作）。
 
 ## 需要的環境
 
@@ -51,7 +72,35 @@ App 用 Capacitor 把網頁版包成 iOS、Android App，畫面和網頁版是�
 4. 除錯：電腦的 Chrome 開 `chrome://inspect`，找到 App 的 WebView 後按 inspect。
 5. 模擬器可以在 Extended controls 的 Location 載入 GPX，模擬移動。
 
-還沒裝 Android Studio 時，可以先在 Codemagic 執行 `android-dev` 下載 APK 安裝。這個 APK 每次的簽章不同，App Links（驗證信連結）要用本機建置的版本測。
+還沒裝 Android Studio 時，可以先在 Codemagic 執行 `android-dev` 下載 APK 安裝。
+
+開發版（`assembleDebug`）用 repo 裡共用的簽章 `android/app/debug.keystore`（密碼是 Android 預設的公開值 `android`），每台電腦和 Codemagic 建出來的 APK 簽章相同，可以互相覆蓋安裝，`public/.well-known/assetlinks.json` 的指紋也是這一把。手機上裝過舊簽章的版本時，要先解除安裝。正式版的簽章另外設定，不能用這把。
+
+### 命令列（不開 Android Studio）
+
+沒有設定環境變數時，指令裡自己帶 `JAVA_HOME`（Android Studio 內附的 JDK）與 `ANDROID_HOME`：
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; npm run cap:android; .\android\gradlew.bat -p android assembleDebug
+```
+
+APK 在 `android/app/build/outputs/apk/debug/app-debug.apk`，用 `adb install -r` 安裝。
+
+不開視窗啟動模擬器時加 `-gpu host`（`emulator -avd <名稱> -no-window -gpu host`）。沒加會改用軟體繪圖，CPU 幾乎吃滿，本機的函式與測試都會逾時。
+
+### 連本機後端
+
+要在模擬器裡登入、紀錄，又不想動共用的 dev 專案時，App 可以連本機的 Supabase（Docker），經過 Vite 開發伺服器轉發（Cookie 的路徑是 `/api`，直接連 Supabase 的函式網址帶不到 Cookie）：
+
+1. 照 `pr-local-test` skill 的「路線本機」啟動本機 Supabase 與 `npx supabase functions serve api`，建立測試帳號。
+2. 啟動 Vite，轉發到本機的函式：`API_PROXY_TARGET=http://127.0.0.1:54321 npx vite --port 5173`。
+3. 建置 App 時指定 API：`VITE_API_ORIGIN=http://localhost:5173 npm run cap:android`，再 `assembleDebug`。
+4. 安裝後執行 `adb reverse tcp:5173 tcp:5173`，App 裡的 `localhost:5173` 就會連到電腦。
+
+開發版才允許連 `localhost`、`10.0.2.2` 的 http（`android/app/src/debug/res/xml/network_security_config.xml`），正式版只能用 HTTPS。驗證信會寄到本機的 Mailpit（`http://127.0.0.1:54324`）。
+
+- 電腦負載高時，`functions serve` 的每個請求都會重新啟動函式，超過 CPU 上限就被中止（log 出現 `CPU time soft limit reached`），App 會顯示資料載入失敗。先確認模擬器有加 `-gpu host`。
+- Cookie 不分埠號：除錯時在 App 裡直接打 `localhost` 其他埠號的 API（例如 54321），未登入的回應會清除 Cookie，連 `localhost:5173` 的登入也一起被清掉。
 
 ## iOS：有 Mac
 
@@ -144,9 +193,9 @@ Universal Links（iOS）與 App Links（Android）要在 `https://beta.daemon-ru
 | `apple-app-site-association` | Apple 開發者帳號的 Team ID                            |
 | `assetlinks.json`            | Android 簽章的 SHA-256 指紋（本機除錯簽章或正式簽章） |
 
-beta 網域由 `dev` 分支部署，這兩個檔案要另外開 PR 合併到 `dev`。
+`assetlinks.json` 已經放在 `public/.well-known/`（開發版共用簽章的指紋）。beta 網域由 `dev` 分支部署，要另外開 PR 合併到 `dev` 才會生效；`apple-app-site-association` 等有 Team ID 再加。
 
-目前 App 送出的註冊請求沒有 Origin 標頭，驗證信連結會改用 Supabase 的 `site_url`（共用 dev 專案是 `http://localhost:5173`），在手機上打不開。技術驗證時先在 beta **網頁版**註冊，再到裝了 App 的手機上點信件連結。正式做法在 #238 決定。
+App 的 API 請求走原生 HTTP，沒有 Origin，也不能自訂（Capacitor 的 fetch 會先建瀏覽器的 `Request`，`Origin` 是禁止自訂的標頭，會被丟掉），所以改帶 `X-Client-Origin: <API 的網站>`，後端沒有 Origin 時讀它產生驗證信連結。在 App 註冊時，連結會指向 `https://beta.daemon-run.app/register/verified`，網域驗證通過後點連結就會開啟 App。後端這段改動要部署到雲端專案才生效。
 
 ## 技術驗證的實機測試（#241）
 
@@ -161,4 +210,9 @@ beta 網域由 `dev` 分支部署，這兩個檔案要另外開 PR 合併到 `de
 
 - `ios/`、`android/` 由 `npx cap add`、`npx cap sync` 產生，不跑 Lint 與 Prettier。`ios/App/App/public`、`android/app/src/main/assets/public` 是建置產物，不進版控。
 - Android Studio、Xcode 產生的本機設定（簽章、SDK 路徑等）不要 commit。
-- Android 13 以上要有通知權限才看得到紀錄中的常駐通知；背景定位 plugin 不會主動詢問，沒有權限時背景定位仍會運作。
+- Android 13 以上要有通知權限才看得到紀錄中的常駐通知；定位頁在定位成功後會問一次（`RecordingSetupPlugin`），使用者拒絕時背景定位仍會運作，只是看不到通知。
+- 常駐通知是背景定位 plugin 的前景服務發的，`WorkoutNotificationPlugin` 用同一個通知 ID（28351）與通知類別更新內容。升級 `@capacitor-community/background-geolocation` 時要確認這兩個值沒有改。
+- 背景定位 plugin 的服務預設對外開放（`exported="true"`），`AndroidManifest.xml` 改成只給自己用。
+- `android:allowBackup="false"`：登入 Cookie 與紀錄暫存不跟著雲端備份搬到別的手機。
+- App 退到背景約一分鐘後，WebView 會凍結頁面：`setTimeout`、`setInterval` 與 React 排程的 render 都停住，原生呼叫 JS 的回呼（定位點、plugin 的結果）仍會執行，回到前景時再一次處理累積的更新。紀錄中背景要做的事都由定位回呼推動：頁面隱藏時 `useGeoTracker` 用 `flushSync` 同步 render，暫存在收到定位點時檢查是否滿 30 秒，常駐通知跟著距離更新。新增在背景要執行的邏輯時，不要只靠計時器。
+- 原生 plugin 讀 JS 傳來的數字不要用 `call.getLong()`：數字在 int 範圍內會解析成 `Integer`，`getLong` 拿到的是預設值。改用 `call.getData().optLong()`。

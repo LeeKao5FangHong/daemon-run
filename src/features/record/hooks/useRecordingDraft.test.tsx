@@ -168,6 +168,33 @@ describe('useRecordingDraft', () => {
     expect((await recordingStore.load(meta.id))?.points).toHaveLength(2);
   });
 
+  it('頁面被凍結、計時器不跑時，收到新定位點且距上次存檔滿 30 秒就存一段', async () => {
+    const meta = await createDraft('run', T0, 'user-1');
+    const points = [point(T0)];
+    const { rerender } = renderHook((props) => useRecordingDraft(props), {
+      initialProps: { meta, points: [...points] },
+    });
+
+    // 未滿 30 秒：不存
+    vi.setSystemTime(T0 + SAVE_INTERVAL_MS - 1000);
+    points.push(point(T0 + SAVE_INTERVAL_MS - 1000));
+    rerender({ meta, points: [...points] });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(await recordingStore.load(meta.id)).toMatchObject({ points: [] });
+
+    // 只有時間過去，計時器沒有觸發
+    vi.setSystemTime(T0 + SAVE_INTERVAL_MS);
+    points.push(point(T0 + SAVE_INTERVAL_MS));
+    rerender({ meta, points: [...points] });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect((await recordingStore.load(meta.id))?.points).toHaveLength(3);
+  });
+
   it('NFR-REC-04 存檔失敗改用記憶體版時，從第一個點整筆重寫，上傳資料仍完整', async () => {
     const meta = await createDraft('run', T0, 'user-1');
     const points = [point(T0), point(T0 + 1000)];

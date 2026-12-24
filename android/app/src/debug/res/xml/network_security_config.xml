@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 開發版才有：本機的開發伺服器沒有 HTTPS，只對這兩個位址允許 http。正式版維持只能用 HTTPS -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- adb reverse 轉到電腦的連接埠 -->
+        <domain includeSubdomains="false">localhost</domain>
+        <!-- 模擬器裡代表電腦的位址 -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App 圖示的前景：網站 favicon.svg 的角色（座標照抄 160×160，縮成 72dp 放在中央的可見範圍） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.45"
+        android:scaleY="0.45">
+        <path
+            android:fillColor="#D4F4B0"
+            android:strokeColor="#0B4A89"
+            android:strokeWidth="3.48"
+            android:pathData="M4.03,128.48a75.97,75.97 0,1 0,151.94 0a75.97,75.97 0,1 0,-151.94 0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:strokeColor="#0B4A89"
+            android:strokeWidth="2.38"
+            android:pathData="M47.17,106.4a12.94,12.94 0,1 0,25.88 0a12.94,12.94 0,1 0,-25.88 0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:strokeColor="#0B4A89"
+            android:strokeWidth="2.38"
+            android:pathData="M86.95,106.4a12.94,12.94 0,1 0,25.88 0a12.94,12.94 0,1 0,-25.88 0z" />
+        <path
+            android:fillColor="#0B4A89"
+            android:pathData="M53.4,100.64a7.45,7.45 0,1 0,14.9 0a7.45,7.45 0,1 0,-14.9 0z" />
+        <path
+            android:fillColor="#0B4A89"
+            android:pathData="M92.42,100.64a7.45,7.45 0,1 0,14.9 0a7.45,7.45 0,1 0,-14.9 0z" />
+        <path
+            android:strokeColor="#0B4A89"
+            android:strokeWidth="3.01"
+            android:strokeLineCap="round"
+            android:pathData="M71.79,125.57C71.79,130.1 75.47,133.78 80,133.78C84.53,133.78 88.21,130.1 88.21,125.57" />
+    </group>
+</vector>

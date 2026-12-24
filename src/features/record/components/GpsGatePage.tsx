@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -12,13 +12,23 @@ import { GpsIcon } from '@/components/icons/GpsIcon';
 import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
 import { ShieldIcon } from '@/components/icons/ShieldIcon';
 import { useGoBack } from '@/hooks/useGoBack';
+import { addBackHandler } from '@/lib/backHandlers';
 import { isGpsNeverAsked, isGpsOff, setGps } from '@/lib/gps';
+import { isAndroidApp, isNativeApp } from '@/lib/platform';
 import { zhTW } from '@/locales/zh-TW';
 
 import { dayPeriod } from '../dayPeriod';
 import { getLocationSource } from '../geo/getLocationSource';
 import type { GpsState } from '../gpsState';
 import { POOR_ACCURACY_M } from '../liveTrack';
+import {
+  askNotificationPermissionOnce,
+  checkNativeLocationPermission,
+  dismissBatteryHint,
+  isBatteryHintDismissed,
+  isBatteryRestricted,
+  openAppSettings,
+} from '../native/recordingSetup';
 import { reloadToClearUndo } from '../undoHistory';
 import { LocationGate } from './LocationGate';
 import { PeriodScenery } from './PeriodScenery';
@@ -59,7 +69,8 @@ export function GpsGatePage() {
     // 設定裡關掉 GPS：瀏覽器就算已經允許也要重新問，按了允許才讀定位
     if (isGpsOff()) return 'permission';
     if ((state as { relocate?: boolean } | null)?.relocate) return 'locating';
-    return navigator.permissions ? 'checking' : 'permission';
+    // App 問原生的權限（recordingSetup.ts）
+    return navigator.permissions || isNativeApp() ? 'checking' : 'permission';
   });
   // 瀏覽器已經允許時沒有權限頁，之後的返回直接回首頁
   const [isGranted, setGranted] = useState(false);
@@ -81,14 +92,54 @@ export function GpsGatePage() {
         current !== 'checking' ? current : isAllowed ? 'locating' : 'permission',
       );
     };
-    void navigator.permissions?.query({ name: 'geolocation' }).then(
-      (status) => decide(status.state === 'granted'),
-      () => decide(false),
-    );
+    const query = async () => {
+      const native = await checkNativeLocationPermission();
+      if (native !== null) return native === 'granted';
+      const status = await navigator.permissions?.query({ name: 'geolocation' });
+      return status?.state === 'granted';
+    };
+    query().then(decide, () => decide(false));
     return () => {
       isActive = false;
     };
   }, []);
+
+  // Android App：定位成功後，先問常駐通知的權限，再提示一次電池設定（#238「Android 省電機制」）
+  const isLocated = step === 'stable' || step === 'weak';
+  const [isBatteryAsking, setBatteryAsking] = useState(false);
+  useEffect(() => {
+    if (!isLocated || !isAndroidApp()) return undefined;
+    let isActive = true;
+    const prepare = async () => {
+      await askNotificationPermissionOnce();
+      if (isBatteryHintDismissed() || !(await isBatteryRestricted())) return;
+      if (isActive) setBatteryAsking(true);
+    };
+    void prepare();
+    return () => {
+      isActive = false;
+    };
+  }, [isLocated]);
+  const closeBatteryHint = (shouldOpenSettings: boolean) => {
+    dismissBatteryHint();
+    setBatteryAsking(false);
+    if (shouldOpenSettings) void openAppSettings();
+  };
+
+  // Android App：權限被拒時可以到 App 設定開啟；回到 App 時重新檢查，開好了就直接定位
+  useEffect(() => {
+    if (step !== 'denied' || !isAndroidApp()) return undefined;
+    const recheck = () => {
+      if (document.visibilityState !== 'visible') return;
+      void checkNativeLocationPermission().then((permission) => {
+        if (permission !== 'granted') return;
+        setGps(true);
+        setStep('locating');
+      });
+    };
+    document.addEventListener('visibilitychange', recheck);
+    return () => document.removeEventListener('visibilitychange', recheck);
+  }, [step]);
 
   // 搜尋中與精度不足時持續定位；權限被拒或無法定位時顯示說明
   const isWatching = step === 'locating' || step === 'weak';
@@ -111,6 +162,21 @@ export function GpsGatePage() {
     await navigate({ search }, { replace: true, state: { relocate: gps !== 'off' } });
     await navigate('/workout/select', { state: gps ? { gps } : null });
   };
+
+  // 左上角的返回：允許定位那頁回首頁，之後的畫面回到它（已經允許就回首頁）。Android 返回鍵也一樣
+  const back = step === 'permission' || isGranted ? goHome : () => setStep('permission');
+  const backRef = useRef(back);
+  useEffect(() => {
+    backRef.current = back;
+  });
+  useEffect(
+    () =>
+      addBackHandler(() => {
+        backRef.current();
+        return true;
+      }),
+    [],
+  );
 
   if (isSkipped) return <Navigate to="/workout/select" replace state={{ gps: 'off' }} />;
 
@@ -161,7 +227,19 @@ export function GpsGatePage() {
             className="absolute h-1.5 w-23 rotate-45 rounded-sm bg-primary"
           />
         </span>
-        <Heading title={copy.deniedTitle} text={copy.deniedText} />
+        <Heading
+          title={copy.deniedTitle}
+          text={isNativeApp() ? copy.deniedTextApp : copy.deniedText}
+        />
+        {isAndroidApp() && (
+          <button
+            type="button"
+            onClick={() => void openAppSettings()}
+            className="focus-ring press-bounce mt-6 h-11 cursor-pointer rounded-full border-2 border-primary bg-surface px-6 text-body font-bold text-primary"
+          >
+            {copy.openSettings}
+          </button>
+        )}
         {/* 只計時：結束時到建立紀錄頁補距離（#78 的流程） */}
         <button
           type="button"
@@ -195,10 +273,7 @@ export function GpsGatePage() {
       </div>
       {/* 手機與平板的返回鈕；電腦版由頁首提供。允許定位那頁回首頁，之後的畫面回到它（已經允許就回首頁） */}
       <div className="absolute top-0 left-4 z-30 flex h-18 items-center lg:hidden">
-        <IconButton
-          aria-label={zhTW.nav.back}
-          onClick={step === 'permission' || isGranted ? goHome : () => setStep('permission')}
-        >
+        <IconButton aria-label={zhTW.nav.back} onClick={back}>
           <BackIcon />
         </IconButton>
       </div>
@@ -221,6 +296,19 @@ export function GpsGatePage() {
           onContinue={() => void choose('stable')}
         />
       )}
+      <Dialog
+        isOpen={isBatteryAsking}
+        title={copy.batteryTitle}
+        description={<p className="whitespace-pre-line text-muted">{copy.batteryText}</p>}
+        onClose={() => closeBatteryHint(false)}
+      >
+        <Button size="dialog" variant="white" onClick={() => closeBatteryHint(false)}>
+          {copy.batteryLater}
+        </Button>
+        <Button size="dialog" onClick={() => closeBatteryHint(true)}>
+          {copy.openSettings}
+        </Button>
+      </Dialog>
       <Dialog
         isOpen={isAskingNoGps}
         title={copy.noGpsTitle}

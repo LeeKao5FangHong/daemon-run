@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.daemonrun",
+      "sha256_cert_fingerprints": [
+        "C3:C7:66:80:03:61:B3:53:A5:B6:C7:61:FE:53:3A:6C:10:A1:1D:B5:1B:7D:AE:59:45:DB:A9:F2:10:86:3D:B6"
+      ]
+    }
+  }
+]

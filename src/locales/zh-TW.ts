@@ -923,9 +923,26 @@ export const zhTW = {
       '你尚未開啟定位權限\n請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」\n在「權限」找到「位置」\n改成允許網站查看你的位置，再重新整理頁面\n也可以只計時，或改用手動輸入',
     stableTitle: 'GPS 訊號穩定',
     stableHint: '定位完成，可以開始運動了',
-    // App 背景紀錄時 Android 的常駐通知（#241 技術驗證）
+    // App：定位權限被拒時，到 App 設定開啟（網頁版是上面的 deniedText）
+    deniedTextApp:
+      '你尚未開啟定位權限\n請到 App 設定的「權限 ＞ 位置」\n改成「僅在使用此應用程式時允許」\n並開啟「使用精確位置」\n也可以只計時，或改用手動輸入',
+    openSettings: '前往設定',
+    // App：Android 的電池最佳化會在鎖螢幕後關掉背景定位，只主動提示一次
+    batteryTitle: '鎖定螢幕也不中斷紀錄',
+    batteryText:
+      '部分手機會在鎖定螢幕後關閉背景定位\n造成路線中斷\n建議到 App 設定的「電池」\n改成「不受限制」',
+    batteryLater: '之後再說',
+    // App 背景紀錄時 Android 的常駐通知（#241 技術驗證）：背景定位剛開始、還沒更新內容前顯示
     backgroundTitle: '正在紀錄運動',
     backgroundMessage: '鎖定螢幕時也會繼續紀錄路線',
+    // 紀錄中的常駐通知（Android App）：系統的計時器顯示時間，內文是距離
+    notification: {
+      recordingTitle: (activity: string) => `正在紀錄${activity}`,
+      pausedTitle: (activity: string) => `${activity}已暫停`,
+      distance: (km: string) => `距離 ${km} 公里`,
+      locating: '正在搜尋 GPS 訊號',
+      pausedText: (distance: string, time: string) => `${distance}・時間 ${time}`,
+    },
     proceed: '繼續',
     // 開發環境的定位狀態測試鈕
     // 倒數（Penpot 36）
@@ -933,6 +950,8 @@ export const zhTW = {
     countdownHint: '螢幕將保持常亮',
     // 瀏覽器不支援常亮時
     keepScreenOn: '請保持螢幕開啟',
+    // App 鎖定螢幕也會繼續紀錄，不保持常亮
+    countdownHintApp: '可以鎖定螢幕，紀錄會繼續',
     // GPS 中斷（Penpot 39）
     lostTitle: 'GPS 訊號中斷',
     lostText: '此段將標記為異常，恢復後自動續記',

@@ -6,4 +6,7 @@
     <string name="custom_url_scheme">app.daemonrun</string>
     <!-- 背景定位 plugin 常駐通知的通知類別名稱（長按通知時看得到） -->
     <string name="capacitor_background_geolocation_notification_channel_name">運動紀錄</string>
+    <!-- 背景定位 plugin 常駐通知的小圖示與顏色（預設是 App 圖示，在狀態列會變成白色方塊） -->
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_workout</string>
+    <string name="capacitor_background_geolocation_notification_color">#0A3F77</string>
 </resources>

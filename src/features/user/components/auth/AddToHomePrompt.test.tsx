@@ -5,8 +5,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { AddToHomePrompt } from './AddToHomePrompt';
 
+const platform = vi.hoisted(() => ({ isNative: false }));
+vi.mock('@/lib/platform', () => ({ isNativeApp: () => platform.isNative }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  platform.isNative = false;
 });
 
 function renderAt(state: unknown) {
@@ -53,6 +57,13 @@ it('寬版網頁不跳出', () => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+  renderAt({ justRegistered: true });
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('App 裡不跳出：App 本身就在主畫面（#238）', () => {
+  platform.isNative = true;
   renderAt({ justRegistered: true });
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

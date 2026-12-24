@@ -94,9 +94,11 @@ export function clientIpOf(c: Context): string | undefined {
  * 送出請求的前端 origin（瀏覽器的 Origin 標頭），驗證信的連結依它回到同一個前端
  * （111-resend-auth-email design.md「驗證連結依請求來源回到前端」）。只接受 http、https 的 origin；
  * 是否在允許清單內由 Supabase Auth 依 additional_redirect_urls 判斷。
+ * App 的請求走原生 HTTP，沒有 Origin，也帶不了（Capacitor 的 fetch 會先建瀏覽器的 Request，
+ * Origin 是不能自訂的標頭，會被丟掉），改帶 X-Client-Origin（#241）。
  */
 export function requestOriginOf(c: Context): string | undefined {
-  const origin = c.req.header('Origin');
+  const origin = c.req.header('Origin') ?? c.req.header('X-Client-Origin');
   if (!origin) return undefined;
   try {
     const url = new URL(origin);

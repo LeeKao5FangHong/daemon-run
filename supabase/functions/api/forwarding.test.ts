@@ -84,6 +84,22 @@ describe('request origin', () => {
 
     expect(await response.json()).toEqual({ origin: expected });
   });
+
+  it.each([
+    [{ 'X-Client-Origin': 'https://beta.daemon-run.app' }, 'https://beta.daemon-run.app'],
+    [{ 'X-Client-Origin': 'javascript:alert(1)' }, null],
+    [
+      { Origin: 'http://localhost:5173', 'X-Client-Origin': 'https://beta.daemon-run.app' },
+      'http://localhost:5173',
+    ],
+  ])(
+    'App without Origin sends X-Client-Origin; Origin wins when both exist：%o',
+    async (headers, expected) => {
+      const response = await originApp().request('/origin', { headers });
+
+      expect(await response.json()).toEqual({ origin: expected });
+    },
+  );
 });
 
 /** 以假的 fetch 執行寄信操作，回傳送到 Supabase Auth 的網址 */

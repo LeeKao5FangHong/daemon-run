@@ -20,8 +20,10 @@
 | iOS、Android App 殼（技術驗證）                       | `@capacitor/core`、`@capacitor/ios`、`@capacitor/android`、`@capacitor/cli`（devDependency） | #241                      |
 | App 的網址開啟（驗證信連結）、返回鍵                  | `@capacitor/app`                                                                             | #241                      |
 | App 的背景定位（紀錄中鎖螢幕仍定位）                  | `@capacitor-community/background-geolocation`                                                | #241                      |
+| App 的觸覺回饋（倒數、暫停、結算）                    | `@capacitor/haptics`                                                                         | #241                      |
+| App 的紀錄暫存（原生檔案，取代 IndexedDB）            | `@capacitor/filesystem`                                                                      | #241                      |
 
-**Capacitor 注意事項（#241 技術驗證）**：判斷是否在 App 裡一律用 `lib/platform.ts` 的 `isNativeApp()`。背景定位 plugin 只透過 `features/record/geo/nativeLocationSource.ts` 使用；iOS 開背景模式時若權限未定會改要「永遠允許」，所以權限只在定位頁（前景）詢問。`ios/`、`android/` 由 `npx cap add`、`npx cap sync` 產生，不跑 Lint 與 Prettier；Capacitor 9 需要 Node 24 以上。
+**Capacitor 注意事項（#241 技術驗證）**：判斷是否在 App 裡一律用 `lib/platform.ts` 的 `isNativeApp()`。背景定位 plugin 只透過 `features/record/geo/nativeLocationSource.ts` 使用；iOS 開背景模式時若權限未定會改要「永遠允許」，所以權限只在定位頁（前景）詢問。觸覺回饋只透過 `lib/haptics.ts`，原生檔案只透過 `features/record/store/filesystemRecordingStore.ts`，兩者在網頁版都不呼叫。`@capacitor/filesystem` 的 Android 部分要 JDK 21 編譯，`android/settings.gradle` 的 foojay 外掛會自動下載。`ios/`、`android/` 由 `npx cap add`、`npx cap sync` 產生，不跑 Lint 與 Prettier；Capacitor 9 需要 Node 24 以上。
 
 **React Email 注意事項**：只用在 Edge Function 的通知信，前端不 import。Deno 版本寫在 `supabase/functions/api/deno.json`，升級時要和 `package.json` 一起改。信件只能用表格與寫在標籤上的樣式，所以用它的元件（輸出表格），不用 Tailwind；文字放在 `_shared/email`，不放進前端的 `src/locales`。
 

@@ -6,14 +6,16 @@ import { IconButton } from '@/components/IconButton';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { readJustRegistered } from '@/features/user/authRoutes';
 import { canPromptInstall, promptInstall } from '@/features/user/installPrompt';
+import { isNativeApp } from '@/lib/platform';
 import { zhTW } from '@/locales/zh-TW';
 
 import { AddToHomeDialog } from './AddToHomeDialog';
 
 const DISMISSED_KEY = 'addToHomeBannerDismissed';
 
-/** 用手機瀏覽器開啟（不是從主畫面開）才需要提示 */
+/** 用手機瀏覽器開啟（不是從主畫面開）才需要提示；App 本身就在主畫面（#238），不提示 */
 function isMobileBrowser() {
+  if (isNativeApp()) return false;
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (navigator as { standalone?: boolean }).standalone === true;

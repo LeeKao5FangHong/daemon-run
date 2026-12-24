@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { GeoFix, LocationError, LocationSource } from '../geo/locationSource';
 import { addFix, emptyTrack, startNewLeg } from '../liveTrack';
@@ -38,11 +39,16 @@ export function useGeoTracker({
     if (!isActive) return undefined;
     return source.watch(
       (fix) => {
-        // 暫停中仍記下收到定位的時間，避免暫停超過 30 秒就顯示訊號中斷
-        setLastFixAt(Date.now());
-        setError(null);
-        if (isPausedRef.current) return;
-        setTrack((current) => addFix(current, fix));
+        const apply = () => {
+          // 暫停中仍記下收到定位的時間，避免暫停超過 30 秒就顯示訊號中斷
+          setLastFixAt(Date.now());
+          setError(null);
+          if (!isPausedRef.current) setTrack((current) => addFix(current, fix));
+        };
+        // App 在背景一陣子後 WebView 會凍結頁面：定位回呼照樣執行，但 React 排程的 render 不會跑。
+        // 頁面隱藏時同步 render，暫存與 Android 常駐通知才會在背景繼續更新
+        if (document.visibilityState === 'hidden') flushSync(apply);
+        else apply();
       },
       (next) => setError(next),
     );

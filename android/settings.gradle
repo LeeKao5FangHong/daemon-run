@@ -1,3 +1,9 @@
+plugins {
+    // @capacitor/filesystem 指定用 JDK 21 編譯（jvmToolchain(21)）。電腦上只有其他版本的 JDK 時
+    // （例如新版 Android Studio 內附 JDK 25），Gradle 會自動下載 JDK 21，存在使用者的 Gradle 資料夾
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 include ':app'
 
 apply from: 'capacitor.settings.gradle'

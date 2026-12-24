@@ -13,6 +13,13 @@ export const API_BASE_PATH = `${API_ORIGIN}/api/v1`;
 // 跨來源時要 include 才會帶 Cookie；App 開啟 CapacitorHttp 後請求改走原生 HTTP，Cookie 由原生處理
 const CREDENTIALS: RequestCredentials = API_ORIGIN ? 'include' : 'same-origin';
 const CSRF_HEADERS = { 'X-Requested-With': 'daemon-run' } as const;
+// App 的請求走原生 HTTP，不會有瀏覽器帶的 Origin；後端依 Origin 決定驗證信的連結回到哪個網站
+// （supabase/functions/api/session.ts requestOriginOf），沒有時會用 Supabase 的 site_url。
+// 帶上 API 所在的網站，連結才會指向 App Links 的網域、在手機上開啟 App（#238）。網頁版由瀏覽器自己帶 Origin。
+// 不能直接帶 Origin：Capacitor 的 fetch 會先建瀏覽器的 Request，Origin 是不能自訂的標頭，會被丟掉
+const ORIGIN_HEADERS: Record<string, string> = API_ORIGIN
+  ? { 'X-Client-Origin': new URL(API_ORIGIN).origin }
+  : {};
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -45,6 +52,7 @@ export async function apiRequest<T = unknown>(
     credentials: CREDENTIALS,
     headers: {
       ...CSRF_HEADERS,
+      ...ORIGIN_HEADERS,
       ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
     },
     signal,

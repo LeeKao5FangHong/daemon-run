@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { setSystemBarColors } from './systemBars';
+
 // 「夜間背景」：沒選過時跟著系統外觀；使用者在個人偏好選過，就以選擇為準，只存在這個瀏覽器。
 // 目前結果寫在 <html data-theme="dark|light">，樣式見 index.css
 const KEY = 'daemon-run:theme';
@@ -22,10 +24,13 @@ export function isDark() {
 
 // 天空最上緣的顏色（同 index.css 的 --color-sky-top、--color-sky-top-night）
 const BAR_COLOR = { light: '#75c4e9', dark: '#724c92' };
+// Android App 的手勢列底色（同 index.css 的 --color-surface）
+const BOTTOM_BAR_COLOR = { light: '#ffffff', dark: '#12355d' };
 
 function apply() {
   const theme = isDark() ? 'dark' : 'light';
   document.documentElement.dataset.theme = theme;
+  setSystemBarColors(BAR_COLOR[theme], BOTTOM_BAR_COLOR[theme], theme === 'dark');
   // iOS 只改 content 不一定重新上色，整個標籤換掉
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {

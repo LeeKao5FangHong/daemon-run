@@ -9,6 +9,9 @@ import { AddToHomeBanner } from './AddToHomeBanner';
 
 const text = zhTW.auth.addToHome;
 
+const platform = vi.hoisted(() => ({ isNative: false }));
+vi.mock('@/lib/platform', () => ({ isNativeApp: () => platform.isNative }));
+
 function renderAt(path = '/', userAgent = 'iPhone') {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
   return render(
@@ -24,6 +27,14 @@ describe('AC-AUTH-19、AC-AUTH-20 AddToHomeBanner', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    platform.isNative = false;
+  });
+
+  it('App 裡不顯示：App 本身就在主畫面（#238）', () => {
+    platform.isNative = true;
+    renderAt('/', 'Mozilla/5.0 (Linux; Android 17) wv');
+
+    expect(banner()).not.toBeInTheDocument();
   });
 
   it('手機瀏覽器的首頁顯示，「看教學」開啟加到主畫面彈窗', async () => {

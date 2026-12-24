@@ -11,6 +11,10 @@ import { PlayIcon } from '@/components/icons/PlayIcon';
 import { useAuth } from '@/features/user';
 import { useBgm } from '@/hooks/useBgm';
 import { useGoBack } from '@/hooks/useGoBack';
+import { addBackHandler, minimizeApp } from '@/lib/backHandlers';
+import { successFeedback, tapFeedback } from '@/lib/haptics';
+import { isOtherAudioPlaying } from '@/lib/otherAudio';
+import { isNativeApp } from '@/lib/platform';
 import { preloadSfx } from '@/lib/sfxPlayer';
 import { showToast } from '@/lib/toastStore';
 import { isGpsOff as isGpsDisabled } from '@/lib/gps';
@@ -27,6 +31,7 @@ import { useGeoTracker } from '../hooks/useGeoTracker';
 import { useRecordingDraft } from '../hooks/useRecordingDraft';
 import { useRecordTimer } from '../hooks/useRecordTimer';
 import { isWakeLockSupported, useWakeLock } from '../hooks/useWakeLock';
+import { useWorkoutNotification } from '../hooks/useWorkoutNotification';
 import { checkLimits, POOR_ACCURACY_M } from '../liveTrack';
 import {
   createDraft,
@@ -149,8 +154,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   }, [result, entryState, navigate]);
   // GPS 紀錄結束後的上傳狀態
   const [upload, setUpload] = useState<'uploading' | 'failed' | null>(null);
-  // 從倒數到結算前螢幕保持常亮（暫停中也是）
-  useWakeLock((isStarted || step === 'countdown') && !result);
+  // 從倒數到結算前螢幕保持常亮（暫停中也是）。App 鎖定螢幕也會繼續紀錄，不必常亮（#238 FR-REC-09 在 App 不適用）
+  useWakeLock((isStarted || step === 'countdown') && !result && !isNativeApp());
   const [currentPeriod, setPeriod] = useState(() => dayPeriod(Date.now()));
   const [testPeriod, setTestPeriod] = useState<DayPeriod | null>(null);
   const period = testPeriod ?? currentPeriod;
@@ -163,8 +168,17 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   const [source] = useState(() => getLocationSource(search, { keepInBackground: true }));
   const [meta, setMeta] = useState<RecordingMeta | null>(restored?.meta ?? null);
   const [isEnding, setEnding] = useState(false);
+  // App：按下開始時其他 App 正在播音樂或 Podcast，這次紀錄就不播運動音樂，不打斷使用者的音樂（FR-SND-03）
+  const [isOtherAudio, setOtherAudio] = useState(false);
+  const checkOtherAudio = useCallback(() => void isOtherAudioPlaying().then(setOtherAudio), []);
+  // 恢復的紀錄沒有倒數，進入時檢查
+  useEffect(() => {
+    if (restored) checkOtherAudio();
+  }, [restored, checkOtherAudio]);
   // 計時中播放運動音樂，GPS 與只計時都一樣；倒數、上傳與結果畫面沒有（FR-SND-03）
-  useBgm(isStarted && !result && !upload && !isEnding ? 'workout' : null, { isPaused });
+  useBgm(isStarted && !result && !upload && !isEnding && !isOtherAudio ? 'workout' : null, {
+    isPaused,
+  });
   const userId = useAuth().user?.id ?? null;
   const geo = useGeoTracker({
     source,
@@ -229,6 +243,16 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   };
   useLeaveWarning(isStarted && !result && !upload, abandon);
 
+  // App：暫停、繼續時輕震一下；Android 常駐通知上的按鈕也走這裡
+  const pauseRecording = () => {
+    tapFeedback();
+    pause();
+  };
+  const resumeRecording = () => {
+    tapFeedback();
+    resume();
+  };
+
   // 暫停與繼續時立刻存一次
   useEffect(() => {
     if (liveMeta) void draft.flush();
@@ -251,6 +275,19 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     track.distanceM > 0 && trackMovingSec >= MIN_SPEED_SEC
       ? track.distanceM / trackMovingSec
       : null;
+
+  // Android 常駐通知：運動方式、時間、距離與暫停／繼續按鈕（#238「鎖定畫面狀態」）。
+  // 背景定位的前景服務只在 GPS 紀錄中執行，只計時沒有通知
+  useWorkoutNotification({
+    isActive: isGps && isStarted && !isEnding && !result && !upload,
+    activityType,
+    isPaused,
+    distanceM: track.points.length > 0 ? track.distanceM : null,
+    getElapsedMs: () =>
+      startedAt === null ? 0 : (recordTimer.pausedAt ?? Date.now()) - startedAt - pausedMs,
+    onPause: pauseRecording,
+    onResume: resumeRecording,
+  });
 
   // 結束 GPS 紀錄：存好暫存後上傳；伺服器回傳成功才刪除（FR-REC-16、NFR-REC-04）
   const endGps = async (endReason: EndReason, endedAt: number) => {
@@ -324,6 +361,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
         brokenRecords: created.brokenRecords,
         coins: created.coins,
       });
+      successFeedback();
     } catch (error) {
       if (isPermanentUploadError(error)) {
         await discardDraft(ended.id);
@@ -380,10 +418,32 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     }, 1000);
     return () => clearTimeout(timer);
   }, [isCounting, countdown, start]);
+  // App：倒數每一秒輕震，START 震重一點
+  useEffect(() => {
+    if (isCounting) tapFeedback(countdown === 0 ? 'medium' : 'light');
+  }, [isCounting, countdown]);
+
+  // Android 返回鍵：倒數中取消倒數；紀錄中退到背景繼續紀錄，不離開這一頁（#238「Android 返回鍵」）
+  const isRecording = isStarted && !result && !upload;
+  useEffect(() => {
+    if (isCounting)
+      return addBackHandler(() => {
+        setStep('ready');
+        return true;
+      });
+    if (isRecording)
+      return addBackHandler(() => {
+        minimizeApp();
+        return true;
+      });
+    return undefined;
+  }, [isCounting, isRecording]);
 
   const showResult = () => {
     setEndStep(null);
-    if (startedAt !== null) setResult({ startedAt, endedAt: Date.now(), durationSec: elapsedSec });
+    if (startedAt === null) return;
+    setResult({ startedAt, endedAt: Date.now(), durationSec: elapsedSec });
+    successFeedback();
   };
 
   // 放棄的紀錄只刪手機暫存，不呼叫後端，直接回首頁（AC-REC-07、FR-REC-20）
@@ -530,8 +590,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
               <div className="mt-5 flex w-full justify-center">
                 <RecordControls
                   isPaused={isPaused}
-                  onPause={pause}
-                  onResume={resume}
+                  onPause={pauseRecording}
+                  onResume={resumeRecording}
                   // 未滿 10 分鐘不問要不要結束，直接提醒
                   onFinish={() => setEndStep(elapsedSec < MIN_SETTLE_SEC ? 'short' : 'confirm')}
                 />
@@ -560,6 +620,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
               onClick={() => {
                 setCountdown(3);
                 setStep('countdown');
+                checkOtherAudio();
               }}
               className="focus-ring press-bounce flex h-16 w-full cursor-pointer items-center justify-between rounded-full border-2 border-primary bg-lime px-6 text-title text-primary shadow-card"
             >
@@ -585,7 +646,11 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
             </span>
             <p className="mt-9 text-title font-bold">{zhTW.workout.countdownTitle}</p>
             <p className="mt-2 text-body">
-              {isWakeLockSupported() ? zhTW.workout.countdownHint : zhTW.workout.keepScreenOn}
+              {isNativeApp()
+                ? zhTW.workout.countdownHintApp
+                : isWakeLockSupported()
+                  ? zhTW.workout.countdownHint
+                  : zhTW.workout.keepScreenOn}
             </p>
           </div>
         )}

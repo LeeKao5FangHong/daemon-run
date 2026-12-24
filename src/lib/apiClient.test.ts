@@ -86,6 +86,18 @@ describe('apiClient', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://beta.daemon-run.app/api/v1/auth/logout');
     expect(init.credentials).toBe('include');
+    // 原生 HTTP 沒有 Origin（也不能自訂），驗證信連結要靠 X-Client-Origin 回到網站網域（App Links）
+    expect(init.headers).toMatchObject({ 'X-Client-Origin': 'https://beta.daemon-run.app' });
+    expect(init.headers).not.toHaveProperty('Origin');
+  });
+
+  it('does not set X-Client-Origin on the web (the browser sends Origin)', async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
+
+    await apiClient.post('/auth/logout');
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty('X-Client-Origin');
   });
 
   it('returns undefined for 204 without reading a body', async () => {

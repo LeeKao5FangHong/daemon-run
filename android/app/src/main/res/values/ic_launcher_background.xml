@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- 天空最上緣的顏色（src/lib/theme.ts 的 BAR_COLOR.light） -->
+    <color name="ic_launcher_background">#75C4E9</color>
+    <color name="splash_background">#75C4E9</color>
+    <!-- 通知的強調色：網站的主色（index.css 的 color-primary） -->
+    <color name="notification_accent">#0A3F77</color>
 </resources>
