@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change '142-character-backend'. Update Purpose after archive.
+Store each user's character look and item ownership on the server, so the same look appears on every device and only owned items can be worn. It also lists the item catalog with prices, free-unlock conditions and whether the user owns each item.
 
 ## Requirements
 

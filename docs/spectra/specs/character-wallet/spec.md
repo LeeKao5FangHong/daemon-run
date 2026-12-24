@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change '142-character-backend'. Update Purpose after archive.
+Keep each user's coin and gem balances and their ledger on the server, let the user buy character items with coins, and grant coins for new activities. Every balance change is decided by the server and written in a single transaction.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ The system SHALL keep each user's coin and gem balances on the server, never bel
 ---
 ### Requirement: Buying an item with coins is a single idempotent transaction
 
-The system SHALL let a user buy an unowned active accessory or special color with coins, including goal items (FR-COIN-10). Deducting coins, writing the ledger entry and adding ownership SHALL happen in one database transaction; a repeated request with the same request id SHALL be processed only once (FR-SHOP-04, FR-SHOP-09, NFR-SHOP-02). An owned item or an item not sold SHALL be rejected without charging (FR-SHOP-06). When coins are insufficient the purchase SHALL be refused and the shortfall shown; until gem top-up and exchange launch, only the shortfall and a note that exercise earns coins SHALL be shown, with no exchange or top-up entry (FR-SHOP-05, FR-COIN-18).
+The system SHALL let a user buy an unowned active accessory or special color with coins, including goal items (FR-COIN-10). Deducting coins, writing the ledger entry and adding ownership SHALL happen in one database transaction; a repeated request with the same request id SHALL be processed only once (FR-SHOP-04, FR-SHOP-09, NFR-SHOP-02). An owned item or an item not sold SHALL be rejected without charging (FR-SHOP-06). When coins are insufficient the purchase SHALL be refused and the shortfall shown; until gem top-up and exchange launch, only the shortfall SHALL be shown, with no exchange or top-up entry (FR-SHOP-05, FR-COIN-18).
 
 #### Scenario: AC-SHOP-04 buying a baseball cap
 
@@ -55,7 +55,7 @@ The system SHALL let a user buy an unowned active accessory or special color wit
 
 - **GIVEN** 儲值與兌換尚未上線；荷包蛋 260，未擁有耳罩（300）
 - **WHEN** 在商店點耳罩
-- **THEN** 顯示「還差 40 個荷包蛋」，不能購買；沒有兌換與儲值入口
+- **THEN** 顯示「還差 40 個」；沒有兌換與儲值入口
 
 ---
 ### Requirement: New activities earn daily exercise and goal coins
