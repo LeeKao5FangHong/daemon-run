@@ -66,7 +66,7 @@
 - [x] 4.2 完成前的檢查全數通過。 [after: 4.1]
   - `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test`。
   - 驗證用專案上的 `npm run test:db -- --mode verify`（全部檔案）。要在台北時間週一到週六跑，才會包含 AC-COIN-55、56。
-- [ ] 4.3 PR 說明寫明部署注意事項（design 的 Risks / Trade-offs 與 Migration Plan），內容經使用者看過再送出。 [after: 4.2]
+- [x] 4.3 PR 說明寫明部署注意事項（design 的 Risks / Trade-offs 與 Migration Plan），內容經使用者看過再送出。 [after: 4.2]
   - 合併後 Deploy dev 會自動推 migration。舊版前端解析不了 `weekly_goal`，所以組員要把本機分支更新到最新的 dev。
   - 週日跑 `test:db` 時，AC-COIN-55、56 會跳過。
   - home.md 沒有「已領取」，待站立會議決定。
