@@ -10,6 +10,7 @@ import {
   resetNewBadges,
   useNewBadges,
 } from '@/features/badge/newBadgeStore';
+import { badgeApi } from '@/features/badge';
 import { shopApi } from '@/features/character/api';
 import type { CoinGrant } from '@/features/character/types';
 import { resetSampleCharacter } from '@/features/character/api.sample';
@@ -184,6 +185,21 @@ describe('首頁（#68）', () => {
 
     expect(await screen.findByText(zhTW.home.testDialog.badgesCleared)).toBeInTheDocument();
     expect(screen.getByTestId('granted')).toHaveTextContent('0');
+  });
+
+  it('按「測試」選「清除後端徽章資料」，呼叫後端清除並提示；失敗時提示失敗', async () => {
+    const clear = vi.spyOn(badgeApi, 'clearMyBadges');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearBackendBadges }));
+    expect(await screen.findByText(zhTW.home.testDialog.backendBadgesCleared)).toBeInTheDocument();
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    clear.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.clearBackendBadges }));
+    expect(await screen.findByText(zhTW.home.testDialog.backendBadgesFailed)).toBeInTheDocument();
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {

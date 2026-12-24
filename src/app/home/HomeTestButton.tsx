@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { resetNewBadges, useTestBadgeGrant } from '@/features/badge';
+import { badgeApi, badgeKeys, resetNewBadges, useTestBadgeGrant } from '@/features/badge';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
@@ -24,6 +25,7 @@ export function HomeTestButton({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { play, overlay } = useTestBadgeGrant();
+  const queryClient = useQueryClient();
 
   return (
     <>
@@ -89,6 +91,22 @@ export function HomeTestButton({
           }}
         >
           {copy.clearBadges}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            // 刪掉後端的徽章紀錄（只有開發、驗證環境有這支 API），再重新讀徽章列表
+            void badgeApi.clearMyBadges().then(
+              () => {
+                void queryClient.invalidateQueries({ queryKey: badgeKeys.all });
+                showToast(copy.backendBadgesCleared);
+              },
+              () => showToast(copy.backendBadgesFailed),
+            );
+          }}
+        >
+          {copy.clearBackendBadges}
         </Button>
       </Dialog>
       {overlay}
