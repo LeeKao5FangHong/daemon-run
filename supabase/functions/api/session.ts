@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
+import { touchLastSeen } from './services/friends.ts';
 
 export const ACCESS_COOKIE = 'dr_access';
 export const REFRESH_COOKIE = 'dr_refresh';
@@ -151,6 +152,8 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
           accessToken: token,
           db: createUserClient(deps, token),
         });
+        // 好友看到的「上線區間」用（5 分鐘內不重複寫）；失敗不影響請求
+        touchLastSeen(c.get('session').db);
         return next();
       }
     }
@@ -171,6 +174,7 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
           accessToken: data.session.access_token,
           db: createUserClient(deps, data.session.access_token),
         });
+        touchLastSeen(c.get('session').db);
         return next();
       }
     }

@@ -8,7 +8,7 @@ import type {
 } from '@/types/api/friends';
 import type { ActivityType } from '@/types/enums';
 
-import { sampleFriendApi } from './api.sample';
+import { httpFriendApi } from './api.http';
 
 // 好友系統的 API（docs/specs/09-friend/friend.md）。失敗丟 FriendError。
 export type FriendApi = {
@@ -46,5 +46,7 @@ export type MyStats = {
   activeDays: Record<ActivityType, number>;
 };
 
-// 後端完成後改為 api.http.ts（用 lib/apiClient.ts）；範例版留給測試與開發
-export const friendApi: FriendApi = sampleFriendApi;
+// 接 /api/v1/friends（後端 #228）；範例實作 api.sample.ts 只給測試與沒有後端時的開發用
+// （src/test/setup.ts 預設把測試替換成它）。用複本，測試替換 friendApi 的方法時，
+// api.http.test.ts 測的 httpFriendApi 不受影響
+export const friendApi: FriendApi = { ...httpFriendApi };

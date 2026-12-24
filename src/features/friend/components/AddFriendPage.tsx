@@ -35,6 +35,8 @@ function redeemMessage(error: unknown): string {
       return text.errors.full;
     case 'invalid':
       return text.errors.invalid;
+    case 'rate_limited':
+      return text.errors.rateLimited;
     default:
       return text.errors.failed;
   }

@@ -286,6 +286,7 @@ export const zhTW = {
         alreadyFriend: '你們已經是好友',
         blockedByMe: '請先把對方移出黑名單',
         full: '好友人數已達上限',
+        rateLimited: '輸入錯誤次數太多，請 10 分鐘後再試',
         failed: '加好友失敗，請稍後再試',
         empty: '請輸入邀請碼',
       },

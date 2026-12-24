@@ -24,6 +24,11 @@ export const endpointErrorStatus = {
   csrf_rejected: 403,
   rate_limited: 429,
   unsubscribe_link_invalid: 410,
+  invite_invalid: 422,
+  invite_self: 422,
+  already_friend: 409,
+  blocked_by_me: 409,
+  friend_limit_reached: 409,
   // 角色系統（#142）：造型含未擁有的物品、重複購買、荷包蛋不足
   item_not_owned: 403,
   already_owned: 409,
