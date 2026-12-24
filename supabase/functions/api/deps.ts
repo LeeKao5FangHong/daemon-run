@@ -30,6 +30,11 @@ export interface ApiDeps {
    * 舊的 anon、service_role key 不支援轉送 IP。
    */
   secretKey?: string;
+  /**
+   * 開發、驗證環境的測試工具（/test/*）是否開放：Edge Function secret ENABLE_TEST_ENDPOINTS 為 "true" 才開。
+   * 正式環境不設，路由就不註冊。
+   */
+  testEndpoints?: boolean;
   /** 這個請求的使用者 IP；由 requestDeps 依請求填入 */
   clientIp?: string;
   /** 送出這個請求的前端 origin，驗證連結依它回到前端；由 requestDeps 依請求填入 */
@@ -136,6 +141,7 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     email,
     appUrl,
     secretKey: authSecretKey(env),
+    testEndpoints: env.get('ENABLE_TEST_ENDPOINTS') === 'true',
     jobs: createJobs(env, { admin, email, appUrl }),
   };
   return { ...deps, mail: supabaseMail(deps) };

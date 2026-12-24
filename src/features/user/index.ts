@@ -18,6 +18,7 @@ export { VerifyEmailPage } from './components/auth/VerifyEmailPage';
 export { WelcomePage } from './components/auth/WelcomePage';
 export { useAuth } from './hooks/useAuth';
 export { useProfile } from './hooks/useProfile';
+export { useTestGoals } from './hooks/useTestGoals';
 export { useUnits } from './hooks/useUnits';
 export { PendingDeletionNotice } from './components/account/PendingDeletionNotice';
 export { clearSessionIfUnauthorized } from './session';
