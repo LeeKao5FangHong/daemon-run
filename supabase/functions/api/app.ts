@@ -9,6 +9,7 @@ import type { ApiDeps } from './deps.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
+import { registerFriendRoutes } from './routes/friends.ts';
 import { registerCharacterRoutes } from './routes/character.ts';
 import { registerNotificationRoutes } from './routes/notifications.ts';
 import { registerTagRoutes } from './routes/tags.ts';
@@ -57,6 +58,7 @@ export function createApp(deps: ApiDeps) {
   app.route('/', registerTagRoutes(deps));
   app.route('/', registerTrendRoutes(deps));
   app.route('/', registerNotificationRoutes(deps));
+  app.route('/', registerFriendRoutes(deps));
   app.route('/', registerCharacterRoutes(deps));
 
   app.doc31('/openapi.json', {

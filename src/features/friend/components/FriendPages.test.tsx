@@ -9,6 +9,7 @@ import { dismissToast, getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
 import { friendApi } from '../api';
+import { FriendError } from '../errors';
 import { resetFriendSample, setFriendSampleOwner } from '../api.sample';
 import { AddFriendPage } from './AddFriendPage';
 import { BlockListPage } from './BlockListPage';
@@ -397,6 +398,15 @@ describe('加好友（FR-FRND-01..06）', () => {
     await user.type(await screen.findByLabelText(text.add.enterLabel), 'FRIEND99');
     await user.click(screen.getByRole('button', { name: text.add.submit }));
     expect(await screen.findByText(text.add.errors.blockedByMe)).toBeInTheDocument();
+  });
+
+  it('輸入錯誤太多次被暫時鎖住時，提示稍後再試', async () => {
+    vi.spyOn(friendApi, 'redeemInvite').mockRejectedValueOnce(new FriendError('rate_limited'));
+    const user = userEvent.setup();
+    renderAt('/friends/add');
+    await user.type(await screen.findByLabelText(text.add.enterLabel), 'NOSUCH99');
+    await user.click(screen.getByRole('button', { name: text.add.submit }));
+    expect(await screen.findByText(text.add.errors.rateLimited)).toBeInTheDocument();
   });
 
   it('沒輸入就送出提示請輸入邀請碼', async () => {

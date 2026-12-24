@@ -25,6 +25,12 @@ export const errorCodeSchema = z.enum([
   'profile_required',
   'csrf_rejected',
   'rate_limited',
+  // 使用邀請碼加好友失敗的原因（09-friend/friend.md FR-FRND-02、03）
+  'invite_invalid',
+  'invite_self',
+  'already_friend',
+  'blocked_by_me',
+  'friend_limit_reached',
   'item_not_owned',
   'already_owned',
   'insufficient_coins',
