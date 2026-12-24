@@ -19,19 +19,19 @@ App 用 Capacitor 把網頁版包成 iOS、Android App，畫面和網頁版是�
 
 畫面和網頁版相同，但下面這些行為在 App 裡不同（#238 的平台差異，規格定案前先在 #241 分支實作）。iOS 目前只有背景定位與暫存，其他項目的原生部分還沒做，iOS 上照網頁版的行為。
 
-| 項目                  | 網頁版                                          | App                                                                                          | 程式                                                                |
-| --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 紀錄中螢幕常亮        | 保持常亮（FR-REC-09）                           | 不保持常亮，鎖定螢幕也會繼續紀錄；倒數提示改成「可以鎖定螢幕」                               | `LiveRecordPage.tsx`                                                |
-| 手機暫存              | IndexedDB，並要求 `navigator.storage.persist()` | 存在 App 自己的資料夾（`recordings/<id>/`），不用 IndexedDB                                  | `features/record/store/filesystemRecordingStore.ts`                 |
-| 定位權限              | 瀏覽器的 Permissions API                        | 問原生的權限；被拒時說明改成 App 設定，並有「前往設定」，回到 App 已開啟就直接定位           | `features/record/native/recordingSetup.ts`、`GpsGatePage.tsx`       |
-| 常駐通知（Android）   | 沒有                                            | 紀錄中顯示運動方式、時間（系統計時器）、距離，可在通知上暫停、繼續；定位成功後問一次通知權限 | `hooks/useWorkoutNotification.ts`、`WorkoutNotificationPlugin.java` |
-| 電池最佳化（Android） | 沒有                                            | 定位成功後若電池用量是「最佳化」，提示一次到 App 設定改成「不受限制」                        | `GpsGatePage.tsx`、`RecordingSetupPlugin.java`                      |
-| 返回鍵（Android）     | 瀏覽器的上一頁                                  | 先關最上層的視窗；紀錄中退到背景繼續紀錄；倒數中取消倒數；首頁退到背景；其他回上一頁         | `app/androidBackButton.ts`、`lib/backHandlers.ts`                   |
-| 其他 App 的音樂       | 照常播放運動音樂                                | 按下開始時其他 App 正在播放，這次紀錄不播運動音樂（FR-SND-03）                               | `lib/otherAudio.ts`、`AudioSessionPlugin.java`                      |
-| 觸覺回饋              | 沒有                                            | 倒數、暫停、繼續輕震；結算成功震一下                                                         | `lib/haptics.ts`                                                    |
-| 加到主畫面提示        | 手機瀏覽器顯示                                  | 不顯示                                                                                       | `AddToHomeBanner.tsx`、`AddToHomePrompt.tsx`                        |
-| 狀態列（Android）     | 瀏覽器的 theme-color                            | 狀態列用天空最上緣的顏色，跟著白天、夜間背景切換                                             | `lib/systemBars.ts`、`SystemBarColorsPlugin.java`                   |
-| 驗證信連結            | 瀏覽器自己帶 Origin                             | API 請求帶 `X-Client-Origin: <API 的網站>`，驗證信連結才會指向 App Links 的網域              | `lib/apiClient.ts`、`supabase/functions/api/session.ts`             |
+| 項目                  | 網頁版                                          | App                                                                                                | 程式                                                                   |
+| --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 紀錄中螢幕常亮        | 保持常亮（FR-REC-09）                           | 不保持常亮，鎖定螢幕也會繼續紀錄；倒數提示改成「可以鎖定螢幕」                                     | `LiveRecordPage.tsx`                                                   |
+| 手機暫存              | IndexedDB，並要求 `navigator.storage.persist()` | 存在 App 自己的資料夾（`recordings/<id>/`），不用 IndexedDB                                        | `features/record/store/filesystemRecordingStore.ts`                    |
+| 定位權限              | 瀏覽器的 Permissions API                        | 問原生的權限；被拒時說明改成 App 設定，並有「前往設定」，回到 App 已開啟就直接定位                 | `features/record/native/recordingSetup.ts`、`GpsGatePage.tsx`          |
+| 常駐通知（Android）   | 沒有                                            | 紀錄中顯示運動方式、時間（系統計時器）、距離，可在通知上暫停、繼續；定位成功後問一次通知權限       | `hooks/useWorkoutNotification.ts`、`WorkoutNotificationPlugin.java`    |
+| 電池最佳化（Android） | 沒有                                            | 定位成功後若電池用量是「最佳化」，提示一次到 App 設定改成「不受限制」                              | `GpsGatePage.tsx`、`RecordingSetupPlugin.java`                         |
+| 返回鍵（Android）     | 瀏覽器的上一頁                                  | 先關最上層的視窗；紀錄中退到背景繼續紀錄；倒數中取消倒數；首頁退到背景；其他回上一頁               | `app/androidBackButton.ts`、`lib/backHandlers.ts`                      |
+| 其他 App 的音樂       | 照常播放運動音樂                                | 按下開始時其他 App 正在播放，這次紀錄不播運動音樂（FR-SND-03）                                     | `lib/otherAudio.ts`、`AudioSessionPlugin.java`                         |
+| 觸覺回饋              | 沒有                                            | 倒數、暫停、繼續輕震；結算成功震一下                                                               | `lib/haptics.ts`                                                       |
+| 加到主畫面提示        | 手機瀏覽器顯示                                  | 不顯示                                                                                             | `AddToHomeBanner.tsx`、`AddToHomePrompt.tsx`                           |
+| 狀態列（Android）     | 瀏覽器的 theme-color                            | 狀態列用天空最上緣的顏色，跟著白天、夜間背景切換；定位頁、計時頁跟著時段的天空（白天、黃昏、夜晚） | `lib/systemBars.ts`、`PeriodScenery.tsx`、`SystemBarColorsPlugin.java` |
+| 驗證信連結            | 瀏覽器自己帶 Origin                             | API 請求帶 `X-Client-Origin: <API 的網站>`，驗證信連結才會指向 App Links 的網域                    | `lib/apiClient.ts`、`supabase/functions/api/session.ts`                |
 
 Android 自己寫的原生 plugin 在 `android/app/src/main/java/app/daemonrun/`，在 `MainActivity` 登記；JS 端用 `registerPlugin` 呼叫，呼叫前用 `hasNativePlugin()` 確認（iOS 還沒有對應的實作）。
 

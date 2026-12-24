@@ -265,7 +265,7 @@ export function GpsGatePage() {
     // data-gate：定位畫面不顯示右上角的選單鈕
     <div data-gate className="relative flex min-h-0 flex-1 flex-col">
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-        <PeriodScenery period={period} activityType="run" isBushStill />
+        <PeriodScenery period={period} activityType="run" isBushStill isPageBackground />
         <div className="[&_[data-testid=mountain]]:hidden">
           <HeaderScenery />
         </div>

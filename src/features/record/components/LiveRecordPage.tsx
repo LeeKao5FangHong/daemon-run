@@ -492,6 +492,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           period={period}
           activityType={activityType}
           isBushStill={mascotState !== 'move'}
+          isPageBackground
         />
         <div className="[&_[data-testid=mountain]]:hidden">
           <HeaderScenery />

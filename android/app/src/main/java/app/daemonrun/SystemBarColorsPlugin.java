@@ -21,7 +21,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /**
  * 狀態列與手勢列的底色。WebView 不延伸到系統列下方（index.html 沒有 viewport-fit=cover，
  * 畫面與網頁版相同），系統列下方露出的是 decor view 的背景：上半部畫狀態列的顏色、下半部畫手勢列的顏色。
- * JS 端：src/lib/systemBars.ts（跟著 src/lib/theme.ts 的白天、夜間背景）
+ * 狀態列與手勢列的圖示顏色分開設定（計時頁的天空依時段換色，狀態列可能是深色、手勢列是淺色）。
+ * JS 端：src/lib/systemBars.ts（跟著 src/lib/theme.ts 的白天、夜間背景，計時頁另外蓋過狀態列）
  */
 @CapacitorPlugin(name = "SystemBarColors")
 public class SystemBarColorsPlugin extends Plugin {
@@ -37,10 +38,11 @@ public class SystemBarColorsPlugin extends Plugin {
             call.reject("Invalid color", "INVALID_COLOR", error);
             return;
         }
-        boolean isDark = Boolean.TRUE.equals(call.getBoolean("isDark", false));
+        boolean isTopDark = Boolean.TRUE.equals(call.getBoolean("isTopDark", false));
+        boolean isBottomDark = Boolean.TRUE.equals(call.getBoolean("isBottomDark", false));
         getActivity()
             .runOnUiThread(() -> {
-                applied = new Applied(top, bottom, isDark);
+                applied = new Applied(top, bottom, isTopDark, isBottomDark);
                 apply();
                 call.resolve();
             });
@@ -61,8 +63,8 @@ public class SystemBarColorsPlugin extends Plugin {
         View decor = window.getDecorView();
         decor.setBackground(new SplitColorDrawable(applied.top, applied.bottom));
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decor);
-        controller.setAppearanceLightStatusBars(!applied.isDark);
-        controller.setAppearanceLightNavigationBars(!applied.isDark);
+        controller.setAppearanceLightStatusBars(!applied.isTopDark);
+        controller.setAppearanceLightNavigationBars(!applied.isBottomDark);
     }
 
     private Applied applied;
@@ -71,12 +73,14 @@ public class SystemBarColorsPlugin extends Plugin {
 
         final int top;
         final int bottom;
-        final boolean isDark;
+        final boolean isTopDark;
+        final boolean isBottomDark;
 
-        Applied(int top, int bottom, boolean isDark) {
+        Applied(int top, int bottom, boolean isTopDark, boolean isBottomDark) {
             this.top = top;
             this.bottom = bottom;
-            this.isDark = isDark;
+            this.isTopDark = isTopDark;
+            this.isBottomDark = isBottomDark;
         }
     }
 

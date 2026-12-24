@@ -23,6 +23,7 @@ import walkDusk from '@/assets/scenery/ground-walk-afternoon.svg';
 import walkDay from '@/assets/scenery/ground-walk-morning.svg';
 import walkNight from '@/assets/scenery/ground-walk-night.svg';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
+import { overrideStatusBar } from '@/lib/systemBars';
 import { useDark } from '@/lib/theme';
 import type { ActivityType } from '@/types/activity';
 
@@ -56,6 +57,9 @@ const THEMES = {
   },
 } satisfies Record<DayPeriod, unknown>;
 
+// 各時段天空最上緣的顏色（同 index.css 的 bg-sky-morning、bg-sky-dusk 與 sky-night.svg）
+const SKY_TOP: Record<DayPeriod, string> = { day: '#75c4e9', dusk: '#f07f24', night: '#724c92' };
+
 // 後方花叢轉一圈的秒數：移動越快的運動轉得越快
 const BUSH_SPIN_SECONDS: Record<ActivityType, number> = { walk: 90, run: 60, ride: 25 };
 
@@ -80,6 +84,12 @@ type SceneryProps = {
   floorClass?: string;
   // 手機、平板版山與地板的固定寬度，見 LandscapeScenery
   sceneWidth?: number;
+};
+
+type PeriodSceneryProps = SceneryProps & {
+  period: DayPeriod;
+  // 整頁的背景（計時頁、定位頁）：Android App 的狀態列跟著天空最上緣換色。放在卡片裡時不設定
+  isPageBackground?: boolean;
 };
 
 function Scene({
@@ -140,14 +150,20 @@ function syncSpin(from: Element, to: Element) {
 // 計時頁的背景。換時段時新背景疊在舊背景上淡入，舊背景照常移動，畫面不會停格
 export function PeriodScenery({
   period: dayPeriod,
+  isPageBackground = false,
   ...props
-}: SceneryProps & { period: DayPeriod }) {
+}: PeriodSceneryProps) {
   // 深色模式（系統設定）不分時段一律用夜晚版
   const isDark = useDark();
   const period: DayPeriod = isDark ? 'night' : dayPeriod;
   const [layers, setLayers] = useState<DayPeriod[]>([period]);
   const container = useRef<HTMLDivElement>(null);
   usePreload();
+
+  useEffect(() => {
+    if (!isPageBackground) return undefined;
+    return overrideStatusBar(SKY_TOP[period], period !== 'day');
+  }, [isPageBackground, period]);
 
   if (layers[layers.length - 1] !== period) {
     setLayers([layers[layers.length - 1], period]);
