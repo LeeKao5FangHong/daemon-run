@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { userApi, type Profile } from '@/features/user/api';
 import { authService, type CurrentUser } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -21,12 +22,25 @@ const USER: CurrentUser = {
   hasProfile: true,
 };
 
+// 首頁要讀個人資料（暱稱、目標、時區）
+const HOME_PROFILE = {
+  nickname: '阿明',
+  timezone: 'Asia/Taipei',
+  dailyGoalMinutes: null,
+  weeklyGoalCount: 1,
+  pendingDailyGoal: null,
+  pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
+} as Profile;
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 function renderAt(path: string, user: CurrentUser | null) {
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(user);
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(HOME_PROFILE);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <Providers>

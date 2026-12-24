@@ -6,6 +6,7 @@ import {
   judgeBadges,
   parseBadgeConditions,
   parseBadgeRule,
+  weeklyGoalResolver,
   type CountedActivity,
 } from './badges.ts';
 import { createNotification } from './notify.ts';
@@ -199,12 +200,27 @@ interface FakeData {
   activities?: unknown[];
   owned?: unknown[];
   granted?: string[];
+  weeklyGoals?: unknown[];
+  profiles?: unknown[];
 }
 
 // 只做出 evaluateBadges 用到的查詢鏈；filters 記下每張表的條件
-function fakeAdmin({ badges = [], activities = [], owned = [], granted = [] }: FakeData) {
+function fakeAdmin({
+  badges = [],
+  activities = [],
+  owned = [],
+  granted = [],
+  weeklyGoals = [],
+  profiles = [],
+}: FakeData) {
   const filters: Record<string, unknown[][]> = {};
-  const tables: Record<string, unknown[]> = { badges, activities, user_badges: owned };
+  const tables: Record<string, unknown[]> = {
+    badges,
+    activities,
+    user_badges: owned,
+    weekly_goal_changes: weeklyGoals,
+    profiles,
+  };
   const rpc = vi.fn(async () => ({ data: granted, error: null }));
   const from = vi.fn((table: string) => {
     // 沒分頁的查詢直接 await，分頁的查詢用 range 取一段
@@ -241,6 +257,71 @@ const on = (...dates: string[]): CountedActivity[] =>
 const TODAY = '2026-12-09';
 const judgeWeeks = (activities: CountedActivity[], earned: string[] = []) =>
   judgeBadges([weeks4], activities, new Set(earned), TODAY)[0];
+
+/** 2026-12-09（週三）時判斷；goals 為每週目標變更紀錄 */
+const judgeByGoal = (
+  threshold: number,
+  goals: { count: number; effectiveFrom: string }[],
+  activities: CountedActivity[],
+) =>
+  judgeBadges(
+    [{ ...weeks4, rule: { metric: 'active_weeks', threshold } }],
+    activities,
+    new Set(),
+    TODAY,
+    weeklyGoalResolver(goals),
+  )[0];
+/** 從 monday 起連續 days 天各一筆 */
+const days = (monday: string, count: number) =>
+  on(
+    ...Array.from({ length: count }, (_, i) => {
+      const date = new Date(`${monday}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + i);
+      return date.toISOString().slice(0, 10);
+    }),
+  );
+
+describe('judgeBadges 連續週數依每週目標（FR-TRD-06，與趨勢的 internal.personal_records 相同）', () => {
+  it('AC-TRD-06 預設目標 1 天，前 4 週每週 1 天有紀錄、本週沒有：4 週', () => {
+    const result = judgeByGoal(4, [], on('2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'));
+    expect(result).toMatchObject({ progress: 4, reached: true });
+  });
+
+  it('AC-TRD-07 上週沒有紀錄、本週也沒有：目前週數歸零', () => {
+    const result = judgeByGoal(5, [], on('2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23'));
+    expect(result).toMatchObject({ progress: 0, reached: false });
+  });
+
+  it('AC-TRD-10 本週把目標改為 4 天，前 3 週仍以 3 天判斷', () => {
+    const result = judgeByGoal(
+      4,
+      [
+        { count: 3, effectiveFrom: '2000-01-03' },
+        { count: 4, effectiveFrom: '2026-12-07' },
+      ],
+      [...days('2026-11-16', 3), ...days('2026-11-23', 3), ...days('2026-11-30', 3)],
+    );
+    expect(result).toMatchObject({ progress: 3, reached: false });
+  });
+
+  it('AC-TRD-12 目標 3 天，上週只有 2 天：目前週數歸零', () => {
+    const result = judgeByGoal(
+      4,
+      [{ count: 3, effectiveFrom: '2000-01-03' }],
+      [...days('2026-11-16', 3), ...days('2026-11-23', 3), ...days('2026-11-30', 2)],
+    );
+    expect(result).toMatchObject({ progress: 0, reached: false });
+  });
+
+  it('同一天多筆只算 1 天', () => {
+    const result = judgeByGoal(
+      1,
+      [{ count: 3, effectiveFrom: '2000-01-03' }],
+      on('2026-11-30', '2026-11-30', '2026-11-30'),
+    );
+    expect(result).toMatchObject({ progress: 0, reached: false });
+  });
+});
 
 describe('judgeBadges 連續週數', () => {
   it('每週（週一至週日）至少 1 天有紀錄就算一週，同一週多筆只算一次', () => {
@@ -398,6 +479,73 @@ describe('evaluateBadges', () => {
         { badgeId: 'run-1', progress: 3, reached: true },
       ],
     });
+  });
+
+  it('連續達成依本人的每週目標變更紀錄判斷（AC-TRD-12）', async () => {
+    const week = (monday: string, count: number) =>
+      days(monday, count).map(({ localDate }) => ({
+        ...row,
+        started_at: `${localDate}T02:00:00Z`,
+        local_date: localDate,
+        timezone: 'Asia/Taipei',
+      }));
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T04:00:00Z') });
+    try {
+      const { admin, rpc, filters } = fakeAdmin({
+        badges: [{ ...weeks4, category: 'streak', rule: { metric: 'active_weeks', threshold: 2 } }],
+        activities: [...week('2026-11-16', 3), ...week('2026-11-23', 3), ...week('2026-11-30', 2)],
+        weeklyGoals: [{ weekly_goal_count: 3, effective_week_start: '2000-01-03' }],
+      });
+      await evaluateBadges(admin, 'user-1', 'activity-1');
+
+      expect(filters.weekly_goal_changes).toContainEqual(['eq', 'user_id', 'user-1']);
+      // 最長 2 週達到門檻 2
+      expect(rpc).toHaveBeenCalledWith(
+        'save_badge_results',
+        expect.objectContaining({ p_rows: [{ badgeId: 'w4', progress: 2, reached: true }] }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('「今天」依個人資料的時區：台灣週一早上，洛杉磯的使用者仍在上一週，連續不中斷', async () => {
+    // 台灣 2026-12-14（週一）08:00 = 洛杉磯 2026-12-13（週日）
+    vi.useFakeTimers({ now: Date.parse('2026-12-14T08:00:00+08:00') });
+    try {
+      const onDay = (localDate: string) => ({
+        ...row,
+        started_at: `${localDate}T02:00:00Z`,
+        local_date: localDate,
+        // 紀錄本身是在台灣記的
+        timezone: 'Asia/Taipei',
+      });
+      const { admin, rpc, filters } = fakeAdmin({
+        badges: [{ ...weeks4, category: 'streak', rule: { metric: 'active_weeks', threshold: 5 } }],
+        activities: [onDay('2026-11-23'), onDay('2026-11-30')],
+        profiles: [{ timezone: 'America/Los_Angeles' }],
+      });
+      await evaluateBadges(admin, 'user-1', 'activity-1');
+
+      expect(filters.profiles).toContainEqual(['eq', 'id', 'user-1']);
+      // 洛杉磯的本週是 12/7 那週，上週 11/30 有紀錄，目前 2 週
+      expect(rpc).toHaveBeenCalledWith(
+        'save_badge_results',
+        expect.objectContaining({ p_rows: [{ badgeId: 'w4', progress: 2, reached: false }] }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('沒有觸發的紀錄（例如改了每週目標）時發放紀錄的 activityId 為 null', async () => {
+    const { admin, rpc } = fakeAdmin({ badges: badgeRows, activities: [row] });
+    await evaluateBadges(admin, 'user-1', null);
+
+    expect(rpc).toHaveBeenCalledWith(
+      'save_badge_results',
+      expect.objectContaining({ p_activity_id: null }),
+    );
   });
 
   it('紀錄超過一頁時分批讀完', async () => {

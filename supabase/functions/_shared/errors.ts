@@ -23,6 +23,7 @@ export const endpointErrorStatus = {
   profile_required: 409,
   csrf_rejected: 403,
   rate_limited: 429,
+  unsubscribe_link_invalid: 410,
   // 角色系統（#142）：造型含未擁有的物品、重複購買、荷包蛋不足
   item_not_owned: 403,
   already_owned: 409,

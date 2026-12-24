@@ -4,6 +4,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { userApi, type Profile } from '@/features/user/api';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -22,6 +23,17 @@ it('從選單切換到元件展示頁，看得到各區塊', async () => {
     emailVerified: true,
     hasProfile: true,
   });
+  // 首頁要讀個人資料（暱稱、目標、時區）
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+    nickname: '阿明',
+    timezone: 'Asia/Taipei',
+    dailyGoalMinutes: null,
+    weeklyGoalCount: 1,
+    pendingDailyGoal: null,
+    pendingWeeklyGoal: null,
+    isFirstDailyGoal: true,
+    isFirstWeeklyGoal: true,
+  } as Profile);
   const memoryRouter = createMemoryRouter(router.routes);
   render(
     <Providers>

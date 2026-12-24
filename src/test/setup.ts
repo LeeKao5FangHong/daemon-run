@@ -41,6 +41,7 @@ beforeEach(() => {
   }
   // badgeApi 也接後端，同樣預設改用範例版
   vi.spyOn(badgeApi, 'getBadges').mockImplementation(sampleGetBadges);
+  vi.spyOn(badgeApi, 'clearMyBadges').mockResolvedValue(undefined);
   // 角色系統（#142）也接後端；每個測試從範例的初始狀態開始
   resetSampleCharacter();
   for (const name of Object.keys(sampleCharacter) as (keyof CharacterApi)[]) {

@@ -11,6 +11,7 @@ import {
   updateProfileRequestSchema,
 } from '../../../../src/types/api/account.ts';
 import { changePasswordRequestSchema } from '../../../../src/types/api/auth.ts';
+import { evaluateBadges } from '../../_shared/badges.ts';
 import type { ApiDeps } from '../deps.ts';
 import {
   createRouter,
@@ -82,7 +83,7 @@ export function registerAccountRoutes(deps: ApiDeps) {
       tags,
       summary: '修改個人資料',
       description:
-        '只送要改的欄位。改體重不影響舊紀錄的熱量（FR-PROF-02）；改每週目標會記錄這一週起的新目標（FR-PROF-06）。',
+        '只送要改的欄位。改體重不影響舊紀錄的熱量（FR-PROF-02）；每日、每週目標第一次設定立即生效，之後的修改從明天或下週一生效，回應含待生效的值（FR-PROF-06..08）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { body: jsonBody(updateProfileRequestSchema) },
@@ -91,7 +92,16 @@ export function registerAccountRoutes(deps: ApiDeps) {
         ...errorResponses('unauthorized', 'invalid_request', 'profile_required'),
       },
     }),
-    async (c) => c.json(await updateProfile(c.get('session'), c.req.valid('json')), 200),
+    async (c) => {
+      const session = c.get('session');
+      const changes = c.req.valid('json');
+      const profile = await updateProfile(session, changes);
+      // 每週目標影響連續達成徽章的進度；evaluateBadges 失敗只記錄，不讓更新失敗
+      if (changes.weeklyGoalCount !== undefined) {
+        await evaluateBadges(requestDeps(deps, c).admin, session.userId, null);
+      }
+      return c.json(profile, 200);
+    },
   );
 
   router.openapi(

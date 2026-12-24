@@ -25,6 +25,7 @@ export const errorCodeSchema = z.enum([
   'profile_required',
   'csrf_rejected',
   'rate_limited',
+  'unsubscribe_link_invalid',
   'item_not_owned',
   'already_owned',
   'insufficient_coins',

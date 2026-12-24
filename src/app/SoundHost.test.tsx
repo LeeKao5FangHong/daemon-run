@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FieldError } from '@/components/FieldError';
 import { getAudioContext } from '@/lib/audioEngine';
+import { userApi } from '@/features/user/api';
 import { authService } from '@/lib/auth';
 import { setMasterEnabled, setMusicEnabled, setSfxEnabled } from '@/lib/soundPrefs';
 import { zhTW } from '@/locales/zh-TW';
 import { flushAudio, installFakeAudio, uninstallFakeAudio } from '@/test/fakeAudio';
+import { TEST_PROFILE } from '@/test/profileFixture';
 
 import { Providers } from './providers';
 import { routes } from './router';
@@ -98,6 +100,8 @@ describe('登入音樂', () => {
   it('AC-SND-15 登入成功進入首頁時，登入音樂接續播放，不從頭開始', async () => {
     const audio = installFakeAudio();
     vi.spyOn(authService, 'login').mockResolvedValue(USER);
+    // 首頁要讀個人資料才會顯示
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue(TEST_PROFILE);
     await renderSignedOut('/login');
     await userEvent.click(document.body);
     expect(audio.played('login')).toHaveLength(1);

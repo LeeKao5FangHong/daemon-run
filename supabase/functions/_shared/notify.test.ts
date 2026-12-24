@@ -7,6 +7,10 @@ const delay = (iso: string, start = '22:00', end = '08:00') =>
   afterQuietHours(taipei(iso), start, end, 'Asia/Taipei');
 
 describe('afterQuietHours', () => {
+  it('AC-NOTI-07 quiet hours 22:00–09:00 delay a summary at 08:00 to 09:00', () => {
+    expect(delay('2026-12-07T08:00:00', '22:00', '09:00')).toBe(taipei('2026-12-07T09:00:00'));
+  });
+
   it('AC-NOTI-07 a summary at 07:00 is delayed to 08:00', () => {
     expect(delay('2026-12-07T07:00:00')).toBe(taipei('2026-12-07T08:00:00'));
   });

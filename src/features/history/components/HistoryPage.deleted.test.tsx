@@ -17,6 +17,8 @@ function deletedRecord(overrides: Partial<ActivitySummary> = {}): ActivitySummar
     type: 'run',
     startedAt: Date.parse('2026-12-01T00:00:00Z'),
     endedAt: Date.parse('2026-12-01T00:30:00Z'),
+    movingSec: 1800,
+    localDate: '2026-12-01',
     distanceM: 4800,
     avgSpeedMps: 2.5,
     kcal: 200,

@@ -11,6 +11,11 @@ export type UserApi = {
   getProfile(): Promise<Profile>;
   /** 只送要改的欄位，回傳更新後的整筆資料（FR-PROF-01..06） */
   updateProfile(input: UpdateProfileRequest): Promise<Profile>;
+  // 測試用（首頁「測試」鈕）：只有開了測試工具的環境（開發、驗證）有這兩支 API，正式環境會失敗
+  // 清除目標與生效紀錄：每日目標回到未設定、每週目標回到預設，下次設定算第一次
+  clearTestGoals(): Promise<void>;
+  // 讓還沒生效的目標（明天、下週一）立即生效
+  applyTestGoals(): Promise<void>;
 };
 
 export const userApi: UserApi = httpUserApi;

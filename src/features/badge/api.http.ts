@@ -21,4 +21,7 @@ export const httpBadgeApi: BadgeApi = {
     });
     return { items: items.map((badge) => ({ ...badge, group: groupOf(badge) })) };
   },
+  async clearMyBadges() {
+    await apiClient.delete('/test/badges');
+  },
 };

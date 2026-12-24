@@ -10,7 +10,11 @@ import {
   MyDetailPage,
 } from '@/features/friend';
 import { HistoryPage, TrendsPage } from '@/features/history';
-import { NotificationCenterPage, NotificationSettingsPage } from '@/features/notify';
+import {
+  NotificationCenterPage,
+  NotificationSettingsPage,
+  UnsubscribeResultPage,
+} from '@/features/notify';
 import {
   ActivitySelectPage,
   CreateRecordPage,
@@ -110,6 +114,8 @@ export const routes: RouteObject[] = [
       { path: '*', element: <NotFoundPage /> },
       // 驗證信連結本身會登入，不守門
       { path: '/register/verified', element: <VerifyEmailPage /> },
+      // 每週摘要信的退訂連結免登入（NFR-NOTI-04），不守門
+      { path: '/unsubscribe', element: <UnsubscribeResultPage /> },
       // 註冊第二步：已登入但還沒建立角色
       {
         element: <AuthGuard require="needsProfile" />,

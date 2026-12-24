@@ -369,7 +369,8 @@ describe('角色衣櫃', () => {
 });
 
 describe('商店', () => {
-  it('AC-SHOP-01、AC-COIN-37：顯示兩種餘額；儲值與兌換上線前沒有「+」與鹹酥雞分頁', async () => {
+  it('AC-SHOP-01：顯示兩種餘額與兩個分頁，「+」進入鹹酥雞分頁', async () => {
+    const user = userEvent.setup();
     renderAt('/shop');
     expect(await screen.findByText('1,280')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
@@ -377,9 +378,59 @@ describe('商店', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.queryByRole('tab', { name: shop.tabs.gem })).toBeNull();
-    expect(screen.queryByRole('button', { name: shop.addGems })).toBeNull();
-    expect(screen.queryByRole('button', { name: shop.addCoins })).toBeNull();
+    await user.click(screen.getByRole('button', { name: shop.addGems }));
+    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('AC-SHOP-01：按荷包蛋旁的「+」可以用鹹酥雞換荷包蛋', async () => {
+    const user = userEvent.setup();
+    dismissToast();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addCoins }));
+    const dialog = screen.getByRole('dialog', { name: shop.exchange.title });
+    // 預設 1 換 1，已是最小值
+    expect(dialog).toHaveTextContent(shop.exchange.summary(1, 1).join(''));
+    expect(screen.getByRole('button', { name: shop.exchange.min })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: shop.exchange.max }));
+    expect(dialog).toHaveTextContent(shop.exchange.summary(12, 12).join(''));
+    expect(screen.getByRole('button', { name: shop.exchange.increase })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: shop.exchange.decrease }));
+    await user.click(screen.getByRole('button', { name: shop.exchange.submit }));
+    // 再跳一次確認視窗，按了才扣款
+    const confirmDialog = screen.getByRole('dialog', { name: shop.exchange.confirmTitle });
+    expect(confirmDialog).toHaveTextContent(shop.exchange.summary(11, 11).join(''));
+    // 取消在左、確認在右
+    expect(
+      within(confirmDialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([shop.exchange.cancel, shop.exchange.confirm]);
+    expect((await shopApi.getWallet()).gemBalance).toBe(12);
+    await user.click(within(confirmDialog).getByRole('button', { name: shop.exchange.confirm }));
+
+    await waitFor(() => expect(getToast()).toBe(shop.exchange.success));
+    expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
+  });
+
+  it('AC-SHOP-10：鹹酥雞有四種數量', async () => {
+    renderAt('/shop?tab=gem');
+    expect(await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ })).toHaveLength(4);
+  });
+
+  it('AC-SHOP-11：購買鹹酥雞後餘額增加（暫代付款）', async () => {
+    const user = userEvent.setup();
+    dismissToast();
+    renderAt('/shop?tab=gem');
+    await user.click((await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ }))[0]);
+    // 先跳確認視窗，還沒確認前不入帳
+    expect((await shopApi.getWallet()).gemBalance).toBe(12);
+    await user.click(await screen.findByRole('button', { name: shop.gem.confirm.confirm }));
+    await waitFor(() => expect(getToast()).toBe(shop.success.title));
+    expect((await shopApi.getWallet()).gemBalance).toBe(15);
   });
 
   it('AC-SHOP-02：類別篩選只顯示該類商品', async () => {

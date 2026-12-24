@@ -12,6 +12,7 @@ import type { CoinReward } from '../../../src/types/api/character.ts';
 import { evaluateBadges, type BadgeGrant } from './badges.ts';
 import { grantActivityCoins } from './coins.ts';
 import type { TrackPoints } from './compute.ts';
+import { notifyBrokenRecords } from './personalRecordNotification.ts';
 import { findBrokenRecords, getPersonalRecordsFor, type BrokenRecord } from './personalRecords.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
@@ -72,11 +73,13 @@ export async function saveNewActivity(
   });
 
   const own = results.find((result) => result.activityId === activity.id)!;
+  const brokenRecords = findBrokenRecords(recordsBefore, activity);
+  await notifyBrokenRecords(admin, userId, activity.id, brokenRecords);
   return {
     activityId: activity.id,
     version: saved.versions[activity.id],
     kcal: own.computation.kcal,
-    brokenRecords: findBrokenRecords(recordsBefore, activity),
+    brokenRecords,
     badges: await evaluateBadges(admin, userId, activity.id),
     coins: await grantActivityCoins(admin, userId, activity.id),
   };

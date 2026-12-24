@@ -13,6 +13,10 @@ export type ActivitySummary = {
   type: ActivityType;
   startedAt: number;
   endedAt: number;
+  // 移動時間（秒），首頁的今日運動分鐘用
+  movingSec: number;
+  // 紀錄時區的當地日期（YYYY-MM-DD），首頁分今天與本週用
+  localDate: string;
   distanceM: number | null;
   avgSpeedMps: number | null;
   // 未四捨五入，由後端計算（NFR-KCAL-01）

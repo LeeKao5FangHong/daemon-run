@@ -1,10 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { resetNewBadges, useTestBadgeGrant } from '@/features/badge';
-import { clearDailyGoalCycles, clearWeeklyGoalCycles, useProfile } from '@/features/user';
+import { badgeApi, badgeKeys, resetNewBadges, useTestBadgeGrant } from '@/features/badge';
+import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
+import { useTestGoals } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
@@ -13,7 +15,8 @@ import { zhTW } from '@/locales/zh-TW';
 const copy = zhTW.home.testDialog;
 
 // 暫時：首頁捷徑裡的「測試」鈕，模擬「獲得徽章」的動畫。
-// 原本的「獲得服裝」「清除已擁有」「重置今日獎勵領取」只對前端範例資料有效，角色系統接上後端（#142）時移除
+// 原本的「獲得服裝」「清除已擁有」「重置今日獎勵領取」只對前端範例資料有效，角色系統接上後端（#142）時移除；
+// 「清除目標設定週期」清的是前端的目標週期紀錄，目標改存後端（#168）後沒有這份紀錄，一併移除
 export function HomeTestButton({
   className,
   isRound = false,
@@ -24,7 +27,11 @@ export function HomeTestButton({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { play, overlay } = useTestBadgeGrant();
-  const { updateProfile } = useProfile();
+  const queryClient = useQueryClient();
+  const grantOutfit = useGrantTestOutfit();
+  const clearOwned = useClearTestOwned();
+  const resetDailyReward = useResetDailyReward();
+  const goals = useTestGoals();
 
   return (
     <>
@@ -70,6 +77,65 @@ export function HomeTestButton({
           {copy.tour}
         </Button>
         <Button
+          onClick={() => {
+            setIsOpen(false);
+            // 後端隨機送一件還沒擁有的服裝或顏色（只有開發、驗證環境有這支 API）
+            void grantOutfit().then(
+              (granted) => showToast(granted ? copy.outfitGranted(granted.name) : copy.outfitNone),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.outfit}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            void goals.apply().then(
+              () => showToast(copy.goalsApplied),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.applyGoals}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void resetDailyReward().then(
+              () => showToast(copy.dailyRewardReset),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.resetDailyReward}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void goals.clear().then(
+              () => showToast(copy.goalsCleared),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.clearGoals}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void clearOwned().then(
+              () => showToast(copy.cleared),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.clear}
+        </Button>
+        <Button
           variant="white"
           onClick={() => {
             setIsOpen(false);
@@ -84,27 +150,28 @@ export function HomeTestButton({
           variant="white"
           onClick={() => {
             setIsOpen(false);
-            clearDailyGoalCycles();
-            clearWeeklyGoalCycles();
-            // 每日目標的值存在個人資料，一起清成未設定，下次設定才算第一次
-            void updateProfile({ dailyGoalMinutes: null }).then(
-              () => showToast(copy.goalCyclesCleared),
-              () => showToast(copy.goalCyclesFailed),
-            );
-          }}
-        >
-          {copy.clearGoalCycles}
-        </Button>
-        <Button
-          variant="white"
-          onClick={() => {
-            setIsOpen(false);
             // 「獲得徽章」測試給的徽章只存在記憶體，清掉後可以再測一次
             resetNewBadges();
             showToast(copy.badgesCleared);
           }}
         >
           {copy.clearBadges}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            // 刪掉後端的徽章紀錄（只有開發、驗證環境有這支 API），再重新讀徽章列表
+            void badgeApi.clearMyBadges().then(
+              () => {
+                void queryClient.invalidateQueries({ queryKey: badgeKeys.all });
+                showToast(copy.backendBadgesCleared);
+              },
+              () => showToast(copy.backendBadgesFailed),
+            );
+          }}
+        >
+          {copy.clearBackendBadges}
         </Button>
       </Dialog>
       {overlay}

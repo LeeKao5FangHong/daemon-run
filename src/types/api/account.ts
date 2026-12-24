@@ -8,7 +8,7 @@ import {
   notificationTypeSchema,
   unitSystemSchema,
 } from '../enums.ts';
-import { epochMsSchema } from './common.ts';
+import { epochMsSchema, localDateSchema } from './common.ts';
 
 /** FR-AUTH-05、AC-PROF-03：體重 20–200 kg */
 export const weightKgSchema = z.number().min(20).max(200).describe('體重（kg），20–200');
@@ -25,6 +25,9 @@ export const dailyGoalMinutesSchema = z
   .multipleOf(5)
   .describe('每日運動目標（分鐘），5–180 且為 5 的倍數');
 
+/** FR-PROF-07：每週目標 1–7 天 */
+export const weeklyGoalCountSchema = z.number().int().min(1).max(7).describe('每週目標天數，1–7');
+
 export const profileSchema = z.object({
   id: z.uuid(),
   email: z.string(),
@@ -37,7 +40,24 @@ export const profileSchema = z.object({
   defaultActivityType: activityTypeSchema,
   dailyGoalMinutes: dailyGoalMinutesSchema
     .nullable()
-    .describe('每日運動目標（分鐘）；null 表示沒有設定，新使用者為 null'),
+    .describe('今天生效的每日運動目標（分鐘）；null 表示沒有設定，新使用者為 null'),
+  weeklyGoalCount: weeklyGoalCountSchema.describe('本週生效的每週目標天數；新使用者為 1'),
+  pendingDailyGoal: z
+    .object({
+      minutes: dailyGoalMinutesSchema.nullable().describe('null 表示取消目標'),
+      effectiveFrom: localDateSchema.describe('生效日（使用者時區）'),
+    })
+    .nullable()
+    .describe('還沒生效的每日目標修改（FR-PROF-08）；沒有時為 null'),
+  pendingWeeklyGoal: z
+    .object({
+      count: weeklyGoalCountSchema,
+      effectiveFrom: localDateSchema.describe('生效週的週一（使用者時區）'),
+    })
+    .nullable()
+    .describe('還沒生效的每週目標修改（FR-PROF-08）；沒有時為 null'),
+  isFirstDailyGoal: z.boolean().describe('從沒設定過每日目標：下一次設定立即生效（FR-PROF-08）'),
+  isFirstWeeklyGoal: z.boolean().describe('從沒改過每週目標：下一次修改當週生效（FR-PROF-07）'),
   deletionRequestedAt: epochMsSchema.nullable().describe('不為 null 表示在 30 天待刪除期間'),
 });
 export type Profile = z.infer<typeof profileSchema>;
@@ -52,6 +72,7 @@ export const updateProfileRequestSchema = z
     unitSystem: unitSystemSchema,
     defaultActivityType: activityTypeSchema,
     dailyGoalMinutes: dailyGoalMinutesSchema.nullable().describe('null 表示取消目標'),
+    weeklyGoalCount: weeklyGoalCountSchema,
   })
   .partial()
   .strict();

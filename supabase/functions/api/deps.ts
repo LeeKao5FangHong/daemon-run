@@ -3,7 +3,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { createEmailSender, type EmailSender } from '../_shared/email/sender.ts';
+import { dispatchPendingEmails, supabaseEmailQueue } from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
+import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
 
 export interface ApiDeps {
   url: string;
@@ -28,12 +30,51 @@ export interface ApiDeps {
    * 舊的 anon、service_role key 不支援轉送 IP。
    */
   secretKey?: string;
+  /**
+   * 開發、驗證環境的測試工具（/test/*）是否開放：Edge Function secret ENABLE_TEST_ENDPOINTS 為 "true" 才開。
+   * 正式環境不設，路由就不註冊。
+   */
+  testEndpoints?: boolean;
   /** 這個請求的使用者 IP；由 requestDeps 依請求填入 */
   clientIp?: string;
   /** 送出這個請求的前端 origin，驗證連結依它回到前端；由 requestDeps 依請求填入 */
   requestOrigin?: string;
   /** 這個請求的 User-Agent，帳號安全通知顯示裝置用；由 requestDeps 依請求填入 */
   userAgent?: string;
+  /** 排程工作（POST /internal/jobs/*）；沒有設定 JOBS_SECRET 時為 undefined，路由一律回 401 */
+  jobs?: JobsConfig;
+}
+
+/** pg_cron 呼叫的排程工作（40-notify-email-weekly-summary design.md「排程入口」） */
+export interface JobsConfig {
+  secret: string;
+  /** 沒有 RESEND_API_KEY 或 APP_URL 時為 undefined：寄件佇列不跑，每週摘要照常建立 App 內通知 */
+  dispatchEmails?: () => Promise<{ sent: number; failed: number }>;
+  runWeeklySummaries(): Promise<{ created: number; emailLimited: number }>;
+}
+
+/**
+ * 有 JOBS_SECRET 時開放排程路由。寄件佇列另外要有 RESEND_API_KEY 與 APP_URL：沒有 RESEND_API_KEY 時
+ * deps.email 只記錄不寄，照常跑會把每週摘要信標成已寄出；APP_URL 是信中連結回到的前端網址。
+ * 建立每週摘要（App 內通知）不需要這兩個，本機沒有寄信金鑰時也能看到 App 內摘要。
+ */
+export function createJobs(
+  env: { get(name: string): string | undefined },
+  { admin, email, appUrl }: { admin: SupabaseClient; email: EmailSender; appUrl?: string },
+): JobsConfig | undefined {
+  const secret = env.get('JOBS_SECRET');
+  if (!secret) return undefined;
+  const canSendEmail = Boolean(env.get('RESEND_API_KEY')) && Boolean(appUrl);
+  return {
+    secret,
+    ...(canSendEmail && appUrl
+      ? {
+          dispatchEmails: () =>
+            dispatchPendingEmails({ queue: supabaseEmailQueue(admin), sender: email, appUrl }),
+        }
+      : {}),
+    runWeeklySummaries: () => runWeeklySummaries(supabaseWeeklySummaryStore(admin), Date.now()),
+  };
 }
 
 /**
@@ -90,13 +131,18 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
   if (!url || !anonKey || !serviceRoleKey) {
     throw new Error('缺少 SUPABASE_URL、SUPABASE_ANON_KEY 或 SUPABASE_SERVICE_ROLE_KEY');
   }
+  const admin = createClient(url, serviceRoleKey, clientOptions);
+  const email = createEmailSender(env);
+  const appUrl = appUrlOf(env);
   const deps: Omit<ApiDeps, 'mail'> = {
     url,
     anonKey,
-    admin: createClient(url, serviceRoleKey, clientOptions),
-    email: createEmailSender(env),
-    appUrl: appUrlOf(env),
+    admin,
+    email,
+    appUrl,
     secretKey: authSecretKey(env),
+    testEndpoints: env.get('ENABLE_TEST_ENDPOINTS') === 'true',
+    jobs: createJobs(env, { admin, email, appUrl }),
   };
   return { ...deps, mail: supabaseMail(deps) };
 }

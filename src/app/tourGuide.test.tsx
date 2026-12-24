@@ -23,6 +23,7 @@ import {
   hasDoneWorkout,
 } from '@/lib/tourStore';
 import { zhTW } from '@/locales/zh-TW';
+import { TEST_PROFILE } from '@/test/profileFixture';
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
@@ -142,6 +143,8 @@ beforeEach(() => {
   setTourAutoStart(true);
   // 這裡沒有真的首頁，視為獎勵視窗已處理完
   setHomeSettled(true);
+  // 首頁要讀個人資料才會顯示；個別測試可再換掉
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(TEST_PROFILE);
   // jsdom 沒有版面，量到的大小都是 0，導覽會找不到目標
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(10, 10, 100, 40),
@@ -262,6 +265,11 @@ describe('逐步導覽', () => {
       unitSystem: 'metric',
       defaultActivityType: 'run',
       dailyGoalMinutes: 30,
+      weeklyGoalCount: 1,
+      pendingDailyGoal: null,
+      pendingWeeklyGoal: null,
+      isFirstDailyGoal: false,
+      isFirstWeeklyGoal: true,
       deletionRequestedAt: null,
     });
     markTourSeen('u1', 'home');
@@ -326,6 +334,11 @@ describe('逐步導覽', () => {
         unitSystem: 'metric',
         defaultActivityType: 'run',
         dailyGoalMinutes: 30,
+        weeklyGoalCount: 1,
+        pendingDailyGoal: null,
+        pendingWeeklyGoal: null,
+        isFirstDailyGoal: false,
+        isFirstWeeklyGoal: true,
         deletionRequestedAt: null,
       });
       resetSampleCharacter();
@@ -348,6 +361,8 @@ describe('逐步導覽', () => {
             isHidden: false,
             title: '晨跑',
             mood: null,
+            movingSec: 40 * 60,
+            localDate: new Date(started + 8 * 3_600_000).toISOString().slice(0, 10),
           },
         ],
         nextCursor: null,
