@@ -1101,6 +1101,36 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     );
   });
 
+  it('AC-COIN-52 計時帶入後建立：結算頁依序列出運動獎勵 10、目標獎勵 5、每週目標獎勵 10，共 25 個', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: {
+        items: [
+          { type: 'activity', amount: 10 },
+          { type: 'daily_goal', amount: 5 },
+          { type: 'weekly_goal', amount: 10 },
+        ],
+        isTooOld: false,
+      },
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    const section = (await screen.findByText(zhTW.workout.coins.earned(25))).closest('section')!;
+    expect(
+      within(section)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['運動獎勵+10', '目標獎勵+5', '每週目標獎勵+10']);
+  });
+
   it('計時帶入後建立：沒有獲得荷包蛋時結算頁不顯示荷包蛋', async () => {
     vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
       activityId: 'sample-1',

@@ -190,7 +190,10 @@ export async function getWallet(db: SupabaseClient): Promise<WalletResponse> {
   return { coinBalance: data?.coin_balance ?? 0, gemBalance: data?.gem_balance ?? 0 };
 }
 
-/** 某一天（紀錄的 localDate）本人得到的運動獎勵與目標獎勵；首頁用它判斷今天的目標獎勵發了沒 */
+/**
+ * 某一天（紀錄的 localDate）本人得到的荷包蛋：運動獎勵、目標獎勵，以及列在週一的每週目標獎勵。
+ * 首頁用它判斷今天的目標獎勵、本週的每週目標獎勵發了沒
+ */
 export async function listCoinGrants(
   db: SupabaseClient,
   date: string,

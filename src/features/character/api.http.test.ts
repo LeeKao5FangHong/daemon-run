@@ -138,4 +138,18 @@ describe('httpShopApi', () => {
     ]);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/wallet/grants?date=2026-12-23');
   });
+
+  it('FR-COIN-28 週一的發放紀錄包含那一週的每週目標獎勵', async () => {
+    respond({
+      items: [
+        { type: 'activity', amount: 10 },
+        { type: 'weekly_goal', amount: 10 },
+      ],
+    });
+
+    await expect(httpShopApi.getCoinGrants('2026-12-21')).resolves.toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'weekly_goal', amount: 10 },
+    ]);
+  });
 });

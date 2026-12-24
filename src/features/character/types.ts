@@ -56,8 +56,8 @@ export type AccessoryEntry = {
 
 export type Wallet = { coinBalance: number; gemBalance: number };
 
-// 一筆荷包蛋發放（CoinGrant）：運動獎勵或目標獎勵（FR-COIN-01、02）
-export type CoinGrant = { type: 'activity' | 'daily_goal'; amount: number };
+// 一筆荷包蛋發放（CoinGrant）：運動獎勵、目標獎勵或每週目標獎勵（FR-COIN-01、02、28）
+export type CoinGrant = { type: 'activity' | 'daily_goal' | 'weekly_goal'; amount: number };
 
 export type GemPack = 3 | 5 | 15 | 30;
 

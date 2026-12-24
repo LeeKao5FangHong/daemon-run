@@ -21,7 +21,7 @@
 
 ## 2. API 型別與結果畫面
 
-- [ ] 2.1 API 與前端型別接受 `weekly_goal`，結果畫面列出「每週目標獎勵」（design「API 只新增 weekly_goal 這個值」；AC-COIN-52）。
+- [x] 2.1 API 與前端型別接受 `weekly_goal`，結果畫面列出「每週目標獎勵」（design「API 只新增 weekly_goal 這個值」；AC-COIN-52）。
   - `coinGrantItemSchema` 的 `type` 多 `weekly_goal`，說明改成三種獎勵（FR-COIN-01、02、28）。
   - `GET /wallet/grants` 的 Swagger 說明與 `listCoinGrants` 的註解，補上「每週目標獎勵列在那一週的週一」。
   - 前端 `CoinGrant` 型別加上 `weekly_goal`；`zhTW.workout.coins.reasons` 加上 `weekly_goal: '每週目標獎勵'`。
