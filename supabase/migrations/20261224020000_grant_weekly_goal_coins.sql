@@ -6,8 +6,8 @@
 -- ---------- 發放紀錄多一種 weekly_goal ----------
 -- 每週目標獎勵的 local_date 存那一週的週一，沿用 (user_id, local_date, type) 唯一鍵，所以每週最多一筆（NFR-COIN-01）。
 -- 原本的檢查寫在建表的欄位上，名稱是資料庫自動取的；不加 if exists，名稱不對就讓 migration 失敗，不留下舊的檢查。
+alter table public.coin_grants drop constraint coin_grants_type_check;
 alter table public.coin_grants
-  drop constraint coin_grants_type_check,
   add constraint coin_grants_type_check check (type in ('activity', 'daily_goal', 'weekly_goal'));
 
 -- ---------- 那一週生效中的每週目標（FR-PROF-07） ----------
