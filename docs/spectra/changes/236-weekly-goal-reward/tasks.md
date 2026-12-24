@@ -1,6 +1,6 @@
 ## 1. 後端：新增紀錄時發每週目標獎勵
 
-- [ ] 1.1 新增紀錄讓那一週達成每週目標時，後端發 10 個荷包蛋，既有的每日獎勵照 AC 的共同前提不受影響（spec「New activities earn a weekly goal reward once per week」「New activities earn daily exercise and goal coins」；AC-COIN-50、51、52，既有的 AC-COIN-01..05、07..10、38、39）。
+- [x] 1.1 新增紀錄讓那一週達成每週目標時，後端發 10 個荷包蛋，既有的每日獎勵照 AC 的共同前提不受影響（spec「New activities earn a weekly goal reward once per week」「New activities earn daily exercise and goal coins」；AC-COIN-50、51、52，既有的 AC-COIN-01..05、07..10、38、39）。
   - 新 migration 照 design 的「coin_grants 的類型檢查加上 weekly_goal」「那一週的每週目標用 internal.coin_weekly_goal」「每週目標獎勵在 grant_activity_coins 裡判斷」「有運動的天數沿用「新增時在 7 天內」的計入條件」：
     - `coin_grants.type` 允許 `weekly_goal`。
     - `grant_activity_coins` 在運動獎勵、目標獎勵之後判斷：達成而且那一週還沒發過時，寫入 `local_date` 為週一的發放紀錄、加餘額、寫流水（reason `earn`），回傳的 `coins.items` 最後多一項 `{ type: 'weekly_goal', amount: 10 }`。
@@ -10,7 +10,7 @@
     - 列出發放紀錄的兩個測試（`GET /wallet/grants`、同時新增），比較時排除事先插入的紀錄。
     - 新增 AC-COIN-50、51、52 的測試。
   - 驗證：先問使用者，再用 `npx supabase db push --remote --yes` 推到驗證用專案；`npm run test:db -- --mode verify coins` 全數通過（需要使用者自己放的 `.env.verify.local`）。
-- [ ] 1.2 補上每週目標獎勵其餘的 AC 測試，證明 design 的「只在新增紀錄時判斷，之後不收回」與「同時新增靠錢包鎖與唯一鍵」（spec「New activities earn a weekly goal reward once per week」；AC-COIN-53..57）。 [after: 1.1]
+- [x] 1.2 補上每週目標獎勵其餘的 AC 測試，證明 design 的「只在新增紀錄時判斷，之後不收回」與「同時新增靠錢包鎖與唯一鍵」（spec「New activities earn a weekly goal reward once per week」；AC-COIN-53..57）。 [after: 1.1]
   - AC-COIN-53：本週改了每週目標，仍以原本的目標判斷；新的變更從下週一生效。
   - AC-COIN-54：刪除紀錄不收回獎勵，再新增也不會重發。
   - AC-COIN-55：補登 7 天內的上週紀錄，發上週的獎勵。
@@ -58,12 +58,12 @@
 
 ## 4. 檢查與收尾
 
-- [ ] 4.1 NFR-COM 檢查項，逐項確認並寫在 PR 說明。 [after: 1.2, 2.1, 3.2]
+- [x] 4.1 NFR-COM 檢查項，逐項確認並寫在 PR 說明。 [after: 1.2, 2.1, 3.2]
   - NFR-COM-02：`GET /wallet/grants` 只列本人的發放紀錄；既有測試「只列那一天、只看得到自己的」仍通過。
   - NFR-COM-06：本週卡片的「已領取」是文字，不只靠顏色。
   - NFR-COM-08：發放紀錄查詢失敗時，本週卡片不標「已領取」也不顯示錯誤，和每日卡片一致（3.1 的測試）。
   - NFR-COM-10：「本週」是週一到週日；首頁查詢用的週一和後端 `local_date` 的週一用同一個時區規則（沿用每日卡片的做法）。
-- [ ] 4.2 完成前的檢查全數通過。 [after: 4.1]
+- [x] 4.2 完成前的檢查全數通過。 [after: 4.1]
   - `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test`。
   - 驗證用專案上的 `npm run test:db -- --mode verify`（全部檔案）。要在台北時間週一到週六跑，才會包含 AC-COIN-55、56。
 - [ ] 4.3 PR 說明寫明部署注意事項（design 的 Risks / Trade-offs 與 Migration Plan），內容經使用者看過再送出。 [after: 4.2]
