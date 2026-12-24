@@ -58,8 +58,11 @@ export const zhTW = {
       tour: '導覽測試',
       clearTours: '清除導覽紀錄',
       toursCleared: '已清除，下次進入首頁、運動紀錄時會再播放',
-      clearBadges: '清除已有徽章',
-      badgesCleared: '已清除測試取得的徽章，可以重新測試獲得徽章',
+      clearBadges: '清除瀏覽器徽章資料',
+      badgesCleared: '已清除瀏覽器裡測試取得的徽章，可以重新測試獲得徽章',
+      clearBackendBadges: '清除後端徽章資料',
+      backendBadgesCleared: '已清除後端的徽章，再新增運動紀錄會重新判斷',
+      backendBadgesFailed: '清除失敗，這個環境可能沒有開放測試工具',
     },
     dailyDone: '已達成',
     // 規格沒有這個標示，文字暫定
