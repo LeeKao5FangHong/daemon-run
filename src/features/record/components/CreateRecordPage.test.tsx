@@ -5,12 +5,14 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { activityApi } from '@/features/history';
+import { userApi, type Profile } from '@/features/user/api';
 import { ApiError } from '@/lib/apiError';
 import { setMoreOptionsAutoOpen } from '@/lib/recordPrefs';
 import { getToast, getToastTone } from '@/lib/toastStore';
 import { isLeaveBlocked } from '@/lib/leaveGuard';
 import { zhTW } from '@/locales/zh-TW';
 
+import * as recordingDraft from '../recordingDraft';
 import { CreateRecordPage } from './CreateRecordPage';
 
 function ListMarker() {
@@ -1132,5 +1134,52 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     renderPage([{ pathname: '/record/new', state: { activityType: 'swim' } }]);
 
     expect(fieldButton(fields.end)).toHaveTextContent('07:46');
+  });
+});
+
+// #208：GPS 紀錄上傳的是暫存的原始開始時間（有秒與毫秒），結算頁要和已存的這筆對上，不能算兩次
+describe('建立紀錄頁：GPS 紀錄的結算頁', () => {
+  it('完成冒險的今日運動目標不把已存的這筆再加一次', async () => {
+    const startedAt = Date.parse('2026-12-09T23:00:37.412Z');
+    const durationSec = 20 * 60 + 28;
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+      id: 'u1',
+      nickname: '小跑',
+      dailyGoalMinutes: 15,
+    } as Profile);
+    vi.spyOn(recordingDraft, 'uploadDraft').mockResolvedValue({
+      activityId: 'a1',
+      kcal: 418,
+      badges: [],
+      brokenRecords: [],
+    } as never);
+    // 伺服器存的是原始開始時間，當天只有這一筆
+    vi.spyOn(activityApi, 'getActivities').mockResolvedValue({
+      items: [{ id: 'a1', startedAt, endedAt: startedAt + durationSec * 1000 }] as never,
+      nextCursor: null,
+    });
+    renderPage([
+      {
+        pathname: '/record/new',
+        state: {
+          activityType: 'run',
+          startedAt,
+          durationSec,
+          gps: {
+            draftId: 'd1',
+            endedAt: startedAt + durationSec * 1000,
+            distanceM: 3370,
+            ascentM: null,
+          },
+        },
+      },
+    ]);
+
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('已達成 20 / 15 分鐘')).toBeInTheDocument();
   });
 });
