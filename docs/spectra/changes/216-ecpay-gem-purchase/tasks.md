@@ -1,6 +1,6 @@
 ## 1. 準備
 
-- [ ] 1.1 讓本機開發伺服器能透過 Cloudflare Tunnel 連線（「本機以 Cloudflare Tunnel 測試綠界」）：`vite.config.ts` 的 `server.allowedHosts` 加上 `.trycloudflare.com`，並在 `docs/conventions/README.md` 新增「本機測試綠界付款」一節，寫明安裝 `cloudflared`（`winget install --id Cloudflare.cloudflared`）、`cloudflared tunnel --url http://localhost:5173`、`API_PROXY_TARGET` 指向本機 Supabase、要設定的環境變數（`APP_URL`、`ECPAY_CALLBACK_BASE_URL`、`ECPAY_*`）、從 tunnel 網址開前端並登入、網址每次會變要重啟函式、測完關閉。驗證方式：使用者啟動 tunnel 後，從 `https://<隨機>.trycloudflare.com` 能開啟前端並登入、`/api/v1/wallet` 經轉發回應正常；`npm run build` 不受影響
+- [ ] 1.1 讓本機開發伺服器能透過 Cloudflare Tunnel 連線（「本機以 Cloudflare Tunnel 測試綠界」）：`vite.config.ts` 的 `server.allowedHosts` 加上 `.trycloudflare.com`，並在 `docs/conventions/README.md` 新增「本機測試綠界付款」一節，寫明兩種啟動 tunnel 的方式（直接安裝：`winget install --id Cloudflare.cloudflared` 後執行 `cloudflared tunnel --url http://localhost:5173`；Docker：`cloudflare/cloudflared:<固定版本>` 映像檔指向 `http://host.docker.internal:5173`，連不到 Vite 時改用 `npm run dev -- --host`）、`API_PROXY_TARGET` 指向本機 Supabase、要設定的環境變數（`APP_URL`、`ECPAY_CALLBACK_BASE_URL`、`ECPAY_*`）、從 tunnel 網址開前端並登入、網址每次會變要重啟函式、測完關閉。驗證方式：使用者以其中一種方式啟動 tunnel 後，從 `https://<隨機>.trycloudflare.com` 能開啟前端並登入、`/api/v1/wallet` 經轉發回應正常；`npm run build` 不受影響
 - [ ] 1.2 從綠界文件 https://developers.ecpay.com.tw/2902/ 取得檢查碼範例的輸入參數、HashKey、HashIV 與預期的 CheckMacValue，作為 3.1 的單元測試固定值。驗證方式：範例值記在 `supabase/functions/_shared/ecpay.test.ts` 的測試資料，並註明來源網址
 
 ## 2. 資料庫

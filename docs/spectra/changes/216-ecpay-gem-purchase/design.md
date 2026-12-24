@@ -100,13 +100,16 @@
                                                                             └─ /api/* ──API_PROXY_TARGET──▶ 本機 Supabase 的 api 函式
 ```
 
-- 只開一條 tunnel 指向 Vite：`cloudflared tunnel --url http://localhost:5173`。前端、返回網址、通知都走同一個網址，和正式環境「前端與 `/api` 同源」一致，登入 Cookie 也在同一個網域。
+- 只開一條 tunnel 指向 Vite（指令見本節最後的兩種執行方式）。前端、返回網址、通知都走同一個網址，和正式環境「前端與 `/api` 同源」一致，登入 Cookie 也在同一個網域。
 - `API_PROXY_TARGET` 指向本機 Supabase（`http://127.0.0.1:54321`），這樣綠界的通知會打到本機正在開發的函式，而不是雲端已部署的版本。
 - `vite.config.ts` 的 `server.allowedHosts` 加上 `.trycloudflare.com`：Vite 預設擋下 Host 不是 localhost 的請求，不加的話 tunnel 進來的請求會被拒。這個設定只影響開發伺服器，不影響打包結果。
 - 本機函式的環境變數：`APP_URL` = tunnel 網址；`ECPAY_CALLBACK_BASE_URL` = `<tunnel 網址>/api`；`ECPAY_*` 用綠界測試環境的公開測試帳號、`ECPAY_ENV=stage`。這些都由使用者自己寫進本機的環境變數檔（AI 工具被擋，不能讀寫）。
 - 使用者要從 tunnel 網址開前端並登入，不能從 `localhost:5173`，否則返回商店時是另一個網域，沒有登入 Cookie。
 - quick tunnel 每次啟動網址都不同：要更新 `APP_URL`、`ECPAY_CALLBACK_BASE_URL` 並重啟 `supabase functions serve`。只在測試綠界時開啟，測完關掉。
-- `cloudflared` 是安裝在電腦上的開發工具，不是 npm 套件，不加進 `package.json`；由使用者自行安裝（Windows：`winget install --id Cloudflare.cloudflared`）。安裝與測試步驟寫進 `docs/conventions/README.md` 的「本機測試綠界付款」一節，PR 說明也要寫用途與注意事項。
+- `cloudflared` 是開發工具，不是 npm 套件，不加進 `package.json`。兩種執行方式擇一，由使用者自行準備：
+  - 直接安裝：Windows 用 `winget install --id Cloudflare.cloudflared`，執行 `cloudflared tunnel --url http://localhost:5173`。
+  - Docker（Docker Desktop）：`docker run --rm --name ecpay-tunnel cloudflare/cloudflared:<固定版本> tunnel --no-autoupdate --url http://host.docker.internal:5173`。容器裡的 `localhost` 是容器自己，所以改連 `host.docker.internal`；映像檔版本寫死，不用 `latest`；tunnel 網址看容器輸出或 `docker logs ecpay-tunnel`。若 tunnel 網址回 502 或 cloudflared 記錄連不到 Vite，改用 `npm run dev -- --host` 啟動 Vite（會讓同一區網也能連，只在測試時用）。Vite 的 `/api` 轉發、`allowedHosts`、環境變數都和直接安裝相同。
+- 安裝與測試步驟（兩種方式都列）寫進 `docs/conventions/README.md` 的「本機測試綠界付款」一節，PR 說明也要寫用途與注意事項。
 
 替代方案：
 - 只 tunnel 本機 Supabase（54321）、前端留在 `localhost:5173` → 返回網址帶 port，可能被綠界拒絕，而且前端與 API 不同源，不採用。
