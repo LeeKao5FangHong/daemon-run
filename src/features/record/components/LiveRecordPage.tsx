@@ -289,7 +289,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     if (endReason === 'manual') {
       const state: TimedRecord = {
         activityType,
-        startedAt,
+        // 用上傳的那份開始時間，結算頁才能和已存的紀錄對上
+        startedAt: ended.startedAt,
         durationSec: Math.floor(movingMsOf(ended) / 1000),
         gps: {
           draftId: ended.id,

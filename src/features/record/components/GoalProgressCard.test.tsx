@@ -63,6 +63,18 @@ describe('完成冒險的運動目標達成進度', () => {
     expect(await screen.findByText('今日 20 / 60 分鐘')).toBeInTheDocument();
   });
 
+  it('同一分鐘開始的另一筆不會被當成這筆自己而漏算', async () => {
+    profileWith(60);
+    // 另一筆晚 30 秒開始：開始時間不同，要算進去；和這筆相同的那筆才排除
+    savedToday([
+      { startedAt: START + 30_000, minutes: 10 },
+      { startedAt: START, minutes: 20 },
+    ]);
+    renderCard(20 * 60);
+
+    expect(await screen.findByText('今日 30 / 60 分鐘')).toBeInTheDocument();
+  });
+
   it('達到目標顯示 100% 與「今日目標已達成！」', async () => {
     profileWith(30);
     savedToday([]);
