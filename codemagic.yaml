@@ -1,0 +1,67 @@
+# Codemagic 建置設定（#241 技術驗證）：iOS 一定要在 macOS 上建置，開發機是 Windows，所以交給 Codemagic。
+# 只在 Codemagic 網頁手動觸發，不跟著 push 自動跑，省下免費額度（個人帳號每月 500 分鐘 macOS）。
+#
+# 第一次使用前要在 Codemagic 設定：
+# 1. 連結這個 GitHub repo
+# 2. Team settings > Integrations > Developer Portal 加入 App Store Connect API key，名稱填 daemon-run
+# 3. 在 Apple Developer 登記要安裝的 iPhone（UDID），開發版只能裝在登記過的裝置上
+workflows:
+  ios-dev:
+    name: iOS 開發版（技術驗證）
+    # Capacitor 9 需要 Node 24 以上、Xcode 27 以上
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: daemon-run
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: development
+        bundle_identifier: app.daemonrun
+      vars:
+        # Capacitor 8 起預設用 Swift Package Manager，沒有 .xcworkspace
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        # App 的頁面在手機本機，API 要用完整網址（src/lib/apiClient.ts）
+        VITE_API_ORIGIN: https://beta.daemon-run.app
+        # 技術驗證時可用 GPX 重播測試紀錄流程，不必每次到戶外
+        VITE_ENABLE_GPS_REPLAY: 'true'
+    scripts:
+      - name: 安裝套件
+        script: npm ci
+      - name: 建置網頁
+        script: npm run build
+      - name: 同步到 iOS 專案
+        script: npx cap sync ios
+      - name: 套用簽章設定
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: 建置 ipa
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  # Android 建議在本機用 Android Studio 建置與除錯；這個流程給還沒裝好環境時先拿到可安裝的 APK。
+  # 每次建置的除錯簽章不同，App Links 的網域驗證要用本機或固定的簽章
+  android-dev:
+    name: Android 開發版（技術驗證）
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 24
+      java: 21
+      vars:
+        VITE_API_ORIGIN: https://beta.daemon-run.app
+        VITE_ENABLE_GPS_REPLAY: 'true'
+    scripts:
+      - name: 安裝套件
+        script: npm ci
+      - name: 建置網頁
+        script: npm run build
+      - name: 同步到 Android 專案
+        script: npx cap sync android
+      - name: 建置 APK
+        script: cd android && ./gradlew assembleDebug
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk

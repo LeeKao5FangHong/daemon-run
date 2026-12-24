@@ -14,3 +14,7 @@
 *.mp4 binary
 *.gpx text eol=lf
 *.fit binary
+
+# Windows 批次檔要用 CRLF 才能正常執行（android/gradlew.bat）
+*.bat text eol=crlf
+*.jar binary

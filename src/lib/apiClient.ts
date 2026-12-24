@@ -6,7 +6,12 @@ import type { z } from 'zod';
 
 import { ApiError, fromFunctionResponse } from './apiError';
 
-export const API_BASE_PATH = '/api/v1';
+// App（Capacitor）的頁面從手機本機載入、不在網站上，要用完整網址呼叫 API（#241）。
+// 網頁版不設定，維持同源的相對路徑，由部署平台轉發
+const API_ORIGIN = String(import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '');
+export const API_BASE_PATH = `${API_ORIGIN}/api/v1`;
+// 跨來源時要 include 才會帶 Cookie；App 開啟 CapacitorHttp 後請求改走原生 HTTP，Cookie 由原生處理
+const CREDENTIALS: RequestCredentials = API_ORIGIN ? 'include' : 'same-origin';
 const CSRF_HEADERS = { 'X-Requested-With': 'daemon-run' } as const;
 
 type QueryValue = string | number | boolean | null | undefined;
@@ -37,7 +42,7 @@ export async function apiRequest<T = unknown>(
   const isForm = body instanceof FormData;
   const init: RequestInit = {
     method,
-    credentials: 'same-origin',
+    credentials: CREDENTIALS,
     headers: {
       ...CSRF_HEADERS,
       ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),

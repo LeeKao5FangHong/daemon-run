@@ -1,9 +1,20 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { browserLocationSource } from './browserLocationSource';
 import { getLocationSource, getReplayRequest } from './getLocationSource';
 
-afterEach(() => sessionStorage.clear());
+const platform = vi.hoisted(() => ({ isNative: false }));
+vi.mock('@/lib/platform', () => ({ isNativeApp: () => platform.isNative }));
+
+const native = vi.hoisted(() => ({ source: { watch: () => () => undefined } }));
+const createNativeLocationSource = vi.hoisted(() => vi.fn(() => native.source));
+vi.mock('./nativeLocationSource', () => ({ createNativeLocationSource }));
+
+afterEach(() => {
+  sessionStorage.clear();
+  platform.isNative = false;
+  createNativeLocationSource.mockClear();
+});
 
 describe('選擇定位來源', () => {
   it('沒有重播參數時用瀏覽器定位', () => {
@@ -23,5 +34,16 @@ describe('選擇定位來源', () => {
 
   it('找不到重播檔時用瀏覽器定位', () => {
     expect(getLocationSource('?replay=not-exist')).toBe(browserLocationSource);
+  });
+
+  it('在 App 裡用背景定位 plugin；紀錄中才開背景定位（#241）', () => {
+    platform.isNative = true;
+
+    expect(getLocationSource('')).toBe(native.source);
+    expect(getLocationSource('', { keepInBackground: true })).toBe(native.source);
+    expect(createNativeLocationSource.mock.calls).toEqual([
+      [{ keepInBackground: false }],
+      [{ keepInBackground: true }],
+    ]);
   });
 });

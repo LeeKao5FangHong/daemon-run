@@ -1,6 +1,9 @@
+import { isNativeApp } from '@/lib/platform';
+
 import { browserLocationSource } from './browserLocationSource';
 import { gpxReplaySource } from './gpxReplaySource';
 import type { LocationSource } from './locationSource';
+import { createNativeLocationSource } from './nativeLocationSource';
 
 // GPX 重播只在開發與 Demo 環境開放（VITE_ENABLE_GPS_REPLAY=true），正式版不會載入檔案
 const isReplayEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_GPS_REPLAY === 'true';
@@ -38,12 +41,25 @@ export function getReplayRequest(search: string): ReplayRequest | null {
   }
 }
 
-// 依網址決定定位來源：有重播參數時讀對應的 GPX，否則用瀏覽器定位
-export function getLocationSource(search: string): LocationSource {
+type LocationSourceOptions = {
+  // 紀錄中為 true：App 鎖螢幕後繼續定位（#241）；網頁版沒有作用
+  keepInBackground?: boolean;
+};
+
+// 實際定位：App 用背景定位 plugin，網頁用瀏覽器的 watchPosition
+function deviceSource(keepInBackground: boolean): LocationSource {
+  return isNativeApp() ? createNativeLocationSource({ keepInBackground }) : browserLocationSource;
+}
+
+// 依網址決定定位來源：有重播參數時讀對應的 GPX，否則用裝置定位
+export function getLocationSource(
+  search: string,
+  { keepInBackground = false }: LocationSourceOptions = {},
+): LocationSource {
   const replay = getReplayRequest(search);
-  if (!replay) return browserLocationSource;
+  if (!replay) return deviceSource(keepInBackground);
   const load = REPLAY_FILES[`./replay/${replay.name}.gpx`];
-  if (!load) return browserLocationSource;
+  if (!load) return deviceSource(keepInBackground);
   return {
     watch(onFix, onError) {
       let stop: (() => void) | null = null;

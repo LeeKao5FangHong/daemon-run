@@ -16,3 +16,7 @@ supabase/.branches
 test-results
 playwright-report
 blob-report
+
+# Capacitor 產生的原生專案（npx cap add、npx cap sync）
+ios
+android

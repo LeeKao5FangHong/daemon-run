@@ -159,7 +159,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   // ---- GPS 即時紀錄（#82）：定位、手機暫存、閒置與上限、上傳 ----
   const isGps = !isGpsOff;
   const { search } = useLocation();
-  const [source] = useState(() => getLocationSource(search));
+  // App 鎖螢幕後繼續定位（#241）
+  const [source] = useState(() => getLocationSource(search, { keepInBackground: true }));
   const [meta, setMeta] = useState<RecordingMeta | null>(restored?.meta ?? null);
   const [isEnding, setEnding] = useState(false);
   // 計時中播放運動音樂，GPS 與只計時都一樣；倒數、上傳與結果畫面沒有（FR-SND-03）

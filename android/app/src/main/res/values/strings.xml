@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">daemon-run</string>
+    <string name="title_activity_main">daemon-run</string>
+    <string name="package_name">app.daemonrun</string>
+    <string name="custom_url_scheme">app.daemonrun</string>
+    <!-- 背景定位 plugin 常駐通知的通知類別名稱（長按通知時看得到） -->
+    <string name="capacitor_background_geolocation_notification_channel_name">運動紀錄</string>
+</resources>

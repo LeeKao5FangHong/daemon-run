@@ -23,6 +23,7 @@
   },
   "include": [
     "vite.config.ts",
+    "capacitor.config.ts",
     "vitest.db.config.ts",
     "supabase/tests/**/*.ts",
     "supabase/functions/**/*.ts",

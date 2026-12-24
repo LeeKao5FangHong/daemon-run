@@ -2,21 +2,26 @@
 
 ## 套件
 
-| 用途                                                  | 套件                                        | 何時安裝                  |
-| ----------------------------------------------------- | ------------------------------------------- | ------------------------- |
-| 路由                                                  | React Router                                | 專案初始化                |
-| 伺服器資料（取得、快取、重新整理）                    | TanStack Query                              | 專案初始化                |
-| 樣式                                                  | Tailwind CSS                                | 專案初始化                |
-| 字體（Noto Sans TC，OFL-1.1，自行託管）               | `@fontsource-variable/noto-sans-tc`         | 匯入共用元件樣式          |
-| 測試                                                  | Vitest、Testing Library                     | 專案初始化                |
-| E2E 測試（跨頁流程、定位、真實瀏覽器行為）            | `@playwright/test`（devDependency）         | #87                       |
-| 表單                                                  | React Hook Form                             | 第一個有表單的功能        |
-| 資料驗證（表單、API 回應）                            | Zod                                         | 第一個有表單或 API 的功能 |
-| 表單接 Zod 驗證                                       | `@hookform/resolvers`（只用 `zodResolver`） | 第一個有表單的功能        |
-| 圖表                                                  | Recharts（每週熱量長條圖，FR-TRD-03）       | 趨勢分析                  |
-| 後端 API 路由與文件（只在 `supabase/functions/api`）  | Hono、`@hono/zod-openapi`                   | #21（/api/v1）            |
-| 後端存取 Supabase（只在 Edge Function 與 `test:db`）  | `@supabase/supabase-js`（devDependency）    | #21                       |
-| 通知信範本（只在 `supabase/functions/_shared/email`） | `@react-email/components`（devDependency）  | #40                       |
+| 用途                                                  | 套件                                                                                         | 何時安裝                  |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------- |
+| 路由                                                  | React Router                                                                                 | 專案初始化                |
+| 伺服器資料（取得、快取、重新整理）                    | TanStack Query                                                                               | 專案初始化                |
+| 樣式                                                  | Tailwind CSS                                                                                 | 專案初始化                |
+| 字體（Noto Sans TC，OFL-1.1，自行託管）               | `@fontsource-variable/noto-sans-tc`                                                          | 匯入共用元件樣式          |
+| 測試                                                  | Vitest、Testing Library                                                                      | 專案初始化                |
+| E2E 測試（跨頁流程、定位、真實瀏覽器行為）            | `@playwright/test`（devDependency）                                                          | #87                       |
+| 表單                                                  | React Hook Form                                                                              | 第一個有表單的功能        |
+| 資料驗證（表單、API 回應）                            | Zod                                                                                          | 第一個有表單或 API 的功能 |
+| 表單接 Zod 驗證                                       | `@hookform/resolvers`（只用 `zodResolver`）                                                  | 第一個有表單的功能        |
+| 圖表                                                  | Recharts（每週熱量長條圖，FR-TRD-03）                                                        | 趨勢分析                  |
+| 後端 API 路由與文件（只在 `supabase/functions/api`）  | Hono、`@hono/zod-openapi`                                                                    | #21（/api/v1）            |
+| 後端存取 Supabase（只在 Edge Function 與 `test:db`）  | `@supabase/supabase-js`（devDependency）                                                     | #21                       |
+| 通知信範本（只在 `supabase/functions/_shared/email`） | `@react-email/components`（devDependency）                                                   | #40                       |
+| iOS、Android App 殼（技術驗證）                       | `@capacitor/core`、`@capacitor/ios`、`@capacitor/android`、`@capacitor/cli`（devDependency） | #241                      |
+| App 的網址開啟（驗證信連結）、返回鍵                  | `@capacitor/app`                                                                             | #241                      |
+| App 的背景定位（紀錄中鎖螢幕仍定位）                  | `@capacitor-community/background-geolocation`                                                | #241                      |
+
+**Capacitor 注意事項（#241 技術驗證）**：判斷是否在 App 裡一律用 `lib/platform.ts` 的 `isNativeApp()`。背景定位 plugin 只透過 `features/record/geo/nativeLocationSource.ts` 使用；iOS 開背景模式時若權限未定會改要「永遠允許」，所以權限只在定位頁（前景）詢問。`ios/`、`android/` 由 `npx cap add`、`npx cap sync` 產生，不跑 Lint 與 Prettier；Capacitor 9 需要 Node 24 以上。
 
 **React Email 注意事項**：只用在 Edge Function 的通知信，前端不 import。Deno 版本寫在 `supabase/functions/api/deno.json`，升級時要和 `package.json` 一起改。信件只能用表格與寫在標籤上的樣式，所以用它的元件（輸出表格），不用 Tailwind；文字放在 `_shared/email`，不放進前端的 `src/locales`。
 

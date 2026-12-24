@@ -12,6 +12,8 @@ function mockFetch(response: Response) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 describe('apiClient', () => {
@@ -71,6 +73,19 @@ describe('apiClient', () => {
       status: 0,
       code: 'network',
     });
+  });
+
+  it('calls the full API origin with credentials included when VITE_API_ORIGIN is set (App)', async () => {
+    vi.stubEnv('VITE_API_ORIGIN', 'https://beta.daemon-run.app/');
+    vi.resetModules();
+    const { apiClient: appApiClient } = await import('./apiClient');
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
+
+    await appApiClient.post('/auth/logout');
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://beta.daemon-run.app/api/v1/auth/logout');
+    expect(init.credentials).toBe('include');
   });
 
   it('returns undefined for 204 without reading a body', async () => {

@@ -923,6 +923,9 @@ export const zhTW = {
       '你尚未開啟定位權限\n請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」\n在「權限」找到「位置」\n改成允許網站查看你的位置，再重新整理頁面\n也可以只計時，或改用手動輸入',
     stableTitle: 'GPS 訊號穩定',
     stableHint: '定位完成，可以開始運動了',
+    // App 背景紀錄時 Android 的常駐通知（#241 技術驗證）
+    backgroundTitle: '正在紀錄運動',
+    backgroundMessage: '鎖定螢幕時也會繼續紀錄路線',
     proceed: '繼續',
     // 開發環境的定位狀態測試鈕
     // 倒數（Penpot 36）
