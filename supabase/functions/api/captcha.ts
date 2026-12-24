@@ -26,6 +26,8 @@ interface SiteverifyResponse {
   success?: boolean;
   action?: string;
   hostname?: string;
+  /** Cloudflare 測試 secret 的回應會帶 result_with_testing_key，且沒有 action、hostname 固定為 example.com */
+  metadata?: { result_with_testing_key?: boolean };
 }
 
 export function turnstileVerifier({
@@ -67,6 +69,9 @@ export function turnstileVerifier({
       }
 
       if (result.success !== true) return false;
+      // 測試 secret（本機、verify 專案）沒有 action 與真正的 hostname，不檢查；正式 secret 不會回傳這個標記
+      // （2026-12-23 以 Cloudflare 測試 secret 實測 siteverify）
+      if (result.metadata?.result_with_testing_key === true) return true;
       if (result.action !== action) return false;
       if (hostnames?.length && !hostnames.includes(result.hostname ?? '')) return false;
       return true;
