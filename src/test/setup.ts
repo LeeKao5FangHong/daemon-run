@@ -10,6 +10,8 @@ import {
   sampleCharacterApi,
   sampleShopApi,
 } from '@/features/character/api.sample';
+import { friendApi, type FriendApi } from '@/features/friend/api';
+import { sampleFriendApi } from '@/features/friend/api.sample';
 import { activityApi, type ActivityApi } from '@/features/history/api';
 import { sampleActivityApi } from '@/features/history/api.sample';
 import { setTourAutoStart } from '@/lib/tourStore';
@@ -33,6 +35,7 @@ const sampleMethods: ActivityApi = { ...sampleActivityApi };
 const sampleGetBadges = sampleBadgeApi.getBadges.bind(sampleBadgeApi);
 const sampleCharacter: CharacterApi = { ...sampleCharacterApi };
 const sampleShop: ShopApi = { ...sampleShopApi };
+const sampleFriendMethods: FriendApi = { ...sampleFriendApi };
 beforeEach(() => {
   for (const name of Object.keys(sampleMethods) as (keyof ActivityApi)[]) {
     vi.spyOn(activityApi, name).mockImplementation(
@@ -52,6 +55,12 @@ beforeEach(() => {
   for (const name of Object.keys(sampleShop) as (keyof ShopApi)[]) {
     vi.spyOn(shopApi, name).mockImplementation(
       sampleShop[name] as (...args: unknown[]) => Promise<never>,
+    );
+  }
+  // friendApi 也接後端，同樣預設改用範例版
+  for (const name of Object.keys(sampleFriendMethods) as (keyof FriendApi)[]) {
+    vi.spyOn(friendApi, name).mockImplementation(
+      sampleFriendMethods[name] as (...args: unknown[]) => Promise<never>,
     );
   }
 });

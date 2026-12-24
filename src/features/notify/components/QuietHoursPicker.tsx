@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { SectionTitle } from '@/components/SectionTitle';
 import { zhTW } from '@/locales/zh-TW';
 
 const text = zhTW.notify;
@@ -28,7 +29,9 @@ export function QuietHoursPicker({ quietStart, quietEnd, onChange }: QuietHoursP
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-small font-bold">{text.quietHours}</h2>
+      <SectionTitle as="h2" isMobileOnly className="text-small font-bold">
+        {text.quietHours}
+      </SectionTitle>
       <Card onClick={() => setIsOpen(true)} className="max-w-none [&>button]:border-transparent">
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-body font-bold">{text.quietHours}</span>

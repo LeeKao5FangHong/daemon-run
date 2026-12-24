@@ -9,6 +9,10 @@ type PopupDialogProps = {
   onClose: () => void;
   // 整個視窗就是內容本身：沒有標題列，關閉鈕由內容提供
   isBare?: boolean;
+  // 只有 isBare 時有用：視窗縮成窄的一欄（例如只有一個輸入框的表單）
+  isNarrow?: boolean;
+  // 只有 isBare 時有用：自訂視窗寬度的 class（蓋過 isNarrow 與預設寬度）
+  widthClass?: string;
   // 放在關閉鈕左邊的按鈕
   headerAction?: ReactNode;
   // 中心壓在視窗下邊框上的按鈕
@@ -32,6 +36,8 @@ export function PopupDialog({
   closeLabel,
   onClose,
   isBare = false,
+  isNarrow = false,
+  widthClass,
   headerAction,
   bottomAction,
   isFit = false,
@@ -87,7 +93,7 @@ export function PopupDialog({
           event.preventDefault();
           onClose();
         }}
-        className={`m-auto max-h-[calc(100dvh-0.75rem)] w-160 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-card border-2 border-primary bg-surface p-0 text-primary shadow-dialog backdrop:bg-overlay/45 ${ENTER_CLASS}`}
+        className={`m-auto max-h-[calc(100dvh-0.75rem)] ${widthClass ?? (isNarrow ? 'w-96' : 'w-160')} max-w-[calc(100vw-2rem)] overflow-y-auto rounded-card border-2 border-primary bg-surface p-0 text-primary shadow-dialog backdrop:bg-overlay/45 ${ENTER_CLASS}`}
       >
         {children}
       </dialog>

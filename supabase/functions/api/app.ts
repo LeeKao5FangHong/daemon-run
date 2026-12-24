@@ -9,6 +9,7 @@ import type { ApiDeps } from './deps.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
+import { registerFriendRoutes } from './routes/friends.ts';
 import { registerCharacterRoutes } from './routes/character.ts';
 import { registerJobRoutes } from './routes/jobs.ts';
 import { registerNotificationRoutes } from './routes/notifications.ts';
@@ -60,6 +61,7 @@ export function createApp(deps: ApiDeps) {
   app.route('/', registerTrendRoutes(deps));
   app.route('/', registerNotificationRoutes(deps));
   app.route('/', registerJobRoutes(deps));
+  app.route('/', registerFriendRoutes(deps));
   app.route('/', registerCharacterRoutes(deps));
   if (deps.testEndpoints) app.route('/', registerTestToolRoutes(deps));
 

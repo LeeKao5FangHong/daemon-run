@@ -1,6 +1,7 @@
 import { Mascot } from '@/components/Mascot';
 import type { MascotLook } from '@/components/mascotLook';
-import { dayPeriod, PeriodScenery } from '@/features/record';
+import { dayPeriod, PeriodScenery, type DayPeriod } from '@/features/record';
+import type { ActivityType } from '@/types/enums';
 import { useState, type ReactNode } from 'react';
 
 type CharacterStageProps = {
@@ -8,6 +9,12 @@ type CharacterStageProps = {
   look?: MascotLook;
   className?: string;
   mascotClassName?: string;
+  // 場景（地板）依運動類型換；沒給就是健走
+  activityType?: ActivityType;
+  // 場景的時段（白天、傍晚、晚上）；沒給就依現在的時間
+  period?: DayPeriod;
+  // 地板往下的距離（px）；預設 25，展示區用 DISPLAY_STAGE 的值
+  floorDrop?: number;
   // 疊在場景下方（人物腳下）的內容，例如試穿中的物品名稱
   children?: ReactNode;
 };
@@ -17,6 +24,9 @@ export function CharacterStage({
   look,
   className = 'h-72',
   mascotClassName = 'h-44',
+  activityType = 'walk',
+  period,
+  floorDrop = 25,
   children,
 }: CharacterStageProps) {
   const [now] = useState(Date.now);
@@ -27,10 +37,10 @@ export function CharacterStage({
     >
       <div aria-hidden="true" className="absolute inset-0">
         <PeriodScenery
-          period={dayPeriod(now)}
-          activityType="walk"
+          period={period ?? dayPeriod(now)}
+          activityType={activityType}
           isBushStill
-          floorDrop={25}
+          floorDrop={floorDrop}
           // 手機、平板版的山與地板維持 390 px 手機上的大小，置中，任何寬度都不縮放
           sceneWidth={358}
           floorClass="scale-[1.75] lg:scale-[1.8]"
