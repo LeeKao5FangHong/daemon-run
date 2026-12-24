@@ -1,0 +1,161 @@
+## Context
+
+- 規格：`docs/specs/07-character/shop.md`「購買鹹酥雞」與「幣與交易規則」、README.md 的 GemOrder 資料模型；需求來源 issue #216（含 2026-12-23 綠界文件查證結果）。
+- 現況（dev，PR #200 之後）：
+  - `public.wallets`、`public.wallet_ledger`（reason 已有 `gem_purchase`）、`internal.lock_wallet` 已存在；`GET /api/v1/wallet` 已上線，前端 `api.http.ts` 已接。
+  - 前端 `ShopPage` 固定只顯示「購買服飾」分頁（`tab` 寫死為 `outfit`），`WalletBar` 的 `onAddGems` 沒傳；`ShopGemTab` 仍是舊的四種方案（3／5／15／30 個）與假付款；`api.http.ts` 的 `buyGems` 直接 reject `not_available`。
+  - API 的 `csrfGuard` 套在所有路由，非 GET 請求沒帶 `X-Requested-With: daemon-run` 也沒 Bearer 時回 `csrf_rejected`，綠界伺服器送的通知會被擋下。
+  - 前端經 Vercel 轉發 `/api/:path*` 到 `https://<ref>.supabase.co/functions/v1/api/:path*`，函式收到的路徑是 `/api/v1/...`。
+- 綠界限制：付款頁必須由瀏覽器以表單 POST（`application/x-www-form-urlencoded`）導轉；`MerchantTradeNo` 最多 20 碼英數且不可重複；通知只送 80／443 port，要回純文字 `1|OK`，回錯會在 5～15 分鐘後重送，當天共四次。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 使用者在商店選方案、用信用卡在綠界付款，付款成功後由綠界通知入帳，回到商店看到新餘額（AC-SHOP-10～13、16～18）。
+- 只有通過檢查碼、金額、`RtnCode`、模擬付款檢查的通知才入帳；重送只入帳一次。
+- HashKey、HashIV 只在後端環境變數；卡號只在綠界端輸入。
+
+**Non-Goals:**
+
+- ATM、超商代碼、超商條碼與取號通知、逾期取消（FR-SHOP-16 其餘三種、FR-SHOP-17、18、AC-SHOP-19～21）：在 #232。
+- 鹹酥雞兌換荷包蛋（FR-COIN-09）、兌換入口與荷包蛋旁的「+」。
+- 確認視窗的「前往儲值」（FR-COIN-18、AC-SHOP-07、AC-COIN-33）：規格寫「儲值與兌換上線前只顯示差額」，只上線儲值時怎麼做沒寫，列為待確認。
+- 退款自動化（在綠界廠商後台人工處理；狀態保留 `refunded`，本 change 不寫入）。
+- 交易紀錄頁、儲值退款（FR-SHOP-13，待決定）；每日對帳（NFR-SHOP-01 的對帳部分）。
+- 收到通知後再呼叫綠界「查詢訂單」驗證、補單排程。
+
+## Decisions
+
+### 鹹酥雞訂單資料表與綠界訂單編號
+
+新增 `public.gem_orders`，欄位照 README.md 的 GemOrder：`id uuid`、`user_id`、`gems`（check in 30, 50, 100, 150, 300）、`amount_twd`（check = gems）、`provider`（check = `'ecpay'`）、`provider_order_id text unique not null`（check `^[A-Za-z0-9]{1,20}$`）、`provider_trade_no text unique`、`status`（pending／paid／failed／canceled／refunded，預設 pending）、`payment_type text`、`payment_info jsonb`、`expires_at timestamptz`、`created_at`、`paid_at`。`payment_info`、`expires_at` 本 change 不寫入，保留給 #232。
+
+`provider_order_id` 格式：`DR` + UTC 時間 `yyMMddHHmmss`（12 碼）+ 6 碼大寫英數隨機碼，共 20 碼。撞到 unique 時重新產生，最多 3 次。
+
+替代方案：直接把 UUID 去掉連字號（32 碼）送綠界 → 超過 20 碼，不可行；用流水號 → 需要額外 sequence，且容易被猜到下單量。
+
+### 入帳在資料庫函式內單一交易完成
+
+新增兩個只給 service role 呼叫的函式（`security definer`、`search_path = ''`，revoke public／anon／authenticated）：
+
+- `public.create_gem_order(p_user_id uuid, p_gems integer, p_provider_order_id text) returns public.gem_orders`：金額由 `p_gems` 算（1 元 = 1 個），方案不在五種內丟錯。
+- `public.settle_gem_order(p_provider_order_id text, p_trade_no text, p_trade_amt integer, p_is_success boolean, p_payment_type text) returns jsonb`：`select ... for update` 鎖訂單後：
+  - 找不到訂單 → `{ "result": "not_found" }`
+  - 訂單已是 paid → `{ "result": "duplicate" }`，不動餘額（AC-SHOP-13）
+  - `p_trade_amt <> amount_twd` → `{ "result": "amount_mismatch" }`，訂單不變（AC-SHOP-17）
+  - `p_is_success` 為 false 且訂單為 pending → 改為 failed，`{ "result": "failed" }`
+  - 其餘 → 訂單改 paid、存 `provider_trade_no`、`payment_type`、`paid_at`；`internal.lock_wallet` 後 `gem_balance + gems`；寫一筆 `wallet_ledger`（currency `gem`、reason `gem_purchase`、ref_id 訂單 id、balance_after）；`{ "result": "paid" }`
+
+去重靠「鎖訂單列 + 狀態檢查」，`provider_trade_no` 的 unique 是第二道防線（同一筆綠界交易不會對到兩張訂單）。
+
+替代方案：在 Edge Function 裡分多次呼叫 Supabase 更新 → 不是同一個交易，併發重送可能重複入帳，不採用。
+
+### 綠界模組：檢查碼與付款參數
+
+新增 `supabase/functions/_shared/ecpay.ts`，不依賴 Hono，方便單元測試：
+
+- `ecpayConfigOf(env)`：讀 `ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`（`stage` 或 `production`，其他值或缺任一項回 `undefined`）。付款網址依 `ECPAY_ENV` 選 `https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5` 或 `https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5`。
+- `computeCheckMacValue(params, hashKey, hashIV)`：排除 `CheckMacValue`，參數名稱不分大小寫 A→Z 排序，`&` 串接，前加 `HashKey=`、後加 `&HashIV=`，URL encode 後依綠界轉換表把 `%2d %5f %2e %21 %2a %28 %29` 還原、空白為 `+`，轉小寫，SHA-256，轉大寫。
+- `verifyCheckMacValue(params, config)`：重算後以固定時間比較（雙方轉大寫）。
+- `buildCheckoutFields(order, config, urls)`：`MerchantID`、`MerchantTradeNo`、`MerchantTradeDate`（台灣時間 `yyyy/MM/dd HH:mm:ss`）、`PaymentType=aio`、`TotalAmount`、`TradeDesc`、`ItemName`（例如「鹹酥雞 30 個」，不含 `;`、`|`、反引號等會被綠界 CDN 擋下的字元）、`ReturnURL`、`OrderResultURL`、`ClientBackURL`、`ChoosePayment=Credit`、`EncryptType=1`、`CustomField1`（訂單 id），最後加上 `CheckMacValue`。
+
+### 綠界端點排除 CSRF 檢查並改用表單解析
+
+`/api/v1/payments/ecpay/notify` 與 `/api/v1/payments/ecpay/return` 由綠界伺服器或瀏覽器跨站 POST，不帶 `X-Requested-With`。`csrfGuard` 對這兩個固定路徑放行；兩者不用 session，以檢查碼取代身分驗證。其他路由的 CSRF 行為不變。
+
+請求本文用 `c.req.parseBody()` 解析表單，只取字串欄位。
+
+### 付款結果通知回應
+
+`gemOrderWebhook`（`POST /payments/ecpay/notify`）：
+
+- 檢查碼錯 → HTTP 400、純文字 `0|CheckMacValue Error`，不呼叫資料庫（AC-SHOP-16；綠界會重送，但每次都會被擋）。
+- `MerchantID` 與設定不符 → 同上回失敗。
+- `SimulatePaid=1` 且 `ECPAY_ENV=production` → 不入帳，回 `1|OK`。測試環境的模擬付款照常入帳，方便在綠界測試後台驗證流程。
+- 其他情況呼叫 `settle_gem_order`（`p_is_success` = `RtnCode === '1'`），不論結果是 paid、duplicate、amount_mismatch、failed、not_found 都回 `1|OK`：這些情況重送也不會改變結果。amount_mismatch 與 not_found 用 `console.error` 只記訂單編號與原因，供人工對帳（不記卡號等付款資料，NFR-COM-03）。
+- 回應 `Content-Type: text/plain`，本文恰為 `1|OK`。
+
+### 返回商店的網址與結果區分
+
+綠界的付款頁取消與付款完成都不一定有通知，回到商店時訂單可能都還是 pending，所以用「從哪個網址回來」區分：
+
+- `ClientBackURL` = `${APP_URL}/shop?tab=gem&order=<訂單 id>&result=back`：使用者在付款頁按返回商店 → 顯示「未完成付款」（AC-SHOP-12）。
+- `OrderResultURL` = `${SUPABASE_URL}/functions/v1/api/v1/payments/ecpay/return`：付款流程結束後綠界讓瀏覽器 POST 到這裡。後端驗檢查碼後以 303 轉到 `${APP_URL}/shop?tab=gem&order=<CustomField1>&result=done`；檢查碼錯或欄位缺少時轉到 `${APP_URL}/shop?tab=gem`（不帶訂單）。這個端點不改訂單狀態，入帳只看通知。
+- `ReturnURL` = `${SUPABASE_URL}/functions/v1/api/v1/payments/ecpay/notify`：直接打 Supabase，不經 Vercel 轉發（綠界要求填主機網址而非 CDN）。
+
+前端看到 `result=done` 時以 `GET /gem-orders/{id}` 的狀態為準：paid → 成功並更新餘額；failed → 付款失敗；pending → 「處理中」並每 1 秒重查，30 秒後仍 pending 就停止重查、保留「處理中」並提示稍後再查看。
+
+替代方案：只用 `ClientBackURL` → 付款成功後使用者要自己按返回，且無法區分取消與完成，不採用。
+
+### 鹹酥雞訂單 API
+
+- `POST /api/v1/gem-orders`（需登入、CSRF）：body `{ gems }`（30／50／100／150／300）→ 201 `{ orderId, action, fields }`，`action` 為綠界付款網址，`fields` 為字串對字串的表單欄位。綠界設定或 `APP_URL` 缺少時回 503 `payment_unavailable`。
+- `GET /api/v1/gem-orders/{id}`（需登入）：`{ id, gems, amountTwd, status, createdAt, paidAt }`；他人或不存在的訂單回 404（NFR-COM-02）。讀取用使用者的 client，靠 `gem_orders: read own` 列級權限。
+
+schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新增 `payment_unavailable: 503`。
+
+### 前端以隱藏表單導向綠界
+
+`ShopApi.buyGems({ gems })` 改為呼叫 `POST /gem-orders`，回傳 `{ orderId, action, fields }`；新增 `ShopApi.getGemOrder(id)`。`useBuyGems` 成功後呼叫 `submitPaymentForm(action, fields)`：建立 `<form method="post" action=...>`、逐欄加 hidden input、加入 document 後 `submit()`。不用 iframe。
+
+新增 Hook `useGemOrder(orderId)`（元件表沒有，理由：返回後要輪詢訂單狀態，與 `useWallet` 分開才能獨立控制重查間隔），用 TanStack Query 的 `refetchInterval`，狀態變 paid 時 invalidate `characterKeys.wallet`。
+
+`ShopPage` 恢復兩個分頁：分頁由網址 `tab` 參數決定（預設 outfit），`WalletBar` 傳入 `onAddGems` 切到 gem 分頁。`ShopGemTab` 讀 `order`、`result` 顯示結果訊息（`role="status"`；失敗類用 `role="alert"`），使用者關閉訊息或切換分頁時移除網址上的 `order`、`result`。`GEM_PACKS` 與 `GemPack` 改為五種方案；`GemPackCard` 的圖依方案大小對應。
+
+## Implementation Contract
+
+**Behavior**
+
+- 商店有「購買服飾」「購買鹹酥雞」兩個分頁；鹹酥雞餘額旁有「+」切到購買鹹酥雞分頁。
+- 購買鹹酥雞分頁顯示 30、50、100、150、300 個五種方案，價格 30～300 元；按購買、確認後，瀏覽器以表單 POST 前往綠界信用卡付款頁。
+- 付款完成回到商店：已入帳顯示成功與新餘額；通知未到顯示「處理中」並自動更新；付款失敗顯示失敗說明並可重新購買。在付款頁按返回商店：顯示未完成付款，餘額不變。
+- 綠界通知：通過驗證且成功的訂單只入帳一次；不入帳的情況照「付款結果通知回應」。
+
+**Interface / data shape**
+
+- 資料表 `public.gem_orders` 與函式 `public.create_gem_order`、`public.settle_gem_order`（簽章見上）。
+- API：`POST /api/v1/gem-orders`、`GET /api/v1/gem-orders/{id}`、`POST /api/v1/payments/ecpay/notify`（回 `text/plain`）、`POST /api/v1/payments/ecpay/return`（303）。四個都寫進 OpenAPI 文件。
+- 前端：`ShopApi.buyGems(input: { gems: GemPack }) → { orderId, action, fields }`、`ShopApi.getGemOrder(id) → GemOrder`；`GemPack = 30 | 50 | 100 | 150 | 300`。
+- 環境變數：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`、`ECPAY_ENV`。
+
+**Failure modes**
+
+- 綠界設定缺少：建立訂單回 503 `payment_unavailable`，前端以一般用語說明並可重試（NFR-COM-08）。
+- 建立訂單失敗（網路、500）：確認視窗顯示失敗訊息，可重試，不導向綠界。
+- 通知檢查碼錯：400 `0|CheckMacValue Error`；其他不入帳的情況：`1|OK` 並記錄原因（不含付款資料）。
+
+**Acceptance criteria**
+
+- `supabase/functions/_shared/ecpay.test.ts`：檢查碼用綠界文件的範例值得到相同結果；轉換表字元；驗證失敗與大小寫。
+- `supabase/tests/gemOrders.test.ts`（`npm run test:db`）：AC-SHOP-11、13、16、17 與 RtnCode 不是 1、正式環境模擬付款、他人訂單 404。
+- 前端 Vitest：AC-SHOP-10、12、18 與成功返回（AC-SHOP-11 的畫面部分）。
+- 雲端開發專案以綠界測試環境實際走一次信用卡付款與取消（手動）。
+- `npm run lint`、`npm run format:check`、`npm run typecheck` 通過。
+
+**Scope boundaries**
+
+- In scope：信用卡付款、訂單、通知、返回、商店分頁與「+」、五種方案。
+- Out of scope：見 Non-Goals。
+
+## Risks / Trade-offs
+
+- [綠界的 `OrderResultURL`／`ClientBackURL` 實際行為與文件理解不同（例如取消時不帶回、或付款失敗時不 POST）] → 第一個實作任務先在綠界測試環境手動驗證，不符就回來修改這段 design。
+- [檢查碼的 URL encode 與綠界不一致導致所有通知被擋] → 用綠界文件的範例值寫單元測試；整合測試看雲端函式的記錄。
+- [使用者在付款頁關掉分頁，訂單永遠 pending] → 不影響餘額；規格沒有 pending 訂單的清理規則，列為待確認。
+- [Facebook、LINE 等 iOS 內建瀏覽器可能無法 POST 表單] → 本 change 不處理，列為待確認。
+- [`SUPABASE_URL` 在本機是 `http://127.0.0.1:54321`] → 本機的通知與返回網址本來就收不到，只在雲端測；本機只跑單元測試與 test:db。
+
+## Migration Plan
+
+1. 新增 migration（`gem_orders` 與兩個函式）。
+2. 部署前由使用者在雲端開發專案設定 `ECPAY_*` 環境變數（綠界測試環境的公開測試帳號），`supabase secrets set`。
+3. 部署 api 函式與前端。回復方式：前端把 `ShopPage` 分頁改回只有購買服飾即可關閉入口；資料表保留。
+
+## Open Questions
+
+- `docs/specs/07-character/shop.md` 的 front matter `covers` 仍為 FR-SHOP-01..14、AC-SHOP-01..15，沒包含 #219 新增的 FR-SHOP-15～18、AC-SHOP-16～21；需另開 docs PR 更新。
+- 只上線儲值、尚未上線兌換時，荷包蛋不足的確認視窗是否顯示「前往儲值」（FR-COIN-18、AC-SHOP-07、AC-COIN-33）。
+- 刪除帳號時的鹹酥雞警告（FR-COIN-19）在鹹酥雞能購買後就會觸發，誰負責、何時做。
+- 一直沒有付款的 pending 訂單要不要在一段時間後改為 canceled（規格只對非即時付款寫了逾期規則）。
+- iOS 內建瀏覽器無法 POST 表單時是否要提示改用 Safari。
