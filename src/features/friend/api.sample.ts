@@ -310,7 +310,12 @@ const currentInvite = (): Invite | null =>
 // 開發時模擬「被好友提醒」，讓提示小窗可以看到；正式後端由通知取代
 export function simulateIncomingNudge(friendId?: string) {
   const seed = (friendId ? seedOf(friendId) : undefined) ?? seeds()[0]!;
-  state.incoming.push({ id: crypto.randomUUID(), fromName: seed.name, fromLook: seed.look });
+  state.incoming.push({
+    id: crypto.randomUUID(),
+    fromName: seed.name,
+    fromRemark: state.friends.find((entry) => entry.id === seed.id)?.remark ?? null,
+    fromLook: seed.look,
+  });
   persist();
 }
 
@@ -409,6 +414,11 @@ export const sampleFriendApi: FriendApi = {
     state.nudgedOn[friendId] = today();
     persist();
     return 'sent';
+  },
+
+  async resetTestNudges() {
+    state.nudgedOn = {};
+    persist();
   },
 
   async getMyDisplay() {

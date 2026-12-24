@@ -9,6 +9,7 @@ import {
   applyPendingGoals,
   clearGoalChanges,
   grantTestOutfit,
+  resetSentNudges,
   resetTodayCoinGrants,
 } from '../services/testTools.ts';
 import { requireSession } from '../session.ts';
@@ -128,6 +129,23 @@ export function registerTestToolRoutes(deps: ApiDeps) {
     }),
     async (c) => {
       await applyPendingGoals(deps.admin, c.get('session').userId);
+      return c.body(null, 204);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/test/nudges',
+      tags: ['測試工具'],
+      summary: '重置催運動次數（只在開發、驗證環境）',
+      description: '刪掉本人送出的催運動紀錄，今天可以再催同一位好友。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: { 204: noContent, ...errorResponses('unauthorized') },
+    }),
+    async (c) => {
+      await resetSentNudges(deps.admin, c.get('session').userId);
       return c.body(null, 204);
     },
   );

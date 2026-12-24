@@ -164,3 +164,9 @@ export async function applyPendingGoals(admin: SupabaseClient, userId: string): 
     if (added.error) throw added.error;
   }
 }
+
+/** 清掉本人送出的所有催運動紀錄，今天可以再催同一位好友（一天一次的限制重置）；對方還沒顯示的提醒也一併刪掉 */
+export async function resetSentNudges(admin: SupabaseClient, userId: string): Promise<void> {
+  const { error } = await admin.from('friend_nudges').delete().eq('from_user_id', userId);
+  if (error) throw error;
+}

@@ -62,10 +62,13 @@ export const zhTW = {
       clearBadges: '清除瀏覽器徽章資料',
       badgesCleared: '已清除瀏覽器裡測試取得的徽章，可以重新測試獲得徽章',
       outfit: '獲得服裝',
-      outfitGranted: (name: string) => `已獲得「${name}」`,
+      outfitIntro: '獲得新服裝！',
       outfitNone: '所有服裝都已擁有',
       clear: '清除所有已擁有物品',
       cleared: '已清除所有已擁有物品',
+      simulateNudge: '模擬被催促',
+      resetNudges: '重置催促次數',
+      nudgesReset: '已重置，今天可以再催好友運動',
       resetDailyReward: '重置今日獎勵領取',
       dailyRewardReset: '已重置，今天再新增運動紀錄可以再領一次每日獎勵',
       clearGoals: '清除目標與生效紀錄',
@@ -210,6 +213,9 @@ export const zhTW = {
       failed: '提醒失敗，請稍後再試',
       // 通知中心與提示小窗共用的固定文案
       message: (name: string) => `${name}提醒你去運動！`,
+      // 提示小窗把名稱與句子分開排：手機版是名稱下一行「催你去運動！」，電腦版接在名稱後面
+      toastSuffix: '催你去運動！',
+      messageSuffix: '提醒你去運動！',
       close: '關閉提醒',
     },
     remark: {
