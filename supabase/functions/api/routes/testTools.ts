@@ -1,10 +1,28 @@
 // /api/v1/test/*：只給開發、驗證環境手動測試用的工具，正式環境不註冊（沒有設定 ENABLE_TEST_ENDPOINTS=true 時路由不存在）。
-import { createRoute } from '@hono/zod-openapi';
+import { createRoute, z } from '@hono/zod-openapi';
 
 import type { ApiDeps } from '../deps.ts';
-import { createRouter, errorResponses, noContent, signedIn } from '../openapi.ts';
-import { clearMyBadges } from '../services/testTools.ts';
+import { createRouter, errorResponses, jsonResponse, noContent, signedIn } from '../openapi.ts';
+import {
+  clearMyBadges,
+  clearTestOutfits,
+  applyPendingGoals,
+  clearGoalChanges,
+  grantTestOutfit,
+  resetTodayCoinGrants,
+} from '../services/testTools.ts';
 import { requireSession } from '../session.ts';
+
+const grantedOutfitSchema = z.object({
+  granted: z
+    .object({
+      kind: z.enum(['accessory', 'color']),
+      id: z.string(),
+      name: z.string(),
+    })
+    .nullable()
+    .describe('送出的物品；已經全部擁有時為 null'),
+});
 
 export function registerTestToolRoutes(deps: ApiDeps) {
   const router = createRouter();
@@ -24,6 +42,92 @@ export function registerTestToolRoutes(deps: ApiDeps) {
     }),
     async (c) => {
       await clearMyBadges(deps.admin, c.get('session').userId);
+      return c.body(null, 204);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/test/outfit',
+      tags: ['測試工具'],
+      summary: '隨機獲得一件還沒擁有的服裝或顏色（只在開發、驗證環境）',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(grantedOutfitSchema, '送出的物品'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) =>
+      c.json({ granted: await grantTestOutfit(deps.admin, c.get('session').userId) }, 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/test/outfit',
+      tags: ['測試工具'],
+      summary: '清除所有已擁有的服裝與特殊顏色，造型回到預設（只在開發、驗證環境）',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: { 204: noContent, ...errorResponses('unauthorized') },
+    }),
+    async (c) => {
+      await clearTestOutfits(deps.admin, c.get('session').userId);
+      return c.body(null, 204);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/test/coin-grants',
+      tags: ['測試工具'],
+      summary: '重置今天的荷包蛋獎勵領取（只在開發、驗證環境）',
+      description: '刪掉今天的發放紀錄，之後新增運動紀錄可以再領一次每日獎勵；餘額不扣回。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: { 204: noContent, ...errorResponses('unauthorized') },
+    }),
+    async (c) => {
+      await resetTodayCoinGrants(deps.admin, c.get('session').userId);
+      return c.body(null, 204);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/test/goals',
+      tags: ['測試工具'],
+      summary: '清除目標與生效紀錄（只在開發、驗證環境）',
+      description:
+        '每日目標回到未設定、每週目標回到預設 1，並刪掉變更紀錄；下次設定算第一次，立即生效。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: { 204: noContent, ...errorResponses('unauthorized') },
+    }),
+    async (c) => {
+      await clearGoalChanges(deps.admin, c.get('session').userId);
+      return c.body(null, 204);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/test/goals/apply',
+      tags: ['測試工具'],
+      summary: '讓還沒生效的目標立即生效（只在開發、驗證環境）',
+      description:
+        '把最後一筆明天、下週一才生效的目標改成今天、本週一生效；沒有待生效的目標就不動。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: { 204: noContent, ...errorResponses('unauthorized') },
+    }),
+    async (c) => {
+      await applyPendingGoals(deps.admin, c.get('session').userId);
       return c.body(null, 204);
     },
   );

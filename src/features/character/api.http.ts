@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { RAINBOW_COLOR } from '@/components/mascotLook';
 import { apiClient } from '@/lib/apiClient';
 import {
@@ -11,6 +13,13 @@ import {
 } from '@/types/api/character';
 
 import type { CharacterApi, ShopApi } from './api';
+
+// 測試工具 API 的回應（POST /test/outfit）
+const grantedTestOutfitSchema = z.object({
+  granted: z
+    .object({ kind: z.enum(['accessory', 'color']), id: z.string(), name: z.string() })
+    .nullable(),
+});
 import type { CharacterLook } from './types';
 
 // 沒有儲存過的造型 updatedAt 是 null，前端當成 0
@@ -64,4 +73,15 @@ export const httpShopApi: ShopApi = {
   // 首頁的每日達標獎勵視窗（#187）也沒有後端：達成每日目標的荷包蛋由新增紀錄時發放（目標獎勵 +5，
   // FR-COIN-02、03），顯示在結算頁，這裡不再另外發，視窗不會跳出。首頁的「已領取」看 getCoinGrants
   claimDailyReward: async () => ({ wallet: await httpShopApi.getWallet(), isGranted: false }),
+
+  async grantTestOutfit() {
+    const { granted } = await apiClient.post('/test/outfit', { schema: grantedTestOutfitSchema });
+    return granted;
+  },
+  async clearTestOutfits() {
+    await apiClient.delete('/test/outfit');
+  },
+  async resetTodayCoinGrants() {
+    await apiClient.delete('/test/coin-grants');
+  },
 };

@@ -369,6 +369,35 @@ export const sampleShopApi: ShopApi = {
     return Promise.resolve({ wallet: copy(state.wallet) });
   },
 
+  grantTestOutfit() {
+    const accessory = accessoryEntries().filter((item) => !item.isOwned);
+    const color = colorEntries().filter((item) => !item.isOwned);
+    const candidates = [
+      ...accessory.map((item) => ({ kind: 'accessory' as const, id: item.id, name: item.name })),
+      ...color.map((item) => ({ kind: 'color' as const, id: item.id, name: item.name })),
+    ];
+    if (candidates.length === 0) return Promise.resolve(null);
+    const picked = candidates[Math.floor(Math.random() * candidates.length)]!;
+    state =
+      picked.kind === 'accessory'
+        ? { ...state, ownedAccessoryIds: [...state.ownedAccessoryIds, picked.id] }
+        : { ...state, ownedColorIds: [...state.ownedColorIds, picked.id] };
+    return Promise.resolve(picked);
+  },
+  clearTestOutfits() {
+    state = {
+      ...state,
+      ownedColorIds: [],
+      ownedAccessoryIds: [],
+      look: initialState().look,
+    };
+    return Promise.resolve();
+  },
+  resetTodayCoinGrants() {
+    state = { ...state, requestIds: state.requestIds.filter((id) => !id.startsWith('daily:')) };
+    return Promise.resolve();
+  },
+
   buyGems({ gems, requestId }) {
     if (!state.requestIds.includes(requestId)) {
       state = {

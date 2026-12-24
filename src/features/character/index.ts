@@ -15,3 +15,4 @@ export { useNewOutfits } from './newOutfitStore';
 export { useWeeklyReward } from './hooks/useWeeklyReward';
 export { useDailyGoalRewarded } from './hooks/useDailyGoalRewarded';
 export { DailyRewardDialog } from './components/DailyRewardDialog';
+export { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from './hooks/useTestTools';

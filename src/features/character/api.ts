@@ -2,6 +2,7 @@ import { httpCharacterApi, httpShopApi } from './api.http';
 import type {
   AccessoryEntry,
   BuyGemsInput,
+  TestOutfit,
   BuyGemsResult,
   CoinGrant,
   ExchangeGemsInput,
@@ -38,6 +39,13 @@ export type ShopApi = {
   claimWeeklyReward(weekStart: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
   // 每日達標獎勵：同一天（YYYY-MM-DD，台灣時間）只發一次
   claimDailyReward(day: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
+  // 測試用（首頁「測試」鈕）：只有開了測試工具的環境（開發、驗證）有這幾支 API，正式環境會失敗
+  // 隨機送一件還沒擁有的配件或特殊顏色；都已擁有時是 null
+  grantTestOutfit(): Promise<TestOutfit | null>;
+  // 清除所有已擁有的配件與特殊顏色，造型回到預設
+  clearTestOutfits(): Promise<void>;
+  // 清掉今天的荷包蛋獎勵領取紀錄，之後新增紀錄可以再領一次每日獎勵
+  resetTodayCoinGrants(): Promise<void>;
 };
 
 // 接 /api/v1；範例實作 api.sample.ts 只給測試用（src/test/setup.ts 預設替換成它）。
