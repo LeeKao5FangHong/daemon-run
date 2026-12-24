@@ -69,7 +69,7 @@ status: draft
 | [07-character/README.md](07-character/README.md)       | 模組概述、造型、配件、錢包、流水、訂單資料模型、初始物品、參數、待討論                                                | —                                                     | 01-member/README、shared/data-conventions | 做任何角色或商店功能前   |
 | [07-character/character.md](07-character/character.md) | 我的角色、換顏色、四類配件、造型套用範圍與動畫                                                                        | FR-CHAR-01..15、NFR-CHAR-01..03、AC-CHAR-01..14       | 07-character/README、06-badge         | 做我的角色、衣櫃、吉祥物畫面 |
 | [07-character/shop.md](07-character/shop.md)           | 商店、購買服飾、購買鹹酥雞、兩種幣的交易規則                                                                          | FR-SHOP-01..14、NFR-SHOP-01..05、AC-SHOP-01..15       | 07-character/README、character、coins | 做商店、餘額、金流           |
-| [07-character/coins.md](07-character/coins.md)         | 荷包蛋取得規則（運動獎勵、目標獎勵）、每日目標生效時間、鹹酥雞兌換、道具取得方式與價格、活動款、CoinGrant            | FR-COIN-01..27、NFR-COIN-01..04、AC-COIN-01..49       | 07-character/README、01-member/profile | 做荷包蛋、兌換、道具價格與條件 |
+| [07-character/coins.md](07-character/coins.md)         | 荷包蛋取得規則（運動獎勵、目標獎勵、每週目標獎勵）、每日目標生效時間、鹹酥雞兌換、道具取得方式與價格、活動款、CoinGrant            | FR-COIN-01..29、NFR-COIN-01..04、AC-COIN-01..58       | 07-character/README、01-member/profile | 做荷包蛋、兌換、道具價格與條件 |
 
 ## 08 聲音
 
