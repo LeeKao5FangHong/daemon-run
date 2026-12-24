@@ -1,6 +1,9 @@
 import { apiClient } from '@/lib/apiClient';
 import { notificationPrefsSchema } from '@/types/api/account';
-import { notificationListResponseSchema } from '@/types/api/notifications';
+import {
+  notificationListResponseSchema,
+  unsubscribeResponseSchema,
+} from '@/types/api/notifications';
 
 import type { NotifyApi } from './api';
 
@@ -12,4 +15,6 @@ export const httpNotifyApi: NotifyApi = {
   getPrefs: () => apiClient.get('/me/notification-prefs', { schema: notificationPrefsSchema }),
   savePrefs: (prefs) =>
     apiClient.put('/me/notification-prefs', { body: prefs, schema: notificationPrefsSchema }),
+  unsubscribe: (token) =>
+    apiClient.post('/unsubscribe', { body: { token }, schema: unsubscribeResponseSchema }),
 };

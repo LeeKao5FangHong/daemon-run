@@ -47,6 +47,7 @@ const designRoutes = [
   'post /notifications/{id}/read',
   'post /notifications/read-all',
   'get /badges',
+  'post /unsubscribe',
   'get /character/look',
   'put /character/look',
   'get /character/colors',

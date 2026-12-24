@@ -81,6 +81,31 @@ describe('activities-create-manual', () => {
     expect(data.longestDistance.value).toBe(12000);
   });
 
+  it('AC-NOTI-01 a record-breaking activity adds an unread notification linking to its detail', async () => {
+    await admin.from('notifications').delete().eq('user_id', user.id);
+    await insertRecord(user.id, { localDate: '2026-11-11', distanceM: 20000, elapsedSec: 5000 });
+
+    const response = await callEndpoint<{ activityId: string; brokenRecords: string[] }>(
+      createManualActivity,
+      user,
+      {
+        type: 'run',
+        startedAt: Date.parse('2026-11-23T02:00:00Z'),
+        elapsedSec: 3600,
+        distanceM: 25000,
+      },
+    );
+
+    expect(response.body.brokenRecords).toContain('longestDistance');
+    const { data: notifications } = await admin
+      .from('notifications')
+      .select('type, link, read_at')
+      .eq('user_id', user.id);
+    expect(notifications).toEqual([
+      { type: 'personal_record', link: `/history/${response.body.activityId}`, read_at: null },
+    ]);
+  });
+
   it('rejects a request without a session or with an invalid body', async () => {
     // 帶上跨站請求防護的標頭，確認擋下的原因是沒有登入
     const anonymous = await callEndpoint(

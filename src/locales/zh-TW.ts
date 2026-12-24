@@ -322,7 +322,7 @@ export const zhTW = {
     types: {
       personal_record: { title: '個人紀錄', description: '紀錄破了個人紀錄時' },
       badge_earned: { title: '獲得徽章', description: '符合徽章取得條件時' },
-      weekly_summary: { title: '每週摘要', description: '每週一早上，上週有運動才發' },
+      weekly_summary: { title: '每週摘要', description: '每週一 08:00，上週有運動才發' },
       account_security: { title: '帳號安全', description: '新裝置登入、密碼變更、帳號待刪除' },
     },
     channels: { in_app: 'App 內', email: '信箱' },
@@ -337,6 +337,18 @@ export const zhTW = {
     quietStart: '開始',
     quietEnd: '結束',
     saveFailed: '設定儲存失敗，請再試一次',
+    // 每週摘要信的一鍵退訂（Penpot 27-05a/b/c）
+    unsubscribe: {
+      processingTitle: '處理中…',
+      processingDescription: '正在取消訂閱每週摘要信',
+      doneTitle: '已取消訂閱每週摘要',
+      doneDescription: (maskedEmail: string) =>
+        `${maskedEmail} 不會再收到每週摘要信，App 內的每週摘要照常顯示。`,
+      invalidTitle: '連結已失效',
+      invalidDescription: '這個取消訂閱連結已使用過或已過期。登入後可以在通知設定中調整。',
+      goToSettings: '前往通知設定',
+      goHome: '回首頁',
+    },
   },
   activityType: {
     walk: '健走',
