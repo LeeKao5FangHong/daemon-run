@@ -7,7 +7,7 @@
     - `grant_activity_coins` 的簽名與權限不變；`internal.coin_weekly_goal` 只給 service_role 執行。
   - 同一個任務照 design「測試以台北的今天推算那一週」更新 `supabase/tests/coins.test.ts`，讓測試在這個階段結束時就全數通過：
     - 既有測試照 AC 的共同前提，事先為本週與上週插入每週目標獎勵的發放紀錄（spec「New activities earn daily exercise and goal coins」的情境，AC-COIN-01..05、07..10、38、39）。
-    - 列出發放紀錄的兩個測試（`GET /wallet/grants`、同時新增），比較時排除事先插入的紀錄。
+    - 列出發放紀錄的兩個測試（`GET /wallet/grants`、同時新增），比較時排除事先插入的紀錄。數全部發放紀錄的 FR-COIN-04「明天的紀錄」改用不事先插入的帳號。
     - 新增 AC-COIN-50、51、52 的測試。
   - 驗證：先問使用者，再用 `npx supabase db push --remote --yes` 推到驗證用專案；`npm run test:db -- --mode verify coins` 全數通過（需要使用者自己放的 `.env.verify.local`）。
 - [x] 1.2 補上每週目標獎勵其餘的 AC 測試，證明 design 的「只在新增紀錄時判斷，之後不收回」與「同時新增靠錢包鎖與唯一鍵」（spec「New activities earn a weekly goal reward once per week」；AC-COIN-53..57）。 [after: 1.1]
