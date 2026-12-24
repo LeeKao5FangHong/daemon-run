@@ -1,5 +1,5 @@
 import { use, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useBgm } from '@/hooks/useBgm';
 import { DialogFrameContext } from '@/components/dialogFrame';
@@ -9,26 +9,29 @@ import { SceneryPageFrame } from '@/components/SceneryPageFrame';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
+import { useExchangeGems } from '../hooks/useExchangeGems';
 import { usePurchaseItem } from '../hooks/usePurchaseItem';
 import { useColors, useShopItems } from '../hooks/useShopItems';
 import { useWallet } from '../hooks/useWallet';
 import { readShopLinkState } from '../shopLink';
 import type { AccessoryEntry, ColorEntry } from '../types';
+import { ExchangeModal } from './ExchangeModal';
 import { TABLIST_CLASS, tabClass, TABPANEL_CLASS } from './folderTab';
 import { PurchaseConfirmModal } from './PurchaseConfirmModal';
+import { ShopGemTab } from './ShopGemTab';
 import { ShopOutfitTab } from './ShopOutfitTab';
 import { WalletBar } from './WalletBar';
 
 const text = zhTW.shop;
 
-// 儲值與兌換上線前（FR-COIN-18）只有購買服飾一個分頁；鹹酥雞分頁（ShopGemTab）、兌換（ExchangeModal）與餘額旁的「+」
-// 都先隱藏，上線時加回 'gem'（放在左邊）
-type ShopTab = 'outfit';
-const TABS: readonly ShopTab[] = ['outfit'];
+type ShopTab = 'outfit' | 'gem';
+// 畫面由左到右：購買儲值幣、購買服飾（預設選取的是靠右的購買服飾）
+const TABS: readonly ShopTab[] = ['gem', 'outfit'];
 
-// 商店（FR-SHOP-01..06）：頂端是餘額，下面是購買服飾
+// 商店（FR-SHOP-01..08）：頂端是餘額，兩個分頁「購買服飾」「購買儲值幣」；餘額旁的「+」進入購買儲值幣、用鹹酥雞換荷包蛋
 export function ShopPage() {
   useBgm('shop');
+  const [params, setParams] = useSearchParams();
   const wallet = useWallet();
   // 電腦版視窗：餘額放在標題列、關閉鈕的左邊；一般頁面放在內容最上方
   const isInDialog = use(DialogFrameContext) !== null;
@@ -44,8 +47,38 @@ export function ShopPage() {
   } | null>(null);
   const selected = opened?.item ?? null;
   const isSubmitting = useRef(false);
+  const exchangeRequestId = useRef('');
+  const isExchangeSubmitting = useRef(false);
 
-  const tab: ShopTab = 'outfit';
+  const exchange = useExchangeGems();
+  const [isExchanging, setExchanging] = useState(false);
+
+  const openExchange = () => {
+    exchangeRequestId.current = crypto.randomUUID();
+    exchange.reset();
+    setExchanging(true);
+  };
+
+  const confirmExchange = (gems: number) => {
+    // 連按兩次確認只送出一次
+    if (isExchangeSubmitting.current) return;
+    isExchangeSubmitting.current = true;
+    exchange.mutate(
+      { gems, requestId: exchangeRequestId.current },
+      {
+        onSuccess: () => {
+          showToast(text.exchange.success);
+          setExchanging(false);
+        },
+        onSettled: () => {
+          isExchangeSubmitting.current = false;
+        },
+      },
+    );
+  };
+
+  const tab: ShopTab = params.get('tab') === 'gem' ? 'gem' : 'outfit';
+  const setTab = (next: ShopTab) => setParams({ tab: next }, { replace: true });
 
   const open = (item: AccessoryEntry | ColorEntry) => {
     purchase.reset();
@@ -111,7 +144,13 @@ export function ShopPage() {
   } else {
     body = (
       <div className="flex flex-col gap-5">
-        {!isInDialog && <WalletBar wallet={wallet.data} />}
+        {!isInDialog && (
+          <WalletBar
+            wallet={wallet.data}
+            onAddGems={() => setTab('gem')}
+            onAddCoins={openExchange}
+          />
+        )}
         <div role="tablist" aria-label={text.tabsLabel} className={TABLIST_CLASS}>
           {TABS.map((key) => (
             <button
@@ -121,6 +160,7 @@ export function ShopPage() {
               id={`shop-tab-${key}`}
               aria-selected={key === tab}
               aria-controls="shop-panel"
+              onClick={() => setTab(key)}
               className={tabClass(key === tab)}
             >
               {text.tabs[key]}
@@ -134,8 +174,21 @@ export function ShopPage() {
           // 兩個分頁的內容框同高，切換時版面不跳動
           className={`${TABPANEL_CLASS} h-[32.5rem] overflow-y-auto max-lg:h-[35.25rem]`}
         >
-          <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
+          {tab === 'outfit' ? (
+            <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
+          ) : (
+            <ShopGemTab />
+          )}
         </div>
+        {isExchanging && (
+          <ExchangeModal
+            gemBalance={wallet.data.gemBalance}
+            isPending={exchange.isPending}
+            isError={exchange.isError}
+            onConfirm={confirmExchange}
+            onCancel={() => setExchanging(false)}
+          />
+        )}
         <PurchaseConfirmModal
           item={selected}
           wallet={wallet.data}
@@ -158,7 +211,15 @@ export function ShopPage() {
       isCard
       isCentered
       isCreamInDialog
-      action={isInDialog && wallet.data ? <WalletBar wallet={wallet.data} /> : undefined}
+      action={
+        isInDialog && wallet.data ? (
+          <WalletBar
+            wallet={wallet.data}
+            onAddGems={() => setTab('gem')}
+            onAddCoins={openExchange}
+          />
+        ) : undefined
+      }
     >
       {body}
     </SceneryPageFrame>
