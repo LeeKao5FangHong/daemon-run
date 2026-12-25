@@ -17,9 +17,8 @@ const CATEGORIES: readonly Category[] = ['color', 'face', 'hat', 'accessory'];
 // 排序時顏色放在配件後面：預設畫面先看到可以買的服飾
 const SORT_ORDER: readonly Category[] = ['face', 'hat', 'accessory', 'color'];
 
-// 排序：可購買 > 未獲得（未解鎖）> 已擁有
-const stateRank = (item: AccessoryEntry | ColorEntry) =>
-  item.isOwned ? 2 : 'hex' in item || item.acquire === 'unlock' ? 1 : 0;
+// 排序：可購買 > 已擁有。所有道具都能用荷包蛋購買（FR-COIN-10），沒有「只能解鎖」的狀態
+const stateRank = (item: AccessoryEntry | ColorEntry) => (item.isOwned ? 1 : 0);
 
 const categoryOf = (item: AccessoryEntry | ColorEntry): Category =>
   'hex' in item ? 'color' : item.category;
@@ -42,7 +41,7 @@ function Chip({ isSelected, onClick, children }: ChipProps) {
 type ShopOutfitTabProps = {
   items: readonly AccessoryEntry[];
   colors: readonly ColorEntry[];
-  onBuy: (item: AccessoryEntry) => void;
+  onBuy: (item: AccessoryEntry | ColorEntry) => void;
 };
 
 // 購買服飾（FR-SHOP-02）：擁有狀態與類別兩組篩選（暫定，規格只有類別），卡片格狀排列，360 px 為 2 欄（NFR-COM-05）
@@ -57,7 +56,7 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
     .filter((item) => !item.isOwned || (ownership === 'all' && !hideOwned))
     .filter((item) => category === null || categoryOf(item) === category)
     .filter((item) => trimmed === '' || item.name.toLowerCase().includes(trimmed))
-    // 可購買、未獲得、已擁有依序排；同狀態先依類別，再依 sortOrder
+    // 可購買、已擁有依序排；同狀態先依類別，再依 sortOrder
     .toSorted(
       (a, b) =>
         stateRank(a) - stateRank(b) ||

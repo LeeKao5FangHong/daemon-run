@@ -1542,7 +1542,7 @@ tests:
 ---
 ### Requirement: Profile endpoints read and update the signed-in user's profile
 
-The profile endpoints SHALL return and update nickname, gender, height, weight, timezone, unit system, default activity type and weekly goal (FR-PROF-01, FR-PROF-03..06), SHALL reject a weight outside 20–200 kg or a height outside 100–250 cm with error code invalid_request and leave the profile unchanged, and SHALL leave existing records' kcal unchanged when the weight changes (FR-PROF-02). The profile SHALL NOT contain an avatar or a birth year, and the avatar endpoints SHALL NOT exist. Every time the weekly goal is set, at character creation or by an update, the system SHALL record a weekly goal change whose effective week starts on the Monday of the current week in the user's timezone; several changes within one week SHALL leave only the last one for that week (FR-PROF-06, FR-TRD-06).
+The profile endpoints SHALL return and update nickname, gender, height, weight, timezone, unit system, default activity type and the optional daily goal minutes `dailyGoalMinutes` (FR-PROF-01, FR-PROF-03..06), SHALL reject a weight outside 20–200 kg or a height outside 100–250 cm with error code invalid_request and leave the profile unchanged, and SHALL leave existing records' kcal unchanged when the weight changes (FR-PROF-02). The daily goal SHALL be null until the user sets it, SHALL accept only whole minutes from 5 to 180 that are multiples of 5, SHALL be cleared by an update with null, and any other value SHALL be rejected with error code invalid_request leaving the profile unchanged (FR-PROF-06). The profile response SHALL NOT contain the weekly goal count. The profile SHALL NOT contain an avatar or a birth year, and the avatar endpoints SHALL NOT exist. An update SHALL reject the weekly goal count with error code invalid_request, so the retained weekly goal can no longer be changed through the API and keeps its current value. Until the retained weekly goal is removed in a later change, every time it is set, at character creation or by a direct change in the database, the system SHALL record a weekly goal change whose effective week starts on the Monday of the current week in the user's timezone; several changes within one week SHALL leave only the last one for that week (FR-TRD-06).
 
 #### Scenario: AC-PROF-01 a new nickname is returned at once
 
@@ -1559,9 +1559,40 @@ The profile endpoints SHALL return and update nickname, gender, height, weight, 
 - **WHEN** the profile is updated with a weight of 0, and separately 500, and separately with a height of 300
 - **THEN** all return error code invalid_request and the weight and height are unchanged
 
-#### Scenario: AC-PROF-05 changing the weekly goal records the change for this week
+#### Scenario: AC-PROF-05 changing the daily goal from 30 to 45 minutes is kept
 
-- **WHEN** a user whose weekly goal is 3 changes it to 4
+- **WHEN** a user whose daily goal is 30 minutes changes it to 45 minutes
+- **THEN** the update response returns dailyGoalMinutes 45 and the next profile read still returns 45
+
+#### Scenario: AC-PROF-06 a new user has no daily goal until one is set
+
+- **WHEN** a newly registered user reads the profile, then sets the daily goal to 30 minutes
+- **THEN** the first read returns dailyGoalMinutes null and the update and later reads return 30
+
+#### Scenario: AC-PROF-06 an out-of-range daily goal is rejected and null clears it
+
+- **WHEN** the daily goal is updated with 0, 32 or 185, and afterwards with null
+- **THEN** each of 0, 32 and 185 returns error code invalid_request with the goal unchanged, and null clears the goal
+
+##### Example: daily goal update values
+
+| Value sent | Result |
+| --- | --- |
+| 0 | invalid_request, goal unchanged |
+| 32 | invalid_request, goal unchanged |
+| 185 | invalid_request, goal unchanged |
+| 5 | saved as 5 |
+| 180 | saved as 180 |
+| null | goal cleared, returned as null |
+
+#### Scenario: the weekly goal count is no longer accepted
+
+- **WHEN** a profile update sends weeklyGoalCount 4
+- **THEN** it returns error code invalid_request and the stored weekly goal is unchanged
+
+#### Scenario: Changing the retained weekly goal records the change for this week
+
+- **WHEN** the retained weekly goal of a user is changed from 3 to 4 in the database
 - **THEN** a weekly goal change with count 4 and this week's Monday as its effective week is recorded, and the change recorded for earlier weeks still says 3
 
 ##### Example: two changes in one week
@@ -1569,193 +1600,6 @@ The profile endpoints SHALL return and update nickname, gender, height, weight, 
 - **GIVEN** a user in Asia/Taipei whose weekly goal 3 was recorded effective from 2026-11-30
 - **WHEN** on 2026-12-08 the goal is changed to 4 and then to 5
 - **THEN** the weekly goal changes are (2026-11-30, 3) and (2026-12-07, 5)
-
-
-<!-- @trace
-source: 64-align-member-api
-updated: 2026-12-09
-code:
-  - src/features/history/components/KcalBreakdownTable.tsx
-  - src/features/history/index.ts
-  - src/features/record/components/DateTimeSheet.tsx
-  - supabase/functions/api/routes/trends.ts
-  - src/components/SelectField.tsx
-  - src/components/ToastHost.tsx
-  - supabase/migrations/20261208040000_add_activity_title_mood_tags.sql
-  - supabase/templates/confirmation.html
-  - src/features/history/hooks/useDeleteActivities.ts
-  - supabase/migrations/20261208020000_create_weekly_goal_changes.sql
-  - src/features/history/components/ActivityListItem.tsx
-  - supabase/README.md
-  - src/components/PageTitleRow.tsx
-  - src/components/Toast.tsx
-  - supabase/functions/api/routes/auth.ts
-  - src/features/history/components/HistoryHeader.tsx
-  - src/features/history/components/InlineError.tsx
-  - src/types/api/account.ts
-  - src/features/history/components/ActivityCard.tsx
-  - src/features/user/schemas.ts
-  - supabase/functions/api/services/auth.ts
-  - src/components/BottomSheet.tsx
-  - src/features/history/hooks/useSelection.ts
-  - src/features/record/index.ts
-  - src/features/history/api.ts
-  - src/features/history/components/RouteMap.tsx
-  - .github/ISSUE_TEMPLATE/3-design.yml
-  - src/features/history/hooks/useScrollbarWidth.ts
-  - src/features/history/hooks/useActivities.ts
-  - supabase/functions/api/deps.ts
-  - supabase/functions/api/routes/account.ts
-  - src/components/icons/ArrowDownIcon.tsx
-  - src/features/user/components/TimezoneSelect.tsx
-  - src/lib/.gitkeep
-  - src/features/history/components/LoadMoreArea.tsx
-  - src/features/history/hooks/useScrollingDown.ts
-  - src/features/history/filters.ts
-  - src/features/history/hooks/useMaxDistance.ts
-  - src/features/history/hooks/useUpdateActivity.ts
-  - src/features/record/components/DateTimeField.tsx
-  - src/features/record/components/EditRecordForm.tsx
-  - src/components/Switch.tsx
-  - src/features/history/types.ts
-  - src/lib/formatActivity.ts
-  - src/app/ActivityDetailRoute.tsx
-  - src/features/record/components/MoodPicker.tsx
-  - supabase/functions/api/routes/activities.ts
-  - supabase/functions/api/routes/tags.ts
-  - docs/conventions/git-workflow.md
-  - package.json
-  - src/styles/index.css
-  - src/types/api/errors.ts
-  - supabase/functions/api/services/account.ts
-  - src/features/history/components/HistoryEmpty.tsx
-  - src/features/history/api.sample.ts
-  - src/features/history/components/MoodMark.tsx
-  - src/components/ActivityTypePicker.tsx
-  - src/features/history/hooks/useActivity.ts
-  - docs/conventions/design-system.md
-  - src/features/record/components/TypeSwitch.tsx
-  - supabase/migrations/20261208010000_update_profiles_for_member_v2.sql
-  - src/lib/units.ts
-  - docs/conventions/react-patterns.md
-  - src/features/history/components/LoadMoreTrigger.tsx
-  - src/features/history/queryKeys.ts
-  - src/hooks/useGoBack.ts
-  - src/types/enums.ts
-  - src/features/history/components/SegmentNotes.tsx
-  - supabase/functions/api/services/tags.ts
-  - supabase/functions/api/session.ts
-  - supabase/functions/api/services/activityReads.ts
-  - src/features/user/components/WeightInput.tsx
-  - src/components/MonthCalendar.tsx
-  - src/features/history/activityText.ts
-  - src/features/history/components/ViewModeToggle.tsx
-  - src/hooks/useMediaQuery.ts
-  - src/app/providers.tsx
-  - src/features/record/components/RecordFormCard.tsx
-  - supabase/config.toml
-  - supabase/functions/_shared/errors.ts
-  - src/features/history/hooks/usePullRebound.ts
-  - src/features/history/hooks/useScrolledDown.ts
-  - supabase/migrations/20261208030000_create_password_reset_codes.sql
-  - src/app/AppLayout.tsx
-  - docs/HANDOFF.md
-  - supabase/functions/_shared/activityStore.ts
-  - src/features/history/hooks/useCreateActivity.ts
-  - src/features/record/components/DatePickerSheet.tsx
-  - src/components/Dialog.tsx
-  - docs/specs/02-activity/recording.md
-  - index.html
-  - src/features/history/components/ActivityDetailPage.tsx
-  - src/features/record/components/DetailField.tsx
-  - src/features/user/components/UnitSystemPicker.tsx
-  - src/lib/taipeiTime.ts
-  - src/features/history/components/HistoryPage.tsx
-  - src/components/RadioGroup.tsx
-  - src/features/history/components/ActivityFrame.tsx
-  - src/features/history/components/SearchOverlay.tsx
-  - docs/specs/01-member/profile.md
-  - src/features/history/components/DeleteConfirmDialog.tsx
-  - src/lib/toastStore.ts
-  - src/features/history/components/FilterSheet.tsx
-  - src/features/history/components/DistanceRange.tsx
-  - src/features/history/hooks/useSearchDraft.ts
-  - src/types/api/activities.ts
-  - src/features/history/.gitkeep
-  - src/components/icons/SortIcon.tsx
-  - supabase/functions/api/services/activityWrites.ts
-  - src/features/history/components/SelectMark.tsx
-  - src/features/history/hooks/useTags.ts
-  - src/features/history/components/ActivityGrid.tsx
-  - src/app/HistoryShell.tsx
-  - src/features/history/components/ActivityList.tsx
-  - src/components/HeaderScenery.tsx
-  - src/components/icons/ShareIcon.tsx
-  - src/features/history/components/SortMenu.tsx
-  - src/features/history/components/dateHeading.ts
-  - src/features/history/hooks/useHistoryFilters.ts
-  - src/features/record/components/CreateRecordPage.tsx
-  - src/features/record/components/WheelColumn.tsx
-  - src/types/api/auth.ts
-  - src/locales/zh-TW.ts
-  - src/features/history/components/DateRangeSheet.tsx
-  - src/components/AppShell.tsx
-  - src/features/history/recentSearches.ts
-  - src/types/user.ts
-  - src/app/router.tsx
-  - src/features/history/sort.ts
-  - src/lib/timezone.ts
-  - docs/conventions/issue.md
-  - src/features/history/components/HistorySkeleton.tsx
-  - src/app/HistoryRoute.tsx
-  - src/components/icons/GridIcon.tsx
-  - src/features/history/components/DetailStats.tsx
-  - src/features/history/components/ShareMenu.tsx
-  - supabase/templates/recovery.html
-  - src/app/showcase/IconShowcase.tsx
-  - src/components/EmptyState.tsx
-  - src/features/record/.gitkeep
-  - supabase/functions/api/app.ts
-  - src/features/history/components/BackToTopButton.tsx
-tests:
-  - src/features/history/components/ActivityDetailPage.test.tsx
-  - supabase/tests/profileAndNotifications.test.ts
-  - src/features/history/components/HistoryPage.test.tsx
-  - supabase/functions/api/openapi.test.ts
-  - src/features/user/components/WeightInput.test.tsx
-  - src/lib/formatActivity.test.ts
-  - src/types/api/auth.test.ts
-  - src/components/icons/Icon.test.tsx
-  - src/components/RadioGroup.test.tsx
-  - supabase/functions/api/app.test.ts
-  - supabase/tests/helpers/api.ts
-  - src/features/user/schemas.test.ts
-  - src/types/enums.test.ts
-  - src/test/intersection.ts
-  - supabase/tests/accountDeletion.test.ts
-  - supabase/tests/auth.test.ts
-  - supabase/tests/rls.test.ts
-  - src/app/HistoryShell.test.tsx
-  - supabase/functions/api/services/auth.test.ts
-  - src/components/AppShell.test.tsx
-  - src/types/api/activities.test.ts
-  - supabase/tests/helpers/fixtures.ts
-  - src/features/history/api.sample.test.ts
-  - src/components/States.test.tsx
-  - src/features/record/components/EditRecordForm.test.tsx
-  - src/test/setup.ts
-  - supabase/tests/helpers/testUser.ts
-  - src/lib/timezone.test.ts
-  - src/components/HeaderScenery.test.tsx
-  - src/features/history/components/RouteMap.test.tsx
-  - src/lib/units.test.ts
-  - supabase/tests/computeFunctions.test.ts
-  - supabase/tests/importGpx.test.ts
-  - supabase/tests/titlesMoodsTags.test.ts
-  - src/features/record/components/CreateRecordPage.test.tsx
-  - src/features/user/components/TimezoneSelect.test.tsx
-  - src/features/user/components/UnitSystemPicker.test.tsx
--->
 
 ---
 ### Requirement: Notification endpoints list, mark read and keep account security on
@@ -2355,3 +2199,108 @@ The batch delete endpoint SHALL move every requested record to recently deleted 
 
 - **WHEN** user A with record X and deleted record Y batch deletes X and user B's record Z, then batch deletes X and Y
 - **THEN** the first response is not_found and X and Z are unchanged; the second succeeds, X moves to recently deleted and Y is unchanged
+
+---
+### Requirement: GPS recordings are uploaded once when they end
+
+The system SHALL provide `POST /api/v1/activities/gps` for a signed-in user to upload one ended web GPS recording in a single request: the client-generated `id` (a UUID from `crypto.randomUUID()`), the activity type, `startedAt`, `endedAt`, `endReason` (`manual`, `idle_auto` or `max_duration`), `pauses` (an array of `{ from, to }` epoch milliseconds, empty when there was no pause) and the columnar track; title, mood and tags are optional as in manual entry (FR-REC-16, FR-REC-21). The system SHALL create the activity with `source = web_gps`, store the pauses and the end reason, compute it with the stored pauses so that no segment overlaps a pause and no distance is counted between the last point before and the first point after a pause, and set `movingSec` to the elapsed time minus pauses and idle segments (FR-REC-17). The system SHALL round the stored track to 7 decimals for latitude and longitude, 1 decimal for altitude and accuracy and 2 decimals for speed (NFR-REC-06). The system SHALL NOT store anything for a recording before this upload (FR-REC-16). Signal gaps SHALL be detected by the computation from the uploaded track (FR-REC-18). A one-hour track of about 3,600 points SHALL be answered within 3 seconds (NFR-REC-01).
+
+#### Scenario: AC-REC-18 ending a recording sends one upload that creates the record
+
+- **WHEN** a signed-in user uploads a 20-minute GPS recording that ended manually
+- **THEN** the response is 200 with the new activity id, which equals the uploaded `id`, and its calories
+- **AND** the user's activity list contains exactly one new record with source `web_gps` and end reason `manual`
+
+#### Scenario: AC-REC-19 two 5-minute pauses are stored and excluded from moving time and distance
+
+- **WHEN** a 40-minute walk is uploaded with two pauses of 5 minutes each and no points inside the pauses, the user having walked 200 meters during the pauses
+- **THEN** the stored `pauses` has two entries
+- **AND** `movingSec` is at most 30 minutes (40 minutes minus 10 minutes of pauses, minus idle segments)
+- **AND** the distance excludes the 200 meters between the point before and the point after each pause
+
+#### Scenario: AC-REC-21 a 2-minute gap is signal_lost at MET 8.0 and a 25-second gap is not
+
+- **WHEN** a user weighing 60 kg uploads a run track with one 2-minute gap without points and another 25-second gap
+- **THEN** the 2-minute gap is a `signal_lost` segment with no distance, computed at MET 8.0
+- **AND** the 25-second gap is not marked `signal_lost`
+
+#### Scenario: AC-REC-22 three minutes of 80-meter accuracy points are signal_lost
+
+- **WHEN** an uploaded track has 3 consecutive minutes of points with horizontal accuracy 80 meters
+- **THEN** that part is a `signal_lost` segment with no distance
+
+#### Scenario: AC-REC-08 an idle auto-ended upload ends at the start of idling
+
+- **WHEN** a recording is uploaded with `endReason = idle_auto` and `endedAt` equal to the time idling started, with points recorded after that time
+- **THEN** the activity is created with end reason `idle_auto` and its end time is the uploaded `endedAt`
+
+#### Scenario: AC-REC-25 a 12-hour recording ended at the maximum duration is accepted
+
+- **WHEN** a recording is uploaded with `endReason = max_duration` and `endedAt` exactly 12 hours after `startedAt`
+- **THEN** the activity is created with end reason `max_duration` and an elapsed time of 12 hours
+
+#### Scenario: NFR-REC-01 a one-hour track of 3,600 points is answered within 3 seconds
+
+- **WHEN** a one-hour recording with one point per second is uploaded
+- **THEN** the response is 200 within 3 seconds
+
+##### Example: rounding of the stored track (NFR-REC-06)
+
+| Field | Uploaded | Stored |
+| ----- | -------- | ------ |
+| lat | 25.033964812 | 25.0339648 |
+| lon | 121.564468049 | 121.564468 |
+| altM | 12.345 | 12.3 |
+| hAccM | 4.86 | 4.9 |
+| speedMps | 2.4567 | 2.46 |
+
+---
+### Requirement: Re-uploading the same GPS recording id returns the existing record
+
+The system SHALL treat the uploaded `id` as the activity id. When the signed-in user uploads an `id` that already belongs to one of their GPS activities that is not deleted, the system SHALL return that activity's id, current version and calories with status 200, SHALL NOT create a second activity and SHALL NOT return `possible_duplicate`; time overlap with other activities SHALL NOT be checked for GPS uploads (FR-REC-21). When the `id` already belongs to another user, the system SHALL return `not_found` and SHALL NOT reveal that the id exists (NFR-COM-02).
+
+#### Scenario: AC-REC-24 re-uploading the same id after a timeout returns the same record
+
+- **WHEN** a user uploads a GPS recording and then uploads the same `id` again
+- **THEN** both responses are 200 with the same activity id and calories
+- **AND** the server has only one activity with that id and no `possible_duplicate` error is returned
+
+#### Scenario: NFR-COM-02 an id used by another user returns not_found
+
+- **WHEN** a user uploads a GPS recording whose `id` already belongs to another user's activity
+- **THEN** the response is 404 `not_found` and no activity is created or changed
+
+---
+### Requirement: Invalid GPS uploads are rejected without creating a record
+
+The system SHALL reject an upload and create no activity when any of the following holds: the time from `startedAt` to `endedAt` minus pauses is under 10 minutes, with `duration_too_short` (FR-REC-04); the time from `startedAt` to `endedAt` exceeds 12 hours (FR-REC-22); a pause has `to` not after `from`, two pauses overlap, or a pause lies outside `[startedAt, endedAt]` (FR-REC-17); `endReason` is `idle_auto` and `endedAt` is later than the last track point (FR-REC-19); or the track has fewer than 2 points, columns of different lengths or times that decrease. Except for the duration error, these SHALL return `invalid_request`.
+
+#### Scenario: AC-REC-20 overlapping pauses or a pause outside the recording are rejected
+
+- **WHEN** a user uploads a recording whose two pauses overlap, and another whose pause extends past `endedAt`
+- **THEN** both responses are 400 `invalid_request` and no activity is created
+
+#### Scenario: AC-REC-23 an idle auto-ended upload ending after the last point is rejected
+
+- **WHEN** a recording is uploaded with `endReason = idle_auto` and `endedAt` later than the last track point
+- **THEN** the response is 400 `invalid_request` and no activity is created
+
+#### Scenario: AC-REC-25 a recording longer than 12 hours is rejected
+
+- **WHEN** a recording is uploaded whose `endedAt` is more than 12 hours after `startedAt`
+- **THEN** the response is 400 `invalid_request` and no activity is created
+
+#### Scenario: FR-REC-04 a recording under 10 minutes is not stored
+
+- **WHEN** a recording of 8 minutes is uploaded, or a recording of 15 minutes with 6 minutes of pauses
+- **THEN** the response is 422 `duration_too_short` and no activity is created
+
+---
+### Requirement: Recomputation keeps the stored pauses
+
+When an activity with stored pauses is recomputed because it or an activity on the same day was edited, hidden, unhidden, deleted or restored, the system SHALL pass the stored pauses to the computation, so the recomputed segments still exclude the paused periods (FR-REC-17, NFR-COM-12).
+
+#### Scenario: AC-REC-19 changing the type of a paused walk keeps the pauses excluded
+
+- **WHEN** the type of an uploaded GPS walk with two 5-minute pauses is changed to run, triggering recomputation
+- **THEN** no segment of the new snapshot overlaps either pause

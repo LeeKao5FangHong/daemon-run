@@ -12,6 +12,7 @@ import {
   type ActivityType,
   type Mood,
 } from '../enums.ts';
+import { coinRewardSchema, noCoinReward } from './character.ts';
 import {
   charCount,
   epochMsSchema,
@@ -227,6 +228,8 @@ export const createdActivityResponseSchema = z.object({
   kcal: z.number(),
   brokenRecords: z.array(brokenRecordSchema).describe('這筆打破的個人紀錄（FR-TRD-05）'),
   badges: z.array(badgeGrantSchema),
+  // 舊版回應沒有 coins，前端當成沒有獎勵
+  coins: coinRewardSchema.default(noCoinReward),
 });
 export type CreatedActivityResponse = z.infer<typeof createdActivityResponseSchema>;
 

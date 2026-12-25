@@ -12,4 +12,10 @@ export const httpUserApi: UserApi = {
   updateProfile(input) {
     return apiClient.patch('/me/profile', { body: input, schema: profileSchema });
   },
+  async clearTestGoals() {
+    await apiClient.delete('/test/goals');
+  },
+  async applyTestGoals() {
+    await apiClient.post('/test/goals/apply');
+  },
 };

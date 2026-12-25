@@ -690,204 +690,31 @@ tests:
 ---
 ### Requirement: The verification link signs the user in and leads to character creation
 
-The verify-email endpoint SHALL accept the token from the verification link, SHALL mark the email verified, SHALL sign the user in by setting the session cookies, and SHALL return the current user with hasProfile false so that the frontend shows the registration success screen (FR-AUTH-03, FR-AUTH-13, AC-AUTH-06). An expired or already used token SHALL return error code verification_link_invalid and set no cookie. The verification link SHALL point to the frontend and SHALL expire after 30 minutes.
+The verify-email endpoint SHALL accept the token from the verification link, SHALL mark the email verified, SHALL sign the user in by setting the session cookies, and SHALL return the current user with hasProfile false so that the frontend shows the registration success screen (FR-AUTH-03, FR-AUTH-13, AC-AUTH-06). An expired or already used token SHALL return error code verification_link_invalid and set no cookie. The verification link SHALL point to the frontend and SHALL expire after 30 minutes. The verification link SHALL open the registration success page on the same frontend origin from which sign-up step one or the resend request was submitted, when that origin is one of the redirect URLs allowed by the Supabase Auth configuration; otherwise the link SHALL use the configured site URL. The verification email SHALL NOT contain the Supabase project domain.
 
 #### Scenario: AC-AUTH-06 the verification link signs the user in
 
 - **WHEN** the verify-email endpoint is called with the token from the verification email
 - **THEN** the response sets the session cookies and returns the user with emailVerified true and hasProfile false
 
+#### Scenario: AC-AUTH-06 the verification link returns to the frontend where sign-up was submitted
+
+- **WHEN** sign-up step one or the resend request is submitted from a frontend origin
+- **THEN** the verification email links to the registration success page on that origin when the origin is an allowed redirect URL, and on the configured site URL otherwise
+
+##### Example: link base by request origin
+
+| Request origin | Allowed redirect URL | Link opens |
+| --- | --- | --- |
+| https://daemon-run.vercel.app | yes | https://daemon-run.vercel.app/register/verified?token_hash=… |
+| http://localhost:5173 | yes | http://localhost:5173/register/verified?token_hash=… |
+| https://unknown.example.com | no | http://localhost:5173/register/verified?token_hash=… (site URL) |
+| no Origin header | — | http://localhost:5173/register/verified?token_hash=… (site URL) |
+
 #### Scenario: a used verification link is rejected
 
 - **WHEN** the verify-email endpoint is called a second time with the same token
 - **THEN** it returns error code verification_link_invalid and sets no session cookie
-
-
-<!-- @trace
-source: 64-align-member-api
-updated: 2026-12-09
-code:
-  - src/features/history/components/KcalBreakdownTable.tsx
-  - src/features/history/index.ts
-  - src/features/record/components/DateTimeSheet.tsx
-  - supabase/functions/api/routes/trends.ts
-  - src/components/SelectField.tsx
-  - src/components/ToastHost.tsx
-  - supabase/migrations/20261208040000_add_activity_title_mood_tags.sql
-  - supabase/templates/confirmation.html
-  - src/features/history/hooks/useDeleteActivities.ts
-  - supabase/migrations/20261208020000_create_weekly_goal_changes.sql
-  - src/features/history/components/ActivityListItem.tsx
-  - supabase/README.md
-  - src/components/PageTitleRow.tsx
-  - src/components/Toast.tsx
-  - supabase/functions/api/routes/auth.ts
-  - src/features/history/components/HistoryHeader.tsx
-  - src/features/history/components/InlineError.tsx
-  - src/types/api/account.ts
-  - src/features/history/components/ActivityCard.tsx
-  - src/features/user/schemas.ts
-  - supabase/functions/api/services/auth.ts
-  - src/components/BottomSheet.tsx
-  - src/features/history/hooks/useSelection.ts
-  - src/features/record/index.ts
-  - src/features/history/api.ts
-  - src/features/history/components/RouteMap.tsx
-  - .github/ISSUE_TEMPLATE/3-design.yml
-  - src/features/history/hooks/useScrollbarWidth.ts
-  - src/features/history/hooks/useActivities.ts
-  - supabase/functions/api/deps.ts
-  - supabase/functions/api/routes/account.ts
-  - src/components/icons/ArrowDownIcon.tsx
-  - src/features/user/components/TimezoneSelect.tsx
-  - src/lib/.gitkeep
-  - src/features/history/components/LoadMoreArea.tsx
-  - src/features/history/hooks/useScrollingDown.ts
-  - src/features/history/filters.ts
-  - src/features/history/hooks/useMaxDistance.ts
-  - src/features/history/hooks/useUpdateActivity.ts
-  - src/features/record/components/DateTimeField.tsx
-  - src/features/record/components/EditRecordForm.tsx
-  - src/components/Switch.tsx
-  - src/features/history/types.ts
-  - src/lib/formatActivity.ts
-  - src/app/ActivityDetailRoute.tsx
-  - src/features/record/components/MoodPicker.tsx
-  - supabase/functions/api/routes/activities.ts
-  - supabase/functions/api/routes/tags.ts
-  - docs/conventions/git-workflow.md
-  - package.json
-  - src/styles/index.css
-  - src/types/api/errors.ts
-  - supabase/functions/api/services/account.ts
-  - src/features/history/components/HistoryEmpty.tsx
-  - src/features/history/api.sample.ts
-  - src/features/history/components/MoodMark.tsx
-  - src/components/ActivityTypePicker.tsx
-  - src/features/history/hooks/useActivity.ts
-  - docs/conventions/design-system.md
-  - src/features/record/components/TypeSwitch.tsx
-  - supabase/migrations/20261208010000_update_profiles_for_member_v2.sql
-  - src/lib/units.ts
-  - docs/conventions/react-patterns.md
-  - src/features/history/components/LoadMoreTrigger.tsx
-  - src/features/history/queryKeys.ts
-  - src/hooks/useGoBack.ts
-  - src/types/enums.ts
-  - src/features/history/components/SegmentNotes.tsx
-  - supabase/functions/api/services/tags.ts
-  - supabase/functions/api/session.ts
-  - supabase/functions/api/services/activityReads.ts
-  - src/features/user/components/WeightInput.tsx
-  - src/components/MonthCalendar.tsx
-  - src/features/history/activityText.ts
-  - src/features/history/components/ViewModeToggle.tsx
-  - src/hooks/useMediaQuery.ts
-  - src/app/providers.tsx
-  - src/features/record/components/RecordFormCard.tsx
-  - supabase/config.toml
-  - supabase/functions/_shared/errors.ts
-  - src/features/history/hooks/usePullRebound.ts
-  - src/features/history/hooks/useScrolledDown.ts
-  - supabase/migrations/20261208030000_create_password_reset_codes.sql
-  - src/app/AppLayout.tsx
-  - docs/HANDOFF.md
-  - supabase/functions/_shared/activityStore.ts
-  - src/features/history/hooks/useCreateActivity.ts
-  - src/features/record/components/DatePickerSheet.tsx
-  - src/components/Dialog.tsx
-  - docs/specs/02-activity/recording.md
-  - index.html
-  - src/features/history/components/ActivityDetailPage.tsx
-  - src/features/record/components/DetailField.tsx
-  - src/features/user/components/UnitSystemPicker.tsx
-  - src/lib/taipeiTime.ts
-  - src/features/history/components/HistoryPage.tsx
-  - src/components/RadioGroup.tsx
-  - src/features/history/components/ActivityFrame.tsx
-  - src/features/history/components/SearchOverlay.tsx
-  - docs/specs/01-member/profile.md
-  - src/features/history/components/DeleteConfirmDialog.tsx
-  - src/lib/toastStore.ts
-  - src/features/history/components/FilterSheet.tsx
-  - src/features/history/components/DistanceRange.tsx
-  - src/features/history/hooks/useSearchDraft.ts
-  - src/types/api/activities.ts
-  - src/features/history/.gitkeep
-  - src/components/icons/SortIcon.tsx
-  - supabase/functions/api/services/activityWrites.ts
-  - src/features/history/components/SelectMark.tsx
-  - src/features/history/hooks/useTags.ts
-  - src/features/history/components/ActivityGrid.tsx
-  - src/app/HistoryShell.tsx
-  - src/features/history/components/ActivityList.tsx
-  - src/components/HeaderScenery.tsx
-  - src/components/icons/ShareIcon.tsx
-  - src/features/history/components/SortMenu.tsx
-  - src/features/history/components/dateHeading.ts
-  - src/features/history/hooks/useHistoryFilters.ts
-  - src/features/record/components/CreateRecordPage.tsx
-  - src/features/record/components/WheelColumn.tsx
-  - src/types/api/auth.ts
-  - src/locales/zh-TW.ts
-  - src/features/history/components/DateRangeSheet.tsx
-  - src/components/AppShell.tsx
-  - src/features/history/recentSearches.ts
-  - src/types/user.ts
-  - src/app/router.tsx
-  - src/features/history/sort.ts
-  - src/lib/timezone.ts
-  - docs/conventions/issue.md
-  - src/features/history/components/HistorySkeleton.tsx
-  - src/app/HistoryRoute.tsx
-  - src/components/icons/GridIcon.tsx
-  - src/features/history/components/DetailStats.tsx
-  - src/features/history/components/ShareMenu.tsx
-  - supabase/templates/recovery.html
-  - src/app/showcase/IconShowcase.tsx
-  - src/components/EmptyState.tsx
-  - src/features/record/.gitkeep
-  - supabase/functions/api/app.ts
-  - src/features/history/components/BackToTopButton.tsx
-tests:
-  - src/features/history/components/ActivityDetailPage.test.tsx
-  - supabase/tests/profileAndNotifications.test.ts
-  - src/features/history/components/HistoryPage.test.tsx
-  - supabase/functions/api/openapi.test.ts
-  - src/features/user/components/WeightInput.test.tsx
-  - src/lib/formatActivity.test.ts
-  - src/types/api/auth.test.ts
-  - src/components/icons/Icon.test.tsx
-  - src/components/RadioGroup.test.tsx
-  - supabase/functions/api/app.test.ts
-  - supabase/tests/helpers/api.ts
-  - src/features/user/schemas.test.ts
-  - src/types/enums.test.ts
-  - src/test/intersection.ts
-  - supabase/tests/accountDeletion.test.ts
-  - supabase/tests/auth.test.ts
-  - supabase/tests/rls.test.ts
-  - src/app/HistoryShell.test.tsx
-  - supabase/functions/api/services/auth.test.ts
-  - src/components/AppShell.test.tsx
-  - src/types/api/activities.test.ts
-  - supabase/tests/helpers/fixtures.ts
-  - src/features/history/api.sample.test.ts
-  - src/components/States.test.tsx
-  - src/features/record/components/EditRecordForm.test.tsx
-  - src/test/setup.ts
-  - supabase/tests/helpers/testUser.ts
-  - src/lib/timezone.test.ts
-  - src/components/HeaderScenery.test.tsx
-  - src/features/history/components/RouteMap.test.tsx
-  - src/lib/units.test.ts
-  - supabase/tests/computeFunctions.test.ts
-  - supabase/tests/importGpx.test.ts
-  - supabase/tests/titlesMoodsTags.test.ts
-  - src/features/record/components/CreateRecordPage.test.tsx
-  - src/features/user/components/TimezoneSelect.test.tsx
-  - src/features/user/components/UnitSystemPicker.test.tsx
--->
 
 ---
 ### Requirement: Character creation creates the profile once after the email is verified
@@ -1513,3 +1340,28 @@ tests:
   - src/features/user/components/TimezoneSelect.test.tsx
   - src/features/user/components/UnitSystemPicker.test.tsx
 -->
+
+---
+### Requirement: Authentication emails are sent from the project's own sending domain
+
+The verification email, the resent verification email and the password reset code email SHALL be sent by Supabase Auth through the Resend SMTP service from the address noreply@daemon-run.app with the sender name "daemon run" (FR-AUTH-03, FR-AUTH-06, FR-AUTH-09). These emails SHALL reach any email address, not only members of the Supabase project, and SHALL arrive within 1 minute (NFR-AUTH-06). The sending domain SHALL publish SPF, DKIM and DMARC records (NFR-NOTI-03). The verification email SHALL use the template supabase/templates/confirmation.html and the password reset code email SHALL use supabase/templates/recovery.html, which shows the six-digit code. The Resend API key SHALL be supplied from the environment variable RESEND_API_KEY and SHALL NOT be stored in the repository.
+
+#### Scenario: AC-AUTH-05 the verification email arrives within 1 minute
+
+- **WHEN** sign-up step one is submitted with a valid nickname, email and password, using an email address that is not a member of the Supabase project
+- **THEN** that inbox receives the verification email from noreply@daemon-run.app within 1 minute, and the email does not contain the Supabase project domain
+
+#### Scenario: AC-AUTH-11 only a registered email receives the reset code email
+
+- **WHEN** forgot password is submitted with a registered email, and separately with an unregistered email
+- **THEN** only the registered inbox receives the email, and it shows the six-digit code with its 30-minute lifetime, single use and 3 wrong attempts limit
+
+#### Scenario: AC-AUTH-17 an unverified user can resend the verification email from sign-in
+
+- **WHEN** a registered but unverified user signs in with the correct password and then presses resend
+- **THEN** sign-in is refused with error code email_not_verified, and the inbox receives a new verification email within 1 minute
+
+#### Scenario: the sending domain passes SPF, DKIM and DMARC
+
+- **WHEN** a verification email sent through Resend is inspected in the recipient's mailbox (for example Gmail "Show original")
+- **THEN** SPF, DKIM and DMARC all report pass for daemon-run.app

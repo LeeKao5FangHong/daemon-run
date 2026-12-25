@@ -17,6 +17,7 @@ import { isGpsOff as isGpsDisabled } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
 import { brokenRecordSchema } from '@/types/api/activities';
+import { coinRewardSchema } from '@/types/api/character';
 import { activityTypeSchema, type EndReason } from '@/types/enums';
 
 import { dayPeriod, type DayPeriod } from '../dayPeriod';
@@ -288,7 +289,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
     if (endReason === 'manual') {
       const state: TimedRecord = {
         activityType,
-        startedAt,
+        // 用上傳的那份開始時間，結算頁才能和已存的紀錄對上
+        startedAt: ended.startedAt,
         durationSec: Math.floor(movingMsOf(ended) / 1000),
         gps: {
           draftId: ended.id,
@@ -319,6 +321,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           .filter((badge) => badge.action === 'grant')
           .map((badge) => badge.badgeId),
         brokenRecords: created.brokenRecords,
+        coins: created.coins,
       });
     } catch (error) {
       if (isPermanentUploadError(error)) {
@@ -622,6 +625,7 @@ const outcomeSchema = z.object({
     kcal: z.number().nullable().optional(),
     earnedBadgeIds: z.array(z.string()).optional(),
     brokenRecords: z.array(brokenRecordSchema).optional(),
+    coins: coinRewardSchema.optional(),
   }),
 });
 type WorkoutOutcome = z.infer<typeof outcomeSchema>['result'];

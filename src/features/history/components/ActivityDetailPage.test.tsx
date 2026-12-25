@@ -28,6 +28,7 @@ function run(overrides: Partial<ActivityDetail> = {}): ActivityDetail {
     type: 'run',
     startedAt: START,
     endedAt: at(1920),
+    localDate: '2026-12-10',
     distanceM: 4800,
     avgSpeedMps: 2.5,
     kcal: 257.6,

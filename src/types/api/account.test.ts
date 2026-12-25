@@ -16,13 +16,21 @@ describe('dailyGoalMinutes（FR-PROF-06）', () => {
     expect(updateProfileRequestSchema.safeParse({ dailyGoalMinutes: value }).success).toBe(ok);
   });
 
-  it('rejects the removed weeklyGoalCount instead of ignoring it', () => {
-    expect(updateProfileRequestSchema.safeParse({ weeklyGoalCount: 4 }).success).toBe(false);
+  it.each([
+    [1, true],
+    [7, true],
+    [0, false],
+    [8, false],
+    [2.5, false],
+  ])('FR-PROF-07 weeklyGoalCount %s accepted: %s', (value, ok) => {
+    expect(updateProfileRequestSchema.safeParse({ weeklyGoalCount: value }).success).toBe(ok);
   });
 
-  it('AC-PROF-06 profile response has dailyGoalMinutes and no weeklyGoalCount', () => {
+  it('FR-PROF-08 profile response has the goals in effect and the pending changes', () => {
     expect(profileSchema.shape).toHaveProperty('dailyGoalMinutes');
-    expect(profileSchema.shape).not.toHaveProperty('weeklyGoalCount');
+    expect(profileSchema.shape).toHaveProperty('weeklyGoalCount');
+    expect(profileSchema.shape).toHaveProperty('pendingDailyGoal');
+    expect(profileSchema.shape).toHaveProperty('pendingWeeklyGoal');
   });
 });
 

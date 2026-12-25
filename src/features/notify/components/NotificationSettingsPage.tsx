@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { SceneryPageFrame } from '@/components/SceneryPageFrame';
+import { SectionTitle } from '@/components/SectionTitle';
 import { Toast } from '@/components/Toast';
 import { zhTW } from '@/locales/zh-TW';
 import type { NotificationPrefs } from '@/types/api/account';
-import type { NotificationChannel } from '@/types/enums';
 
 import { useNotificationPrefs } from '../hooks/useNotificationPrefs';
 import { NotificationTypeRow } from './NotificationTypeRow';
@@ -14,7 +14,8 @@ import { QuietHoursPicker } from './QuietHoursPicker';
 
 const text = zhTW.notify;
 
-// MVP 可設定的類型與各自可用的管道（notification.md「通知類型」）
+// MVP 可設定的類型與各自可用的管道（notification.md「通知類型」）。沒存過時的預設值由 API 回傳
+// （supabase/functions/_shared/notify.ts 的 DEFAULT_TYPE_PREFS），前端不另存一份
 const TYPES = [
   { type: 'personal_record', channels: ['in_app'] },
   { type: 'badge_earned', channels: ['in_app'] },
@@ -44,20 +45,18 @@ export function NotificationSettingsContent() {
   const update = (next: NotificationPrefs) =>
     save.mutate(next, { onError: () => setError(text.saveFailed) });
 
-  // 沒存過的類型預設開啟
-  const enabledChannels = (
-    type: (typeof TYPES)[number]['type'],
-    channels: readonly NotificationChannel[],
-  ) => {
+  // API 對沒存過的類型回傳預設值（AC-NOTI-13），這裡不用再補
+  const enabledChannels = (type: (typeof TYPES)[number]['type']) => {
     const pref = prefs.typePrefs[type];
-    if (!pref) return channels;
-    return pref.enabled ? pref.channels : [];
+    return pref?.enabled ? pref.channels : [];
   };
 
   return (
     <>
       <div className="@container flex flex-col gap-4">
-        <h2 className="text-small font-bold">{text.typesTitle}</h2>
+        <SectionTitle as="h2" isMobileOnly className="text-small font-bold">
+          {text.typesTitle}
+        </SectionTitle>
         {/* 放得下兩張時左右兩欄 */}
         <div className="grid gap-4 @xl:grid-cols-2">
           {TYPES.map(({ type, channels }) => (
@@ -65,7 +64,7 @@ export function NotificationSettingsContent() {
               key={type}
               {...text.types[type]}
               channels={channels}
-              enabledChannels={enabledChannels(type, channels)}
+              enabledChannels={enabledChannels(type)}
               onChange={(next) =>
                 update({
                   ...prefs,

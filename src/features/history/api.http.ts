@@ -31,6 +31,8 @@ export function toActivitySummary(item: ApiActivitySummary): ActivitySummary {
     type: item.type,
     startedAt: item.startedAt,
     endedAt: item.endedAt ?? item.startedAt + item.elapsedSec * 1000,
+    movingSec: item.movingSec,
+    localDate: item.localDate,
     distanceM: item.distanceM,
     avgSpeedMps: item.avgSpeedMps,
     kcal: item.kcal,
@@ -149,11 +151,11 @@ async function importGpx(input: NewActivity, file: File) {
   if (input.mood) form.set('mood', input.mood);
   const tagIds = await resolveTagIds(input.tagNames);
   if (tagIds.length > 0) form.set('tagIds', tagIds.join(','));
-  const { activityId, kcal, brokenRecords, badges } = await apiClient.post(
+  const { activityId, kcal, brokenRecords, badges, coins } = await apiClient.post(
     '/activities/import-gpx',
     { body: form, schema: createdActivityResponseSchema },
   );
-  return { activityId, kcal, brokenRecords, badges };
+  return { activityId, kcal, brokenRecords, badges, coins };
 }
 
 export const httpActivityApi: ActivityApi = {
@@ -199,11 +201,11 @@ export const httpActivityApi: ActivityApi = {
       mood: input.mood,
       tagIds: await resolveTagIds(input.tagNames),
     };
-    const { activityId, kcal, brokenRecords, badges } = await apiClient.post('/activities/manual', {
-      body,
-      schema: createdActivityResponseSchema,
-    });
-    return { activityId, kcal, brokenRecords, badges };
+    const { activityId, kcal, brokenRecords, badges, coins } = await apiClient.post(
+      '/activities/manual',
+      { body, schema: createdActivityResponseSchema },
+    );
+    return { activityId, kcal, brokenRecords, badges, coins };
   },
 
   // GPS 與匯入紀錄的時間、時長、距離、爬升由軌跡計算，送出會被拒絕（FR-EDIT-02），所以只有手動紀錄送

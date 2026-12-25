@@ -2,6 +2,7 @@ import { Navigate } from 'react-router';
 
 import { useActivity } from '@/features/history';
 import type { BrokenRecord } from '@/types/api/activities';
+import type { CoinReward } from '@/types/api/character';
 
 import { WorkoutResult } from './WorkoutResult';
 
@@ -10,10 +11,12 @@ export function CreatedResult({
   id,
   badgeIds,
   brokenRecords,
+  coins,
 }: {
   id: string;
   badgeIds?: string[];
   brokenRecords?: BrokenRecord[];
+  coins?: CoinReward;
 }) {
   const { data, isError } = useActivity(id);
   // 讀不到剛建立的紀錄（例如重新整理後）就回列表看
@@ -30,6 +33,7 @@ export function CreatedResult({
       kcal={data.kcal}
       earnedBadgeIds={badgeIds}
       brokenRecords={brokenRecords}
+      coins={coins}
     />
   );
 }

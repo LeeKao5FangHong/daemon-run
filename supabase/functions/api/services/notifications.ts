@@ -1,11 +1,13 @@
 // 通知中心：列表、未讀數、標為已讀（FR-NOTI-01..03）。以使用者 token 查詢，RLS 只允許改 read_at。
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { sha256Hex } from '../../_shared/emailDispatch.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import { NOTIFICATION_RETENTION_DAYS } from '../../_shared/notify.ts';
 import type {
   NotificationListQuery,
   NotificationListResponse,
+  UnsubscribeResponse,
 } from '../../../../src/types/api/notifications.ts';
 import type { NotificationType } from '../../../../src/types/enums.ts';
 import { decodeCursor, encodeCursor, toEpochMs, toEpochMsOrNull } from './convert.ts';
@@ -105,4 +107,29 @@ export async function markAllNotificationsRead(db: SupabaseClient): Promise<void
     .or(visible.due)
     .is('read_at', null);
   if (error) throw error;
+}
+
+/** 遮罩信箱，只顯示前兩個字與網域，例如 so***@example.com（與前端 maskEmail 相同） */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return email;
+  const local = email.slice(0, at);
+  const visible = local.length > 2 ? local.slice(0, 2) : local.slice(0, 1);
+  return `${visible}***${email.slice(at)}`;
+}
+
+/**
+ * 一鍵退訂每週摘要信（FR-NOTI-06、NFR-NOTI-04、AC-NOTI-06）。免登入，資料庫只存 token 的雜湊值；
+ * 檢查與關閉信箱管道在同一個資料庫函式內完成。無效的 token 不區分原因。
+ */
+export async function unsubscribeWeeklySummary(
+  admin: SupabaseClient,
+  token: string,
+): Promise<UnsubscribeResponse> {
+  const { data, error } = await admin.rpc('unsubscribe_weekly_summary', {
+    p_token_hash: await sha256Hex(token),
+  });
+  if (error) throw error;
+  if (typeof data !== 'string') throw new EndpointError('unsubscribe_link_invalid');
+  return { email: maskEmail(data) };
 }

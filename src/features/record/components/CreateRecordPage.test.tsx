@@ -5,12 +5,14 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { activityApi } from '@/features/history';
+import { userApi, type Profile } from '@/features/user/api';
 import { ApiError } from '@/lib/apiError';
 import { setMoreOptionsAutoOpen } from '@/lib/recordPrefs';
 import { getToast, getToastTone } from '@/lib/toastStore';
 import { isLeaveBlocked } from '@/lib/leaveGuard';
 import { zhTW } from '@/locales/zh-TW';
 
+import * as recordingDraft from '../recordingDraft';
 import { CreateRecordPage } from './CreateRecordPage';
 
 function ListMarker() {
@@ -36,6 +38,7 @@ function renderPage(
 }
 
 const { fields } = zhTW.record;
+const NO_COINS = { items: [], isTooOld: false };
 
 beforeEach(() => {
   // 台灣時間 2026-12-10 07:46
@@ -293,12 +296,51 @@ describe('建立紀錄頁', () => {
     );
   });
 
+  it('從列表新增：獲得的荷包蛋接在建立成功的提示後面（FR-COIN-07）', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: { items: [{ type: 'activity', amount: 10 }], isTooOld: false },
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(`${zhTW.toast.created}，${zhTW.workout.coins.earned(10)}`);
+  });
+
+  it('AC-COIN-25 從列表新增超過 7 天的紀錄：提示不會獲得荷包蛋', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'new',
+      kcal: 294,
+      brokenRecords: [],
+      badges: [],
+      coins: { items: [], isTooOld: true },
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
+    await userEvent.click(screen.getByRole('button', { name: zhTW.record.create }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('列表頁')).toBeInTheDocument();
+    expect(getToast()).toBe(`${zhTW.toast.created}，${zhTW.workout.coins.tooOld}`);
+  });
+
   it('標籤可用逗號、頓號、空格或 # 分隔，重複的只算一個', async () => {
     const create = vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
       activityId: 'new',
       kcal: 294,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage();
     await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
@@ -321,6 +363,7 @@ describe('建立紀錄頁', () => {
       kcal: 294,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage();
     await userEvent.type(screen.getByLabelText(fields.distance, { exact: false }), '5');
@@ -855,7 +898,13 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     const create = vi
       .spyOn(activityApi, 'createActivity')
       .mockRejectedValueOnce(new ApiError(409, 'possible_duplicate'))
-      .mockResolvedValue({ activityId: 'a1', kcal: 100, brokenRecords: [], badges: [] });
+      .mockResolvedValue({
+        activityId: 'a1',
+        kcal: 100,
+        brokenRecords: [],
+        badges: [],
+        coins: NO_COINS,
+      });
     await submitGpx();
 
     const dialog = await screen.findByRole('dialog');
@@ -964,6 +1013,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
         { badgeId: 'run-100km', action: 'grant' },
         { badgeId: 'calories-300', action: 'revoke' },
       ],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -986,6 +1036,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       kcal: 258,
       brokenRecords: ['longestDistance', 'fastest5kRun'],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -1008,6 +1059,7 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       kcal: 258,
       brokenRecords: [],
       badges: [],
+      coins: NO_COINS,
     });
     renderPage([timed]);
     await typeDistance();
@@ -1018,6 +1070,57 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
 
     expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
     expect(screen.queryByText(zhTW.workout.brokenRecordsTitle)).not.toBeInTheDocument();
+  });
+
+  it('AC-COIN-12 計時帶入後建立：結算頁顯示獲得 15 個與運動獎勵 10、目標獎勵 5', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: {
+        items: [
+          { type: 'activity', amount: 10 },
+          { type: 'daily_goal', amount: 5 },
+        ],
+        isTooOld: false,
+      },
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    const coins = zhTW.workout.coins;
+    const section = (await screen.findByText(coins.earned(15))).closest('section')!;
+    expect(within(section).getByText(coins.reasons.activity).parentElement).toHaveTextContent(
+      '+10',
+    );
+    expect(within(section).getByText(coins.reasons.daily_goal).parentElement).toHaveTextContent(
+      '+5',
+    );
+  });
+
+  it('計時帶入後建立：沒有獲得荷包蛋時結算頁不顯示荷包蛋', async () => {
+    vi.spyOn(activityApi, 'createActivity').mockResolvedValue({
+      activityId: 'sample-1',
+      kcal: 258,
+      brokenRecords: [],
+      badges: [],
+      coins: NO_COINS,
+    });
+    renderPage([timed]);
+    await typeDistance();
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText(zhTW.workout.resultTitle)).toBeInTheDocument();
+    expect(screen.queryByText(zhTW.workout.coins.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(/荷包蛋/)).not.toBeInTheDocument();
   });
 
   it('計時帶入後按取消，回到選擇運動頁', async () => {
@@ -1031,5 +1134,52 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     renderPage([{ pathname: '/record/new', state: { activityType: 'swim' } }]);
 
     expect(fieldButton(fields.end)).toHaveTextContent('07:46');
+  });
+});
+
+// #208：GPS 紀錄上傳的是暫存的原始開始時間（有秒與毫秒），結算頁要和已存的這筆對上，不能算兩次
+describe('建立紀錄頁：GPS 紀錄的結算頁', () => {
+  it('完成冒險的今日運動目標不把已存的這筆再加一次', async () => {
+    const startedAt = Date.parse('2026-12-09T23:00:37.412Z');
+    const durationSec = 20 * 60 + 28;
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue({
+      id: 'u1',
+      nickname: '小跑',
+      dailyGoalMinutes: 15,
+    } as Profile);
+    vi.spyOn(recordingDraft, 'uploadDraft').mockResolvedValue({
+      activityId: 'a1',
+      kcal: 418,
+      badges: [],
+      brokenRecords: [],
+    } as never);
+    // 伺服器存的是原始開始時間，當天只有這一筆
+    vi.spyOn(activityApi, 'getActivities').mockResolvedValue({
+      items: [{ id: 'a1', startedAt, endedAt: startedAt + durationSec * 1000 }] as never,
+      nextCursor: null,
+    });
+    renderPage([
+      {
+        pathname: '/record/new',
+        state: {
+          activityType: 'run',
+          startedAt,
+          durationSec,
+          gps: {
+            draftId: 'd1',
+            endedAt: startedAt + durationSec * 1000,
+            distanceM: 3370,
+            ascentM: null,
+          },
+        },
+      },
+    ]);
+
+    await userEvent.click(createButton());
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: zhTW.record.create }),
+    );
+
+    expect(await screen.findByText('已達成 20 / 15 分鐘')).toBeInTheDocument();
   });
 });

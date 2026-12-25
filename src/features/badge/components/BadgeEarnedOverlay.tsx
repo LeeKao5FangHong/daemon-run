@@ -24,6 +24,8 @@ type BadgeEarnedOverlayProps = {
   texts?: Partial<Record<keyof typeof zhTW.badge.earnedOverlay, string>>;
   // spin：S 形路徑加旋轉 360 度（徽章）；rise：從下往上、由小放大（服裝）
   motion?: 'spin' | 'rise';
+  // 圖還沒載好時的灰色佔位：徽章是六角形，服裝動畫用衣服剪影
+  placeholder?: 'badge' | 'shirt';
 };
 
 // 動畫只用到的欄位，所以服裝也能用同一個動畫
@@ -84,6 +86,7 @@ function BadgeEarnedStage({
   onClose,
   texts,
   motion: kind = 'spin',
+  placeholder = 'badge',
 }: BadgeEarnedOverlayProps) {
   const copy = { ...defaultCopy, ...texts };
   const [index, setIndex] = useState(0);
@@ -241,6 +244,7 @@ function BadgeEarnedStage({
                     <BadgeIcon
                       src={badge.iconUrl}
                       isEarned
+                      placeholder={placeholder}
                       className={isRow ? 'w-36 xl:w-44' : 'w-64'}
                     />
                   </div>

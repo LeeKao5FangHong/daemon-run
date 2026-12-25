@@ -3,8 +3,9 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { zhTW } from '@/locales/zh-TW';
 
-import type { UnlockProgress, UnlockRule } from '../types';
-import { unlockConditionText, unlockProgressText } from '../unlockText';
+import type { UnlockRule } from '../types';
+import { unlockConditionText } from '../unlockText';
+import { CoinAmount } from './CoinAmount';
 
 const copy = zhTW.badge.detail;
 
@@ -13,20 +14,21 @@ type UnlockDetailModalProps = {
   // 大圖（單品圖或色票）
   picture: React.ReactNode;
   unlockRule: UnlockRule | null;
-  progress: UnlockProgress | null;
+  // 條件的目前數值；null 時不顯示進度
+  progress: number | null;
+  price: number | null;
   onClose: () => void;
 };
 
-// 未獲得物品的條件詳情，版面比照徽章詳情（BadgeDetailModal）；最寬 329px（393 寬手機上的寬度）
+// 未擁有物品的取得方式（條件、進度與價格），版面比照徽章詳情（BadgeDetailModal）；最寬 329px（393 寬手機上的寬度）
 export function UnlockDetailModal({
   name,
   picture,
   unlockRule,
   progress,
+  price,
   onClose,
 }: UnlockDetailModalProps) {
-  const progressText = unlockProgressText(progress);
-
   return (
     <BottomSheet
       isPage
@@ -51,18 +53,30 @@ export function UnlockDetailModal({
           <p className="text-title font-bold">{name}</p>
         </div>
         <dl className="w-full text-left">
-          <dt className="text-small font-bold text-primary/50">{copy.condition}</dt>
-          <dd className="mb-3 text-body">{unlockConditionText(unlockRule)}</dd>
-          {progress && progressText && (
+          {unlockRule && (
+            <>
+              <dt className="text-small font-bold text-primary/50">{copy.condition}</dt>
+              <dd className="mb-3 text-body">{unlockConditionText(unlockRule)}</dd>
+            </>
+          )}
+          {unlockRule && progress !== null && (
             <>
               <dt className="text-small font-bold text-primary/50">{copy.progress}</dt>
-              <dd className="flex flex-col gap-1.5 text-body tabular-nums">
-                <span>{progressText}</span>
+              <dd className="mb-3 flex flex-col gap-1.5 text-body tabular-nums">
+                <span>{zhTW.shop.confirm.progress(progress, unlockRule.threshold)}</span>
                 <BadgeProgressBar
-                  current={progress.current}
-                  target={progress.target}
-                  label={progressText}
+                  current={progress}
+                  target={unlockRule.threshold}
+                  label={zhTW.shop.confirm.progress(progress, unlockRule.threshold)}
                 />
+              </dd>
+            </>
+          )}
+          {price !== null && (
+            <>
+              <dt className="text-small font-bold text-primary/50">{zhTW.shop.confirm.price}</dt>
+              <dd className="text-body">
+                <CoinAmount amount={price} />
               </dd>
             </>
           )}

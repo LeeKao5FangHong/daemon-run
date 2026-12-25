@@ -146,10 +146,10 @@ npx supabase functions deploy api --use-api --remote=qsccqyhvgoxvnzhtsonk --yes
 
 ```bash
 npx supabase config diff --remote
-npx supabase config push --remote
+node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 ```
 
-不加 `=<ref>` 時是驗證用專案。dev 專案的 `site_url` 是 `http://localhost:5173`。
+`config diff` 不加 `=<ref>` 時是驗證用專案。推送一律用 `push-config.mjs`，不要直接 `config push`：寄信密碼寫成 `env(RESEND_API_KEY)`，沒有這個環境變數時會把雲端的寄信密碼清空（見「手動推送」與「寄信」）。dev 專案的 `site_url` 是 `http://localhost:5173`。
 
 註冊要先驗證信箱（`enable_confirmations = true`），忘記密碼寄 6 位數驗證碼（`otp_length = 6`），兩者都是 30 分鐘內有效（`otp_expiry = 1800`）。
 
@@ -178,6 +178,28 @@ npx supabase config push --remote
 | `APP_URL`        | 信中按鈕連到的前端網址，例如 `https://beta.daemon-run.app`（不能帶路徑） | 信中不放按鈕                     |
 
 設定方式：`npx supabase secrets set RESEND_API_KEY=... APP_URL=... --project-ref <ref>`（金鑰不要留在 shell 歷史，可改用 `--env-file`）。信中按鈕不用請求的 `Origin`：帳號安全信不能讓偽造的網址出現在信裡。本機 `npx supabase start` 沒有這兩個 secret，通知信不寄；`test:db` 用 `sentEmails` 記錄。
+
+### 通知排程
+
+每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261223090000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
+
+| 排程                           | 時間       | 呼叫                                          |
+| ------------------------------ | ---------- | --------------------------------------------- |
+| `dispatch-notification-emails` | 每 5 分鐘  | `POST /api/v1/internal/jobs/dispatch-emails`  |
+| `create-weekly-summaries`      | 每小時整點 | `POST /api/v1/internal/jobs/weekly-summaries` |
+
+內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
+
+1. 產生一組隨機字串當 `JOBS_SECRET`（例如 `openssl rand -hex 32`），不要寫進任何會 commit 的檔案。
+2. Edge Function secrets：`npx supabase secrets set --project-ref <ref> JOBS_SECRET=<值>`，再加上上面的 `RESEND_API_KEY`、`APP_URL`。有 `JOBS_SECRET` 就會開放內部路由；缺 `RESEND_API_KEY` 或 `APP_URL` 時寄件排程回 `disabled: true`、不寄也不把摘要信標成已寄出，每週摘要仍會建立 App 內通知。
+3. Vault（後台 **Project Settings → Vault**，或 SQL Editor）：
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co/functions/v1/api/v1/internal/jobs', 'jobs_base_url');
+   select vault.create_secret('<與 JOBS_SECRET 相同的值>', 'jobs_secret');
+   ```
+4. 確認：`select jobname, schedule from cron.job;` 看得到兩個排程；`select * from net._http_response order by created desc limit 5;` 看最近的呼叫結果。
+
+Resend 免費方案每天 100 封與驗證信共用，每週摘要信 24 小時最多 70 封（`WEEKLY_SUMMARY_EMAIL_DAILY_LIMIT`），超過的人只收 App 內摘要，函式 log 會出現 `weekly summary email limit reached`；常出現時評估升級方案。
 
 ### Auth 頻率限制與 secret key
 

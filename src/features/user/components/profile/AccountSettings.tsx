@@ -3,6 +3,7 @@ import { useCallback, useContext, useId, useState } from 'react';
 import googleLogo from '@/assets/brand/google-g.svg';
 import { Button } from '@/components/Button';
 import { LogoutIcon } from '@/components/icons/LogoutIcon';
+import { SectionTitle } from '@/components/SectionTitle';
 import { TextField } from '@/components/TextField';
 import { Toast } from '@/components/Toast';
 import { AuthContext } from '@/features/user/authContext';
@@ -154,9 +155,9 @@ function DeleteSection() {
       aria-labelledby={headingId}
       className="flex flex-col gap-3 border-t border-line pt-4 @xl:col-span-2"
     >
-      <h3 id={headingId} className="text-body font-bold">
+      <SectionTitle as="h3" id={headingId} isMobileOnly className="text-body font-bold">
         {text.deleteSection}
-      </h3>
+      </SectionTitle>
       <p className="text-small">{text.deleteHint}</p>
       <Button variant="danger" className="self-center" onClick={() => setStep('explain')}>
         {text.deleteAccount}

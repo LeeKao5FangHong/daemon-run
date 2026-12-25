@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 
 import { zhTW } from '@/locales/zh-TW';
@@ -17,6 +17,8 @@ type MenuItem = {
   state?: unknown;
   // 逐步導覽用的標記
   tourId?: string;
+  // 這一項下方畫一條分隔線（只在手機版）
+  hasDividerAfter?: boolean;
 };
 
 export type MenuProfile = {
@@ -165,22 +167,26 @@ export function MenuDrawer({
         className={`flex flex-col gap-2.5 ${ICON_STROKE}`}
       >
         {items.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            data-sfx="button"
-            onClick={(event) => {
-              if (item.onSelect) {
-                event.preventDefault();
-                item.onSelect();
-              }
-              onClose();
-            }}
-            className={menuLinkClass}
-          >
-            <MenuItemContent item={item} />
-          </NavLink>
+          <Fragment key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.to === '/'}
+              data-sfx="button"
+              onClick={(event) => {
+                if (item.onSelect) {
+                  event.preventDefault();
+                  item.onSelect();
+                }
+                onClose();
+              }}
+              className={menuLinkClass}
+            >
+              <MenuItemContent item={item} />
+            </NavLink>
+            {item.hasDividerAfter && (
+              <div aria-hidden="true" className="mx-2 border-t border-line lg:hidden" />
+            )}
+          </Fragment>
         ))}
       </nav>
       <div className={`mx-2 mt-5 shrink-0 pt-4 ${ICON_STROKE}`}>

@@ -5,21 +5,31 @@ import type { NotificationChannel, NotificationType } from '../../../src/types/e
 
 export const NOTIFICATION_RETENTION_DAYS = 90;
 
-/** 沒有存過設定的使用者套用的勿擾時段 */
+/**
+ * 沒有存過設定的使用者套用的勿擾時段。SQL 函式 unsubscribe_weekly_summary
+ * （migration 20261223070000）建立設定時寫死同樣的值，改這裡時要一併改
+ */
 export const DEFAULT_QUIET_HOURS = { quietStart: '22:00', quietEnd: '08:00' } as const;
 
-interface TypePref {
+export interface TypePref {
   enabled: boolean;
   channels: NotificationChannel[];
 }
 
-// 「通知類型」表的預設值；沒列出的類型是後續版本，不建立
-const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
+// 「通知類型」表的預設值；沒列出的類型是後續版本，不建立。
+// 每週摘要信預設關閉（notification.md「每週摘要」），使用者要自己勾選信箱。
+// 通知設定 API 也用這份預設值，前端不另存。例外：SQL 函式 unsubscribe_weekly_summary
+// （migration 20261223070000）沒存過設定時以 ["in_app"] 當每週摘要的預設管道，改這裡時要一併改。
+export const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
   personal_record: { enabled: true, channels: ['in_app'] },
   badge_earned: { enabled: true, channels: ['in_app'] },
-  weekly_summary: { enabled: true, channels: ['in_app', 'email'] },
+  weekly_summary: { enabled: true, channels: ['in_app'] },
   account_security: { enabled: true, channels: ['in_app', 'email'] },
+  friend_nudge: { enabled: true, channels: ['in_app'] },
 };
+
+/** 有信件樣板的類型；其他類型即使設定裡有信箱，也只建立 App 內通知（否則寄件佇列寄不出去） */
+export const EMAIL_TYPES: readonly NotificationType[] = ['account_security', 'weekly_summary'];
 
 export interface NewNotification {
   userId: string;
@@ -27,12 +37,18 @@ export interface NewNotification {
   title: string;
   body: string;
   link: string | null;
+  /** 產生信件需要的資料，例如帳號安全信的種類、每週摘要的數字 */
+  payload?: Record<string, unknown>;
+  /** 同一使用者同一個 key 只建立一則，例如 weekly_summary:2026-12-07 */
+  dedupeKey?: string;
+  /** 限制這一則可用的管道（每週摘要信的每日上限）；只會從使用者設定的管道中取交集 */
+  channelsOverride?: NotificationChannel[];
 }
 
 /** 回傳新通知的 id；使用者關閉該類型，或 24 小時內已有同類型時回傳 null。admin 是 service role client */
 export async function createNotification(
   admin: SupabaseClient,
-  { userId, type, title, body, link }: NewNotification,
+  { userId, type, title, body, link, payload, dedupeKey, channelsOverride }: NewNotification,
 ): Promise<string | null> {
   const prefs = await admin
     .from('notification_prefs')
@@ -49,6 +65,12 @@ export async function createNotification(
           type
         ] ?? DEFAULT_TYPE_PREFS[type]);
   if (!pref?.enabled || pref.channels.length === 0) return null;
+  const channels = pref.channels.filter(
+    (channel) =>
+      (channel !== 'email' || EMAIL_TYPES.includes(type)) &&
+      (!channelsOverride || channelsOverride.includes(channel)),
+  );
+  if (channels.length === 0) return null;
 
   const now = Date.now();
   if (type !== 'account_security') {
@@ -82,14 +104,18 @@ export async function createNotification(
     .insert({
       user_id: userId,
       type,
-      channels: pref.channels,
+      channels,
       title,
       body,
       link,
+      payload: payload ?? {},
+      dedupe_key: dedupeKey ?? null,
       scheduled_at: scheduledAt === null ? null : new Date(scheduledAt).toISOString(),
     })
     .select('id')
     .single();
+  // 同一個 dedupeKey 已經有一則（例如排程重跑）
+  if (inserted.error?.code === '23505') return null;
   if (inserted.error) throw inserted.error;
   return inserted.data.id as string;
 }

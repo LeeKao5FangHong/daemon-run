@@ -25,6 +25,16 @@ export const errorCodeSchema = z.enum([
   'profile_required',
   'csrf_rejected',
   'rate_limited',
+  'unsubscribe_link_invalid',
+  // 使用邀請碼加好友失敗的原因（09-friend/friend.md FR-FRND-02、03）
+  'invite_invalid',
+  'invite_self',
+  'already_friend',
+  'blocked_by_me',
+  'friend_limit_reached',
+  'item_not_owned',
+  'already_owned',
+  'insufficient_coins',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -38,6 +48,11 @@ export const errorResponseSchema = z
         .int()
         .optional()
         .describe('只有 code_invalid 會帶：驗證碼還能輸錯的次數（AC-AUTH-15）'),
+      shortfall: z
+        .number()
+        .int()
+        .optional()
+        .describe('只有 insufficient_coins 會帶：還差幾個荷包蛋（FR-SHOP-06）'),
     }),
   })
   .meta({ id: 'ErrorResponse' });

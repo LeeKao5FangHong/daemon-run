@@ -21,6 +21,11 @@ const PROFILE: Profile = {
   unitSystem: 'metric',
   defaultActivityType: 'run',
   dailyGoalMinutes: null,
+  weeklyGoalCount: 1,
+  pendingDailyGoal: null,
+  pendingWeeklyGoal: null,
+  isFirstDailyGoal: true,
+  isFirstWeeklyGoal: true,
   deletionRequestedAt: 1_765_000_000_000,
 };
 

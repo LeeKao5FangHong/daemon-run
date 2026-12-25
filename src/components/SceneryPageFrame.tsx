@@ -10,7 +10,8 @@ import { useGoBack } from '@/hooks/useGoBack';
 import { zhTW } from '@/locales/zh-TW';
 
 type SceneryPageFrameProps = {
-  title: string;
+  // 一般是文字；好友詳細頁要把備註名染成淺藍，所以也可以是節點
+  title: ReactNode;
   // 沒有上一頁可回時去哪裡
   backFallback?: string;
   // 電腦版是否也鋪滿天空與山景（預設只有手機版，電腦版米白底）
@@ -25,6 +26,8 @@ type SceneryPageFrameProps = {
   isCentered?: boolean;
   // 內容下方不留空白（手機版頁面底部的 4rem 留白拿掉），內容能放得下就不會捲動
   isBottomFlush?: boolean;
+  // 手機版內容區至少撐滿到畫面底（下方不留白），讓內容自己鋪底色（例如好友列表的米白底）
+  isFillHeight?: boolean;
   // 電腦版視窗裡整個底色改米白（預設白色）
   isCreamInDialog?: boolean;
   // 自訂返回（例如有未儲存的變更要先詢問）；沒給就回上一頁
@@ -44,6 +47,7 @@ export function SceneryPageFrame({
   isWide = false,
   isCentered = false,
   isBottomFlush = false,
+  isFillHeight = false,
   isCreamInDialog = false,
   onBack,
   action,
@@ -98,9 +102,11 @@ export function SceneryPageFrame({
           }
         />
       </header>
-      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        className={`relative min-h-0 flex-1 overscroll-contain ${isFillHeight ? 'overflow-y-auto max-lg:overflow-hidden' : 'overflow-y-auto'}`}
+      >
         <div
-          className={`mx-auto w-full px-3.5 md:px-6 ${isCentered ? 'flex min-h-full flex-col justify-center py-4 pb-[calc(1rem+30px)]' : isBottomFlush ? 'pt-0 pb-0' : 'pt-2 pb-16'} ${isCard || isWide ? 'max-w-240' : 'max-w-100'}`}
+          className={`mx-auto w-full px-3.5 md:px-6 ${isCentered ? 'flex min-h-full flex-col justify-center py-4 pb-[calc(1rem+30px)]' : isBottomFlush ? 'pt-0 pb-0' : isFillHeight ? 'pt-2 pb-0 max-lg:flex max-lg:h-full max-lg:min-h-0 max-lg:flex-col lg:pb-16' : 'pt-2 pb-16'} ${isCard || isWide ? 'max-w-240' : 'max-w-100'}`}
         >
           {isCard ? (
             // 底部不留白的版面（衣櫃）上下內距也縮小，內容才放得下
