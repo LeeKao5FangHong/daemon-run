@@ -118,6 +118,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../deps.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  verifyPassword: async (_deps: unknown, _email: string, password: string) =>
+    password === 'correct-password',
   createUserClient: (_deps: unknown, token: string) => {
     mocks.userClientTokens.push(token);
     return mocks.userDb;
@@ -184,7 +186,8 @@ const asUser = {
   'Content-Type': 'application/json',
 };
 
-async function createKey(body: unknown = { name: 'MCP' }) {
+async function createKey(input: Record<string, unknown> = { name: 'MCP' }) {
+  const body = { password: 'correct-password', ...input };
   const response = await app.request('/api/v1/me/access-keys', {
     method: 'POST',
     headers: asUser,
@@ -258,6 +261,26 @@ describe('POST /me/access-keys', () => {
     expect(body).toEqual({ error: { code: 'access_key_limit_reached' } });
   });
 
+  it('密碼錯誤回傳 invalid_password，不建立金鑰也不發通知', async () => {
+    const { response, body } = await createKey({ name: 'x', password: 'wrong-password' });
+
+    expect(response.status).toBe(401);
+    expect(body).toEqual({ error: { code: 'invalid_password' } });
+    expect(rows).toHaveLength(0);
+    expect(notifyAccountSecurity).not.toHaveBeenCalled();
+  });
+
+  it('沒帶密碼被拒絕', async () => {
+    const response = await app.request('/api/v1/me/access-keys', {
+      method: 'POST',
+      headers: asUser,
+      body: json({ name: 'x' }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(rows).toHaveLength(0);
+  });
+
   it('明文不會出現在任何日誌', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
       vi.spyOn(console, level).mockImplementation(() => undefined),
@@ -268,6 +291,7 @@ describe('POST /me/access-keys', () => {
     await app.request('/api/v1/tags', withKey(`${body.key}x`));
     const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
     expect(logged).not.toContain(body.key.slice(4));
+    expect(logged).not.toContain('correct-password');
   });
 });
 

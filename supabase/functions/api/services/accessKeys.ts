@@ -12,7 +12,7 @@ import {
 } from '../../../../src/types/api/accessKeys.ts';
 import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
-import { createAuthClient, type ApiDeps } from '../deps.ts';
+import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import { deviceLabelOf } from './devices.ts';
 
 /** 列表辨認用的明文長度：固定前綴加 6 個隨機字元（約 36 bits，不足以還原 256 bits 的金鑰） */
@@ -78,8 +78,11 @@ export async function listAccessKeys(db: SupabaseClient): Promise<AccessKey[]> {
 export async function createAccessKey(
   deps: ApiDeps,
   { userId, email }: { userId: string; email: string },
-  { name, expiresInDays }: CreateAccessKeyRequest,
+  { name, expiresInDays, password }: CreateAccessKeyRequest,
 ): Promise<CreateAccessKeyResponse> {
+  // 長期金鑰不會隨登出失效，建立前重新確認密碼，避免借到登入狀態的人留下後門（#247）
+  if (!(await verifyPassword(deps, email, password))) throw new EndpointError('invalid_password');
+
   const { count, error: countError } = await deps.admin
     .from('access_keys')
     .select('id', { count: 'exact', head: true })

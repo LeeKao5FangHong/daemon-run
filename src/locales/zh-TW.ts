@@ -1526,7 +1526,7 @@ export const zhTW = {
       neverExpiresWarning:
         '不過期的金鑰一旦外洩，別人可以一直讀取你的運動紀錄，直到你手動撤銷。建議選有期限的選項（最長 90 天）。',
       create: '建立金鑰',
-      creating: '建立中⋯',
+      wrongPassword: '密碼錯誤',
       empty: '還沒有金鑰',
       loadFailed: '讀取金鑰失敗，請稍後再試',
       createFailed: '建立金鑰失敗，請稍後再試',

@@ -28,12 +28,12 @@ it('建立送出名稱與有效天數到 POST /me/access-keys', async () => {
   const result = { key: 'drk_x', item: ITEM };
   const post = vi.spyOn(apiClient, 'post').mockResolvedValue(result);
 
-  await expect(httpAccessKeysApi.create({ name: 'MCP', expiresInDays: 30 })).resolves.toEqual(
-    result,
-  );
+  await expect(
+    httpAccessKeysApi.create({ name: 'MCP', expiresInDays: 30, password: 'pass1234' }),
+  ).resolves.toEqual(result);
   expect(post).toHaveBeenCalledWith(
     '/me/access-keys',
-    expect.objectContaining({ body: { name: 'MCP', expiresInDays: 30 } }),
+    expect.objectContaining({ body: { name: 'MCP', expiresInDays: 30, password: 'pass1234' } }),
   );
 });
 

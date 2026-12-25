@@ -22,6 +22,7 @@ export const accessKeyNameSchema = z
   .refine((value) => charCount(value) <= MAX_ACCESS_KEY_NAME_LENGTH);
 
 export const createAccessKeyRequestSchema = z.object({
+  password: z.string().min(1).describe('目前的登入密碼：建立長期金鑰前重新確認是本人（暫定）'),
   name: accessKeyNameSchema.describe('金鑰名稱，例如「MCP（筆電）」，1–40 字'),
   expiresInDays: z
     .literal(ACCESS_KEY_EXPIRY_DAYS)

@@ -21,6 +21,8 @@ import {
 } from '@/types/api/accessKeys';
 import { charCount } from '@/types/api/common';
 
+import { ConfirmPasswordDialog } from './ConfirmPasswordDialog';
+
 const text = zhTW.user.accessKeys;
 
 const EXPIRY_OPTIONS = [
@@ -30,6 +32,9 @@ const EXPIRY_OPTIONS = [
   })),
   { value: 'never', label: text.expiryOptions.never },
 ];
+
+const isWrongPassword = (error: unknown) =>
+  error instanceof ApiError && error.code === 'invalid_password';
 
 const isLimitReached = (error: unknown) =>
   error instanceof ApiError && error.code === 'access_key_limit_reached';
@@ -42,6 +47,8 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState(String(DEFAULT_ACCESS_KEY_EXPIRY_DAYS));
   const [nameError, setNameError] = useState<string>();
+  const [isPasswordStep, setIsPasswordStep] = useState(false);
+  const [passwordError, setPasswordError] = useState<string>();
   const [createdKey, setCreatedKey] = useState<string>();
   const [toRevoke, setToRevoke] = useState<AccessKey>();
   const [now] = useState(() => Date.now());
@@ -49,6 +56,7 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
   const formatDate = (epochMs: number) =>
     new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeZone: timezone }).format(epochMs);
 
+  // 先檢查名稱，再要求輸入密碼；長期金鑰不會隨登出失效，建立前重新確認是本人
   const submit = () => {
     const trimmed = name.trim();
     if (!trimmed) return setNameError(text.nameRequired);
@@ -56,21 +64,37 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
       return setNameError(text.nameTooLong(MAX_ACCESS_KEY_NAME_LENGTH));
     }
     setNameError(undefined);
+    setPasswordError(undefined);
+    setIsPasswordStep(true);
+  };
+
+  const closePasswordStep = () => {
+    setIsPasswordStep(false);
+    setPasswordError(undefined);
+  };
+
+  const createWithPassword = (password: string) => {
+    setPasswordError(undefined);
     create.mutate(
       {
-        name: trimmed,
+        name: name.trim(),
         expiresInDays: expiry === 'never' ? null : (Number(expiry) as AccessKeyExpiryDays),
+        password,
       },
       {
         onSuccess: ({ key }) => {
           setCreatedKey(key);
           setName('');
           setExpiry(String(DEFAULT_ACCESS_KEY_EXPIRY_DAYS));
+          closePasswordStep();
         },
-        onError: (createError) =>
+        onError: (createError) => {
+          if (isWrongPassword(createError)) return setPasswordError(text.wrongPassword);
+          closePasswordStep();
           onError(
             isLimitReached(createError) ? text.limitReached(MAX_ACCESS_KEYS) : text.createFailed,
-          ),
+          );
+        },
       },
     );
   };
@@ -128,8 +152,8 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
             {text.neverExpiresWarning}
           </p>
         )}
-        <Button type="submit" size="dialog" className="self-center" disabled={create.isPending}>
-          {create.isPending ? text.creating : text.create}
+        <Button type="submit" size="dialog" className="self-center">
+          {text.create}
         </Button>
       </form>
 
@@ -179,6 +203,14 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
         <p className="text-small text-muted">{text.empty}</p>
       )}
 
+      <ConfirmPasswordDialog
+        isOpen={isPasswordStep}
+        confirmLabel={text.create}
+        onConfirm={createWithPassword}
+        onClose={closePasswordStep}
+        isSubmitting={create.isPending}
+        error={passwordError}
+      />
       <CreatedKeyDialog
         keyValue={createdKey}
         onClose={() => setCreatedKey(undefined)}

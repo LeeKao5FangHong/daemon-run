@@ -15,7 +15,7 @@ beforeAll(async () => {
   accountB = await createTestUser();
   const created = await callApi<{ key: string; item: { id: string } }>('POST /me/access-keys', {
     user: accountA,
-    body: { name: 'test key', expiresInDays: 30 },
+    body: { name: 'test key', expiresInDays: 30, password: accountA.password },
   });
   expect(created.status).toBe(201);
   keyA = created.body.key;
@@ -83,7 +83,7 @@ describe('個人存取金鑰與資料庫', () => {
   it('過期的金鑰被拒絕', async () => {
     const created = await callApi<{ key: string; item: { id: string } }>('POST /me/access-keys', {
       user: accountA,
-      body: { name: 'short lived' },
+      body: { name: 'short lived', password: accountA.password },
     });
     await createAdminClient()
       .from('access_keys')

@@ -51,7 +51,7 @@ it('沒有金鑰時顯示空狀態', async () => {
   expect(await screen.findByText('還沒有金鑰')).toBeInTheDocument();
 });
 
-it('建立：預設 90 天，成功後顯示一次明文，關閉後就看不到', async () => {
+it('建立：先輸入密碼，預設 90 天，成功後顯示一次明文，關閉後就看不到', async () => {
   const user = userEvent.setup();
   renderSection([]);
   const create = vi
@@ -61,13 +61,38 @@ it('建立：預設 90 天，成功後顯示一次明文，關閉後就看不到
 
   await user.type(screen.getByLabelText('金鑰名稱'), ' 筆電 MCP ');
   await user.click(screen.getByRole('button', { name: '建立金鑰' }));
+  // 還沒輸入密碼前不會送出
+  expect(create).not.toHaveBeenCalled();
+  await user.type(await screen.findByLabelText('密碼'), 'pass1234');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '建立金鑰' }));
 
-  expect(create).toHaveBeenCalledWith({ name: '筆電 MCP', expiresInDays: 90 });
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith({
+      name: '筆電 MCP',
+      expiresInDays: 90,
+      password: 'pass1234',
+    }),
+  );
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByDisplayValue('drk_secret-plaintext')).toBeInTheDocument();
 
   await user.click(within(dialog).getByRole('button', { name: '我已存好' }));
   expect(screen.queryByDisplayValue('drk_secret-plaintext')).not.toBeInTheDocument();
+});
+
+it('密碼錯誤時標在密碼欄，視窗不關也不顯示金鑰', async () => {
+  const user = userEvent.setup();
+  renderSection([]);
+  vi.spyOn(accessKeysApi, 'create').mockRejectedValue(new ApiError(401, 'invalid_password'));
+  await screen.findByText('還沒有金鑰');
+
+  await user.type(screen.getByLabelText('金鑰名稱'), 'x');
+  await user.click(screen.getByRole('button', { name: '建立金鑰' }));
+  await user.type(await screen.findByLabelText('密碼'), 'wrong-pass');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '建立金鑰' }));
+
+  expect(await screen.findByText('密碼錯誤')).toBeInTheDocument();
+  expect(screen.queryByLabelText('金鑰')).not.toBeInTheDocument();
 });
 
 it('名稱空白不送出', async () => {
@@ -92,6 +117,8 @@ it('達到上限時提示先撤銷', async () => {
 
   await user.type(screen.getByLabelText('金鑰名稱'), 'x');
   await user.click(screen.getByRole('button', { name: '建立金鑰' }));
+  await user.type(await screen.findByLabelText('密碼'), 'pass1234');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '建立金鑰' }));
 
   await waitFor(() =>
     expect(onError).toHaveBeenCalledWith(expect.stringContaining('最多只能有 10 把')),
