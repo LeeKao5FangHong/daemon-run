@@ -6,6 +6,7 @@ import { ZodError } from 'zod';
 
 import { EndpointError } from '../_shared/errors.ts';
 import type { ApiDeps } from './deps.ts';
+import { registerAccessKeyRoutes } from './routes/accessKeys.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
@@ -51,11 +52,13 @@ export function createApp(deps: ApiDeps) {
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http',
     scheme: 'bearer',
-    description: 'Supabase Auth 的 access token；給測試與 Swagger UI 試打用',
+    description:
+      'Supabase Auth 的 access token（給測試與 Swagger UI 試打用），或個人存取金鑰（drk_ 開頭，只能 GET 運動紀錄、趨勢與標籤，見「個人存取金鑰」）',
   });
 
   app.route('/', registerAuthRoutes(deps));
   app.route('/', registerAccountRoutes(deps));
+  app.route('/', registerAccessKeyRoutes(deps));
   app.route('/', registerActivityRoutes(deps));
   app.route('/', registerTagRoutes(deps));
   app.route('/', registerTrendRoutes(deps));
@@ -76,6 +79,7 @@ export function createApp(deps: ApiDeps) {
         '- 失敗時回傳 `{ "error": { "code" } }`，代碼見各路由的錯誤回應；code_invalid 另帶 remainingAttempts，insufficient_coins 另帶 shortfall。',
         '- 時間點一律是 epoch 毫秒（UTC）；日期是使用者時區的 YYYY-MM-DD。',
         '- 用 Cookie 登入時，POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`。',
+        '- 個人存取金鑰（`Authorization: Bearer drk_...`）只能 GET 運動紀錄、趨勢與標籤；其他方法與端點回傳 access_key_forbidden；每把金鑰每分鐘最多 60 次，超過回傳 rate_limited。',
         '- v1 內只做相容的變更；不相容的變更會開 /api/v2。',
       ].join('\n'),
     },

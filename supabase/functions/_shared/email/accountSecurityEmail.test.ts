@@ -86,6 +86,42 @@ describe('accountSecurityContent', () => {
     expect(content.inApp.title).toBe('帳號將於 2027/1/19 刪除');
   });
 
+  it('建立個人存取金鑰：寫明名稱、期限與裝置，提醒不是本人就撤銷', () => {
+    const content = accountSecurityContent('access_key_created', {
+      at: AT,
+      timeZone: TZ,
+      nickname: '小明',
+      deviceLabel: 'macOS・Chrome',
+      keyName: '筆電 MCP',
+      keyExpiresAt: AT + 30 * 24 * 60 * 60 * 1000,
+    });
+    expect(content.box.lines).toEqual([
+      '名稱：筆電 MCP',
+      '有效期限：2027/1/19',
+      '時間：2026/12/20（日）15:30',
+      '裝置：macOS・Chrome',
+    ]);
+    expect(content.warning.text).toContain('撤銷');
+    expect(content.action).toEqual({
+      label: '登入並撤銷金鑰',
+      path: '/login',
+      placement: 'afterWarning',
+    });
+    expect(content.inApp.link).toBe('/profile');
+    // 通知裡不會有金鑰本身，只有名稱
+    expect(JSON.stringify(content)).not.toContain('drk_');
+  });
+
+  it('不過期的金鑰期限寫「不過期」', () => {
+    const content = accountSecurityContent('access_key_created', {
+      at: AT,
+      timeZone: TZ,
+      keyName: 'x',
+      keyExpiresAt: null,
+    });
+    expect(content.box.lines).toContain('有效期限：不過期');
+  });
+
   it('沒有暱稱時問候只寫「嗨：」', () => {
     expect(accountSecurityContent('password_changed', { at: AT, timeZone: TZ }).intro[0]).toBe(
       '嗨：',

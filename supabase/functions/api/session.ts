@@ -5,6 +5,8 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
+import { allowAccessKeyRequest } from './services/accessKeyRateLimit.ts';
+import { accessKeyIdentity, findAccessKeyOwner, isAccessKey } from './services/accessKeys.ts';
 import { touchLastSeen } from './services/friends.ts';
 
 export const ACCESS_COOKIE = 'dr_access';
@@ -24,6 +26,8 @@ export interface SessionInfo {
   accessToken: string;
   /** 以使用者 token 建立、受 RLS 限制的 client */
   db: SupabaseClient;
+  /** 用個人存取金鑰驗證（#247）：只能呼叫讀取端點，不能管理金鑰 */
+  viaAccessKey?: boolean;
 }
 
 export interface ApiEnv {
@@ -122,6 +126,26 @@ function bearerToken(c: Context): string | undefined {
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** 個人存取金鑰可用的方法 */
+const READ_METHODS = new Set(['GET', 'HEAD']);
+
+/**
+ * 個人存取金鑰可讀的路徑（白名單，預設拒絕，之後新增的端點不會自動開放）：運動紀錄、趨勢、標籤。
+ * 不開放：個人資料與信箱（/me、/auth）、通知、好友與邀請碼、荷包蛋與角色、已刪除的紀錄、徽章。
+ * 目前沒有任何端點回傳 GPS 座標（紀錄詳情只有 hasTrack），activities.test.ts 守住這點。
+ */
+const ACCESS_KEY_READABLE_PATHS: readonly RegExp[] = [
+  /^\/activities$/,
+  /^\/activities\/max-distance$/,
+  /^\/activities\/[0-9a-f-]{36}$/i,
+  /^\/trends\/(summary|weekly-kcal|personal-records)$/,
+  /^\/tags$/,
+];
+
+function isAccessKeyReadable(path: string): boolean {
+  const relative = path.replace(/^\/api\/v1/, '').replace(/\/+$/, '');
+  return ACCESS_KEY_READABLE_PATHS.some((pattern) => pattern.test(relative));
+}
 
 /**
  * 會改變資料的請求要帶 X-Requested-With：其他網站的表單或 fetch 不能自訂這個標頭（不經 CORS 預檢就送不出），
@@ -140,6 +164,28 @@ export const csrfGuard: MiddlewareHandler = async (c, next) => {
 export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     const bearer = bearerToken(c);
+
+    if (bearer && isAccessKey(bearer)) {
+      const owner = await findAccessKeyOwner(deps.admin, bearer);
+      if (!owner) throw new EndpointError('unauthorized');
+      if (!allowAccessKeyRequest(owner.keyId)) throw new EndpointError('rate_limited');
+      // 金鑰只能讀、只能讀白名單內的路徑（#247），在查任何資料之前就擋下
+      if (!READ_METHODS.has(c.req.method) || !isAccessKeyReadable(c.req.path)) {
+        throw new EndpointError('access_key_forbidden');
+      }
+      const identity = await accessKeyIdentity(deps, owner);
+      if (!identity) throw new EndpointError('unauthorized');
+      c.set('session', {
+        userId: owner.userId,
+        email: identity.email,
+        emailVerified: identity.emailVerified,
+        accessToken: identity.accessToken,
+        db: createUserClient(deps, identity.accessToken),
+        viaAccessKey: true,
+      });
+      return next();
+    }
+
     const token = bearer ?? getCookie(c, ACCESS_COOKIE);
 
     if (token) {
@@ -181,5 +227,16 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
 
     if (!bearer) clearSessionCookies(c);
     throw new EndpointError('unauthorized');
+  };
+}
+
+/** 只給本人登入使用的路由（例如金鑰管理）：個人存取金鑰不能用，避免金鑰建立或撤銷金鑰（#247） */
+export function requireUserSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
+  const inner = requireSession(deps);
+  return async (c, next) => {
+    // 金鑰請求直接拒絕，不必先驗證
+    const bearer = bearerToken(c);
+    if (bearer && isAccessKey(bearer)) throw new EndpointError('access_key_forbidden');
+    return inner(c, next);
   };
 }

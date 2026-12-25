@@ -57,7 +57,12 @@ describe('api gateway', () => {
     });
 
     const cookies = response.headers.getSetCookie();
-    expect(cookies).toHaveLength(2);
+    // dr_access、dr_refresh，加上登入時寫的裝置識別 dr_device（#40）
+    expect(cookies.map((cookie) => cookie.split('=')[0]).toSorted()).toEqual([
+      'dr_access',
+      'dr_device',
+      'dr_refresh',
+    ]);
     for (const cookie of cookies) {
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/Secure/);
