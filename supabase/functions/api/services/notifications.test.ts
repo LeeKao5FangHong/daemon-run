@@ -18,16 +18,26 @@ function row(id: string, type: string) {
   };
 }
 
+const CHAIN = ['select', 'contains', 'gte', 'or', 'order', 'limit', 'is'];
+
+// 查詢鏈：每個方法回傳自己；清單那條用 returns() 結束，未讀數那條直接 await（所以是真的 Promise）
+function chainable<T extends object>(target: T): T {
+  for (const name of CHAIN) (target as Record<string, unknown>)[name] = () => target;
+  return target;
+}
+
 function fakeDb(rows: unknown[], looks: Record<string, unknown>) {
   const rpc = vi.fn(async () => ({ data: looks, error: null }));
-  const query: Record<string, unknown> = {};
-  for (const name of ['select', 'contains', 'gte', 'or', 'order', 'limit', 'is']) {
-    query[name] = () => query;
-  }
-  query.returns = async () => ({ data: rows, error: null });
-  // 未讀數那條查詢直接 await 這個物件
-  query.then = (resolve: (value: unknown) => void) => resolve({ count: 1, error: null });
-  const db = { from: () => query, rpc } as unknown as SupabaseClient;
+  const listQuery = chainable({ returns: async () => ({ data: rows, error: null }) });
+  const unreadQuery = chainable(Promise.resolve({ count: 1, error: null }));
+  const db = {
+    from: () => ({
+      ...listQuery,
+      select: (_columns: string, options?: { head?: boolean }) =>
+        options?.head ? unreadQuery : listQuery,
+    }),
+    rpc,
+  } as unknown as SupabaseClient;
   return { db, rpc };
 }
 
