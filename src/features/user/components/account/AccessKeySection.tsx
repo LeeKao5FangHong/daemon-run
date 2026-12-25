@@ -228,10 +228,21 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
                   </div>
                   <Button
                     variant="danger"
-                    size="pill"
+                    size="dialog"
+                    // 叉叉在「撤銷」上方，寬度跟兩個字一樣（2em）
+                    className="flex-col gap-0 text-small font-bold"
                     aria-label={text.revokeLabel(key.name)}
                     onClick={() => setToRevoke(key)}
                   >
+                    <svg viewBox="0 0 12 12" aria-hidden="true" className="size-[2em] shrink-0">
+                      <path
+                        d="M2 2L10 10M10 2L2 10"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        fill="none"
+                      />
+                    </svg>
                     {text.revoke}
                   </Button>
                 </div>
