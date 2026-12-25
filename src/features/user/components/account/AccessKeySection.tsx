@@ -91,7 +91,7 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
       <SectionTitle as="h3" id={headingId} isMobileOnly className="text-body font-bold">
         {text.title}
       </SectionTitle>
-      <p className="text-small">{text.hint}</p>
+      <p className="text-small text-muted">{text.hint}</p>
 
       <form
         noValidate
