@@ -326,6 +326,8 @@ export const zhTW = {
       declined: '已婉拒邀請',
       failed: '操作失敗，請稍後再試',
       full: '好友人數已達上限',
+      // 首頁好友按鈕的紅色「!」給螢幕閱讀器的說明
+      hasRequests: '有待處理的好友申請',
     },
     status: {
       title: '我的個人狀態',

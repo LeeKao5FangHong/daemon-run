@@ -7,5 +7,5 @@ export { BlockListPage } from './components/BlockListPage';
 export { NudgeToastHost } from './components/NudgeToastHost';
 export { simulateIncomingNudge } from './api.sample';
 export { FriendDialog } from './components/FriendDialog';
-export { HomeFriendButton } from './components/HomeFriendButton';
+export { HomeFriendButton, HomeFriendTile } from './components/HomeFriendButton';
 export { FriendNotificationAvatar } from './components/FriendNotificationAvatar';
