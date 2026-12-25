@@ -210,31 +210,42 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
                     <span className="text-small text-muted">
                       {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
                     </span>
-                    <span className="text-small text-muted">
-                      {text.createdAt(formatDate(key.createdAt))}
-                    </span>
-                    <span className="text-small text-muted">
-                      {key.expiresAt === null
-                        ? text.neverExpires
-                        : isExpired
-                          ? text.expired
-                          : text.expiresAt(formatDate(key.expiresAt))}
-                    </span>
-                    <span className="text-small text-muted">
-                      {key.lastUsedAt === null
-                        ? text.neverUsed
-                        : text.lastUsedAt(formatDate(key.lastUsedAt))}
-                    </span>
+                    {/* 手機版三項各一行；電腦版維持同一行，用「·」隔開 */}
+                    <div className="flex flex-col text-small text-muted @xl:block">
+                      <span>{text.createdAt(formatDate(key.createdAt))}</span>
+                      <span aria-hidden="true" className="hidden @xl:inline">
+                        {' · '}
+                      </span>
+                      <span>
+                        {key.expiresAt === null
+                          ? text.neverExpires
+                          : isExpired
+                            ? text.expired
+                            : text.expiresAt(formatDate(key.expiresAt))}
+                      </span>
+                      <span aria-hidden="true" className="hidden @xl:inline">
+                        {' · '}
+                      </span>
+                      <span>
+                        {key.lastUsedAt === null
+                          ? text.neverUsed
+                          : text.lastUsedAt(formatDate(key.lastUsedAt))}
+                      </span>
+                    </div>
                   </div>
                   <Button
                     variant="danger"
                     size="dialog"
-                    // 叉叉在「撤銷」上方，寬度跟兩個字一樣（2em）
-                    className="flex-col gap-0 text-small font-bold"
+                    // 手機版：叉叉在「撤銷」上方，寬度跟兩個字一樣（2em）；電腦版維持小膠囊
+                    className="flex-col gap-0 text-small font-bold @xl:h-8.5 @xl:w-31 @xl:flex-row @xl:gap-2 @xl:rounded-full"
                     aria-label={text.revokeLabel(key.name)}
                     onClick={() => setToRevoke(key)}
                   >
-                    <svg viewBox="0 0 12 12" aria-hidden="true" className="size-[2em] shrink-0">
+                    <svg
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
+                      className="size-[2em] shrink-0 @xl:hidden"
+                    >
                       <path
                         d="M2 2L10 10M10 2L2 10"
                         stroke="currentColor"
