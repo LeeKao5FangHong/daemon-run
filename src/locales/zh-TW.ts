@@ -1524,6 +1524,8 @@ export const zhTW = {
     // 註冊、忘記密碼共用的一般錯誤，暫定（NFR-COM-08）
     errors: {
       rateLimited: '操作太頻繁，請稍後再試',
+      // NFR-AUTH-07：機器人驗證沒通過或缺少驗證結果（AC-AUTH-21）
+      captchaFailed: '請重新完成驗證',
       failed: '發生錯誤，請稍後再試',
     },
     fields: {

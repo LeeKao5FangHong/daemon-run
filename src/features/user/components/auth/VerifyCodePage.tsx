@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { SubmitButton } from '@/components/SubmitButton';
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { VERIFY_CODE_LENGTH, VerifyCodeInput } from '@/components/VerifyCodeInput';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
@@ -13,9 +14,11 @@ import {
   type LoginNotice,
   type ResetFlowState,
 } from '@/features/user/authRoutes';
+import { useCaptchaToken } from '@/features/user/hooks/useCaptchaToken';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
+import { captchaActions } from '@/types/api/auth';
 
 import { AuthLayout } from './AuthLayout';
 
@@ -37,6 +40,8 @@ function VerifyCodeForm({ email }: { email: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [remainingAttempts, setRemainingAttempts] = useState<number>();
   const [errorMessage, setErrorMessage] = useState<string>();
+  // 「重新發送」也要通過機器人驗證（NFR-AUTH-07）
+  const resendCaptcha = useCaptchaToken();
 
   // 驗證碼失效（過期、用過或輸錯 3 次）：回登入頁重新申請（AC-AUTH-12）
   function goBackExpired() {
@@ -75,11 +80,17 @@ function VerifyCodeForm({ email }: { email: string }) {
   }
 
   async function handleResend() {
-    setErrorMessage(undefined);
     setRemainingAttempts(undefined);
     setCode('');
+    const captchaToken = resendCaptcha.consume();
+    if (!captchaToken) {
+      // 還沒有驗證結果：不送出，請使用者重新驗證（AC-AUTH-21）
+      setErrorMessage(zhTW.auth.errors.captchaFailed);
+      return;
+    }
+    setErrorMessage(undefined);
     try {
-      await authService.forgotPassword(email);
+      await authService.forgotPassword(email, captchaToken);
     } catch (error) {
       setErrorMessage(generalAuthErrorMessage(error));
     }
@@ -114,6 +125,11 @@ function VerifyCodeForm({ email }: { email: string }) {
           {text.submit}
         </SubmitButton>
       </form>
+      <TurnstileWidget
+        ref={resendCaptcha.widgetRef}
+        action={captchaActions.forgotPassword}
+        onToken={resendCaptcha.onToken}
+      />
     </AuthLayout>
   );
 }

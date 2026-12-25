@@ -112,6 +112,7 @@ status: draft
 | NFR-COM-08 | 載入與錯誤提示        |                              |
 | NFR-COM-09 | 載入速度              | 判斷時間見 NFR-BADGE-01      |
 | NFR-COM-11 | 繁體中文介面          |                              |
+| NFR-COM-13 | API 頻率限制            |                          |
 
 ## 驗收條件（AC）
 

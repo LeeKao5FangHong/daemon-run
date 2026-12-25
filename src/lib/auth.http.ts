@@ -29,8 +29,8 @@ export const httpAuthService: AuthService = {
     await apiClient.post('/auth/signup', { body: input });
   },
 
-  async resendSignup(email) {
-    await apiClient.post('/auth/signup/resend', { body: { email } });
+  async resendSignup(email, captchaToken) {
+    await apiClient.post('/auth/signup/resend', { body: { email, captchaToken } });
   },
 
   verifyEmail(tokenHash) {
@@ -41,8 +41,8 @@ export const httpAuthService: AuthService = {
     return apiClient.post('/me/profile', { body: input, schema: profileSchema });
   },
 
-  async forgotPassword(email) {
-    await apiClient.post('/auth/password/forgot', { body: { email } });
+  async forgotPassword(email, captchaToken) {
+    await apiClient.post('/auth/password/forgot', { body: { email, captchaToken } });
   },
 
   async verifyResetCode(input) {

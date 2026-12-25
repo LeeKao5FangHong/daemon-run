@@ -17,6 +17,8 @@ const offlineDeps: ApiDeps = {
     sendPasswordResetCode: async () => undefined,
   },
   email: { send: async () => undefined },
+  captcha: { verify: async () => false },
+  rateLimits: { read: 1, write: 1, heavy: 1 },
 };
 
 const app = createApp(offlineDeps);

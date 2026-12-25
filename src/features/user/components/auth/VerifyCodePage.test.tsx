@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { readLoginNotice } from '@/features/user/authRoutes';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
+import { TEST_CAPTCHA_TOKEN, turnstileDouble } from '@/test/turnstileDouble';
 
 import { VerifyCodePage } from './VerifyCodePage';
 
@@ -109,7 +110,7 @@ it('AC-AUTH-16 滿 60 秒後重新發送並重新倒數', async () => {
   act(() => vi.advanceTimersByTime(60_000));
   await user.click(screen.getByRole('button', { name: '重新發送驗證碼' }));
 
-  expect(forgot).toHaveBeenCalledWith(EMAIL);
+  expect(forgot).toHaveBeenCalledWith(EMAIL, TEST_CAPTCHA_TOKEN);
   expect(screen.getByRole('button', { name: '沒收到？ 60 秒後可重新發送' })).toBeDisabled();
 });
 
@@ -126,4 +127,32 @@ it('按左上角返回回到忘記密碼頁', async () => {
   await user.click(screen.getByRole('button', { name: '返回' }));
 
   expect(screen.getByText('忘記密碼頁')).toBeInTheDocument();
+});
+
+// NFR-AUTH-07：重新發送驗證碼也要先通過機器人驗證（215-abuse-protection）
+it('重新發送沒通過機器人驗證時提示重新驗證（AC-AUTH-21）', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+  vi.spyOn(authService, 'forgotPassword').mockRejectedValue(new ApiError(400, 'captcha_failed'));
+  renderVerify();
+
+  act(() => vi.advanceTimersByTime(60_000));
+  await user.click(screen.getByRole('button', { name: '重新發送驗證碼' }));
+
+  expect(await screen.findByText('請重新完成驗證')).toBeInTheDocument();
+  expect(turnstileDouble.resets).toContain('forgot_password');
+});
+
+it('重新發送時還沒有驗證結果就不送出（AC-AUTH-21）', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+  turnstileDouble.mode = 'none';
+  const forgot = vi.spyOn(authService, 'forgotPassword').mockResolvedValue();
+  renderVerify();
+
+  act(() => vi.advanceTimersByTime(60_000));
+  await user.click(screen.getByRole('button', { name: '重新發送驗證碼' }));
+
+  expect(await screen.findByText('請重新完成驗證')).toBeInTheDocument();
+  expect(forgot).not.toHaveBeenCalled();
 });

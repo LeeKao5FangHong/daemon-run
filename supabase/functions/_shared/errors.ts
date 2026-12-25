@@ -33,6 +33,8 @@ export const endpointErrorStatus = {
   item_not_owned: 403,
   already_owned: 409,
   insufficient_coins: 409,
+  /** 機器人驗證沒通過或缺少驗證結果（NFR-AUTH-07、AC-AUTH-21） */
+  captcha_failed: 400,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;
@@ -44,10 +46,12 @@ export class EndpointError extends Error {
   readonly remainingAttempts?: number;
   /** insufficient_coins 時還差的荷包蛋（FR-SHOP-06） */
   readonly shortfall?: number;
+  /** rate_limited 時要等幾秒，app 以 Retry-After 標頭回傳（NFR-COM-13） */
+  readonly retryAfterSec?: number;
 
   constructor(
     code: EndpointErrorCode,
-    options: { remainingAttempts?: number; shortfall?: number } = {},
+    options: { remainingAttempts?: number; shortfall?: number; retryAfterSec?: number } = {},
   ) {
     super(code);
     this.name = 'EndpointError';
@@ -55,5 +59,6 @@ export class EndpointError extends Error {
     this.status = endpointErrorStatus[code];
     this.remainingAttempts = options.remainingAttempts;
     this.shortfall = options.shortfall;
+    this.retryAfterSec = options.retryAfterSec;
   }
 }
