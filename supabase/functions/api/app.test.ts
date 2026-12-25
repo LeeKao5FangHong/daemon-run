@@ -85,13 +85,17 @@ function jobsApp() {
         calls.push('weekly');
         return { created: 1, emailLimited: 0 };
       },
+      runAccessKeyExpiryReminders: async () => {
+        calls.push('access-key-expiry');
+        return { created: 1 };
+      },
     },
   });
   return { app: created, calls };
 }
 
 describe('internal jobs', () => {
-  it.each(['dispatch-emails', 'weekly-summaries'])(
+  it.each(['dispatch-emails', 'weekly-summaries', 'access-key-expiry'])(
     '%s without the right jobs secret is rejected and runs nothing',
     async (job) => {
       const { app: jobs, calls } = jobsApp();
@@ -123,9 +127,15 @@ describe('internal jobs', () => {
       headers,
     });
 
+    const expiry = await jobs.request('/api/v1/internal/jobs/access-key-expiry', {
+      method: 'POST',
+      headers,
+    });
+
     expect(await dispatch.json()).toEqual({ sent: 2, failed: 0 });
     expect(await weekly.json()).toEqual({ created: 1, emailLimited: 0 });
-    expect(calls).toEqual(['dispatch', 'weekly']);
+    expect(await expiry.json()).toEqual({ created: 1 });
+    expect(calls).toEqual(['dispatch', 'weekly', 'access-key-expiry']);
   });
 
   it('without email settings the dispatch job sends nothing while weekly summaries still run', async () => {
@@ -138,6 +148,7 @@ describe('internal jobs', () => {
           calls.push('weekly');
           return { created: 1, emailLimited: 0 };
         },
+        runAccessKeyExpiryReminders: async () => ({ created: 0 }),
       },
     });
     const headers = { Authorization: 'Bearer jobs-secret' };
@@ -173,6 +184,7 @@ describe('internal jobs', () => {
     expect(noSecret).toBeUndefined();
     expect(noEmail?.dispatchEmails).toBeUndefined();
     expect(noEmail?.runWeeklySummaries).toBeTypeOf('function');
+    expect(noEmail?.runAccessKeyExpiryReminders).toBeTypeOf('function');
     expect(full?.dispatchEmails).toBeTypeOf('function');
   });
 

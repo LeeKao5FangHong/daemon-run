@@ -183,10 +183,11 @@ node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 
 每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261223090000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
 
-| 排程                           | 時間       | 呼叫                                          |
-| ------------------------------ | ---------- | --------------------------------------------- |
-| `dispatch-notification-emails` | 每 5 分鐘  | `POST /api/v1/internal/jobs/dispatch-emails`  |
-| `create-weekly-summaries`      | 每小時整點 | `POST /api/v1/internal/jobs/weekly-summaries` |
+| 排程                           | 時間              | 呼叫                                           |
+| ------------------------------ | ----------------- | ---------------------------------------------- |
+| `dispatch-notification-emails` | 每 5 分鐘         | `POST /api/v1/internal/jobs/dispatch-emails`   |
+| `create-weekly-summaries`      | 每小時整點        | `POST /api/v1/internal/jobs/weekly-summaries`  |
+| `remind-access-key-expiry`     | 每天 01:00（UTC） | `POST /api/v1/internal/jobs/access-key-expiry` |
 
 內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
 
