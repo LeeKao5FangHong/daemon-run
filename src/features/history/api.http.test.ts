@@ -447,6 +447,18 @@ describe('httpActivityApi 列表與標籤', () => {
     });
   });
 
+  it('搜尋「#標籤 關鍵字」：標籤換成 id，後面的關鍵字照樣送出', async () => {
+    const calls = serve({
+      'GET /tags': { body: { items: [{ id: TAG_MORNING, name: '河濱公園' }] } },
+      'GET /activities': { body: { items: [], nextCursor: null } },
+    });
+
+    await api.getActivities({ ...LIST_PARAMS, keyword: '#河濱公園 晨跑 加速' });
+
+    const list = calls.find((call) => call.url.startsWith('/api/v1/activities'))!;
+    expect(queryOf(list)).toEqual({ tagIds: TAG_MORNING, keyword: '晨跑 加速' });
+  });
+
   it('搜尋兩個標籤但都沒有這個名稱：送出不會符合任何紀錄的標籤 id', async () => {
     const calls = serve({
       'GET /tags': { body: { items: [{ id: TAG_MORNING, name: '河濱公園' }] } },

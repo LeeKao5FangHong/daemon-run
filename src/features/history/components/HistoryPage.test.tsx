@@ -1270,6 +1270,24 @@ describe('歷史列表', () => {
     expect(box).toHaveValue('');
   });
 
+  it('輸入標籤後再接關鍵字：關鍵字留在輸入框，不會變成標籤', async () => {
+    vi.spyOn(activityApi, 'getTags').mockResolvedValue([{ id: 't1', name: '河濱公園' }]);
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+    const box = overlay.getByRole('searchbox');
+    await userEvent.type(box, '#河濱公園 晨跑');
+
+    expect(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    ).toBeInTheDocument();
+    expect(
+      overlay.queryByRole('button', { name: zhTW.history.searchOverlay.removeTag('晨跑') }),
+    ).toBeNull();
+    expect(box).toHaveValue('晨跑');
+  });
+
   it('送出標籤搜尋後，頁首的搜尋欄也是標籤，按 X 立刻重新搜尋', async () => {
     vi.spyOn(activityApi, 'getTags').mockResolvedValue([
       { id: 't1', name: '河濱公園' },

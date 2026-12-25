@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
@@ -11,6 +11,13 @@ import { useSearchDraft } from '../hooks/useSearchDraft';
 import { buildSearchDraft, parseSearchDraft } from '../searchTags';
 import { SearchTagChip } from './SearchTagChip';
 import { SearchOverlay } from './SearchOverlay';
+
+// 中文字約兩個數字寬；用來估文字框要多寬才不會把字切掉
+function textWidthCh(text: string) {
+  let width = 0;
+  for (const char of text) width += char.charCodeAt(0) > 255 ? 2 : 1;
+  return width;
+}
 
 type HistoryHeaderProps = {
   // 目前套用的關鍵字
@@ -80,6 +87,12 @@ export function HistoryHeader({
     draft,
     draft.trim() === keyword.trim(),
   );
+  const fieldRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 內容變長時捲到最後，看得到最新輸入的地方
+    const field = fieldRef.current;
+    if (field) field.scrollLeft = field.scrollWidth;
+  }, [draft, isSearching]);
   const removeSearchTag = (name: string) => {
     const next = buildSearchDraft(
       searchTags.filter((tag) => tag !== name),
@@ -134,24 +147,32 @@ export function HistoryHeader({
               >
                 <SearchIcon />
               </button>
-              {searchTags.map((name) => (
-                <SearchTagChip key={name} name={name} onRemove={() => removeSearchTag(name)} />
-              ))}
-              <input
-                type="search"
-                readOnly
-                aria-label={zhTW.history.search}
-                aria-haspopup="dialog"
-                placeholder={searchTags.length === 0 ? zhTW.history.searchPlaceholder : undefined}
-                value={searchRest}
-                onClick={openSearch}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return;
-                  event.preventDefault();
-                  openSearch();
-                }}
-                className="min-w-8 flex-1 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
-              />
+              {/* 標籤與文字排成一列，放不下時可以左右滑動 */}
+              <div
+                ref={fieldRef}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {searchTags.map((name) => (
+                  <SearchTagChip key={name} name={name} onRemove={() => removeSearchTag(name)} />
+                ))}
+                <input
+                  type="search"
+                  readOnly
+                  aria-label={zhTW.history.search}
+                  aria-haspopup="dialog"
+                  placeholder={searchTags.length === 0 ? zhTW.history.searchPlaceholder : undefined}
+                  value={searchRest}
+                  onClick={openSearch}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    openSearch();
+                  }}
+                  // 文字框寬度跟著文字長，超過的部分由外層捲動，而不是被切掉
+                  style={{ minWidth: `${textWidthCh(searchRest) + 1}ch` }}
+                  className="min-w-8 flex-1 shrink-0 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+                />
+              </div>
               <button
                 type="button"
                 aria-haspopup="dialog"

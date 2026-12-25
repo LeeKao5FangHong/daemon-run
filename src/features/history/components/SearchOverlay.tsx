@@ -59,22 +59,29 @@ export function SearchOverlay({
   const tags = useTags().data ?? [];
 
   const text = draft.trim();
+  // 已完成的標籤在搜尋欄裡是一顆顆標籤，輸入框只放正在輸入的字
+  const { tags: chips, rest } = parseSearchDraft(draft);
+  // 標籤後面接的是一般關鍵字（#跑步 河濱）：不再當成標籤，列出「搜尋」而不是標籤清單
+  const isKeywordAfterTags =
+    chips.length > 0 && rest.trim() !== '' && !rest.trimStart().startsWith('#');
   // 以 # 開頭代表要找標籤：只列標籤，可以接著輸入多個（#跑步 #河濱）；
   // 列表與「建立」針對正在輸入的最後一個標籤，空白之後就是下一個
-  const isTagSearch = text.startsWith('#');
-  const typing = isTagSearch
-    ? draft.endsWith(' ')
-      ? ''
-      : (text.split(/\s+/).pop() ?? '').replace(/^#/, '')
-    : text;
+  const isTagSearch = text.startsWith('#') && !isKeywordAfterTags;
+  const typing = isKeywordAfterTags
+    ? rest.trim()
+    : isTagSearch
+      ? draft.endsWith(' ')
+        ? ''
+        : (text.split(/\s+/).pop() ?? '').replace(/^#/, '')
+      : text;
   const word = typing.toLowerCase();
   const canCreate = isTagSearch && word !== '' && !tags.some((tag) => tag.name === typing);
 
   // 點標籤是加進搜尋欄，不是立刻搜尋：可以再點別的標籤，按 Enter 才一起搜尋
   function pickTag(name: string) {
-    // 已經是標籤搜尋：留下前面完整的標籤，只換掉正在輸入的那個
-    const kept = isTagSearch ? (draft.endsWith(' ') ? draft : draft.replace(/#[^#\s]*$/, '')) : '';
-    onDraftChange(`${kept}#${name} `);
+    // 留下前面完整的標籤，只換掉正在輸入的那個；後面已經輸入的關鍵字保留
+    const next = chips.includes(name) ? chips : [...chips, name];
+    onDraftChange(buildSearchDraft(next, isKeywordAfterTags ? rest.trimStart() : ''));
     inputRef.current?.focus();
   }
 
@@ -83,8 +90,6 @@ export function SearchOverlay({
     if (value.trim() === '') onCleared?.();
   }
 
-  // 已完成的標籤在搜尋欄裡是一顆顆標籤，輸入框只放正在輸入的字
-  const { tags: chips, rest } = parseSearchDraft(draft);
   const fieldRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // 標籤變多時一律捲到最後，看得到正在輸入的地方
@@ -265,11 +270,11 @@ export function SearchOverlay({
               <h2 className={LABEL_CLASS}>{copy.byKeyword}</h2>
               <button
                 type="button"
-                onClick={() => search(text.replace(/^#/, ''))}
+                onClick={() => search(chips.length > 0 ? text : text.replace(/^#/, ''))}
                 className={`${ROW_CLASS} w-full`}
               >
                 <SearchIcon className="size-5" />
-                {copy.searchFor(text.replace(/^#/, ''))}
+                {copy.searchFor(chips.length > 0 ? text : text.replace(/^#/, ''))}
               </button>
             </section>
           )}

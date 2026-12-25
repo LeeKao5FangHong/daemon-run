@@ -136,18 +136,22 @@ export function toListQuery({
 const NO_TAG_ID = '00000000-0000-4000-8000-000000000000';
 
 /**
- * 搜尋是「#標籤 #標籤」（兩個以上）時，在這裡換成這些標籤的 id 再查（符合任一個）。
+ * 搜尋開頭是「#標籤」時（可接多個，後面還可以接一般關鍵字，例如「#跑步 #河濱 公園」），
+ * 在這裡把標籤換成標籤 id（符合任一個）再查，關鍵字照舊。
  * 不交給後端認字：還沒更新的後端會把整串當成一個標籤名稱，查不到任何紀錄。
  */
 async function withMultiTagSearch(params: GetActivitiesParams): Promise<GetActivitiesParams> {
   const words = params.keyword.trim().split(/\s+/);
-  if (words.length < 2 || !words.every((word) => word.length > 1 && word.startsWith('#'))) {
-    return params;
+  const tagWords: string[] = [];
+  while (words.length > 0 && words[0]!.length > 1 && words[0]!.startsWith('#')) {
+    tagWords.push(words.shift()!);
   }
-  const names = new Set(words.map((word) => word.slice(1).toLowerCase()));
+  // 沒有標籤，或只有單一標籤（交給後端照舊處理）
+  if (tagWords.length === 0 || (tagWords.length === 1 && words.length === 0)) return params;
+  const names = new Set(tagWords.map((word) => word.slice(1).toLowerCase()));
   const { items } = await apiClient.get('/tags', { schema: tagListResponseSchema });
   const ids = items.filter((tag) => names.has(tag.name.toLowerCase())).map((tag) => tag.id);
-  return { ...params, keyword: '', tagIds: ids.length > 0 ? ids : [NO_TAG_ID] };
+  return { ...params, keyword: words.join(' '), tagIds: ids.length > 0 ? ids : [NO_TAG_ID] };
 }
 
 function elapsedSecOf({ startedAt, endedAt }: NewActivity) {
