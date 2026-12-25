@@ -12,6 +12,8 @@ const text = zhTW.friend.nudge;
 
 // 往上滑超過這個距離就關閉
 const SWIPE_UP_PX = 24;
+// 顯示這麼久沒人操作就自動收起
+const NUDGE_TOAST_MS = 5000;
 // 往上滑關閉時，小窗往上滑出畫面的動畫時間（和 duration-300 一致）
 const LEAVE_MS = 300;
 
@@ -117,13 +119,23 @@ type NudgeToastProps = {
 
 // 手機版寬度和首頁「今日運動目標」卡片一樣：首頁左右各留 24px（px-6），內容最寬 30rem（max-w-120）
 // 被好友提醒時從畫面上方滑下的小窗（FR-FRND-20）：高 50px、寬 200px，左側吉祥物頭像、
-// 右側文字、右上角 X；可以按 X 關閉、往上滑掉；不會自動收起，要自己關
+// 右側文字、右上角 X；可以按 X 關閉、往上滑掉，5 秒後自動收起
 export function NudgeToast({ nudge, onDismiss }: NudgeToastProps) {
   const startY = useRef<number | null>(null);
   const [isLeaving, setLeaving] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
+
+  // 5 秒後自動收起；父層每次重畫都會給新的 onDismiss，用 ref 取最新的，計時才不會被重設
+  const latestDismiss = useRef(onDismiss);
+  useEffect(() => {
+    latestDismiss.current = onDismiss;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => latestDismiss.current(), NUDGE_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 往上滑關閉：先往上滑出畫面並淡出，動畫結束才真的移除；系統或設定要求減少動態時直接關閉
   const leave = () => {

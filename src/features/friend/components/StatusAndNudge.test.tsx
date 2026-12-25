@@ -216,13 +216,15 @@ describe('被催促的提示小窗（FR-FRND-20）', () => {
     expect(onDismiss).toHaveBeenCalledWith('n1');
   });
 
-  it('不會自動收起，放再久也要自己關', () => {
+  it('5 秒後自動收起，沒到之前還在', () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     renderStack({ queue: [nudge], onDismiss });
-    act(() => void vi.advanceTimersByTime(60_000));
+    act(() => void vi.advanceTimersByTime(4999));
     expect(onDismiss).not.toHaveBeenCalled();
     expect(screen.getByTestId('nudge-toast')).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledWith('n1');
   });
 
   it('一次只顯示一則，依序出現', () => {
