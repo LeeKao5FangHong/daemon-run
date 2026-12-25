@@ -21,5 +21,5 @@
 ## 4. 收尾
 
 - [x] 4.1 `npm run lint`、`format:check`、`typecheck`、`build` 與完整測試通過
-- [ ] 4.2 `npm run test:db` 通過（需 `.env.test.local` 連 dev 專案；本次環境沒有，尚未執行）
+- [x] 4.2 `npm run test:db -- accessKeys` 在 dev 專案通過（5 項，含金鑰換身分只看得到本人資料）；auth、accountSecurity、rls 也通過
 - [ ] 4.3 #221 合併後套用 `mcp/README.md` 的改動（內容在 side-session 筆記 `mcp-readme-patch-for-221.md`）
