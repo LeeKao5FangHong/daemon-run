@@ -237,15 +237,15 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
                   <Button
                     variant="danger"
                     size="dialog"
-                    // 手機版：叉叉在「撤銷」上方，寬度跟兩個字一樣（2em）；電腦版維持小膠囊
-                    className="h-auto! shrink-0 flex-col gap-0.5 py-2 text-small font-bold @xl:h-8.5! @xl:w-31 @xl:flex-row @xl:gap-2 @xl:rounded-full @xl:py-0"
+                    // 手機版：叉叉在「撤銷」上方；電腦版維持小膠囊
+                    className="h-auto! w-20 shrink-0 flex-col gap-0.5 py-1.5 text-small font-bold @xl:h-8.5! @xl:w-31 @xl:flex-row @xl:gap-2 @xl:rounded-full @xl:py-0"
                     aria-label={text.revokeLabel(key.name)}
                     onClick={() => setToRevoke(key)}
                   >
                     <svg
                       viewBox="1 1 10 10"
                       aria-hidden="true"
-                      className="size-[2em] shrink-0 @xl:hidden"
+                      className="size-[1.4em] shrink-0 @xl:hidden"
                     >
                       <path
                         d="M2 2L10 10M10 2L2 10"
