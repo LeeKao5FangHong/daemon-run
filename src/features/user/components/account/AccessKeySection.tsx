@@ -178,25 +178,21 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           ))}
           {scopesError && <FieldError message={scopesError} />}
         </fieldset>
-        {/* 手機版：有效期限與「建立金鑰」同一行，紅字警告在下一行；電腦版：由上到下，警告在選單與按鈕之間 */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 @xl:flex @xl:flex-col @xl:items-stretch">
-          <div className="col-start-1 row-start-1 min-w-0">
-            <SelectField
-              label={text.expiry}
-              options={EXPIRY_OPTIONS}
-              value={expiry}
-              onChange={setExpiry}
-            />
-          </div>
-          {expiry === 'never' && (
-            <p role="alert" className="col-span-2 row-start-2 text-small font-bold text-error">
-              {text.neverExpiresWarning}
-            </p>
-          )}
-          <Button type="submit" size="dialog" className="col-start-2 row-start-1 @xl:self-center">
-            {text.create}
-          </Button>
-        </div>
+        <SelectField
+          label={text.expiry}
+          options={EXPIRY_OPTIONS}
+          value={expiry}
+          onChange={setExpiry}
+          className="max-w-none"
+        />
+        {expiry === 'never' && (
+          <p role="alert" className="text-small font-bold text-error">
+            {text.neverExpiresWarning}
+          </p>
+        )}
+        <Button type="submit" size="dialog" className="self-start">
+          {text.create}
+        </Button>
       </form>
 
       {isLoading ? null : error ? (
