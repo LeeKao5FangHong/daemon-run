@@ -17,6 +17,8 @@ type SearchOverlayProps = {
   draft: string;
   onDraftChange: (draft: string) => void;
   onSearch: (keyword: string) => void;
+  // 把輸入的字全部刪光時：不用按 Enter，直接取消目前套用中的搜尋（畫面不關）
+  onCleared?: () => void;
   onClose: () => void;
 };
 
@@ -36,6 +38,7 @@ export function SearchOverlay({
   draft,
   onDraftChange,
   onSearch,
+  onCleared,
   onClose,
 }: SearchOverlayProps) {
   const copy = zhTW.history.searchOverlay;
@@ -54,10 +57,29 @@ export function SearchOverlay({
   const tags = useTags().data ?? [];
 
   const text = draft.trim();
-  const word = text.replace(/^#/, '').toLowerCase();
-  // 以 # 開頭代表要找標籤：只列標籤，還不存在時可直接建立
+  // 以 # 開頭代表要找標籤：只列標籤，可以接著輸入多個（#跑步 #河濱）；
+  // 列表與「建立」針對正在輸入的最後一個標籤，空白之後就是下一個
   const isTagSearch = text.startsWith('#');
-  const canCreate = isTagSearch && word !== '' && !tags.some((tag) => tag.name === text.slice(1));
+  const typing = isTagSearch
+    ? draft.endsWith(' ')
+      ? ''
+      : (text.split(/\s+/).pop() ?? '').replace(/^#/, '')
+    : text;
+  const word = typing.toLowerCase();
+  const canCreate = isTagSearch && word !== '' && !tags.some((tag) => tag.name === typing);
+
+  // 點標籤是加進搜尋欄，不是立刻搜尋：可以再點別的標籤，按 Enter 才一起搜尋
+  function pickTag(name: string) {
+    // 已經是標籤搜尋：留下前面完整的標籤，只換掉正在輸入的那個
+    const kept = isTagSearch ? (draft.endsWith(' ') ? draft : draft.replace(/#[^#\s]*$/, '')) : '';
+    onDraftChange(`${kept}#${name} `);
+    inputRef.current?.focus();
+  }
+
+  function changeDraft(value: string) {
+    onDraftChange(value);
+    if (value.trim() === '') onCleared?.();
+  }
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -170,7 +192,7 @@ export function SearchOverlay({
                 aria-label={zhTW.history.search}
                 placeholder={zhTW.history.searchPlaceholder}
                 value={draft}
-                onChange={(event) => onDraftChange(event.target.value)}
+                onChange={(event) => changeDraft(event.target.value)}
                 className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
               />
               {draft && (
@@ -178,7 +200,7 @@ export function SearchOverlay({
                   type="button"
                   aria-label={copy.clearInput}
                   onClick={() => {
-                    onDraftChange('');
+                    changeDraft('');
                     inputRef.current?.focus();
                   }}
                   className="focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary/30 text-surface"
@@ -193,10 +215,9 @@ export function SearchOverlay({
           <TagSections
             tags={tags}
             word={word}
-            createName={canCreate ? text.slice(1) : null}
-            // 以 # 開頭代表只找標籤
-            onPick={(tag) => search(`#${tag.name}`)}
-            onCreated={() => {}}
+            createName={canCreate ? typing : null}
+            onPick={(tag) => pickTag(tag.name)}
+            onCreated={(tag) => pickTag(tag.name)}
             sectionClass="mt-6"
           />
 

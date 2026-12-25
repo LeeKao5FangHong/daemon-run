@@ -200,8 +200,13 @@ export const brokenRecordSchema = z.enum([
   'longestDuration',
   'largestAscent',
   'fastest5kRun',
+  'longestStreak',
 ]);
 export type BrokenRecord = z.infer<typeof brokenRecordSchema>;
+
+/** 打破紀錄之前的舊數值（距離、爬升為公尺，時間、5 公里為秒，持續週數為週）；只列出打破的項目 */
+export const previousRecordsSchema = z.partialRecord(brokenRecordSchema, z.number());
+export type PreviousRecords = z.infer<typeof previousRecordsSchema>;
 
 export const badgeGrantSchema = z.object({
   badgeId: uuidSchema,
@@ -214,6 +219,9 @@ export const createdActivityResponseSchema = z.object({
   version: z.number().int(),
   kcal: z.number(),
   brokenRecords: z.array(brokenRecordSchema).describe('這筆打破的個人紀錄（FR-TRD-05）'),
+  previousRecords: previousRecordsSchema
+    .optional()
+    .describe('打破的那幾項在這筆之前的舊數值，結果畫面並列顯示'),
   badges: z.array(badgeGrantSchema),
   // 舊版回應沒有 coins，前端當成沒有獎勵
   coins: coinRewardSchema.default(noCoinReward),

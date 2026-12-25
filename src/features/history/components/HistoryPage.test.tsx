@@ -1274,7 +1274,7 @@ describe('歷史列表', () => {
     expect(search).toHaveValue('');
   });
 
-  it('輸入時列出符合的標籤，點標籤以 #標籤 搜尋並記到最近搜尋', async () => {
+  it('輸入時列出符合的標籤，點標籤是加進搜尋欄（可再加別的），按 Enter 才搜尋並記到最近搜尋', async () => {
     vi.spyOn(activityApi, 'getTags').mockResolvedValue([
       { id: 't1', name: '河濱公園' },
       { id: 't2', name: '通勤' },
@@ -1283,22 +1283,50 @@ describe('歷史列表', () => {
     renderPage();
     await findRecords();
     const overlay = await openSearch();
+    const box = overlay.getByRole('searchbox');
 
-    await userEvent.type(overlay.getByRole('searchbox'), '河濱');
+    await userEvent.type(box, '河濱');
     expect(overlay.queryByRole('button', { name: '#通勤' })).not.toBeInTheDocument();
     await userEvent.click(await overlay.findByRole('button', { name: '#河濱公園' }));
+    expect(box).toHaveValue('#河濱公園 ');
+    // 點了標籤還沒搜尋；再點一個標籤接在後面
+    expect(getActivities).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ keyword: '#河濱公園' }),
+    );
+    await userEvent.click(await overlay.findByRole('button', { name: '#通勤' }));
+    expect(box).toHaveValue('#河濱公園 #通勤 ');
 
+    await userEvent.type(box, '{Enter}');
     await vi.waitFor(() =>
       expect(getActivities).toHaveBeenLastCalledWith(
-        expect.objectContaining({ keyword: '#河濱公園' }),
+        expect.objectContaining({ keyword: '#河濱公園 #通勤' }),
       ),
     );
     const reopened = await openSearch();
     expect(reopened.getByText(zhTW.history.searchOverlay.recent)).toBeInTheDocument();
     await userEvent.click(
-      reopened.getByRole('button', { name: zhTW.history.searchOverlay.remove('#河濱公園') }),
+      reopened.getByRole('button', {
+        name: zhTW.history.searchOverlay.remove('#河濱公園 #通勤'),
+      }),
     );
     expect(reopened.queryByText(zhTW.history.searchOverlay.recent)).not.toBeInTheDocument();
+  });
+
+  it('把搜尋欄的字全部刪光，不用按 Enter 就取消目前的搜尋', async () => {
+    const getActivities = mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const first = await openSearch();
+    await userEvent.type(first.getByRole('searchbox'), '晨跑{Enter}');
+    await vi.waitFor(() =>
+      expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '晨跑' })),
+    );
+
+    const overlay = await openSearch();
+    await userEvent.clear(overlay.getByRole('searchbox'));
+    await vi.waitFor(() =>
+      expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '' })),
+    );
   });
 
   it('搜尋畫面還沒輸入就列出全部標籤，按 X 確認後刪除該標籤', async () => {

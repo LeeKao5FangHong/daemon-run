@@ -17,6 +17,7 @@ export { useUpdateActivity } from './hooks/useUpdateActivity';
 export { activityKeys } from './queryKeys';
 export { isTourDemoOn, startTourDemo, stopTourDemo } from './tourDemo';
 export { TrendsPage } from './trends/TrendsPage';
+export { usePersonalRecords } from './trends/usePersonalRecords';
 export type {
   ActivityDetail,
   ActivityPage,

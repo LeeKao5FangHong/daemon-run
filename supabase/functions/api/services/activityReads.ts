@@ -159,18 +159,37 @@ export function decodeListCursor(value: string, sort: ActivitySort): ListCursor 
   }
 }
 
+// 沒有任何標籤符合時用的標籤 id：不會有紀錄掛在上面，結果為空
+const NO_TAG_ID = '00000000-0000-0000-0000-000000000000';
+
+/** 搜尋是「#標籤 #標籤」（兩個以上）時，換成這些標籤的 id（符合任一個）；不是則回傳 null */
+async function multiTagSearch(db: SupabaseClient, keyword?: string): Promise<string[] | null> {
+  const words = (keyword ?? '').trim().split(/\s+/);
+  if (words.length < 2 || !words.every((word) => word.length > 1 && word.startsWith('#'))) {
+    return null;
+  }
+  const names = new Set(words.map((word) => word.slice(1).toLowerCase()));
+  const { data, error } = await db.from('tags').select('id, name');
+  if (error) throw error;
+  const ids = (data as { id: string; name: string }[])
+    .filter((tag) => names.has(tag.name.toLowerCase()))
+    .map((tag) => tag.id);
+  return ids.length > 0 ? ids : [NO_TAG_ID];
+}
+
 async function queryList(
   db: SupabaseClient,
   deleted: boolean,
   options: ListOptions,
 ): Promise<{ rows: ListedRow[]; nextCursor: string | null }> {
   const after = options.cursor ? decodeListCursor(options.cursor, options.sort) : null;
+  const multi = await multiTagSearch(db, options.keyword);
   const { data, error } = await db.rpc('list_activities', {
     p_deleted: deleted,
-    p_keyword: options.keyword ?? null,
+    p_keyword: multi ? null : (options.keyword ?? null),
     p_types: options.types ?? null,
     p_moods: options.moods ?? null,
-    p_tag_ids: options.tagIds ?? null,
+    p_tag_ids: multi ? multi : (options.tagIds ?? null),
     p_include_hidden: options.includeHidden,
     p_min_distance_m: options.minDistanceM ?? null,
     p_max_distance_m: options.maxDistanceM ?? null,

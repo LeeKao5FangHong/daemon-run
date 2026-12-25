@@ -227,6 +227,20 @@
   }
 }
 
+/* 計時頁「早上」時段的天空：和 bg-sky-morning 同色，深色模式也維持早上的樣子 */
+@utility bg-sky-day {
+  background-image: linear-gradient(
+    to bottom,
+    #75c4e9 0%,
+    #79c5e2 11%,
+    #85c9d0 25%,
+    #99cfb2 43%,
+    #b5d889 62%,
+    #d9e354 82%,
+    #fcee21 100%
+  );
+}
+
 /* 背景／計時 早（design-system.md「漸層」） */
 @utility bg-sky-morning {
   background-image: linear-gradient(

@@ -15,10 +15,11 @@ import { BadgeEarnedOverlay, ConfettiRain, grantBadges, useBadges } from '@/feat
 import { formatDistanceKm, formatKcal } from '@/lib/formatActivity';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
-import type { BrokenRecord } from '@/types/api/activities';
+import type { BrokenRecord, PreviousRecords } from '@/types/api/activities';
 import { noCoinReward, type CoinReward } from '@/types/api/character';
 
 import { BrokenRecords } from './BrokenRecords';
+import { formatDuration } from './resultFormat';
 import { CoinRewardSummary } from './CoinRewardSummary';
 import { EarnedBadges } from './EarnedBadges';
 import { GoalProgressCard } from './GoalProgressCard';
@@ -28,15 +29,10 @@ const copy = zhTW.workout;
 const SHOW_REWARDS: boolean = false;
 const NO_BADGES: string[] = [];
 const NO_RECORDS: BrokenRecord[] = [];
-const CARD = 'w-full rounded-card border-2 border-primary bg-surface p-4 shadow-card';
+const CARD =
+  'w-full rounded-card border-2 border-primary bg-surface p-4 shadow-card night:text-white';
 
 const pad = (value: number) => String(value).padStart(2, '0');
-
-function formatDuration(totalSec: number): string {
-  const hours = Math.floor(totalSec / 3600);
-  const rest = `${pad(Math.floor(totalSec / 60) % 60)}:${pad(totalSec % 60)}`;
-  return hours > 0 ? `${hours}:${rest}` : rest;
-}
 
 const clock = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
@@ -59,8 +55,8 @@ function Stat({
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
-      <p className="flex items-center gap-1.5 text-small text-muted">
-        <span className="text-primary">{icon}</span>
+      <p className="flex items-center gap-1.5 text-small text-muted night:text-white">
+        <span className="text-primary night:text-white">{icon}</span>
         {label}
       </p>
       <p className="mt-1 text-title tabular-nums">
@@ -114,6 +110,7 @@ type WorkoutResultProps = {
   earnedBadgeIds?: string[];
   // 這筆紀錄打破的個人紀錄（FR-TRD-05）
   brokenRecords?: BrokenRecord[];
+  previousRecords?: PreviousRecords;
   // 這筆紀錄獲得的荷包蛋（FR-COIN-07）；沒有保存紀錄就沒有
   coins?: CoinReward;
 };
@@ -128,6 +125,7 @@ export function WorkoutResult({
   kcal = null,
   earnedBadgeIds = NO_BADGES,
   brokenRecords = NO_RECORDS,
+  previousRecords,
   coins = noCoinReward,
 }: WorkoutResultProps) {
   // 回應只有 id，名稱與圖示從徽章列表取得
@@ -207,7 +205,13 @@ export function WorkoutResult({
 
           <GoalProgressCard startedAt={startedAt} durationSec={durationSec} className={CARD} />
 
-          <BrokenRecords records={brokenRecords} className={CARD} />
+          <BrokenRecords
+            records={brokenRecords}
+            previousRecords={previousRecords}
+            distanceM={distanceM}
+            durationSec={durationSec}
+            className={CARD}
+          />
 
           <CoinRewardSummary coins={coins} className={CARD} />
 

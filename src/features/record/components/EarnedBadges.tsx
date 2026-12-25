@@ -11,8 +11,17 @@ const PIN_SIZE = 68;
 const PIN_STEP = 48;
 const PIN_RISE = 30;
 const MAX_PINS = 6;
+// 兩枚時左右各偏移的距離：比一半寬度小很多，兩枚明顯重疊
+const PAIR_OFFSET = 8;
 
 function pinPositions(count: number) {
+  // 只有兩枚：一枚在左上、一枚在右下（第一枚在前面、右下）
+  if (count === 2) {
+    return [
+      { x: PAIR_OFFSET, row: 0 },
+      { x: -PAIR_OFFSET, row: 1 },
+    ];
+  }
   const positions: { x: number; row: number }[] = [];
   for (let row = 0; positions.length < count; row += 1) {
     const inRow = Math.min(row + 1, count - positions.length);
@@ -31,7 +40,10 @@ function Pins({ badges }: { badges: Badge[] }) {
   const rows = positions[positions.length - 1].row;
 
   return (
-    <div className="relative shrink-0" style={{ width, height: PIN_SIZE + rows * PIN_RISE }}>
+    <div
+      className="relative shrink-0" // 徽章圖寬高比 600:550，容器高度照圖的實際高度算，文字才會對齊徽章的視覺中心
+      style={{ width, height: (PIN_SIZE * 550) / 600 + rows * PIN_RISE }}
+    >
       {pins.map((badge, index) => (
         <span
           key={badge.id}
@@ -72,10 +84,10 @@ export function EarnedBadges({ badges, className }: { badges: Badge[]; className
   return (
     <section className={className}>
       <h2 className="flex items-center gap-2 text-button">
-        <GiftIcon className="size-6 text-error [&_rect]:fill-yellow" />
+        <GiftIcon className="size-6 text-error night:text-white [&_rect]:fill-yellow" />
         {copy.newBadge}
       </h2>
-      {/* 上下間距相同（卡片內距 16px），內容垂直置中 */}
+      {/* 徽章與文字同一行：文字放在徽章圖片以外剩下的空白處，水平與垂直都置中 */}
       <div className="mt-4 flex items-center gap-4">
         {isSingle ? (
           <BadgeIcon
@@ -86,7 +98,7 @@ export function EarnedBadges({ badges, className }: { badges: Badge[]; className
         ) : (
           <Pins badges={badges} />
         )}
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col items-center justify-center self-stretch text-center">
           <p className="text-title">{isSingle ? first.name : copy.badgeCount(badges.length)}</p>
           <p className="text-caption text-muted">
             {isSingle ? first.description : badges.map((badge) => badge.name).join('、')}
@@ -94,7 +106,7 @@ export function EarnedBadges({ badges, className }: { badges: Badge[]; className
           <Link
             to="/badges"
             data-sfx="button"
-            className="focus-ring press-bounce mt-2 inline-flex h-8.5 items-center rounded-full border-2 border-primary bg-lime px-6 text-small font-bold"
+            className="focus-ring press-bounce mt-2 inline-flex h-8.5 w-fit items-center rounded-full border-2 border-primary bg-lime px-6 text-small font-bold"
           >
             {copy.viewBadge}
           </Link>

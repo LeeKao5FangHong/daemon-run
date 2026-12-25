@@ -32,7 +32,7 @@ export function LiveStatsPanel({
 
   return (
     <dl
-      className={`grid w-full grid-cols-3 rounded-card py-3 text-center ${isNight ? 'divide-x-2 divide-surface/30 bg-overlay/50 text-surface' : 'divide-x-2 divide-primary/30 bg-surface/85'}`}
+      className={`grid w-full grid-cols-3 rounded-card py-3 text-center ${isNight ? 'divide-x-2 divide-white/30 bg-overlay/50 text-white' : 'divide-x-2 divide-primary/30 bg-surface/85 night:divide-white/30 night:bg-overlay/50 night:text-white'}`}
     >
       {stats.map(({ label, value }) => (
         <div key={label} className="px-1">

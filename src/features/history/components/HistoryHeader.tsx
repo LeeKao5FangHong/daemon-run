@@ -210,6 +210,9 @@ export function HistoryHeader({
             originRef={searchBarRef}
             draft={draft}
             onDraftChange={setDraft}
+            onCleared={() => {
+              if (keyword !== '') onSearch('');
+            }}
             onClose={() => setIsSearching(false)}
             onSearch={(next) => {
               setIsSearching(false);

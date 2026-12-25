@@ -9,6 +9,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { formatDistance } from '@/lib/units';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
+import type { PersonalRecordsResponse } from '@/types/api/trends';
 import { activityTypeSchema } from '@/types/enums';
 
 import type { Period } from './dates';
@@ -18,6 +19,7 @@ import { PersonalRecordList } from './PersonalRecordList';
 import { StreakCard, StreakRing } from './StreakCard';
 import { usePersonalRecords } from './usePersonalRecords';
 import { useTrends } from './useTrends';
+import { useTypeTotals } from './useTypeTotals';
 
 const text = zhTW.trends;
 const TYPE_BG = { walk: 'bg-activity-walk', run: 'bg-activity-run', ride: 'bg-activity-ride' };
@@ -48,6 +50,17 @@ const compare = (now: number, before: number, digits: number, unit: string) => {
   };
 };
 
+// 目前與最長持續週數：選單一運動類型時用該類型的週數，全部類型用總週數
+function streakOf(records: PersonalRecordsResponse, filter: ActivityType | 'all') {
+  const type = filter === 'all' ? undefined : filter;
+  return {
+    currentWeeks:
+      (type ? records.currentStreakWeeksByType?.[type] : undefined) ?? records.currentStreakWeeks,
+    longestWeeks:
+      (type ? records.longestStreakWeeksByType?.[type] : undefined) ?? records.longestStreakWeeks,
+  };
+}
+
 export function TrendsPage() {
   const [{ period, offset }, setView] = useState<{ period: Period; offset: number }>({
     period: 'week',
@@ -56,7 +69,10 @@ export function TrendsPage() {
   const [filter, setFilter] = useState<ActivityType | 'all'>('all');
   const { profile, summary, weekly } = useTrends(period, offset);
   const records = usePersonalRecords();
-  const queries = [profile, summary, weekly, records];
+  const onlyType = filter === 'all' ? undefined : filter;
+  // 選單一類型時，熱量、時間、次數、天數由該類型的紀錄在前端加總
+  const typeTotals = useTypeTotals(onlyType, summary.data?.current, summary.data?.previous);
+  const queries = [profile, summary, weekly, records, typeTotals.current, typeTotals.previous];
 
   function renderBody() {
     if (queries.some((query) => query.isError)) {
@@ -72,12 +88,13 @@ export function TrendsPage() {
 
     const { current, previous } = summary.data;
     const { unitSystem } = profile.data;
-    // 後端只分類型提供距離和每週熱量；其他總量沒有分類，選了單一類型就不顯示
-    const onlyType = filter === 'all' ? undefined : filter;
     const types = onlyType ? [onlyType] : activityTypeSchema.options;
     const count = onlyType
       ? current.activityCountByType && (current.activityCountByType[onlyType] ?? 0)
       : current.activityCount;
+
+    const now = onlyType ? typeTotals.current.data : current;
+    const before = onlyType ? typeTotals.previous.data : previous;
 
     const metric = (label: string, now: number, before: number, digits: number, unit: string) => {
       const { amount, isSame } = compare(now, before, digits, unit);
@@ -93,10 +110,7 @@ export function TrendsPage() {
 
     return (
       <>
-        <StreakCard
-          currentWeeks={records.data.currentStreakWeeks}
-          longestWeeks={records.data.longestStreakWeeks}
-        />
+        <StreakCard {...streakOf(records.data, filter)} />
         <div className="flex items-center gap-3">
           <h2 className="text-body font-bold">
             {onlyType ? zhTW.activityType[onlyType] : text.all}
@@ -106,24 +120,18 @@ export function TrendsPage() {
         </div>
         {/* 寬螢幕：左邊總量卡，右邊三種運動；窄螢幕上下排列 */}
         <div className={`grid gap-3 ${onlyType ? '' : 'md:grid-cols-2'}`}>
-          {!onlyType && (
+          {now && before && (
             <div className="grid grid-cols-2 content-center gap-y-2 rounded-card bg-surface py-2 shadow-card night:bg-surface-hover">
-              {metric(text.metrics.kcal, current.kcal, previous.kcal, 0, 'kcal')}
+              {metric(text.metrics.kcal, now.kcal, before.kcal, 0, 'kcal')}
               {metric(
                 text.metrics.time,
-                current.movingSec / 3600,
-                previous.movingSec / 3600,
+                now.movingSec / 3600,
+                before.movingSec / 3600,
                 1,
                 text.hours,
               )}
-              {metric(
-                text.metrics.count,
-                current.activityCount,
-                previous.activityCount,
-                0,
-                text.times,
-              )}
-              {metric(text.metrics.days, current.activeDays, previous.activeDays, 0, text.days)}
+              {metric(text.metrics.count, now.activityCount, before.activityCount, 0, text.times)}
+              {metric(text.metrics.days, now.activeDays, before.activeDays, 0, text.days)}
             </div>
           )}
           <ul className="grid content-between gap-3">
@@ -176,7 +184,7 @@ export function TrendsPage() {
             <WeeklyKcalBarChart weeks={weekly.data.weeks} type={onlyType} />
           </Suspense>
         </section>
-        <PersonalRecordList records={records.data} unitSystem={unitSystem} />
+        <PersonalRecordList records={records.data} unitSystem={unitSystem} type={filter} />
       </>
     );
   }
@@ -195,14 +203,7 @@ export function TrendsPage() {
           onChange={(nextPeriod, nextOffset) => setView({ period: nextPeriod, offset: nextOffset })}
         />
       }
-      headerContent={
-        records.data && (
-          <StreakRing
-            currentWeeks={records.data.currentStreakWeeks}
-            longestWeeks={records.data.longestStreakWeeks}
-          />
-        )
-      }
+      headerContent={records.data && <StreakRing {...streakOf(records.data, filter)} />}
     >
       <div className="flex flex-col gap-3">
         {/* 週月年放在內容裡，跟著頁面捲動；固定在頁首的只有日期列 */}

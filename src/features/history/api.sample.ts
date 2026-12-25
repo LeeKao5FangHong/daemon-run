@@ -371,7 +371,14 @@ function matches(activity: SampleActivity, filters: ActivityFilters) {
   const raw = filters.keyword.trim().toLowerCase();
   // # 開頭只比對標籤
   const isTagSearch = raw.startsWith('#');
-  const keyword = isTagSearch ? raw.slice(1) : raw;
+  // 可以一次搜尋多個標籤（#a #b）：符合任一個就列入
+  const keywords = isTagSearch
+    ? raw
+        .split(/\s+/)
+        .map((word) => word.replace(/^#/, ''))
+        .filter(Boolean)
+    : [raw];
+  const keyword = keywords.join('');
   const names = TAGS.filter((tag) => activity.tagIds.includes(tag.id)).map((tag) => tag.name);
   const { distanceM, startedAt, mood } = activity;
 
@@ -379,7 +386,7 @@ function matches(activity: SampleActivity, filters: ActivityFilters) {
     (includeHidden || !activity.isHidden) &&
     (keyword === '' ||
       (isTagSearch ? names : [activity.title, ...names]).some((text) =>
-        text.toLowerCase().includes(keyword),
+        keywords.some((word) => text.toLowerCase().includes(word)),
       )) &&
     (types.length === 0 || types.includes(activity.type)) &&
     (tagIds.length === 0 || activity.tagIds.some((id) => tagIds.includes(id))) &&
@@ -486,7 +493,14 @@ export const sampleActivityApi: ActivityApi = {
     }));
     // 荷包蛋由後端判斷，範例不發
     const coins = { items: [], isTooOld: false };
-    return { activityId, kcal: calculated(input).kcal, brokenRecords: [], badges, coins };
+    return {
+      activityId,
+      kcal: calculated(input).kcal,
+      brokenRecords: [],
+      previousRecords: {},
+      badges,
+      coins,
+    };
   },
   async getTags() {
     return TAGS;
