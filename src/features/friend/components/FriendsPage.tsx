@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -16,9 +16,10 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
 import { MAX_FRIENDS } from '@/types/api/friends';
 
-import { useFriends, useSetFavorite } from '../hooks/useFriends';
+import { useFriendRequests, useFriends, useSetFavorite } from '../hooks/useFriends';
 import { filterFriends, sortFriends, type FriendSort } from '../listRules';
 import { FriendAvatar } from './FriendAvatar';
+import { FriendRequestsDialog } from './FriendRequests';
 import { FloatingMenu } from './FloatingMenu';
 import { LastSeenTag } from './LastSeenTag';
 import { FriendMoreMenu } from './FriendMoreMenu';
@@ -36,6 +37,14 @@ export function FriendsPage() {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const friends = useFriends();
   const setFavorite = useSetFavorite();
+  const requests = useFriendRequests();
+  // 好友申請通知會帶 ?requests=1 進來，直接開好友申請視窗
+  const [params, setParams] = useSearchParams();
+  const [isRequestsOpen, setIsRequestsOpen] = useState(params.get('requests') === '1');
+  const closeRequests = () => {
+    setIsRequestsOpen(false);
+    if (params.has('requests')) setParams({}, { replace: true });
+  };
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<FriendSort>('added');
   const [isSortOpen, setIsSortOpen] = useState(false);
@@ -44,10 +53,23 @@ export function FriendsPage() {
 
   const actions = (
     <div className="flex items-center gap-2">
+      {/* 好友申請在「黑名單」左邊，有待回覆的申請時顯示數量 */}
+      <button
+        type="button"
+        onClick={() => setIsRequestsOpen(true)}
+        className="focus-ring press-bounce flex cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-surface px-3 py-1.5 text-body font-bold whitespace-nowrap text-primary max-lg:h-11 max-lg:py-0 lg:px-4"
+      >
+        {text.requests.open}
+        {requests.data !== undefined && requests.data.length > 0 && (
+          <span className="flex min-w-5 items-center justify-center rounded-full bg-error px-1 text-small leading-5 text-white">
+            {requests.data.length}
+          </span>
+        )}
+      </button>
       {/* 黑名單在「加好友」左邊 */}
       <Link
         to="/friends/blocked"
-        className="focus-ring press-bounce flex items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-surface px-4 py-1.5 text-body font-bold text-primary"
+        className="focus-ring press-bounce flex items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-surface px-3 py-1.5 text-body font-bold whitespace-nowrap text-primary max-lg:h-11 max-lg:py-0 lg:px-4"
       >
         {text.more.blockedList}
       </Link>
@@ -264,6 +286,7 @@ export function FriendsPage() {
       action={isDesktop ? actions : undefined}
     >
       {body}
+      {isRequestsOpen && <FriendRequestsDialog onClose={closeRequests} />}
     </SceneryPageFrame>
   );
 }

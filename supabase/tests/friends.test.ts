@@ -509,7 +509,7 @@ describe('催運動（FR-FRND-19..21）', () => {
       .select('type, body, channels')
       .eq('user_id', bob.id);
     expect(notifications.data).toEqual([
-      { type: 'friend_nudge', body: '小愛提醒你去運動！', channels: ['in_app'] },
+      { type: 'friend_nudge', body: '小愛 提醒你去運動！', channels: ['in_app'] },
     ]);
 
     const taken = await callApi<{ items: { fromName: string }[] }>('POST /friends/me/nudges/take', {

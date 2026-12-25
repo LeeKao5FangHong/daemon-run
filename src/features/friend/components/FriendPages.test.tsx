@@ -5,12 +5,18 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetSampleCharacter } from '@/features/character/api.sample';
+import { userApi } from '@/features/user/api';
 import { dismissToast, getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
+import { TEST_PROFILE } from '@/test/profileFixture';
 
 import { friendApi } from '../api';
 import { FriendError } from '../errors';
-import { resetFriendSample, setFriendSampleOwner } from '../api.sample';
+import {
+  resetFriendSample,
+  setFriendSampleOwner,
+  simulateIncomingFriendRequest,
+} from '../api.sample';
 import { AddFriendPage } from './AddFriendPage';
 import { BlockListPage } from './BlockListPage';
 import { FriendDetailPage } from './FriendDetailPage';
@@ -350,144 +356,237 @@ describe('好友列表（FR-FRND-07）', () => {
   });
 });
 
-describe('加好友（FR-FRND-01..06）', () => {
-  it('產生邀請碼後顯示碼、30 分鐘有效與剩餘時間', async () => {
-    const user = userEvent.setup();
+const DEMO_UID = '428153907';
+
+describe('加好友：UID、確認畫面與好友邀請', () => {
+  it('顯示我固定的 UID：重新進入頁面還是同一組，沒有重新產生的按鈕', async () => {
+    const first = renderAt('/friends/add');
+    const uid = (await screen.findByLabelText(text.add.uidLabel)).textContent;
+    expect(uid).toMatch(/^\d{9}$/);
+    expect(screen.queryByRole('button', { name: /重新產生/ })).not.toBeInTheDocument();
+    // 載入中的轉圈
+    first.unmount();
     renderAt('/friends/add');
-    await user.click(await screen.findByRole('button', { name: text.add.create }));
-    expect(await screen.findByText(text.add.remaining(30), { exact: false })).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(text.add.validFor))).toBeInTheDocument();
-    expect((await friendApi.getInvite())?.code).toMatch(/^[A-Z2-9]{8}$/);
+    expect(screen.getByText(text.add.uidLoading)).toBeInTheDocument();
+    expect((await screen.findByLabelText(text.add.uidLabel)).textContent).toBe(uid);
   });
 
-  it('AC-FRND-02 輸入有效的邀請碼後成為好友並提示', async () => {
+  it('QR code 平常不顯示，按「查看我的 QR code」才用提示窗顯示，可關閉', async () => {
     const user = userEvent.setup();
+    vi.spyOn(userApi, 'getProfile').mockResolvedValue(TEST_PROFILE);
     renderAt('/friends/add');
-    await user.type(await screen.findByLabelText(text.add.enterLabel), 'friend88');
+    await screen.findByLabelText(text.add.uidLabel);
+    expect(screen.queryByRole('img', { name: text.add.qrAlt })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.add.viewQr }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('img', { name: text.add.qrAlt })).toBeInTheDocument();
+    // QR code 下方顯示我的暱稱
+    expect(await within(dialog).findByText(TEST_PROFILE.nickname)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: text.add.qrClose }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('輸入 UID 搜尋後先出現確認畫面（頭像與暱稱），確認才送出邀請，邀請送出時還不是好友', async () => {
+    const user = userEvent.setup();
+    const before = (await friendApi.listFriends()).length;
+    renderAt('/friends/add');
+    await user.type(await screen.findByLabelText(text.add.enterLabel), DEMO_UID);
     await user.click(screen.getByRole('button', { name: text.add.submit }));
-    await waitFor(() => expect(getToast()).toBe(text.add.added('小豆')));
-    expect((await friendApi.listFriends()).map((item) => item.name)).toContain('小豆');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(text.add.confirm.none)).toBeInTheDocument();
+    // 還沒按確認，不會送出邀請
+    expect(await friendApi.listFriends()).toHaveLength(before);
+    await user.click(within(dialog).getByRole('button', { name: text.add.confirm.send }));
+    await waitFor(() => expect(getToast()).toMatch(/已向.+送出好友邀請/));
+    expect(await friendApi.listFriends()).toHaveLength(before);
   });
 
-  it.each([
-    ['AC-FRND-03 過期的碼', 'OLDCODE9', text.add.errors.invalid],
-    ['AC-FRND-03 不存在的碼', 'NOSUCH99', text.add.errors.invalid],
-  ])('%s一律顯示同一句，不說明原因', async (_, code, message) => {
+  it('取消確認畫面不會送出邀請', async () => {
     const user = userEvent.setup();
+    const send = vi.spyOn(friendApi, 'sendRequest');
     renderAt('/friends/add');
-    await user.type(await screen.findByLabelText(text.add.enterLabel), code);
+    await user.type(await screen.findByLabelText(text.add.enterLabel), DEMO_UID);
     await user.click(screen.getByRole('button', { name: text.add.submit }));
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: text.add.confirm.cancel }));
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('AC-FRND-05 輸入自己的邀請碼提示不能加自己', async () => {
+  it('對方已經邀請過我：確認畫面直接寫成為好友，按下後兩邊成為好友', async () => {
+    const user = userEvent.setup();
+    simulateIncomingFriendRequest('6f1d1c1a-0003-4a7e-9d10-000000000003');
+    renderAt('/friends/add');
+    await user.type(await screen.findByLabelText(text.add.enterLabel), DEMO_UID);
+    await user.click(screen.getByRole('button', { name: text.add.submit }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(text.add.confirm.incoming)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.add.confirm.accept }));
+    await waitFor(() => expect(getToast()).toMatch(/已加.+為好友/));
+    expect(await friendApi.listFriends()).toHaveLength(3);
+  });
+
+  it('已送出過邀請：確認畫面只說明在等對方同意，沒有送出鈕', async () => {
+    const user = userEvent.setup();
+    await friendApi.sendRequest(DEMO_UID);
+    renderAt('/friends/add');
+    await user.type(await screen.findByLabelText(text.add.enterLabel), DEMO_UID);
+    await user.click(screen.getByRole('button', { name: text.add.submit }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(text.add.confirm.requested)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: text.add.confirm.send })).toBeNull();
+  });
+
+  it('UID 不存在：只顯示「UID 無效」，不出現確認畫面', async () => {
     const user = userEvent.setup();
     renderAt('/friends/add');
-    await user.click(await screen.findByRole('button', { name: text.add.create }));
-    const code = (await friendApi.getInvite())!.code;
-    await user.type(screen.getByLabelText(text.add.enterLabel), code);
+    await user.type(await screen.findByLabelText(text.add.enterLabel), '999999999');
+    await user.click(screen.getByRole('button', { name: text.add.submit }));
+    expect(await screen.findByText(text.add.errors.invalid)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('輸入自己的 UID 提示不能加自己', async () => {
+    const user = userEvent.setup();
+    renderAt('/friends/add');
+    const own = (await screen.findByLabelText(text.add.uidLabel)).textContent ?? '';
+    await user.type(screen.getByLabelText(text.add.enterLabel), own);
     await user.click(screen.getByRole('button', { name: text.add.submit }));
     expect(await screen.findByText(text.add.errors.self)).toBeInTheDocument();
   });
 
-  it('AC-FRND-18 黑名單裡的人要先移出才能加', async () => {
+  it('黑名單裡的人要先移出才能加', async () => {
+    const user = userEvent.setup();
     await friendApi.redeemInvite('FRIEND88');
     await friendApi.blockFriend('6f1d1c1a-0003-4a7e-9d10-000000000003');
-    const user = userEvent.setup();
     renderAt('/friends/add');
-    await user.type(await screen.findByLabelText(text.add.enterLabel), 'FRIEND99');
+    await user.type(await screen.findByLabelText(text.add.enterLabel), DEMO_UID);
     await user.click(screen.getByRole('button', { name: text.add.submit }));
     expect(await screen.findByText(text.add.errors.blockedByMe)).toBeInTheDocument();
   });
 
   it('輸入錯誤太多次被暫時鎖住時，提示稍後再試', async () => {
-    vi.spyOn(friendApi, 'redeemInvite').mockRejectedValueOnce(new FriendError('rate_limited'));
     const user = userEvent.setup();
+    vi.spyOn(friendApi, 'lookupUid').mockRejectedValueOnce(new FriendError('rate_limited'));
     renderAt('/friends/add');
-    await user.type(await screen.findByLabelText(text.add.enterLabel), 'NOSUCH99');
+    await user.type(await screen.findByLabelText(text.add.enterLabel), '999999999');
     await user.click(screen.getByRole('button', { name: text.add.submit }));
     expect(await screen.findByText(text.add.errors.rateLimited)).toBeInTheDocument();
   });
 
-  it('沒輸入就送出提示請輸入邀請碼', async () => {
+  it('沒輸入就搜尋提示請輸入 UID', async () => {
     const user = userEvent.setup();
     renderAt('/friends/add');
     await user.click(await screen.findByRole('button', { name: text.add.submit }));
-    expect(screen.getByText(text.add.errors.empty)).toBeInTheDocument();
+    expect(await screen.findByText(text.add.errors.empty)).toBeInTheDocument();
   });
 
-  it('AC-FRND-07 不支援系統分享時，分享會複製含邀請碼的文字並提示「已複製」', async () => {
+  it('貼上整段分享文字：自動只留下 UID 那一段', async () => {
     const user = userEvent.setup();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: { writeText } });
     renderAt('/friends/add');
-    await user.click(await screen.findByRole('button', { name: text.add.create }));
-    const code = (await friendApi.getInvite())!.code;
-    await user.click(await screen.findByRole('button', { name: text.add.share }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(text.add.shareText(code)));
-    expect(getToast()).toBe(text.add.copied);
-    expect(text.add.shareText(code)).toContain('30 分鐘內有效');
-    vi.unstubAllGlobals();
+    const field = await screen.findByLabelText(text.add.enterLabel);
+    await user.click(field);
+    await user.paste(
+      '我有遊玩 daemon run，快來加我吧～我的 UID：715036482\nhttps://example.com/friends/add?uid=715036482',
+    );
+    expect(field).toHaveValue('715036482');
   });
 
-  it('支援系統分享時用系統分享', async () => {
+  it('輸入框右邊的貼上鈕：剪貼簿是整段分享文字也只取出 UID', async () => {
     const user = userEvent.setup();
-    const share = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, share });
     renderAt('/friends/add');
-    await user.click(await screen.findByRole('button', { name: text.add.create }));
-    await user.click(await screen.findByRole('button', { name: text.add.share }));
-    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
-    vi.unstubAllGlobals();
-  });
-
-  it('輸入框右邊的貼上鈕：從剪貼簿貼入並轉成大寫英數字', async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      clipboard: { readText: vi.fn().mockResolvedValue(' friend-88 ') },
-    });
-    renderAt('/friends/add');
+    vi.spyOn(navigator.clipboard, 'readText').mockResolvedValue(
+      '我有遊玩 daemon run，快來加我吧～我的 UID：428153907',
+    );
     await user.click(await screen.findByRole('button', { name: text.add.paste }));
-    await waitFor(() => expect(screen.getByLabelText(text.add.enterLabel)).toHaveValue('FRIEND88'));
-    vi.unstubAllGlobals();
+    expect(screen.getByLabelText(text.add.enterLabel)).toHaveValue('428153907');
   });
 
-  it('邀請碼框右邊的複製鈕：複製邀請碼並提示「已複製」', async () => {
-    const user = userEvent.setup();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    renderAt('/friends/add');
-    await user.click(await screen.findByRole('button', { name: text.add.create }));
-    const code = (await friendApi.getInvite())!.code;
-    await user.click(await screen.findByRole('button', { name: text.add.copyCode }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(code));
-    expect(getToast()).toBe(text.add.copied);
-    vi.unstubAllGlobals();
+  it('從加好友連結（?uid=）進來：自動帶入並直接出現確認畫面', async () => {
+    renderAt('/friends/add?uid=715036482');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it('輸入後出現清除鈕（在貼上鈕左邊），按下清空輸入與錯誤', async () => {
+  it('AC-FRND-07 不支援系統分享時，分享會複製含 UID 與連結的文字並提示「已複製」', async () => {
     const user = userEvent.setup();
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     renderAt('/friends/add');
-    const input = await screen.findByLabelText(text.add.enterLabel);
-    expect(screen.queryByRole('button', { name: text.add.clear })).not.toBeInTheDocument();
-    await user.type(input, 'abc');
-    const clear = screen.getByRole('button', { name: text.add.clear });
-    const paste = screen.getByRole('button', { name: text.add.paste });
-    expect(clear.compareDocumentPosition(paste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(clear);
-    expect(input).toHaveValue('');
-    expect(screen.queryByRole('button', { name: text.add.clear })).not.toBeInTheDocument();
+    await screen.findByLabelText(text.add.uidLabel);
+    await user.click(screen.getByRole('button', { name: text.add.share }));
+    await waitFor(() => expect(getToast()).toBe(text.add.copied));
+    expect(writeText.mock.calls[0]?.[0]).toMatch(/UID：\d{9}[\s\S]*\/friends\/add\?uid=/);
   });
 
-  it('「提前關閉邀請碼」：關閉後不再顯示碼，別人輸入這個碼也無效', async () => {
+  it('UID 框右邊的複製鈕：複製 UID 並提示「已複製」', async () => {
     const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     renderAt('/friends/add');
-    await user.click(await screen.findByRole('button', { name: text.add.create }));
-    await friendApi.getInvite();
-    await user.click(await screen.findByRole('button', { name: text.add.closeInvite }));
-    await waitFor(() => expect(getToast()).toBe(text.add.inviteClosed));
-    expect(await friendApi.getInvite()).toBeNull();
-    expect(screen.getByRole('button', { name: text.add.create })).toBeInTheDocument();
+    const uid = (await screen.findByLabelText(text.add.uidLabel)).textContent ?? '';
+    await user.click(screen.getByRole('button', { name: text.add.copyUid }));
+    await waitFor(() => expect(getToast()).toBe(text.add.copied));
+    expect(writeText).toHaveBeenCalledWith(uid);
+  });
+});
+
+describe('收到的好友申請', () => {
+  const FROM = '6f1d1c1a-0003-4a7e-9d10-000000000003';
+
+  async function openRequests(user: ReturnType<typeof userEvent.setup>) {
+    // 手機版與電腦版的按鈕各有一顆，測試環境不套用版面樣式，取第一顆
+    const [button] = await screen.findAllByRole('button', { name: new RegExp(text.requests.open) });
+    await user.click(button!);
+    return screen.findByRole('region', { name: text.requests.title });
+  }
+
+  it('好友申請按鈕在黑名單左邊，有申請時顯示數量', async () => {
+    simulateIncomingFriendRequest(FROM);
+    renderAt('/friends');
+    const [button] = await screen.findAllByRole('button', { name: new RegExp(text.requests.open) });
+    expect(button).toHaveTextContent('1');
+    const blocked = screen.getAllByRole('link', { name: text.more.blockedList })[0]!;
+    expect(
+      button!.compareDocumentPosition(blocked) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('從通知點進來（?requests=1）會直接開好友申請視窗', async () => {
+    simulateIncomingFriendRequest(FROM);
+    renderAt('/friends?requests=1');
+    const section = await screen.findByRole('region', { name: text.requests.title });
+    expect(
+      await within(section).findByRole('button', { name: text.requests.accept }),
+    ).toBeInTheDocument();
+  });
+
+  it('按好友申請開跳窗，按同意後成為好友、申請消失', async () => {
+    const user = userEvent.setup();
+    simulateIncomingFriendRequest(FROM);
+    renderAt('/friends');
+    const section = await openRequests(user);
+    await user.click(within(section).getByRole('button', { name: text.requests.accept }));
+    await waitFor(() => expect(getToast()).toMatch(/已加.+為好友/));
+    expect(await within(section).findByText(text.requests.empty)).toBeInTheDocument();
+    expect(await friendApi.listFriends()).toHaveLength(3);
+  });
+
+  it('按婉拒後申請消失，沒有成為好友', async () => {
+    const user = userEvent.setup();
+    simulateIncomingFriendRequest(FROM);
+    renderAt('/friends');
+    const section = await openRequests(user);
+    await user.click(within(section).getByRole('button', { name: text.requests.decline }));
+    await waitFor(() => expect(getToast()).toBe(text.requests.declined));
+    expect(await friendApi.listFriends()).toHaveLength(2);
+  });
+
+  it('沒有申請時，跳窗顯示「目前沒有好友申請」，列表頁不再直接顯示申請', async () => {
+    const user = userEvent.setup();
+    renderAt('/friends');
+    await screen.findByRole('list', { name: text.title });
+    expect(screen.queryByRole('region', { name: text.requests.title })).not.toBeInTheDocument();
+    const section = await openRequests(user);
+    expect(within(section).getByText(text.requests.empty)).toBeInTheDocument();
   });
 });

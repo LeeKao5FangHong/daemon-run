@@ -1,6 +1,7 @@
 import {
   DEFAULT_DISPLAY_ITEMS,
   INVITE_CODE_CHARS,
+  FRIEND_UID_LENGTH,
   INVITE_CODE_LENGTH,
   INVITE_VALID_MS,
   MAX_FRIENDS,
@@ -10,6 +11,7 @@ import {
   type DisplayItem,
   type Friend,
   type FriendLook,
+  type FriendRequest,
   type IncomingNudge,
   type Invite,
   type NudgeResult,
@@ -196,6 +198,12 @@ const DEMO_INVITES: Record<string, { userId: string; isExpired: boolean }> = {
   OLDCODE9: { userId: '6f1d1c1a-0003-4a7e-9d10-000000000003', isExpired: true },
 };
 
+// 範例 UID：對照到內建的範例使用者，讓加好友畫面可以完整操作
+const DEMO_UIDS: Record<string, string> = {
+  '428153907': '6f1d1c1a-0003-4a7e-9d10-000000000003',
+  '715036482': '6f1d1c1a-0004-4a7e-9d10-000000000004',
+};
+
 // 畫面示範用的好友（自動測試的初始好友不含他們，避免數量與名單被改動）
 const DEMO_FRIENDS = [
   { id: '6f1d1c1a-0005-4a7e-9d10-000000000005', remark: null },
@@ -212,6 +220,12 @@ type SampleState = {
   // 標成最愛的好友 id
   favorites: string[];
   invite: Invite | null;
+  // 我的 UID（第一次取用時產生）
+  uid: string | null;
+  // 收到的好友邀請（範例用 simulateIncomingFriendRequest 加入）
+  requests: Array<{ id: string; userId: string; createdAt: number }>;
+  // 我已送出、等對方同意的邀請（對方的 id）
+  requested: string[];
   usedDemoCodes: string[];
   // 好友 id → 最後一次提醒的日期（YYYY-MM-DD，一天一次）
   nudgedOn: Record<string, string>;
@@ -230,6 +244,9 @@ const initialState = (): SampleState => ({
   blocked: [],
   favorites: [],
   invite: null,
+  uid: null,
+  requests: [],
+  requested: [],
   usedDemoCodes: [],
   nudgedOn: {},
   display: {
@@ -307,6 +324,28 @@ function randomCode(): string {
 const currentInvite = (): Invite | null =>
   state.invite && state.invite.expiresAt > now() ? state.invite : null;
 
+function randomUid(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(FRIEND_UID_LENGTH));
+  return Array.from(bytes, (byte) => String(byte % 10)).join('');
+}
+
+// 開發時模擬「收到好友邀請」，讓邀請畫面可以看到
+export function simulateIncomingFriendRequest(userId = DEMO_UIDS['428153907']) {
+  if (!userId || state.requests.some((request) => request.userId === userId)) return;
+  state.requests.push({ id: crypto.randomUUID(), userId, createdAt: now() });
+  persist();
+}
+
+// 用 UID 找人並檢查能不能加；失敗原因同輸入邀請碼（FR-FRND-03：不說明是哪一種）
+function checkUid(rawUid: string): string {
+  const uid = rawUid.trim().toUpperCase();
+  if (state.uid && state.uid === uid) throw new FriendError('self');
+  const userId = DEMO_UIDS[uid];
+  if (!userId) throw new FriendError('invalid');
+  if (state.blocked.some((entry) => entry.id === userId)) throw new FriendError('blocked_by_me');
+  return userId;
+}
+
 // 開發時模擬「被好友提醒」，讓提示小窗可以看到；正式後端由通知取代
 export function simulateIncomingNudge(friendId?: string) {
   const seed = (friendId ? seedOf(friendId) : undefined) ?? seeds()[0]!;
@@ -362,6 +401,77 @@ export const sampleFriendApi: FriendApi = {
     state.friends.push({ id: demo.userId, remark: null });
     persist();
     return friendOf(demo.userId);
+  },
+
+  async getUid() {
+    state.uid ??= randomUid();
+    persist();
+    return state.uid;
+  },
+
+  async lookupUid(uid) {
+    const userId = checkUid(uid);
+    const seed = seedOf(userId);
+    if (!seed) throw new FriendError('invalid');
+    const relation = state.friends.some((entry) => entry.id === userId)
+      ? 'friend'
+      : state.requested.includes(userId)
+        ? 'requested'
+        : state.requests.some((request) => request.userId === userId)
+          ? 'incoming'
+          : 'none';
+    return { preview: { name: seed.name, look: seed.look }, relation };
+  },
+
+  async sendRequest(uid) {
+    const userId = checkUid(uid);
+    if (state.friends.some((entry) => entry.id === userId)) {
+      throw new FriendError('already_friend');
+    }
+    if (state.friends.length >= MAX_FRIENDS) throw new FriendError('full');
+    // 對方已經邀請我：直接成為好友
+    const incoming = state.requests.find((request) => request.userId === userId);
+    if (incoming) {
+      state.requests = state.requests.filter((request) => request !== incoming);
+      state.friends.push({ id: userId, remark: null });
+      persist();
+      return 'friends';
+    }
+    if (!state.requested.includes(userId)) state.requested.push(userId);
+    persist();
+    return 'requested';
+  },
+
+  async listRequests() {
+    return state.requests.flatMap((request): FriendRequest[] => {
+      const seed = seedOf(request.userId);
+      return seed
+        ? [
+            {
+              id: request.id,
+              fromName: seed.name,
+              fromLook: seed.look,
+              createdAt: request.createdAt,
+            },
+          ]
+        : [];
+    });
+  },
+
+  async acceptRequest(requestId) {
+    const request = state.requests.find((item) => item.id === requestId);
+    if (!request) throw new FriendError('not_found');
+    if (state.friends.length >= MAX_FRIENDS) throw new FriendError('full');
+    state.requests = state.requests.filter((item) => item !== request);
+    state.friends.push({ id: request.userId, remark: null });
+    persist();
+    return friendOf(request.userId);
+  },
+
+  async declineRequest(requestId) {
+    if (!state.requests.some((item) => item.id === requestId)) throw new FriendError('not_found');
+    state.requests = state.requests.filter((item) => item.id !== requestId);
+    persist();
   },
 
   async removeFriend(friendId) {
