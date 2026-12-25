@@ -4,6 +4,7 @@ import { createRoute } from '@hono/zod-openapi';
 
 import {
   accessKeyListResponseSchema,
+  accessKeyLogListResponseSchema,
   createAccessKeyRequestSchema,
   createAccessKeyResponseSchema,
 } from '../../../../src/types/api/accessKeys.ts';
@@ -17,6 +18,7 @@ import {
   noContent,
   signedIn,
 } from '../openapi.ts';
+import { listAccessKeyLogs } from '../services/accessKeyLogs.ts';
 import { createAccessKey, listAccessKeys, revokeAccessKey } from '../services/accessKeys.ts';
 import { requestDeps, requireUserSession } from '../session.ts';
 
@@ -93,6 +95,26 @@ export function registerAccessKeyRoutes(deps: ApiDeps) {
       await revokeAccessKey(c.get('session').db, c.req.valid('param').id);
       return c.body(null, 204);
     },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/me/access-keys/{id}/logs',
+      tags,
+      summary: '個人存取金鑰最近的呼叫',
+      description:
+        '這把金鑰最近 100 次呼叫，最新的在前：時間、方法、路徑（不含查詢參數）、狀態碼與遮蔽後的來源。成功、被擋（403）與太頻繁（429）都會記；不記金鑰、請求內容與回應內容。不是本人的金鑰回傳 not_found。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { params: idParamSchema },
+      responses: {
+        200: jsonResponse(accessKeyLogListResponseSchema, '最近的呼叫'),
+        ...errorResponses('unauthorized', 'access_key_forbidden', 'invalid_request', 'not_found'),
+      },
+    }),
+    async (c) =>
+      c.json({ items: await listAccessKeyLogs(c.get('session').db, c.req.valid('param').id) }, 200),
   );
 
   return router;

@@ -112,12 +112,15 @@ describe('個人存取金鑰與資料庫', () => {
     expect(stored.data).toEqual([{ scopes: ['tags'] }]);
 
     const admin = createAdminClient();
-    const invalid = await admin.from('access_keys').update({ scopes: [] }).eq('id', keyAId);
+    const invalid = await admin
+      .from('access_keys')
+      .update({ scopes: [] })
+      .eq('id', created.body.item.id);
     expect(invalid.error).not.toBeNull();
     const unknown = await admin
       .from('access_keys')
       .update({ scopes: ['wallet'] })
-      .eq('id', keyAId);
+      .eq('id', created.body.item.id);
     expect(unknown.error).not.toBeNull();
   });
 
@@ -132,5 +135,119 @@ describe('個人存取金鑰與資料庫', () => {
 
     expect(allowed.status).toBe(200);
     expect(denied.status).toBe(403);
+  });
+});
+
+describe('呼叫紀錄（#251）', () => {
+  const callRecord = (keyId: string, userId: string, path: string, status = 200) =>
+    createAdminClient().rpc('record_access_key_call', {
+      p_key_id: keyId,
+      p_user_id: userId,
+      p_method: 'GET',
+      p_path: path,
+      p_status: status,
+      p_ip_hint: '203.0.113.x',
+    });
+
+  it('每把金鑰只留最近 100 筆', async () => {
+    const created = await callApi<{ key: string; item: { id: string } }>('POST /me/access-keys', {
+      user: accountA,
+      body: { name: 'log cap', password: accountA.password },
+    });
+    const keyId = created.body.item.id;
+    for (let start = 0; start < 105; start += 15) {
+      const batch = await Promise.all(
+        Array.from({ length: 15 }, (_, i) => callRecord(keyId, accountA.id, `/n/${start + i}`)),
+      );
+      for (const result of batch) expect(result.error).toBeNull();
+    }
+
+    const { data, error } = await createAdminClient()
+      .from('access_key_logs')
+      .select('id')
+      .eq('key_id', keyId);
+
+    expect(error).toBeNull();
+    expect(data).toHaveLength(100);
+  });
+
+  it('本人看得到自己的紀錄，別人看不到，也不能自己寫入或呼叫寫入函式', async () => {
+    const created = await callApi<{ item: { id: string } }>('POST /me/access-keys', {
+      user: accountA,
+      body: { name: 'log rls', password: accountA.password },
+    });
+    const keyId = created.body.item.id;
+    await callRecord(keyId, accountA.id, '/tags');
+
+    const own = await accountA.client.from('access_key_logs').select('path').eq('key_id', keyId);
+    expect(own.data).toEqual([{ path: '/tags' }]);
+
+    const other = await accountB.client.from('access_key_logs').select('path').eq('key_id', keyId);
+    expect(other.data).toEqual([]);
+
+    const insert = await accountA.client
+      .from('access_key_logs')
+      .insert({ key_id: keyId, user_id: accountA.id, method: 'GET', path: '/x', status: 200 });
+    expect(insert.error).not.toBeNull();
+
+    const rpc = await accountA.client.rpc('record_access_key_call', {
+      p_key_id: keyId,
+      p_user_id: accountA.id,
+      p_method: 'GET',
+      p_path: '/x',
+      p_status: 200,
+      p_ip_hint: null,
+    });
+    expect(rpc.error).not.toBeNull();
+  });
+
+  it('撤銷金鑰時紀錄一併刪除', async () => {
+    const created = await callApi<{ item: { id: string } }>('POST /me/access-keys', {
+      user: accountA,
+      body: { name: 'log cascade', password: accountA.password },
+    });
+    const keyId = created.body.item.id;
+    await callRecord(keyId, accountA.id, '/tags');
+
+    const revoked = await callApi(`DELETE /me/access-keys/${keyId}`, { user: accountA });
+    expect(revoked.status).toBe(204);
+
+    const { data } = await createAdminClient()
+      .from('access_key_logs')
+      .select('id')
+      .eq('key_id', keyId);
+    expect(data).toEqual([]);
+  });
+
+  it('用金鑰呼叫會留下紀錄，API 讀得到，且不含金鑰與查詢參數', async () => {
+    const created = await callApi<{ key: string; item: { id: string } }>('POST /me/access-keys', {
+      user: accountA,
+      body: { name: 'log e2e', password: accountA.password },
+    });
+    const { key } = created.body;
+    const keyId = created.body.item.id;
+
+    await callApi('GET /tags?search=query-secret', withKey(key));
+    await callApi('GET /wallet', withKey(key));
+
+    let items: { path: string; status: number }[] = [];
+    for (let attempt = 0; attempt < 20 && items.length < 2; attempt += 1) {
+      const response = await callApi<{ items: { path: string; status: number }[] }>(
+        `GET /me/access-keys/${keyId}/logs`,
+        { user: accountA },
+      );
+      items = response.body.items;
+      if (items.length < 2) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+
+    expect(items.map((item) => [item.path, item.status])).toEqual([
+      ['/wallet', 403],
+      ['/tags', 200],
+    ]);
+    expect(JSON.stringify(items)).not.toContain('query-secret');
+    expect(JSON.stringify(items)).not.toContain(key.slice(4));
+
+    const viaKey = await callApi(`GET /me/access-keys/${keyId}/logs`, withKey(key));
+    expect(viaKey.status).toBe(403);
   });
 });
