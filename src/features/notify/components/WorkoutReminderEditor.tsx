@@ -10,6 +10,18 @@ const DEFAULT_TIME = '19:00';
 // 星期的排列順序：一到日（0 = 週日，放最後）
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
+// 提醒時間旁的星期說明
+export function repeatLabel(weekdays: readonly number[]): string {
+  const picked: readonly number[] = WEEKDAY_ORDER.filter((weekday) => weekdays.includes(weekday));
+  const is = (expected: readonly number[]) =>
+    picked.length === expected.length && expected.every((weekday) => picked.includes(weekday));
+  if (picked.length === 0) return text.repeatNone;
+  if (picked.length === WEEKDAY_ORDER.length) return text.repeatEveryDay;
+  if (is([1, 2, 3, 4, 5])) return text.repeatWeekdays;
+  if (is([6, 0])) return text.repeatWeekend;
+  return text.repeatSome(picked.map((weekday) => text.weekdays[weekday]).join('、'));
+}
+
 type Reminder = NotificationPrefs['workoutReminders'][number];
 
 type WorkoutReminderEditorProps = {
@@ -52,8 +64,8 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
         className="focus-ring flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-input text-left"
       >
         <span className="text-body font-medium">{text.time}</span>
-        <span className="text-body font-bold">
-          {weekdays.length === WEEKDAY_ORDER.length ? text.everyDay(time) : time} ›
+        <span className="text-right text-body font-bold">
+          {repeatLabel(weekdays)} {time} ›
         </span>
       </button>
       <fieldset className="flex min-w-0 flex-col gap-2">

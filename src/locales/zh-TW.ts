@@ -550,7 +550,12 @@ export const zhTW = {
       pickWeekdays: '重複',
       weekdays: ['日', '一', '二', '三', '四', '五', '六'],
       time: '提醒時間',
-      everyDay: (time: string) => `每天 ${time}`,
+      // 提醒時間旁的星期說明：沒選＝隔日；一到五＝平日；六日＝假日；一到日＝每日；其他列出選的星期
+      repeatNone: '隔日',
+      repeatWeekdays: '平日',
+      repeatWeekend: '假日',
+      repeatEveryDay: '每日',
+      repeatSome: (names: string) => `週${names}`,
       sheetTitle: '提醒時間',
       closePicker: '關閉提醒時間選擇',
       pickerPeriod: '上午或下午',

@@ -218,7 +218,8 @@ describe('通知設定', () => {
     );
     const editor = within(await screen.findByRole('region', { name: text.workoutReminder.title }));
 
-    // 預設 19:00；點星期就以這個時間加入
+    // 預設 19:00；沒選星期顯示「隔日」，點星期就以這個時間加入
+    expect(editor.getByRole('button', { name: /提醒時間/ })).toHaveTextContent('隔日 19:00');
     await userEvent.click(editor.getByRole('button', { name: '三' }));
     await userEvent.click(editor.getByRole('button', { name: '六' }));
     await waitFor(() =>
@@ -227,6 +228,8 @@ describe('通知設定', () => {
         { weekday: 6, time: '19:00' },
       ]),
     );
+
+    expect(editor.getByRole('button', { name: /提醒時間/ })).toHaveTextContent('週三、六 19:00');
 
     // 點「提醒時間」從面板選：上午 07:30，所有星期一起換
     await userEvent.click(editor.getByRole('button', { name: /提醒時間/ }));
@@ -246,6 +249,17 @@ describe('通知設定', () => {
 
     await userEvent.click(editor.getByRole('button', { name: '三' }));
     await waitFor(() => expect(prefs.workoutReminders).toEqual([{ weekday: 6, time: '07:30' }]));
+
+    // 一到五＝平日、六日＝假日、一到日＝每日
+    const summary = () => editor.getByRole('button', { name: /提醒時間/ });
+    await userEvent.click(editor.getByRole('button', { name: '日' }));
+    await waitFor(() => expect(summary()).toHaveTextContent('假日 07:30'));
+    for (const name of ['一', '二', '三', '四', '五']) {
+      await userEvent.click(editor.getByRole('button', { name }));
+    }
+    await waitFor(() => expect(summary()).toHaveTextContent('每日 07:30'));
+    for (const name of ['六', '日']) await userEvent.click(editor.getByRole('button', { name }));
+    await waitFor(() => expect(summary()).toHaveTextContent('平日 07:30'));
   });
 
   it('儲存失敗時提示並還原', async () => {
