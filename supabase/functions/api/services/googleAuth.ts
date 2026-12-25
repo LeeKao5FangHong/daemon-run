@@ -72,9 +72,24 @@ export async function exchangeGoogleCode(
     headers: { 'Content-Type': 'application/json', apikey: key, ...headers },
     body: JSON.stringify({ auth_code: code, code_verifier: codeVerifier }),
   });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    // 只記錯誤的代碼與說明文字，不記授權碼、驗證值與金鑰
+    const failure = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    console.error('google code exchange rejected', response.status, {
+      error_code: failure.error_code,
+      msg: failure.msg,
+      message: failure.message,
+      hint: failure.hint,
+      error: failure.error,
+      error_description: failure.error_description,
+    });
+    return null;
+  }
   const body = (await response.json()) as Partial<Session>;
-  if (!body.access_token || !body.refresh_token || !body.user?.id) return null;
+  if (!body.access_token || !body.refresh_token || !body.user?.id) {
+    console.error('google code exchange returned no session');
+    return null;
+  }
   return body as Session;
 }
 

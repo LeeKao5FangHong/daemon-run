@@ -117,7 +117,14 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
       const failed = () => c.redirect(`${origin}${LOGIN_FAILED_PATH}`, 302);
 
       const { code, error } = c.req.valid('query');
-      if (error || !code || !verifier) return failed();
+      if (error || !code || !verifier) {
+        console.error('google callback rejected', {
+          error,
+          hasCode: Boolean(code),
+          hasVerifier: Boolean(verifier),
+        });
+        return failed();
+      }
 
       const requestScoped = requestDeps(deps, c);
       const session = await exchangeGoogleCode(requestScoped, code, verifier).catch((cause) => {
