@@ -1,0 +1,209 @@
+// 個人存取金鑰（#247）：建立、列表、撤銷，以及用金鑰驗證請求。
+// 金鑰是 `drk_` 加 32 bytes 隨機值（base64url）；資料庫只存 SHA-256，明文只在建立當下回傳一次，
+// 也不寫進日誌（這個檔案與路由都不會把金鑰放進錯誤訊息或 console）。
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import {
+  ACCESS_KEY_PREFIX,
+  MAX_ACCESS_KEYS,
+  type AccessKey,
+  type CreateAccessKeyRequest,
+  type CreateAccessKeyResponse,
+} from '../../../../src/types/api/accessKeys.ts';
+import { EndpointError } from '../../_shared/errors.ts';
+import { createAuthClient, type ApiDeps } from '../deps.ts';
+
+/** 列表辨認用的明文長度：固定前綴加 6 個隨機字元（約 36 bits，不足以還原 256 bits 的金鑰） */
+const DISPLAY_PREFIX_LENGTH = ACCESS_KEY_PREFIX.length + 6;
+const KEY_BYTES = 32;
+const KEY_PATTERN = /^drk_[A-Za-z0-9_-]{43}$/;
+/** 最後使用時間最多每分鐘寫一次，避免每個請求都多一次寫入 */
+const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 代為取得資料庫身分的 token 提早這麼久換新 */
+const TOKEN_REFRESH_MARGIN_MS = 5 * 60_000;
+
+interface KeyRow {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+}
+
+const LIST_COLUMNS = 'id, name, prefix, created_at, expires_at, last_used_at';
+
+function toAccessKey(row: KeyRow): AccessKey {
+  return {
+    id: row.id,
+    name: row.name,
+    prefix: row.prefix,
+    createdAt: Date.parse(row.created_at),
+    expiresAt: row.expires_at === null ? null : Date.parse(row.expires_at),
+    lastUsedAt: row.last_used_at === null ? null : Date.parse(row.last_used_at),
+  };
+}
+
+/** Authorization: Bearer 後面的值是不是個人存取金鑰（以固定前綴和 Supabase 的 JWT 區分） */
+export function isAccessKey(token: string): boolean {
+  return token.startsWith(ACCESS_KEY_PREFIX);
+}
+
+export function newAccessKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(KEY_BYTES));
+  const body = btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+  return `${ACCESS_KEY_PREFIX}${body}`;
+}
+
+export async function hashAccessKey(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function listAccessKeys(db: SupabaseClient): Promise<AccessKey[]> {
+  const { data, error } = await db
+    .from('access_keys')
+    .select(LIST_COLUMNS)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data as KeyRow[]).map(toAccessKey);
+}
+
+export async function createAccessKey(
+  deps: ApiDeps,
+  userId: string,
+  { name, expiresInDays }: CreateAccessKeyRequest,
+): Promise<CreateAccessKeyResponse> {
+  const { count, error: countError } = await deps.admin
+    .from('access_keys')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId);
+  if (countError) throw countError;
+  if ((count ?? 0) >= MAX_ACCESS_KEYS) throw new EndpointError('access_key_limit_reached');
+
+  const key = newAccessKey();
+  const { data, error } = await deps.admin
+    .from('access_keys')
+    .insert({
+      user_id: userId,
+      name,
+      prefix: key.slice(0, DISPLAY_PREFIX_LENGTH),
+      key_hash: await hashAccessKey(key),
+      expires_at: expiresInDays === null ? null : new Date(Date.now() + expiresInDays * DAY_MS),
+    })
+    .select(LIST_COLUMNS)
+    .single();
+  if (error) throw error;
+  return { key, item: toAccessKey(data as KeyRow) };
+}
+
+/** 撤銷＝刪除這一列，立即生效；不是本人的金鑰（RLS 看不到）視同不存在 */
+export async function revokeAccessKey(db: SupabaseClient, id: string): Promise<void> {
+  const { data, error } = await db.from('access_keys').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if (data.length === 0) throw new EndpointError('not_found');
+  forgetAccessKeyToken(id);
+}
+
+export interface AccessKeyOwner {
+  keyId: string;
+  userId: string;
+}
+
+/**
+ * 以金鑰找出擁有者。格式不對、不存在（含已撤銷）、已過期都回傳 null；
+ * 每次請求都查資料庫，所以撤銷與過期立即生效。
+ */
+export async function findAccessKeyOwner(
+  admin: SupabaseClient,
+  key: string,
+): Promise<AccessKeyOwner | null> {
+  if (!KEY_PATTERN.test(key)) return null;
+  const { data, error } = await admin
+    .from('access_keys')
+    .select('id, user_id, expires_at, last_used_at')
+    .eq('key_hash', await hashAccessKey(key))
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const row = data as {
+    id: string;
+    user_id: string;
+    expires_at: string | null;
+    last_used_at: string | null;
+  };
+  const now = Date.now();
+  if (row.expires_at !== null && Date.parse(row.expires_at) <= now) {
+    forgetAccessKeyToken(row.id);
+    return null;
+  }
+  const lastUsed = row.last_used_at === null ? 0 : Date.parse(row.last_used_at);
+  if (now - lastUsed >= LAST_USED_WRITE_INTERVAL_MS) {
+    // 記錄失敗不影響這次請求
+    const { error: updateError } = await admin
+      .from('access_keys')
+      .update({ last_used_at: new Date(now).toISOString() })
+      .eq('id', row.id);
+    if (updateError) console.error('update access key last_used_at failed', updateError.message);
+  }
+  return { keyId: row.id, userId: row.user_id };
+}
+
+interface IssuedToken {
+  accessToken: string;
+  email: string;
+  emailVerified: boolean;
+  expiresAtMs: number;
+}
+
+// 同一個 isolate 內重複使用，避免每個請求都向 Supabase Auth 要一次身分
+const issuedTokens = new Map<string, IssuedToken>();
+
+export function forgetAccessKeyToken(keyId: string): void {
+  issuedTokens.delete(keyId);
+}
+
+/**
+ * 金鑰不是 Supabase 的 JWT，查詢仍要受 RLS 限制，所以代金鑰擁有者向 Supabase Auth 取得一個短效身分
+ * （admin 產生一次性連結、立即兌換）。這個 token 只留在伺服器，不會回傳給呼叫端；
+ * 能不能呼叫哪些端點由路由前的「金鑰只能讀」檢查決定（session.ts）。
+ */
+export async function accessKeyIdentity(
+  deps: ApiDeps,
+  owner: AccessKeyOwner,
+): Promise<IssuedToken | null> {
+  const cached = issuedTokens.get(owner.keyId);
+  if (cached && cached.expiresAtMs - TOKEN_REFRESH_MARGIN_MS > Date.now()) return cached;
+
+  const { data: userData, error: userError } = await deps.admin.auth.admin.getUserById(
+    owner.userId,
+  );
+  const user = userData?.user;
+  if (userError || !user?.email) return null;
+
+  const { data: link, error: linkError } = await deps.admin.auth.admin.generateLink({
+    type: 'magiclink',
+    email: user.email,
+  });
+  const tokenHash = link?.properties?.hashed_token;
+  if (linkError || !tokenHash) return null;
+
+  const { data, error } = await createAuthClient(deps).auth.verifyOtp({
+    token_hash: tokenHash,
+    type: 'magiclink',
+  });
+  if (error || !data.session) return null;
+
+  const issued: IssuedToken = {
+    accessToken: data.session.access_token,
+    email: user.email,
+    emailVerified: Boolean(user.email_confirmed_at),
+    expiresAtMs: (data.session.expires_at ?? 0) * 1000,
+  };
+  issuedTokens.set(owner.keyId, issued);
+  return issued;
+}

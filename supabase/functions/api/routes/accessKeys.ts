@@ -1,0 +1,94 @@
+// /api/v1/me/access-keys：個人存取金鑰的建立、列表、撤銷（#247）。
+// 只有本人登入（Cookie 或 Supabase 的 Bearer）能管理；金鑰本身不能管理金鑰。
+import { createRoute } from '@hono/zod-openapi';
+
+import {
+  accessKeyListResponseSchema,
+  createAccessKeyRequestSchema,
+  createAccessKeyResponseSchema,
+} from '../../../../src/types/api/accessKeys.ts';
+import { idParamSchema } from '../../../../src/types/api/common.ts';
+import type { ApiDeps } from '../deps.ts';
+import {
+  createRouter,
+  errorResponses,
+  jsonBody,
+  jsonResponse,
+  noContent,
+  signedIn,
+} from '../openapi.ts';
+import { createAccessKey, listAccessKeys, revokeAccessKey } from '../services/accessKeys.ts';
+import { requireUserSession } from '../session.ts';
+
+const tags = ['個人存取金鑰'];
+
+export function registerAccessKeyRoutes(deps: ApiDeps) {
+  const router = createRouter();
+  const auth = requireUserSession(deps);
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/me/access-keys',
+      tags,
+      summary: '個人存取金鑰列表',
+      description:
+        '本人的金鑰，最新建立的在前。只有名稱、前綴、建立時間、到期時間、最後使用時間，不含金鑰本身。已過期的仍會列出（expiresAt 早於現在），可撤銷清除。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(accessKeyListResponseSchema, '金鑰列表'),
+        ...errorResponses('unauthorized', 'access_key_forbidden'),
+      },
+    }),
+    async (c) => c.json({ items: await listAccessKeys(c.get('session').db) }, 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/me/access-keys',
+      tags,
+      summary: '建立個人存取金鑰',
+      description:
+        '回應的 key 是金鑰明文，只出現這一次，之後無法再取得（資料庫只存雜湊）。以 `Authorization: Bearer <key>` 使用；金鑰只能呼叫 GET 讀取端點，寫入端點與金鑰管理端點一律回傳 access_key_forbidden。有效期限 30 天、90 天或不過期（預設 90 天）；每人最多 10 把。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(createAccessKeyRequestSchema) },
+      responses: {
+        201: jsonResponse(createAccessKeyResponseSchema, '新建立的金鑰（含明文，只這一次）'),
+        ...errorResponses(
+          'unauthorized',
+          'access_key_forbidden',
+          'invalid_request',
+          'access_key_limit_reached',
+        ),
+      },
+    }),
+    async (c) =>
+      c.json(await createAccessKey(deps, c.get('session').userId, c.req.valid('json')), 201),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/me/access-keys/{id}',
+      tags,
+      summary: '撤銷個人存取金鑰',
+      description: '立即失效，無法復原。不是本人的金鑰回傳 not_found。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { params: idParamSchema },
+      responses: {
+        204: noContent,
+        ...errorResponses('unauthorized', 'access_key_forbidden', 'invalid_request', 'not_found'),
+      },
+    }),
+    async (c) => {
+      await revokeAccessKey(c.get('session').db, c.req.valid('param').id);
+      return c.body(null, 204);
+    },
+  );
+
+  return router;
+}

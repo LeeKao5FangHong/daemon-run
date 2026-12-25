@@ -21,6 +21,7 @@ import { ConfirmPasswordDialog } from '../account/ConfirmPasswordDialog';
 import { DeleteAccountDialog } from '../account/DeleteAccountDialog';
 import { toMonthDay } from '../account/deletionDate';
 import { LogoutDialog } from '../auth/LogoutDialog';
+import { AccessKeySection } from '../account/AccessKeySection';
 
 const text = zhTW.user.account;
 
@@ -63,6 +64,7 @@ export function AccountSettings() {
             <span className="text-small text-muted">{text.notConnected}</span>
           </div>
           <PasswordSection onError={setMessage} />
+          <AccessKeySection onError={setMessage} />
           <DeleteSection />
           <Button
             variant="white"

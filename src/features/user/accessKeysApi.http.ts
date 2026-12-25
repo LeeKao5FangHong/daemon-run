@@ -1,0 +1,25 @@
+// AccessKeysApi 的 /api/v1 實作（supabase/functions/api/routes/accessKeys.ts）
+import { apiClient } from '@/lib/apiClient';
+import { accessKeyListResponseSchema, createAccessKeyResponseSchema } from '@/types/api/accessKeys';
+
+import type { AccessKeysApi } from './accessKeysApi';
+
+export const httpAccessKeysApi: AccessKeysApi = {
+  async list() {
+    const { items } = await apiClient.get('/me/access-keys', {
+      schema: accessKeyListResponseSchema,
+    });
+    return items;
+  },
+
+  create(input) {
+    return apiClient.post('/me/access-keys', {
+      body: input,
+      schema: createAccessKeyResponseSchema,
+    });
+  },
+
+  async revoke(id) {
+    await apiClient.delete(`/me/access-keys/${id}`);
+  },
+};

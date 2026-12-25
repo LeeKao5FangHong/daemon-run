@@ -35,6 +35,9 @@ export const errorCodeSchema = z.enum([
   'item_not_owned',
   'already_owned',
   'insufficient_coins',
+  // 個人存取金鑰（#247）：金鑰只能讀；數量達上限
+  'access_key_forbidden',
+  'access_key_limit_reached',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
