@@ -577,6 +577,42 @@ describe('maskIp', () => {
   });
 });
 
+describe('撤銷金鑰的通知', () => {
+  it('撤銷後發安全通知，內容只有名稱，沒有金鑰本身', async () => {
+    const { body } = await createKey({ name: '筆電 MCP' });
+    vi.mocked(notifyAccountSecurity).mockClear();
+
+    const response = await app.request(`/api/v1/me/access-keys/${body.item.id}`, {
+      method: 'DELETE',
+      headers: asUser,
+    });
+
+    expect(response.status).toBe(204);
+    expect(notifyAccountSecurity).toHaveBeenCalledTimes(1);
+    const [, event] = vi.mocked(notifyAccountSecurity).mock.calls[0]!;
+    expect(event).toMatchObject({
+      userId: USER_ID,
+      email: 'me@example.com',
+      kind: 'access_key_revoked',
+      keyName: '筆電 MCP',
+    });
+    expect(JSON.stringify(event)).not.toContain(body.key);
+  });
+
+  it('不存在或不是本人的金鑰撤銷失敗時不發通知', async () => {
+    const missing = await app.request(
+      '/api/v1/me/access-keys/33333333-3333-4333-8333-333333333333',
+      {
+        method: 'DELETE',
+        headers: asUser,
+      },
+    );
+
+    expect(missing.status).toBe(404);
+    expect(notifyAccountSecurity).not.toHaveBeenCalled();
+  });
+});
+
 describe('建立金鑰的通知', () => {
   it('建立後發安全通知，內容只有名稱與期限，沒有金鑰本身', async () => {
     const { body } = await createKey({ name: '筆電 MCP', expiresInDays: 30 });

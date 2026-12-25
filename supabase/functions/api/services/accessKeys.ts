@@ -120,12 +120,28 @@ export async function createAccessKey(
   return { key, item };
 }
 
-/** 撤銷＝刪除這一列，立即生效；不是本人的金鑰（RLS 看不到）視同不存在 */
-export async function revokeAccessKey(db: SupabaseClient, id: string): Promise<void> {
-  const { data, error } = await db.from('access_keys').delete().eq('id', id).select('id');
+/**
+ * 撤銷＝刪除這一列，立即生效；不是本人的金鑰（RLS 看不到）視同不存在。
+ * 撤銷成功後發帳號安全通知（#252），讓本人發現借到登入狀態的人撤銷了正在用的金鑰；
+ * 不存在或不是本人的金鑰不發。
+ */
+export async function revokeAccessKey(
+  deps: ApiDeps,
+  { db, userId, email }: { db: SupabaseClient; userId: string; email: string },
+  id: string,
+): Promise<void> {
+  const { data, error } = await db.from('access_keys').delete().eq('id', id).select('id, name');
   if (error) throw error;
   if (data.length === 0) throw new EndpointError('not_found');
   forgetAccessKeyToken(id);
+  // 金鑰已撤銷；通知失敗只記錄（notifyAccountSecurity 內處理），不影響撤銷
+  await notifyAccountSecurity(deps, {
+    userId,
+    email,
+    kind: 'access_key_revoked',
+    deviceLabel: deviceLabelOf(deps.userAgent),
+    keyName: (data[0] as { name: string }).name,
+  });
 }
 
 export interface AccessKeyOwner {
