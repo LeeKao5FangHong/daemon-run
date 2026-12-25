@@ -23,6 +23,7 @@ interface Row {
   created_at: string;
   expires_at: string | null;
   last_used_at: string | null;
+  scopes: string[];
 }
 
 /** 記憶體裡的 access_keys 資料表，支援 api 用到的查詢；別的資料表一律回傳空陣列 */
@@ -49,6 +50,7 @@ function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
           created_at: new Date().toISOString(),
           last_used_at: null,
           expires_at: null,
+          scopes: ['records', 'trends', 'tags'],
           ...patch,
         } as Row;
         rows.push(row);
@@ -295,6 +297,82 @@ describe('POST /me/access-keys', () => {
   });
 });
 
+describe('金鑰的可讀範圍（#250）', () => {
+  it('沒帶 scopes 預設全部範圍，回應與列表都有 scopes', async () => {
+    const { body } = await createKey({ name: 'all' });
+
+    expect(body.item.scopes).toEqual(['records', 'trends', 'tags']);
+    expect(rows[0]?.scopes).toEqual(['records', 'trends', 'tags']);
+    const list = await app.request('/api/v1/me/access-keys', { headers: asUser });
+    const listed = (await list.json()) as { items: { scopes: string[] }[] };
+    expect(listed.items[0]?.scopes).toEqual(['records', 'trends', 'tags']);
+  });
+
+  it('可只勾選部分範圍', async () => {
+    const { response, body } = await createKey({ name: 'x', scopes: ['trends'] });
+
+    expect(response.status).toBe(201);
+    expect(body.item.scopes).toEqual(['trends']);
+    expect(rows[0]?.scopes).toEqual(['trends']);
+  });
+
+  it.each([
+    ['空陣列', []],
+    ['重複的範圍', ['tags', 'tags']],
+    ['不存在的範圍', ['wallet']],
+  ])('%s 被拒絕，不建立金鑰也不發通知', async (_label, scopes) => {
+    const { response } = await createKey({ name: 'x', scopes });
+
+    expect(response.status).toBe(400);
+    expect(rows).toHaveLength(0);
+    expect(notifyAccountSecurity).not.toHaveBeenCalled();
+  });
+
+  const PATHS = {
+    records: [
+      '/api/v1/activities',
+      '/api/v1/activities/max-distance',
+      `/api/v1/activities/${USER_ID}`,
+    ],
+    trends: [
+      '/api/v1/trends/summary',
+      '/api/v1/trends/weekly-kcal',
+      '/api/v1/trends/personal-records',
+    ],
+    tags: ['/api/v1/tags'],
+  } as const;
+
+  it.each(['records', 'trends', 'tags'] as const)(
+    '只有 %s 範圍的金鑰：範圍內不被擋，其他範圍回傳 access_key_forbidden',
+    async (scope) => {
+      const { body } = await createKey({ name: 'x', scopes: [scope] });
+      mocks.userClientTokens.length = 0;
+
+      for (const path of PATHS[scope]) {
+        const allowed = await app.request(path, withKey(body.key));
+        expect([401, 403]).not.toContain(allowed.status);
+      }
+      for (const other of ['records', 'trends', 'tags'] as const) {
+        if (other === scope) continue;
+        for (const path of PATHS[other]) {
+          const response = await app.request(path, withKey(body.key));
+          expect(response.status).toBe(403);
+          expect(await response.json()).toEqual({ error: { code: 'access_key_forbidden' } });
+        }
+      }
+    },
+  );
+
+  it('範圍外的請求在查任何資料前就被擋下', async () => {
+    const { body } = await createKey({ name: 'x', scopes: ['tags'] });
+    mocks.userClientTokens.length = 0;
+
+    await app.request('/api/v1/activities', withKey(body.key));
+
+    expect(mocks.userClientTokens).toEqual([]);
+  });
+});
+
 describe('建立金鑰的通知', () => {
   it('建立後發安全通知，內容只有名稱與期限，沒有金鑰本身', async () => {
     const { body } = await createKey({ name: '筆電 MCP', expiresInDays: 30 });
@@ -486,6 +564,7 @@ describe('DELETE /me/access-keys/{id}', () => {
       created_at: new Date().toISOString(),
       expires_at: null,
       last_used_at: null,
+      scopes: ['records', 'trends', 'tags'],
     });
 
     const response = await app.request(

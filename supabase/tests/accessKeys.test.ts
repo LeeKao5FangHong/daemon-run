@@ -94,4 +94,43 @@ describe('個人存取金鑰與資料庫', () => {
 
     expect(response.status).toBe(401);
   });
+
+  it('範圍存進資料庫，不合法的範圍被資料庫的檢查擋下（#250）', async () => {
+    const created = await callApi<{ key: string; item: { id: string; scopes: string[] } }>(
+      'POST /me/access-keys',
+      {
+        user: accountA,
+        body: { name: 'tags only', password: accountA.password, scopes: ['tags'] },
+      },
+    );
+    expect(created.body.item.scopes).toEqual(['tags']);
+
+    const stored = await accountA.client
+      .from('access_keys')
+      .select('scopes')
+      .eq('id', created.body.item.id);
+    expect(stored.data).toEqual([{ scopes: ['tags'] }]);
+
+    const admin = createAdminClient();
+    const invalid = await admin.from('access_keys').update({ scopes: [] }).eq('id', keyAId);
+    expect(invalid.error).not.toBeNull();
+    const unknown = await admin
+      .from('access_keys')
+      .update({ scopes: ['wallet'] })
+      .eq('id', keyAId);
+    expect(unknown.error).not.toBeNull();
+  });
+
+  it('範圍外的端點被拒絕，範圍內可讀', async () => {
+    const created = await callApi<{ key: string }>('POST /me/access-keys', {
+      user: accountA,
+      body: { name: 'tags only 2', password: accountA.password, scopes: ['tags'] },
+    });
+
+    const allowed = await callApi('GET /tags', withKey(created.body.key));
+    const denied = await callApi('GET /trends/summary', withKey(created.body.key));
+
+    expect(allowed.status).toBe(200);
+    expect(denied.status).toBe(403);
+  });
 });

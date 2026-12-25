@@ -33,7 +33,7 @@ export function registerAccessKeyRoutes(deps: ApiDeps) {
       tags,
       summary: '個人存取金鑰列表',
       description:
-        '本人的金鑰，最新建立的在前。只有名稱、前綴、建立時間、到期時間、最後使用時間，不含金鑰本身。已過期的仍會列出（expiresAt 早於現在），可撤銷清除。',
+        '本人的金鑰，最新建立的在前。只有名稱、前綴、可讀範圍、建立時間、到期時間、最後使用時間，不含金鑰本身。已過期的仍會列出（expiresAt 早於現在），可撤銷清除。',
       security: signedIn,
       middleware: [auth] as const,
       responses: {
@@ -51,7 +51,7 @@ export function registerAccessKeyRoutes(deps: ApiDeps) {
       tags,
       summary: '建立個人存取金鑰',
       description:
-        '回應的 key 是金鑰明文，只出現這一次，之後無法再取得（資料庫只存雜湊）。以 `Authorization: Bearer <key>` 使用；金鑰只能用 GET 讀取運動紀錄（列表、詳情、最長距離）、趨勢與標籤；寫入、金鑰管理，以及個人資料、通知、好友、荷包蛋與角色、徽章、已刪除的紀錄等其他端點一律回傳 access_key_forbidden。紀錄回應本來就不含 GPS 座標。有效期限 1、3、15、30、60、90 天或不過期（預設 90 天）；每人最多 10 把。要帶目前的登入密碼（password），錯誤回傳 invalid_password。建立後會寄通知信並新增一則 App 內安全通知。',
+        '回應的 key 是金鑰明文，只出現這一次，之後無法再取得（資料庫只存雜湊）。以 `Authorization: Bearer <key>` 使用；金鑰只能用 GET，並且只能讀建立時勾選的範圍（scopes，至少一項，沒帶為全部）：records 運動紀錄（列表、詳情、最長距離）、trends 趨勢、tags 標籤；範圍外、寫入、金鑰管理，以及個人資料、通知、好友、荷包蛋與角色、徽章、已刪除的紀錄等其他端點一律回傳 access_key_forbidden。紀錄回應本來就不含 GPS 座標。有效期限 1、3、15、30、60、90 天或不過期（預設 90 天）；每人最多 10 把。要帶目前的登入密碼（password），錯誤回傳 invalid_password。建立後會寄通知信並新增一則 App 內安全通知。',
       security: signedIn,
       middleware: [auth] as const,
       request: { body: jsonBody(createAccessKeyRequestSchema) },
