@@ -115,6 +115,7 @@ type NudgeToastProps = {
   onDismiss: () => void;
 };
 
+// 手機版寬度和首頁「今日運動目標」卡片一樣：首頁左右各留 24px（px-6），內容最寬 30rem（max-w-120）
 // 被好友提醒時從畫面上方滑下的小窗（FR-FRND-20）：高 50px、寬 200px，左側吉祥物頭像、
 // 右側文字、右上角 X；可以按 X 關閉、往上滑掉；不會自動收起，要自己關
 export function NudgeToast({ nudge, onDismiss }: NudgeToastProps) {
@@ -153,7 +154,7 @@ export function NudgeToast({ nudge, onDismiss }: NudgeToastProps) {
       onPointerCancel={() => {
         startY.current = null;
       }}
-      className={`relative flex h-[50px] w-[200px] touch-none items-center gap-2 overflow-hidden rounded-card border-2 border-primary bg-surface py-1 pr-1 pl-1.5 shadow-chip transition-[translate,opacity] duration-300 ease-out starting:-translate-y-16 starting:opacity-0 motion-reduce:transition-none max-lg:h-24 max-lg:py-2 max-lg:w-[min(calc(100vw-2rem),30rem)] max-lg:gap-4 max-lg:rounded-[999px] max-lg:px-5 ${isLeaving ? '-translate-y-24 opacity-0' : ''}`}
+      className={`relative flex h-[50px] w-[200px] touch-none items-center gap-2 overflow-hidden rounded-card border-2 border-primary bg-surface py-1 pr-1 pl-1.5 shadow-chip transition-[translate,opacity] duration-300 ease-out starting:-translate-y-16 starting:opacity-0 motion-reduce:transition-none max-lg:h-24 max-lg:py-2 max-lg:w-[min(calc(100vw-3rem),30rem)] max-lg:gap-4 max-lg:rounded-[999px] max-lg:px-5 ${isLeaving ? '-translate-y-24 opacity-0' : ''}`}
     >
       <FriendAvatar look={nudge.fromLook} className="size-9 shrink-0 max-lg:size-14" />
       {/* 手機版：頭像靠左、X 靠右，「名稱（備註）催你去運動！」是同一串文字，合計最多三行；名稱太長時從第一個字開始顯示、用 … 取代，「催你去運動！」永遠完整，
