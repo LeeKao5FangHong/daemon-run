@@ -44,6 +44,14 @@ it('建立送出名稱與有效天數到 POST /me/access-keys', async () => {
   );
 });
 
+it('使用紀錄讀 GET /me/access-keys/{id}/logs，只回傳 items', async () => {
+  const log = { at: 1_765_000_000_000, method: 'GET', path: '/tags', status: 200, ipHint: null };
+  const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ items: [log] });
+
+  await expect(httpAccessKeysApi.listLogs(ITEM.id)).resolves.toEqual([log]);
+  expect(get).toHaveBeenCalledWith(`/me/access-keys/${ITEM.id}/logs`, expect.anything());
+});
+
 it('撤銷呼叫 DELETE /me/access-keys/{id}', async () => {
   const del = vi.spyOn(apiClient, 'delete').mockResolvedValue(undefined);
 

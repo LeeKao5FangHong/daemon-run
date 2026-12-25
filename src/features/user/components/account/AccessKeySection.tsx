@@ -8,7 +8,7 @@ import { AlertIcon } from '@/components/icons/AlertIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
-import { useAccessKeys } from '@/features/user/hooks/useAccessKeys';
+import { useAccessKeyLogs, useAccessKeys } from '@/features/user/hooks/useAccessKeys';
 import { useUnits } from '@/features/user/hooks/useUnits';
 import { ApiError } from '@/lib/apiError';
 import { showToast } from '@/lib/toastStore';
@@ -21,6 +21,7 @@ import {
   MAX_ACCESS_KEY_NAME_LENGTH,
   type AccessKey,
   type AccessKeyExpiryDays,
+  type AccessKeyLog,
   type AccessKeyScope,
 } from '@/types/api/accessKeys';
 import { charCount } from '@/types/api/common';
@@ -61,6 +62,13 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
 
   const formatDate = (epochMs: number) =>
     new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeZone: timezone }).format(epochMs);
+
+  const formatDateTime = (epochMs: number) =>
+    new Intl.DateTimeFormat('zh-TW', {
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      timeZone: timezone,
+    }).format(epochMs);
 
   // 先檢查名稱，再要求輸入密碼；長期金鑰不會隨登出失效，建立前重新確認是本人
   const submit = () => {
@@ -194,38 +202,38 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           {keys.map((key) => {
             const isExpired = key.expiresAt !== null && key.expiresAt <= now;
             return (
-              <li
-                key={key.id}
-                className="flex items-center justify-between gap-3 rounded-input border border-line p-3"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate font-bold">{key.name}</span>
-                  <span className="font-mono text-small text-muted">{key.prefix}…</span>
-                  <span className="text-small text-muted">
-                    {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
-                  </span>
-                  <span className="text-small text-muted">
-                    {text.createdAt(formatDate(key.createdAt))}
-                    {' · '}
-                    {key.expiresAt === null
-                      ? text.neverExpires
-                      : isExpired
-                        ? text.expired
-                        : text.expiresAt(formatDate(key.expiresAt))}
-                    {' · '}
-                    {key.lastUsedAt === null
-                      ? text.neverUsed
-                      : text.lastUsedAt(formatDate(key.lastUsedAt))}
-                  </span>
+              <li key={key.id} className="flex flex-col gap-2 rounded-input border border-line p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="truncate font-bold">{key.name}</span>
+                    <span className="font-mono text-small text-muted">{key.prefix}…</span>
+                    <span className="text-small text-muted">
+                      {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
+                    </span>
+                    <span className="text-small text-muted">
+                      {text.createdAt(formatDate(key.createdAt))}
+                      {' · '}
+                      {key.expiresAt === null
+                        ? text.neverExpires
+                        : isExpired
+                          ? text.expired
+                          : text.expiresAt(formatDate(key.expiresAt))}
+                      {' · '}
+                      {key.lastUsedAt === null
+                        ? text.neverUsed
+                        : text.lastUsedAt(formatDate(key.lastUsedAt))}
+                    </span>
+                  </div>
+                  <Button
+                    variant="danger"
+                    size="pill"
+                    aria-label={text.revokeLabel(key.name)}
+                    onClick={() => setToRevoke(key)}
+                  >
+                    {text.revoke}
+                  </Button>
                 </div>
-                <Button
-                  variant="danger"
-                  size="pill"
-                  aria-label={text.revokeLabel(key.name)}
-                  onClick={() => setToRevoke(key)}
-                >
-                  {text.revoke}
-                </Button>
+                <AccessKeyLogs keyId={key.id} keyName={key.name} formatDateTime={formatDateTime} />
               </li>
             );
           })}
@@ -262,6 +270,77 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
         </Button>
       </Dialog>
     </section>
+  );
+}
+
+const resultLabel = (status: number) =>
+  status >= 200 && status < 300
+    ? text.logResult.ok
+    : status === 401
+      ? text.logResult.unauthorized
+      : status === 403
+        ? text.logResult.forbidden
+        : status === 429
+          ? text.logResult.rateLimited
+          : text.logResult.failed;
+
+// 一把金鑰最近的呼叫（#251）：展開才讀；只有時間、方法與路徑、結果與遮蔽後的來源
+function AccessKeyLogs({
+  keyId,
+  keyName,
+  formatDateTime,
+}: {
+  keyId: string;
+  keyName: string;
+  formatDateTime: (epochMs: number) => string;
+}) {
+  const panelId = useId();
+  const [isOpen, setIsOpen] = useState(false);
+  const { logs, isLoading, error } = useAccessKeyLogs(keyId, isOpen);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        aria-label={text.logsToggleLabel(keyName)}
+        onClick={() => setIsOpen((open) => !open)}
+        className="focus-ring self-start text-small font-bold text-primary underline"
+      >
+        {isOpen ? text.logsHide : text.logsShow}
+      </button>
+      <div id={panelId} hidden={!isOpen}>
+        {isOpen &&
+          (isLoading ? null : error ? (
+            <p role="alert" className="text-small text-error">
+              {text.logsFailed}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-small text-muted">{text.logsHint}</p>
+              {logs && logs.length > 0 ? (
+                <ul className="flex flex-col gap-1 text-small">
+                  {logs.map((log: AccessKeyLog, index) => (
+                    <li key={`${log.at}-${index}`} className="flex flex-col @xl:flex-row @xl:gap-2">
+                      <span className="text-muted">{formatDateTime(log.at)}</span>
+                      <span className="font-mono break-all">
+                        {log.method} {log.path}
+                      </span>
+                      <span className={log.status >= 400 ? 'font-bold text-error' : ''}>
+                        {resultLabel(log.status)}（{log.status}）
+                      </span>
+                      {log.ipHint && <span className="font-mono text-muted">{log.ipHint}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-small text-muted">{text.logsEmpty}</p>
+              )}
+            </div>
+          ))}
+      </div>
+    </div>
   );
 }
 

@@ -7,6 +7,7 @@ import type { AccessKeyScope } from '../../../src/types/api/accessKeys.ts';
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
 import { allowAccessKeyRequest } from './services/accessKeyRateLimit.ts';
+import { recordAccessKeyCall } from './services/accessKeyLogs.ts';
 import { accessKeyIdentity, findAccessKeyOwner, isAccessKey } from './services/accessKeys.ts';
 import { touchLastSeen } from './services/friends.ts';
 
@@ -170,13 +171,30 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
     if (bearer && isAccessKey(bearer)) {
       const owner = await findAccessKeyOwner(deps.admin, bearer);
       if (!owner) throw new EndpointError('unauthorized');
-      if (!allowAccessKeyRequest(owner.keyId)) throw new EndpointError('rate_limited');
+      // 找得到金鑰之後的每個結果都記一筆（#251）；找不到的金鑰沒有地方可記
+      const log = (status: number) =>
+        recordAccessKeyCall(deps.admin, {
+          keyId: owner.keyId,
+          userId: owner.userId,
+          method: c.req.method,
+          path: c.req.path,
+          status,
+          clientIp: clientIpOf(c),
+        });
+      if (!allowAccessKeyRequest(owner.keyId)) {
+        log(429);
+        throw new EndpointError('rate_limited');
+      }
       // 金鑰只能讀、只能讀白名單內且在範圍內的路徑（#247、#250），在查任何資料之前就擋下
       if (!READ_METHODS.has(c.req.method) || !isAccessKeyReadable(c.req.path, owner.scopes)) {
+        log(403);
         throw new EndpointError('access_key_forbidden');
       }
       const identity = await accessKeyIdentity(deps, owner);
-      if (!identity) throw new EndpointError('unauthorized');
+      if (!identity) {
+        log(401);
+        throw new EndpointError('unauthorized');
+      }
       c.set('session', {
         userId: owner.userId,
         email: identity.email,
@@ -185,7 +203,9 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
         db: createUserClient(deps, identity.accessToken),
         viaAccessKey: true,
       });
-      return next();
+      await next();
+      log(c.res.status);
+      return;
     }
 
     const token = bearer ?? getCookie(c, ACCESS_COOKIE);

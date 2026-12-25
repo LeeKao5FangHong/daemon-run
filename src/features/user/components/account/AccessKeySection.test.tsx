@@ -143,6 +143,65 @@ it('列表顯示每把金鑰的範圍', async () => {
   expect(await screen.findByText('範圍：運動紀錄、標籤')).toBeInTheDocument();
 });
 
+it('使用紀錄預設收合；展開才讀，顯示時間、路徑、結果與來源', async () => {
+  const user = userEvent.setup();
+  renderSection([KEY]);
+  const listLogs = vi.spyOn(accessKeysApi, 'listLogs').mockResolvedValue([
+    {
+      at: Date.UTC(2026, 11, 25, 6, 3, 9),
+      method: 'GET',
+      path: '/tags',
+      status: 200,
+      ipHint: '203.0.113.x',
+    },
+    {
+      at: Date.UTC(2026, 11, 25, 6, 0, 0),
+      method: 'POST',
+      path: '/tags',
+      status: 403,
+      ipHint: null,
+    },
+  ]);
+  await screen.findByText('筆電 MCP');
+  expect(listLogs).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: '金鑰 筆電 MCP 的使用紀錄' }));
+
+  expect(await screen.findByText('GET /tags')).toBeInTheDocument();
+  expect(screen.getByText('成功（200）')).toBeInTheDocument();
+  expect(screen.getByText('203.0.113.x')).toBeInTheDocument();
+  expect(screen.getByText('POST /tags')).toBeInTheDocument();
+  expect(screen.getByText('被擋下（403）')).toBeInTheDocument();
+  expect(listLogs).toHaveBeenCalledWith(KEY.id);
+
+  await user.click(screen.getByRole('button', { name: '金鑰 筆電 MCP 的使用紀錄' }));
+  expect(screen.getByRole('button', { name: '金鑰 筆電 MCP 的使用紀錄' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+});
+
+it('沒有使用紀錄時顯示空狀態', async () => {
+  const user = userEvent.setup();
+  renderSection([KEY]);
+  vi.spyOn(accessKeysApi, 'listLogs').mockResolvedValueOnce([]);
+  await screen.findByText('筆電 MCP');
+
+  await user.click(screen.getByRole('button', { name: '金鑰 筆電 MCP 的使用紀錄' }));
+  expect(await screen.findByText('還沒有使用紀錄')).toBeInTheDocument();
+});
+
+it('讀取使用紀錄失敗時提示', async () => {
+  const user = userEvent.setup();
+  renderSection([KEY]);
+  vi.spyOn(accessKeysApi, 'listLogs').mockRejectedValue(new Error('boom'));
+  await screen.findByText('筆電 MCP');
+
+  await user.click(screen.getByRole('button', { name: '金鑰 筆電 MCP 的使用紀錄' }));
+
+  expect(await screen.findByText('讀取使用紀錄失敗，請稍後再試')).toBeInTheDocument();
+});
+
 it('名稱空白不送出', async () => {
   const user = userEvent.setup();
   renderSection([]);

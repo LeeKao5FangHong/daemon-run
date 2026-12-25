@@ -7,6 +7,7 @@ import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { logOnlySender } from '../../_shared/email/sender.ts';
 import { createApp } from '../app.ts';
 import type { ApiDeps } from '../deps.ts';
+import { maskIp } from '../services/accessKeyLogs.ts';
 import { resetAccessKeyRateLimit } from '../services/accessKeyRateLimit.ts';
 import { forgetAccessKeyToken, hashAccessKey } from '../services/accessKeys.ts';
 
@@ -26,6 +27,21 @@ interface Row {
   scopes: string[];
 }
 
+interface LogRow {
+  id: number;
+  key_id: string;
+  user_id: string;
+  at: string;
+  method: string;
+  path: string;
+  status: number;
+  ip_hint: string | null;
+}
+
+/** 記憶體裡的 access_key_logs，由 record_access_key_call 寫入 */
+let logRows: LogRow[] = [];
+let failLogWrites = false;
+
 /** 記憶體裡的 access_keys 資料表，支援 api 用到的查詢；別的資料表一律回傳空陣列 */
 function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
   const calls: { table: string; op: string }[] = [];
@@ -34,14 +50,21 @@ function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
     let patch: Record<string, unknown> = {};
     let head = false;
     const filters: [string, unknown][] = [];
-    const visible = () =>
-      table === 'access_keys'
-        ? rows.filter(
-            (row) =>
-              (rls === null || row.user_id === rls) &&
-              filters.every(([column, value]) => row[column as keyof Row] === value),
-          )
-        : [];
+    let descending = false;
+    let max = Infinity;
+    const visible = () => {
+      const source = (table === 'access_keys'
+        ? rows
+        : table === 'access_key_logs'
+          ? logRows
+          : []) as unknown as Record<string, unknown>[];
+      const matched = source.filter(
+        (row) =>
+          (rls === null || row.user_id === rls) &&
+          filters.every(([column, value]) => row[column] === value),
+      );
+      return (descending ? matched.toReversed() : matched).slice(0, max);
+    };
     const run = () => {
       calls.push({ table, op });
       if (op === 'insert') {
@@ -62,7 +85,7 @@ function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
         return { data: null, error: null };
       }
       if (op === 'delete') {
-        for (const row of matched) rows.splice(rows.indexOf(row), 1);
+        for (const row of matched) rows.splice(rows.indexOf(row as unknown as Row), 1);
         return { data: matched, error: null };
       }
       return { data: head ? null : matched, count: matched.length, error: null };
@@ -90,9 +113,15 @@ function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
         filters.push([column, value]);
         return builder;
       },
-      order: () => builder,
+      order(_column: string, options?: { ascending?: boolean }) {
+        descending = options?.ascending === false;
+        return builder;
+      },
       returns: () => builder,
-      limit: () => builder,
+      limit(count: number) {
+        max = count;
+        return builder;
+      },
       or: () => builder,
       ilike: () => builder,
       maybeSingle: async () => {
@@ -108,7 +137,22 @@ function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
     };
     return builder;
   }
-  return { from, calls, rpc: async () => ({ data: null, error: null }) };
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    if (name !== 'record_access_key_call') return { data: null, error: null };
+    if (failLogWrites) return { data: null, error: { message: 'boom' } };
+    logRows.push({
+      id: logRows.length + 1,
+      key_id: args.p_key_id as string,
+      user_id: args.p_user_id as string,
+      at: new Date().toISOString(),
+      method: args.p_method as string,
+      path: args.p_path as string,
+      status: args.p_status as number,
+      ip_hint: args.p_ip_hint as string | null,
+    });
+    return { data: null, error: null };
+  };
+  return { from, calls, rpc };
 }
 
 vi.mock('../../_shared/accountSecurity.ts', () => ({ notifyAccountSecurity: vi.fn() }));
@@ -142,6 +186,8 @@ let getUser: Mock<(token: string) => Promise<unknown>>;
 
 function setup() {
   rows = [];
+  logRows = [];
+  failLogWrites = false;
   const admin = {
     ...fakeDatabase(rows, { rls: null }),
     auth: {
@@ -370,6 +416,164 @@ describe('金鑰的可讀範圍（#250）', () => {
     await app.request('/api/v1/activities', withKey(body.key));
 
     expect(mocks.userClientTokens).toEqual([]);
+  });
+});
+
+describe('呼叫紀錄（#251）', () => {
+  const lastLog = () => logRows.at(-1);
+
+  it('成功的請求記一筆：方法、路徑、狀態碼與遮蔽後的來源', async () => {
+    const { body } = await createKey();
+
+    const response = await app.request('/api/v1/tags', {
+      ...withKey(body.key),
+      headers: {
+        Authorization: `Bearer ${body.key}`,
+        'X-Forwarded-For': '203.0.113.9',
+      },
+    });
+
+    expect(response.status).toBe(200);
+    expect(logRows).toHaveLength(1);
+    expect(lastLog()).toMatchObject({
+      key_id: rows[0]?.id,
+      user_id: USER_ID,
+      method: 'GET',
+      path: '/tags',
+      status: 200,
+      ip_hint: '203.0.113.x',
+    });
+  });
+
+  it('被擋（403）與太頻繁（429）也記', async () => {
+    const { body } = await createKey();
+
+    await app.request('/api/v1/wallet', withKey(body.key));
+    expect(lastLog()).toMatchObject({ path: '/wallet', status: 403 });
+
+    await app.request('/api/v1/tags', withKey(body.key, { method: 'POST', body: json({}) }));
+    expect(lastLog()).toMatchObject({ method: 'POST', path: '/tags', status: 403 });
+
+    logRows.length = 0;
+    for (let i = 0; i < 60; i += 1) await app.request('/api/v1/tags', withKey(body.key));
+    const limited = await app.request('/api/v1/tags', withKey(body.key));
+    expect(limited.status).toBe(429);
+    expect(lastLog()).toMatchObject({ status: 429 });
+  });
+
+  it('不存在、已過期與格式錯誤的金鑰找不到擁有者，不記', async () => {
+    await app.request('/api/v1/tags', withKey(`drk_${'a'.repeat(43)}`));
+    await app.request('/api/v1/tags', withKey('drk_short'));
+
+    expect(logRows).toHaveLength(0);
+  });
+
+  it('不記查詢參數、請求內容與金鑰', async () => {
+    const { body } = await createKey();
+
+    await app.request('/api/v1/tags?search=very-secret', withKey(body.key));
+    await app.request(
+      '/api/v1/tags',
+      withKey(body.key, { method: 'POST', body: json({ name: 'body-secret' }) }),
+    );
+
+    const stored = JSON.stringify(logRows);
+    expect(stored).not.toContain('very-secret');
+    expect(stored).not.toContain('body-secret');
+    expect(stored).not.toContain(body.key.slice(4));
+    expect(stored).not.toContain('Bearer');
+  });
+
+  it('寫入紀錄失敗不影響請求，也不會把金鑰印進日誌', async () => {
+    const { body } = await createKey();
+    failLogWrites = true;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await app.request('/api/v1/tags', withKey(body.key));
+
+    expect(response.status).toBe(200);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(body.key.slice(4));
+  });
+
+  it('GET /me/access-keys/{id}/logs：本人看得到，最新的在前', async () => {
+    const { body } = await createKey();
+    await app.request('/api/v1/tags', withKey(body.key));
+    await app.request('/api/v1/wallet', withKey(body.key));
+
+    const response = await app.request(`/api/v1/me/access-keys/${rows[0]?.id}/logs`, {
+      headers: asUser,
+    });
+
+    expect(response.status).toBe(200);
+    const { items } = (await response.json()) as { items: Record<string, unknown>[] };
+    expect(items.map((item) => [item.path, item.status])).toEqual([
+      ['/wallet', 403],
+      ['/tags', 200],
+    ]);
+    expect(Object.keys(items[0] ?? {}).toSorted()).toEqual([
+      'at',
+      'ipHint',
+      'method',
+      'path',
+      'status',
+    ]);
+  });
+
+  it('看不到別人的金鑰紀錄（not_found）；金鑰本身不能讀紀錄', async () => {
+    const otherId = '44444444-4444-4444-8444-444444444444';
+    rows.push({
+      id: otherId,
+      user_id: OTHER_USER_ID,
+      name: 'other',
+      prefix: 'drk_abcdef',
+      key_hash: 'b'.repeat(64),
+      created_at: new Date().toISOString(),
+      expires_at: null,
+      last_used_at: null,
+      scopes: ['records'],
+    });
+    logRows.push({
+      id: 1,
+      key_id: otherId,
+      user_id: OTHER_USER_ID,
+      at: new Date().toISOString(),
+      method: 'GET',
+      path: '/tags',
+      status: 200,
+      ip_hint: null,
+    });
+
+    const other = await app.request(`/api/v1/me/access-keys/${otherId}/logs`, { headers: asUser });
+    expect(other.status).toBe(404);
+
+    const { body } = await createKey();
+    const viaKey = await app.request(
+      `/api/v1/me/access-keys/${rows.at(-1)?.id}/logs`,
+      withKey(body.key),
+    );
+    expect(viaKey.status).toBe(403);
+  });
+
+  it('金鑰 id 格式錯誤回傳 invalid_request', async () => {
+    const response = await app.request('/api/v1/me/access-keys/not-a-uuid/logs', {
+      headers: asUser,
+    });
+
+    expect(response.status).toBe(400);
+  });
+});
+
+describe('maskIp', () => {
+  it.each([
+    ['203.0.113.9', '203.0.113.x'],
+    ['2001:db8:85a3:8d3:1319:8a2e:370:7348', '2001:db8:85a3::x'],
+    ['::1', '1::x'],
+    ['not-an-ip', null],
+    ['999.1.1.1; drop table', null],
+    [undefined, null],
+  ])('%s → %s', (ip, expected) => {
+    expect(maskIp(ip)).toBe(expected);
   });
 });
 
