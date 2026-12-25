@@ -132,6 +132,24 @@ export function toListQuery({
   } satisfies { [K in keyof ActivityListQuery]?: unknown };
 }
 
+// 沒有任何標籤符合時用的標籤 id：不會有紀錄掛在上面，結果為空
+const NO_TAG_ID = '00000000-0000-4000-8000-000000000000';
+
+/**
+ * 搜尋是「#標籤 #標籤」（兩個以上）時，在這裡換成這些標籤的 id 再查（符合任一個）。
+ * 不交給後端認字：還沒更新的後端會把整串當成一個標籤名稱，查不到任何紀錄。
+ */
+async function withMultiTagSearch(params: GetActivitiesParams): Promise<GetActivitiesParams> {
+  const words = params.keyword.trim().split(/\s+/);
+  if (words.length < 2 || !words.every((word) => word.length > 1 && word.startsWith('#'))) {
+    return params;
+  }
+  const names = new Set(words.map((word) => word.slice(1).toLowerCase()));
+  const { items } = await apiClient.get('/tags', { schema: tagListResponseSchema });
+  const ids = items.filter((tag) => names.has(tag.name.toLowerCase())).map((tag) => tag.id);
+  return { ...params, keyword: '', tagIds: ids.length > 0 ? ids : [NO_TAG_ID] };
+}
+
 function elapsedSecOf({ startedAt, endedAt }: NewActivity) {
   return Math.round((endedAt - startedAt) / 1000);
 }
@@ -159,7 +177,8 @@ async function importGpx(input: NewActivity, file: File) {
 }
 
 export const httpActivityApi: ActivityApi = {
-  async getActivities(params) {
+  async getActivities(input) {
+    const params = await withMultiTagSearch(input);
     const query = toListQuery(params);
     if (params.deleted) {
       const page = await apiClient.get('/activities/deleted', {
