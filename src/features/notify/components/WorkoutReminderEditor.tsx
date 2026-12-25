@@ -67,6 +67,7 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
         {/* 星期說明與時間並排；放不下時時間換到下一行，「提醒時間」文字不動 */}
         <span className="flex min-w-0 flex-wrap justify-end gap-x-1.5 text-right text-body font-bold">
           <span className="whitespace-nowrap">{repeatLabel(weekdays)}</span>
+          {/* 文字之間留空格（flex 版面不會顯示它），螢幕閱讀器才不會把星期和時間讀在一起 */}{' '}
           <span className="whitespace-nowrap">{time} ›</span>
         </span>
       </button>
