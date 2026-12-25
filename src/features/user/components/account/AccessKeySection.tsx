@@ -99,7 +99,7 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           event.preventDefault();
           submit();
         }}
-        className="grid gap-3 @xl:grid-cols-[1fr_auto_auto] @xl:items-end"
+        className="flex flex-col gap-3"
       >
         <TextField
           label={text.name}
@@ -116,14 +116,14 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           value={expiry}
           onChange={setExpiry}
         />
-        <Button type="submit" size="dialog" disabled={create.isPending}>
-          {create.isPending ? text.creating : text.create}
-        </Button>
         {expiry === 'never' && (
-          <p role="alert" className="text-small font-bold text-error @xl:col-span-3">
+          <p role="alert" className="text-small font-bold text-error">
             {text.neverExpiresWarning}
           </p>
         )}
+        <Button type="submit" size="dialog" className="self-center" disabled={create.isPending}>
+          {create.isPending ? text.creating : text.create}
+        </Button>
       </form>
 
       {isLoading ? null : error ? (
