@@ -10,8 +10,9 @@ export const ACCESS_KEY_PREFIX = 'drk_';
 export const MAX_ACCESS_KEYS = 10;
 /** 金鑰名稱上限（暫定） */
 export const MAX_ACCESS_KEY_NAME_LENGTH = 40;
-/** 可選的有效天數；null 表示不過期（暫定：30、90 天或不過期，預設 90 天） */
-export const ACCESS_KEY_EXPIRY_DAYS = [30, 90] as const;
+/** 可選的有效天數；null 表示不過期（暫定：1、3、15、30、60、90 天或不過期，預設 90 天） */
+export const ACCESS_KEY_EXPIRY_DAYS = [1, 3, 15, 30, 60, 90] as const;
+export type AccessKeyExpiryDays = (typeof ACCESS_KEY_EXPIRY_DAYS)[number];
 export const DEFAULT_ACCESS_KEY_EXPIRY_DAYS = 90;
 
 export const accessKeyNameSchema = z
@@ -23,9 +24,10 @@ export const accessKeyNameSchema = z
 export const createAccessKeyRequestSchema = z.object({
   name: accessKeyNameSchema.describe('金鑰名稱，例如「MCP（筆電）」，1–40 字'),
   expiresInDays: z
-    .union([z.literal(30), z.literal(90), z.null()])
+    .literal(ACCESS_KEY_EXPIRY_DAYS)
+    .nullable()
     .default(DEFAULT_ACCESS_KEY_EXPIRY_DAYS)
-    .describe('有效天數：30、90 或 null（不過期）；沒帶時為 90'),
+    .describe('有效天數：1、3、15、30、60、90 或 null（不過期）；沒帶時為 90'),
 });
 export type CreateAccessKeyRequest = z.infer<typeof createAccessKeyRequestSchema>;
 

@@ -234,6 +234,12 @@ describe('POST /me/access-keys', () => {
     expect(def.body.item.expiresAt as number).toBeLessThan(Date.now() + 91 * day);
     const never = await createKey({ name: 'b', expiresInDays: null });
     expect(never.body.item.expiresAt).toBeNull();
+    for (const days of [1, 3, 15, 60]) {
+      const option = await createKey({ name: `d${days}`, expiresInDays: days });
+      expect(option.response.status).toBe(201);
+      expect(option.body.item.expiresAt as number).toBeGreaterThan(Date.now() + (days - 1) * day);
+      expect(option.body.item.expiresAt as number).toBeLessThan(Date.now() + (days + 1) * day);
+    }
     expect((await createKey({ name: 'c', expiresInDays: 7 })).response.status).toBe(400);
     expect((await createKey({ name: '   ' })).response.status).toBe(400);
     expect((await createKey({ name: 'x'.repeat(41) })).response.status).toBe(400);

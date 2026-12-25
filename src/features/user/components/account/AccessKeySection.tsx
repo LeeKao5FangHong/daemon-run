@@ -16,6 +16,7 @@ import {
   MAX_ACCESS_KEYS,
   MAX_ACCESS_KEY_NAME_LENGTH,
   type AccessKey,
+  type AccessKeyExpiryDays,
 } from '@/types/api/accessKeys';
 import { charCount } from '@/types/api/common';
 
@@ -24,7 +25,7 @@ const text = zhTW.user.accessKeys;
 const EXPIRY_OPTIONS = [
   ...ACCESS_KEY_EXPIRY_DAYS.map((days) => ({
     value: String(days),
-    label: text.expiryOptions[String(days) as '30' | '90'],
+    label: text.expiryOptions[String(days) as keyof typeof text.expiryOptions],
   })),
   { value: 'never', label: text.expiryOptions.never },
 ];
@@ -55,7 +56,10 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
     }
     setNameError(undefined);
     create.mutate(
-      { name: trimmed, expiresInDays: expiry === 'never' ? null : (Number(expiry) as 30 | 90) },
+      {
+        name: trimmed,
+        expiresInDays: expiry === 'never' ? null : (Number(expiry) as AccessKeyExpiryDays),
+      },
       {
         onSuccess: ({ key }) => {
           setCreatedKey(key);

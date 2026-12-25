@@ -7,7 +7,7 @@
 ## What Changes
 
 - 新資料表 `public.access_keys`（migration `20261225010000_create_access_keys.sql`）：只存金鑰的 SHA-256、前綴（顯示用）、名稱、建立／到期／最後使用時間。RLS：本人只能讀（不含雜湊欄位）與刪除自己的金鑰；新增與更新最後使用時間只有 api 函式（service role）做
-- 金鑰管理 API（`/api/v1/me/access-keys`）：建立（回傳明文，只有這一次）、列表、撤銷（刪除該列，立即生效）。名稱 1–40 字；有效期限 30 天、90 天或不過期（預設 90 天）；每人最多 10 把（暫定）
+- 金鑰管理 API（`/api/v1/me/access-keys`）：建立（回傳明文，只有這一次）、列表、撤銷（刪除該列，立即生效）。名稱 1–40 字；有效期限 1、3、15、30、60、90 天或不過期（預設 90 天）；選不過期時畫面以紅字警告外洩風險；每人最多 10 把（暫定）
 - 驗證：`Authorization: Bearer drk_<43 字元>`。固定前綴 `drk_` 與 Supabase 的 JWT（`eyJ`）區分
   - 金鑰只能呼叫 GET／HEAD：POST、PUT、PATCH、DELETE 一律回 `access_key_forbidden`（403），在查任何資料前就擋下
   - 金鑰只能讀路徑白名單（預設拒絕）：`/activities`、`/activities/{id}`、`/activities/max-distance`、`/trends/{summary,weekly-kcal,personal-records}`、`/tags`。個人資料與信箱（`/me`、`/auth`）、通知、好友與邀請碼、荷包蛋與角色、徽章、已刪除的紀錄一律拒絕（徽章暫定不開，MCP 用不到）
