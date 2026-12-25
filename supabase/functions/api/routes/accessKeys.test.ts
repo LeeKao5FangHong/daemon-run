@@ -3,9 +3,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { logOnlySender } from '../../_shared/email/sender.ts';
 import { createApp } from '../app.ts';
 import type { ApiDeps } from '../deps.ts';
+import { resetAccessKeyRateLimit } from '../services/accessKeyRateLimit.ts';
 import { forgetAccessKeyToken, hashAccessKey } from '../services/accessKeys.ts';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -107,6 +109,8 @@ function fakeDatabase(rows: Row[], { rls }: { rls: string | null }) {
   return { from, calls, rpc: async () => ({ data: null, error: null }) };
 }
 
+vi.mock('../../_shared/accountSecurity.ts', () => ({ notifyAccountSecurity: vi.fn() }));
+
 const mocks = vi.hoisted(() => ({
   userDb: undefined as unknown,
   userClientTokens: [] as string[],
@@ -199,6 +203,8 @@ const withKey = (key: string, init: RequestInit = {}) => ({
 
 beforeEach(() => {
   setup();
+  resetAccessKeyRateLimit();
+  vi.mocked(notifyAccountSecurity).mockClear();
   mocks.userClientTokens.length = 0;
 });
 afterEach(() => vi.restoreAllMocks());
@@ -262,6 +268,56 @@ describe('POST /me/access-keys', () => {
     await app.request('/api/v1/tags', withKey(`${body.key}x`));
     const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
     expect(logged).not.toContain(body.key.slice(4));
+  });
+});
+
+describe('建立金鑰的通知', () => {
+  it('建立後發安全通知，內容只有名稱與期限，沒有金鑰本身', async () => {
+    const { body } = await createKey({ name: '筆電 MCP', expiresInDays: 30 });
+
+    expect(notifyAccountSecurity).toHaveBeenCalledTimes(1);
+    const [, event] = vi.mocked(notifyAccountSecurity).mock.calls[0]!;
+    expect(event).toMatchObject({
+      userId: USER_ID,
+      email: 'me@example.com',
+      kind: 'access_key_created',
+      keyName: '筆電 MCP',
+      keyExpiresAt: body.item.expiresAt,
+    });
+    expect(JSON.stringify(event)).not.toContain(body.key);
+  });
+
+  it('建立失敗（超過上限）時不發通知', async () => {
+    for (let i = 0; i < 10; i += 1) await createKey({ name: `k${i}` });
+    vi.mocked(notifyAccountSecurity).mockClear();
+
+    await createKey({ name: 'one more' });
+
+    expect(notifyAccountSecurity).not.toHaveBeenCalled();
+  });
+});
+
+describe('速率限制', () => {
+  it('每把金鑰每分鐘 60 次，超過回傳 rate_limited；換一把金鑰不受影響', async () => {
+    const first = await createKey({ name: 'a' });
+    const second = await createKey({ name: 'b' });
+
+    for (let i = 0; i < 60; i += 1) {
+      expect((await app.request('/api/v1/tags', withKey(first.body.key))).status).toBe(200);
+    }
+    const limited = await app.request('/api/v1/tags', withKey(first.body.key));
+
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: { code: 'rate_limited' } });
+    expect((await app.request('/api/v1/tags', withKey(second.body.key))).status).toBe(200);
+  });
+
+  it('視窗滑過後恢復', async () => {
+    const { allowAccessKeyRequest } = await import('../services/accessKeyRateLimit.ts');
+    const now = Date.now();
+    for (let i = 0; i < 60; i += 1) expect(allowAccessKeyRequest('k', now)).toBe(true);
+    expect(allowAccessKeyRequest('k', now + 1000)).toBe(false);
+    expect(allowAccessKeyRequest('k', now + 60_001)).toBe(true);
   });
 });
 

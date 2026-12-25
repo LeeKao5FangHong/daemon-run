@@ -10,8 +10,10 @@ import {
   type CreateAccessKeyRequest,
   type CreateAccessKeyResponse,
 } from '../../../../src/types/api/accessKeys.ts';
+import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import { createAuthClient, type ApiDeps } from '../deps.ts';
+import { deviceLabelOf } from './devices.ts';
 
 /** 列表辨認用的明文長度：固定前綴加 6 個隨機字元（約 36 bits，不足以還原 256 bits 的金鑰） */
 const DISPLAY_PREFIX_LENGTH = ACCESS_KEY_PREFIX.length + 6;
@@ -75,7 +77,7 @@ export async function listAccessKeys(db: SupabaseClient): Promise<AccessKey[]> {
 
 export async function createAccessKey(
   deps: ApiDeps,
-  userId: string,
+  { userId, email }: { userId: string; email: string },
   { name, expiresInDays }: CreateAccessKeyRequest,
 ): Promise<CreateAccessKeyResponse> {
   const { count, error: countError } = await deps.admin
@@ -98,7 +100,17 @@ export async function createAccessKey(
     .select(LIST_COLUMNS)
     .single();
   if (error) throw error;
-  return { key, item: toAccessKey(data as KeyRow) };
+  const item = toAccessKey(data as KeyRow);
+  // 金鑰已建立；通知失敗只記錄（notifyAccountSecurity 內處理），不影響建立
+  await notifyAccountSecurity(deps, {
+    userId,
+    email,
+    kind: 'access_key_created',
+    deviceLabel: deviceLabelOf(deps.userAgent),
+    keyName: item.name,
+    keyExpiresAt: item.expiresAt,
+  });
+  return { key, item };
 }
 
 /** 撤銷＝刪除這一列，立即生效；不是本人的金鑰（RLS 看不到）視同不存在 */

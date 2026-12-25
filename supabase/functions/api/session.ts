@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
+import { allowAccessKeyRequest } from './services/accessKeyRateLimit.ts';
 import { accessKeyIdentity, findAccessKeyOwner, isAccessKey } from './services/accessKeys.ts';
 import { touchLastSeen } from './services/friends.ts';
 
@@ -167,6 +168,7 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
     if (bearer && isAccessKey(bearer)) {
       const owner = await findAccessKeyOwner(deps.admin, bearer);
       if (!owner) throw new EndpointError('unauthorized');
+      if (!allowAccessKeyRequest(owner.keyId)) throw new EndpointError('rate_limited');
       // 金鑰只能讀、只能讀白名單內的路徑（#247），在查任何資料之前就擋下
       if (!READ_METHODS.has(c.req.method) || !isAccessKeyReadable(c.req.path)) {
         throw new EndpointError('access_key_forbidden');
