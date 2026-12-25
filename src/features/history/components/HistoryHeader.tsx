@@ -8,6 +8,8 @@ import { PageTitleRow } from '@/components/PageTitleRow';
 import { zhTW } from '@/locales/zh-TW';
 
 import { useSearchDraft } from '../hooks/useSearchDraft';
+import { buildSearchDraft, parseSearchDraft } from '../searchTags';
+import { SearchTagChip } from './SearchTagChip';
 import { SearchOverlay } from './SearchOverlay';
 
 type HistoryHeaderProps = {
@@ -62,10 +64,30 @@ export function HistoryHeader({
 }: HistoryHeaderProps) {
   const navigate = useNavigate();
   const [isSearching, setIsSearching] = useState(false);
-  const openSearch = () => setIsSearching(true);
   const [draft, setDraft] = useSearchDraft(keyword);
+  const openSearch = () => {
+    // 開啟已送出的標籤搜尋：最後一個標籤後面補空白，搜尋欄裡也是標籤，而不是輸入到一半的字
+    if (draft.trim().startsWith('#') && draft.trim() === keyword.trim() && !/\s$/.test(draft)) {
+      setDraft(`${draft} `);
+    }
+    setIsSearching(true);
+  };
   // 搜尋畫面的進出動畫以這個搜尋列為起點與終點
   const searchBarRef = useRef<HTMLDivElement>(null);
+  // 標籤搜尋：標籤在搜尋欄裡是一顆顆標籤，X 把它移出搜尋並立刻重新搜尋；
+  // 已送出的搜尋最後一個字也算標籤，輸入到一半的字留在文字框裡
+  const { tags: searchTags, rest: searchRest } = parseSearchDraft(
+    draft,
+    draft.trim() === keyword.trim(),
+  );
+  const removeSearchTag = (name: string) => {
+    const next = buildSearchDraft(
+      searchTags.filter((tag) => tag !== name),
+      searchRest,
+    ).trim();
+    setDraft(next);
+    if (next !== keyword) onSearch(next);
+  };
 
   // 只有漸層部分有底色，紀錄捲動時從第三排按鈕下方通過；透明處不擋點擊
   return (
@@ -112,20 +134,23 @@ export function HistoryHeader({
               >
                 <SearchIcon />
               </button>
+              {searchTags.map((name) => (
+                <SearchTagChip key={name} name={name} onRemove={() => removeSearchTag(name)} />
+              ))}
               <input
                 type="search"
                 readOnly
                 aria-label={zhTW.history.search}
                 aria-haspopup="dialog"
-                placeholder={zhTW.history.searchPlaceholder}
-                value={draft}
+                placeholder={searchTags.length === 0 ? zhTW.history.searchPlaceholder : undefined}
+                value={searchRest}
                 onClick={openSearch}
                 onKeyDown={(event) => {
                   if (event.key !== 'Enter') return;
                   event.preventDefault();
                   openSearch();
                 }}
-                className="min-w-0 flex-1 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+                className="min-w-8 flex-1 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
               />
               <button
                 type="button"

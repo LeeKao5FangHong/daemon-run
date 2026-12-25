@@ -1211,7 +1211,7 @@ describe('歷史列表', () => {
     expect(await findCards()).toHaveLength(1);
   });
 
-  it('輸入中的文字會保留，返回再開啟仍在，但不影響紀錄', async () => {
+  it('輸入完沒按 Enter 就按返回：直接用搜尋列的文字查詢', async () => {
     const getActivities = mockFiltered([activity()]);
     renderPage();
     await findRecords();
@@ -1220,9 +1220,86 @@ describe('歷史列表', () => {
     await userEvent.type(overlay.getByRole('searchbox'), '河濱');
     await userEvent.click(overlay.getByRole('button', { name: zhTW.nav.back }));
 
+    await vi.waitFor(() =>
+      expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '河濱' })),
+    );
     expect(screen.getByRole('searchbox', { name: zhTW.history.search })).toHaveValue('河濱');
-    expect((await openSearch()).getByRole('searchbox')).toHaveValue('河濱');
+  });
+
+  it('搜尋列是空的就按返回：單純離開，不查詢', async () => {
+    const getActivities = mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+
+    await userEvent.click(overlay.getByRole('button', { name: zhTW.nav.back }));
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(getActivities).toHaveBeenCalledTimes(1);
+  });
+
+  it('搜尋列裡的標籤按 X 就移出搜尋；輸入框是空的按 Backspace 移掉最後一顆', async () => {
+    vi.spyOn(activityApi, 'getTags').mockResolvedValue([
+      { id: 't1', name: '河濱公園' },
+      { id: 't2', name: '通勤' },
+    ]);
+    mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+    const box = overlay.getByRole('searchbox');
+    await userEvent.type(box, '#河濱公園 #通勤 ');
+    expect(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    );
+    expect(
+      overlay.queryByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    ).not.toBeInTheDocument();
+    expect(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('通勤') }),
+    ).toBeInTheDocument();
+
+    await userEvent.type(box, '{Backspace}');
+    expect(
+      overlay.queryByRole('button', { name: zhTW.history.searchOverlay.removeTag('通勤') }),
+    ).not.toBeInTheDocument();
+    expect(box).toHaveValue('');
+  });
+
+  it('送出標籤搜尋後，頁首的搜尋欄也是標籤，按 X 立刻重新搜尋', async () => {
+    vi.spyOn(activityApi, 'getTags').mockResolvedValue([
+      { id: 't1', name: '河濱公園' },
+      { id: 't2', name: '通勤' },
+    ]);
+    const getActivities = mockFiltered([activity()]);
+    renderPage();
+    await findRecords();
+    const overlay = await openSearch();
+    await userEvent.type(overlay.getByRole('searchbox'), '#河濱公園 #通勤{Enter}');
+    await vi.waitFor(() =>
+      expect(getActivities).toHaveBeenLastCalledWith(
+        expect.objectContaining({ keyword: '#河濱公園 #通勤' }),
+      ),
+    );
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    );
+
+    await vi.waitFor(() =>
+      expect(getActivities).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '#通勤' })),
+    );
+    expect(
+      screen.queryByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('通勤') }),
+    ).toBeInTheDocument();
   });
 
   it('離開紀錄頁再進來，搜尋欄裡沒送出的文字會清掉', async () => {
@@ -1288,13 +1365,22 @@ describe('歷史列表', () => {
     await userEvent.type(box, '河濱');
     expect(overlay.queryByRole('button', { name: '#通勤' })).not.toBeInTheDocument();
     await userEvent.click(await overlay.findByRole('button', { name: '#河濱公園' }));
-    expect(box).toHaveValue('#河濱公園 ');
+    // 搜尋欄裡的標籤是一顆顆標籤（有 X 可移除），輸入框只留給正在輸入的字
+    expect(box).toHaveValue('');
+    expect(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    ).toBeInTheDocument();
     // 點了標籤還沒搜尋；再點一個標籤接在後面
     expect(getActivities).not.toHaveBeenLastCalledWith(
       expect.objectContaining({ keyword: '#河濱公園' }),
     );
     await userEvent.click(await overlay.findByRole('button', { name: '#通勤' }));
-    expect(box).toHaveValue('#河濱公園 #通勤 ');
+    expect(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('河濱公園') }),
+    ).toBeInTheDocument();
+    expect(
+      overlay.getByRole('button', { name: zhTW.history.searchOverlay.removeTag('通勤') }),
+    ).toBeInTheDocument();
 
     await userEvent.type(box, '{Enter}');
     await vi.waitFor(() =>

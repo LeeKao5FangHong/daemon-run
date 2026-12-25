@@ -858,6 +858,7 @@ export const zhTW = {
       searchFor: (keyword: string) => `搜尋「${keyword}」`,
       recent: '最近搜尋',
       remove: (keyword: string) => `移除「${keyword}」`,
+      removeTag: (name: string) => `移除標籤「${name}」`,
     },
     filter: '篩選',
     filterSheet: {

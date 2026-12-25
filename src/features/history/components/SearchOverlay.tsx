@@ -9,6 +9,8 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useTags } from '../hooks/useTags';
 import { addRecentSearch, readRecentSearches, writeRecentSearches } from '../recentSearches';
+import { buildSearchDraft, parseSearchDraft } from '../searchTags';
+import { SearchTagChip } from './SearchTagChip';
 import { TagSections } from './TagSections';
 
 type SearchOverlayProps = {
@@ -80,6 +82,15 @@ export function SearchOverlay({
     onDraftChange(value);
     if (value.trim() === '') onCleared?.();
   }
+
+  // 已完成的標籤在搜尋欄裡是一顆顆標籤，輸入框只放正在輸入的字
+  const { tags: chips, rest } = parseSearchDraft(draft);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 標籤變多時一律捲到最後，看得到正在輸入的地方
+    const field = fieldRef.current;
+    if (field) field.scrollLeft = field.scrollWidth;
+  }, [draft]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -173,7 +184,8 @@ export function SearchOverlay({
             ref={backRef}
             type="button"
             aria-label={zhTW.nav.back}
-            onClick={() => leave(onClose)}
+            // 輸入完沒按 Enter 就按返回：直接用搜尋列現有的文字查詢；搜尋列是空的才單純離開
+            onClick={() => (draft.trim() ? search(draft) : leave(onClose))}
             className="focus-ring press-bounce -ml-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full"
           >
             <BackIcon />
@@ -185,16 +197,43 @@ export function SearchOverlay({
               className="absolute top-0 left-0 flex h-11 w-full items-center gap-2 rounded-full border-2 border-primary bg-surface pr-2 pl-3.5 shadow-chip"
             >
               <SearchIcon />
-              <input
-                ref={inputRef}
-                type="search"
-                enterKeyHint="search"
-                aria-label={zhTW.history.search}
-                placeholder={zhTW.history.searchPlaceholder}
-                value={draft}
-                onChange={(event) => changeDraft(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
-              />
+              {/* 標籤與輸入框排成一列，放不下時往左捲 */}
+              <div
+                ref={fieldRef}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {chips.map((name) => (
+                  <SearchTagChip
+                    key={name}
+                    name={name}
+                    onRemove={() =>
+                      changeDraft(
+                        buildSearchDraft(
+                          chips.filter((other) => other !== name),
+                          rest,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <input
+                  ref={inputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  aria-label={zhTW.history.search}
+                  placeholder={chips.length === 0 ? zhTW.history.searchPlaceholder : undefined}
+                  value={rest}
+                  onChange={(event) => changeDraft(buildSearchDraft(chips, event.target.value))}
+                  onKeyDown={(event) => {
+                    // 輸入框是空的再按 Backspace：移掉最後一顆標籤
+                    if (event.key === 'Backspace' && rest === '' && chips.length > 0) {
+                      event.preventDefault();
+                      changeDraft(buildSearchDraft(chips.slice(0, -1), ''));
+                    }
+                  }}
+                  className="min-w-16 flex-1 bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+                />
+              </div>
               {draft && (
                 <button
                   type="button"
