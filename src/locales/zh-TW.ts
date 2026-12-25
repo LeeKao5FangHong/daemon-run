@@ -547,7 +547,6 @@ export const zhTW = {
     },
     workoutReminder: {
       title: '提醒設定',
-      empty: '選擇重複的星期後，才會在那幾天提醒你',
       pickWeekdays: '重複',
       weekdays: ['日', '一', '二', '三', '四', '五', '六'],
       time: '提醒時間',

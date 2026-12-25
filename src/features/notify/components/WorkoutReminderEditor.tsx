@@ -43,7 +43,7 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
   return (
     <section
       aria-label={text.title}
-      className="mt-1 flex flex-col gap-3 border-t border-primary/15 pt-3"
+      className="mt-1 flex min-w-0 flex-col gap-3 border-t border-primary/15 pt-3"
     >
       <button
         type="button"
@@ -56,9 +56,9 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
           {weekdays.length === WEEKDAY_ORDER.length ? text.everyDay(time) : time} ›
         </span>
       </button>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="mb-2 text-body font-medium">{text.pickWeekdays}</legend>
-        <div className="flex justify-between gap-1">
+        <div className="grid grid-cols-7 gap-1">
           {WEEKDAY_ORDER.map((weekday) => {
             const isOn = weekdays.includes(weekday);
             return (
@@ -67,7 +67,7 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
                 type="button"
                 aria-pressed={isOn}
                 onClick={() => toggle(weekday)}
-                className={`focus-ring flex size-9 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-primary text-small font-bold ${isOn ? 'bg-primary text-surface' : 'bg-surface text-primary'}`}
+                className={`focus-ring flex aspect-square w-full max-w-9 cursor-pointer items-center justify-center justify-self-center rounded-full border-[1.5px] border-primary text-small font-bold ${isOn ? 'bg-primary text-surface' : 'bg-surface text-primary'}`}
               >
                 {text.weekdays[weekday]}
               </button>
@@ -75,7 +75,6 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
           })}
         </div>
       </fieldset>
-      {weekdays.length === 0 && <p className="text-small text-muted">{text.empty}</p>}
       {isPicking && (
         <ReminderTimeSheet value={time} onConfirm={pickTime} onCancel={() => setIsPicking(false)} />
       )}

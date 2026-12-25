@@ -217,7 +217,6 @@ describe('通知設定', () => {
       expect(prefs.typePrefs.workout_reminder).toEqual({ enabled: true, channels: ['in_app'] }),
     );
     const editor = within(await screen.findByRole('region', { name: text.workoutReminder.title }));
-    expect(editor.getByText(text.workoutReminder.empty)).toBeInTheDocument();
 
     // 預設 19:00；點星期就以這個時間加入
     await userEvent.click(editor.getByRole('button', { name: '三' }));
