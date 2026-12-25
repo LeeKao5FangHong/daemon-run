@@ -36,6 +36,7 @@ export function AccountSettings() {
   // 顯示登入中的帳號；沒有登入狀態時（測試）用個人資料的信箱
   const { profile } = useProfile();
   const email = useContext(AuthContext)?.user?.email ?? profile?.email ?? '';
+  const accountHeadingId = useId();
   const [message, setMessage] = useState<string>();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const dismiss = useCallback(() => setMessage(undefined), []);
@@ -44,26 +45,41 @@ export function AccountSettings() {
     <>
       <div className="@container">
         <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
-          <TextField
-            label={text.email}
-            type="email"
-            value={email}
-            readOnly
-            disabled
-            className="max-w-none"
-          />
-          <div className="flex min-h-12 items-center gap-8">
-            <button
-              type="button"
-              onClick={() => setMessage(zhTW.auth.login.googleComingSoon)}
-              className="focus-ring press-bounce flex h-12 cursor-pointer items-center gap-2 rounded-full border-2 border-primary bg-surface px-5 text-body font-bold hover:shadow-hover"
+          <section
+            aria-labelledby={accountHeadingId}
+            className="flex flex-col gap-4 @xl:col-span-2"
+          >
+            <SectionTitle
+              as="h3"
+              id={accountHeadingId}
+              isMobileOnly
+              className="text-body font-bold"
             >
-              <img src={googleLogo} alt="" className="size-5" />
-              {text.google}
-            </button>
-            <span className="text-small text-muted">{text.notConnected}</span>
-          </div>
-          <PasswordSection onError={setMessage} />
+              {text.accountSection}
+            </SectionTitle>
+            <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
+              <TextField
+                label={text.email}
+                type="email"
+                value={email}
+                readOnly
+                disabled
+                className="max-w-none"
+              />
+              <div className="flex min-h-12 items-center gap-8">
+                <button
+                  type="button"
+                  onClick={() => setMessage(zhTW.auth.login.googleComingSoon)}
+                  className="focus-ring press-bounce flex h-12 cursor-pointer items-center gap-2 rounded-full border-2 border-primary bg-surface px-5 text-body font-bold hover:shadow-hover"
+                >
+                  <img src={googleLogo} alt="" className="size-5" />
+                  {text.google}
+                </button>
+                <span className="text-small text-muted">{text.notConnected}</span>
+              </div>
+            </div>
+            <PasswordSection onError={setMessage} />
+          </section>
           <AccessKeySection onError={setMessage} />
           <DeleteSection />
           <Button

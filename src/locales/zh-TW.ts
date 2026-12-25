@@ -1470,6 +1470,7 @@ export const zhTW = {
     // 設定裡的帳號設定區塊；修改密碼、刪除帳號沒有設計稿，文字暫定（39-account-management）
     account: {
       title: '帳號設定',
+      accountSection: '帳號',
       email: '信箱',
       google: 'Google',
       notConnected: '未連接',

@@ -5,6 +5,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { PencilIcon } from '@/components/icons/PencilIcon';
 
 import { PasswordInput } from '@/components/PasswordInput';
+import { SectionTitle } from '@/components/SectionTitle';
 import { SubmitButton } from '@/components/SubmitButton';
 import { PasswordRuleList } from '@/features/user/components/auth/PasswordRuleList';
 import { changePasswordSchema, type ChangePasswordFormValues } from '@/features/user/schemas';
@@ -87,7 +88,9 @@ export function ChangePasswordForm({
       {/* 按筆之後才展開修改密碼區域（#122 review） */}
       {isEditing && (
         <>
-          <h3 className="text-body font-bold">{text.changePassword}</h3>
+          <SectionTitle as="h3" isMobileOnly className="text-body font-bold">
+            {text.changePassword}
+          </SectionTitle>
           <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
             <div className="flex flex-col gap-4">
               <PasswordInput
