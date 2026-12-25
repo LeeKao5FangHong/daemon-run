@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/Checkbox';
 import { Dialog } from '@/components/Dialog';
 import { FieldError } from '@/components/FieldError';
 import { AlertIcon } from '@/components/icons/AlertIcon';
+import { CopyIcon } from '@/components/icons/CopyIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
@@ -378,6 +379,7 @@ function CreatedKeyDialog({
   onClose: () => void;
   onCopyFailed: () => void;
 }) {
+  const inputId = useId();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(keyValue ?? '');
@@ -395,23 +397,32 @@ function CreatedKeyDialog({
       description={
         <div className="flex flex-col gap-3 text-left">
           <p className="text-center">{text.createdDescription}</p>
-          <label className="flex flex-col gap-1 text-small font-bold">
-            {text.keyLabel}
-            <input
-              readOnly
-              value={keyValue ?? ''}
-              onFocus={(event) => event.currentTarget.select()}
-              className="focus-ring rounded-input border-2 border-primary bg-surface p-2 font-mono text-small font-normal"
-            />
-          </label>
+          <div className="flex flex-col gap-1 text-small font-bold">
+            <label htmlFor={inputId}>{text.keyLabel}</label>
+            {/* 複製鈕放在輸入欄位最右邊 */}
+            <div className="relative">
+              <input
+                id={inputId}
+                readOnly
+                value={keyValue ?? ''}
+                onFocus={(event) => event.currentTarget.select()}
+                className="focus-ring w-full rounded-input border-2 border-primary bg-surface p-2 pr-11 font-mono text-small font-normal"
+              />
+              <button
+                type="button"
+                aria-label={text.copy}
+                onClick={() => void copy()}
+                className="focus-ring press-bounce absolute top-1/2 right-1 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-primary"
+              >
+                <CopyIcon aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </div>
         </div>
       }
       widthClass="w-95"
       onClose={onClose}
     >
-      <Button size="dialog" variant="white" onClick={copy}>
-        {text.copy}
-      </Button>
       <Button size="dialog" onClick={onClose}>
         {text.done}
       </Button>
