@@ -12,7 +12,7 @@ import { formatDate, formatPace, formatSpeedKmh } from '@/lib/formatActivity';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
-import { MIN_DURATION_SEC } from '@/types/api/activities';
+import { MAX_NOTE_LENGTH, MIN_DURATION_SEC } from '@/types/api/activities';
 
 import { defaultTitle as periodTitle } from '@/lib/defaultTitle';
 import { isMoreOptionsAutoOpen } from '@/lib/recordPrefs';
@@ -462,6 +462,7 @@ export function RecordFormCard({
             id={`${id}-note`}
             type="text"
             value={note}
+            maxLength={MAX_NOTE_LENGTH}
             onChange={(event) => setNote(event.target.value)}
             className={INPUT_CLASS}
           />

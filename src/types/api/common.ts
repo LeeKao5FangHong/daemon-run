@@ -16,3 +16,17 @@ export const pageQuerySchema = z.object({
 });
 
 export const idParamSchema = z.object({ id: uuidSchema });
+
+/** 以 Unicode 字元計算長度（與資料庫的 char_length 相同，emoji 算一個字） */
+export const charCount = (value: string) => [...value].length;
+
+/** 暱稱上限 20 字（暫定，規格沒寫；防止塞入過長內容） */
+export const MAX_NICKNAME_LENGTH = 20;
+
+/** 暱稱：去掉前後空白後不可為空，最多 20 字 */
+export const nicknameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => charCount(value) <= MAX_NICKNAME_LENGTH)
+  .describe('去掉前後空白後 1–20 字');

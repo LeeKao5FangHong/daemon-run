@@ -138,3 +138,19 @@ describe('registerProfileSchema', () => {
     expect(result.error?.issues[0]?.message).toBe(message);
   });
 });
+
+describe('暱稱上限（#215，暫定 20 字）', () => {
+  it.each([
+    ['剛好 20 字', '字'.repeat(20), []],
+    ['20 個 emoji 以 20 字計', '😀'.repeat(20), []],
+    ['21 字', '字'.repeat(21), ['暱稱最多 20 字']],
+    ['只有空白', '   ', ['請輸入暱稱']],
+  ])('個人資料表單：%s', (_, nickname, expected) => {
+    expect(profileErrors({ nickname })).toEqual(expected);
+  });
+
+  it('註冊第一步超過 20 字時提示「暱稱最多 20 字」', () => {
+    expect(accountErrors({ nickname: '字'.repeat(21) })).toEqual(['暱稱最多 20 字']);
+    expect(accountErrors({ nickname: '字'.repeat(20) })).toEqual([]);
+  });
+});
