@@ -212,13 +212,15 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
                     </span>
                     <span className="text-small text-muted">
                       {text.createdAt(formatDate(key.createdAt))}
-                      {' · '}
+                    </span>
+                    <span className="text-small text-muted">
                       {key.expiresAt === null
                         ? text.neverExpires
                         : isExpired
                           ? text.expired
                           : text.expiresAt(formatDate(key.expiresAt))}
-                      {' · '}
+                    </span>
+                    <span className="text-small text-muted">
                       {key.lastUsedAt === null
                         ? text.neverUsed
                         : text.lastUsedAt(formatDate(key.lastUsedAt))}
