@@ -24,7 +24,7 @@ status: draft
 | [01-member/README.md](01-member/README.md)   | 模組概述、User、UserSession、DailyGoalChange、WeeklyGoalChange、參數、MVP  | —                                               | shared/data-conventions                | 做任何會員功能前     |
 | [01-member/auth.md](01-member/auth.md)       | 註冊、登入、信箱驗證、忘記密碼                            | FR-AUTH-01..15、NFR-AUTH-01..06、AC-AUTH-01..20 | 01-member/README                       | 做註冊、登入、驗證信 |
 | [01-member/profile.md](01-member/profile.md) | 個人資料、體重、時區、單位、預設活動、每日目標、每週目標  | FR-PROF-01..08、NFR-PROF-01、AC-PROF-01..12     | 01-member/README、02-activity/calories | 做個人資料或偏好設定 |
-| [01-member/account.md](01-member/account.md) | 修改密碼、刪除帳號（30 天待刪除期）、個人存取金鑰（暫定）、資料匯出（第二階段） | FR-ACC-01..12、NFR-ACC-01..08、AC-ACC-01..21    | 01-member/README                       | 做帳號設定           |
+| [01-member/account.md](01-member/account.md) | 修改密碼、刪除帳號（30 天待刪除期）、個人存取金鑰（暫定）、資料匯出（第二階段） | FR-ACC-01..13、NFR-ACC-01..08、AC-ACC-01..23    | 01-member/README                       | 做帳號設定           |
 
 ## 02 運動紀錄
 
@@ -54,7 +54,7 @@ status: draft
 
 | 檔案                                                               | 涵蓋內容                                                           | 編號範圍                                        | 相依             | 何時讀         |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------- | ---------------- | -------------- |
-| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、勿擾時段、每週摘要、Notification、NotificationPref、KnownDevice | FR-NOTI-01..10、NFR-NOTI-01..05、AC-NOTI-01..14 | 01-member/README | 做通知或通知信 |
+| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、勿擾時段、每週摘要、Notification、NotificationPref、KnownDevice | FR-NOTI-01..10、NFR-NOTI-01..05、AC-NOTI-01..17 | 01-member/README | 做通知或通知信 |
 
 ## 06 徽章
 
