@@ -1570,7 +1570,7 @@ export const zhTW = {
       cancel: '取消',
       createdTitle: '金鑰已建立',
       createdDescription:
-        '此金鑰僅顯示這一次，關閉視窗後將無法再次查看。請立即複製並妥善保管，切勿提供給他人。',
+        '此金鑰僅顯示這一次，關閉視窗後將無法再次查看。\n請立即複製並妥善保管，切勿提供給他人。',
       keyLabel: '金鑰',
       copy: '複製',
       copied: '已複製',

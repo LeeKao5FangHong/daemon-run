@@ -396,7 +396,10 @@ function CreatedKeyDialog({
       title={text.createdTitle}
       description={
         <div className="flex flex-col gap-3 text-left">
-          <p className="text-center">{text.createdDescription}</p>
+          <p className="-mx-4 flex items-start justify-center gap-1 text-center text-caption font-bold whitespace-pre-line">
+            <AlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {text.createdDescription}
+          </p>
           <div className="flex flex-col gap-1 text-small font-bold">
             <label htmlFor={inputId}>{text.keyLabel}</label>
             {/* 複製鈕放在輸入欄位最右邊 */}
