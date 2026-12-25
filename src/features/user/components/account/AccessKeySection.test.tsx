@@ -21,6 +21,7 @@ const KEY: AccessKey = {
   createdAt: Date.UTC(2026, 11, 1),
   expiresAt: null,
   lastUsedAt: null,
+  scopes: ['records', 'trends', 'tags'],
 };
 
 function renderSection(keys: AccessKey[] = [KEY]) {
@@ -71,6 +72,7 @@ it('建立：先輸入密碼，預設 90 天，成功後顯示一次明文，關
       name: '筆電 MCP',
       expiresInDays: 90,
       password: 'pass1234',
+      scopes: ['records', 'trends', 'tags'],
     }),
   );
   const dialog = await screen.findByRole('dialog');
@@ -93,6 +95,52 @@ it('密碼錯誤時標在密碼欄，視窗不關也不顯示金鑰', async () =
 
   expect(await screen.findByText('密碼錯誤')).toBeInTheDocument();
   expect(screen.queryByLabelText('金鑰')).not.toBeInTheDocument();
+});
+
+it('預設勾選全部範圍，取消勾選後只送出剩下的', async () => {
+  const user = userEvent.setup();
+  renderSection([]);
+  const create = vi
+    .spyOn(accessKeysApi, 'create')
+    .mockResolvedValue({ key: 'drk_secret-plaintext', item: KEY });
+  await screen.findByText('還沒有金鑰');
+
+  expect(screen.getByRole('checkbox', { name: /運動紀錄/ })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: '趨勢統計' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: '標籤' })).toBeChecked();
+
+  await user.click(screen.getByRole('checkbox', { name: /運動紀錄/ }));
+  await user.type(screen.getByLabelText('金鑰名稱'), '統計用');
+  await user.click(screen.getByRole('button', { name: '建立金鑰' }));
+  await user.type(await screen.findByLabelText('密碼'), 'pass1234');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '建立金鑰' }));
+
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ scopes: ['trends', 'tags'] })),
+  );
+});
+
+it('一項範圍都沒勾時提示，不會要求輸入密碼', async () => {
+  const user = userEvent.setup();
+  renderSection([]);
+  const create = vi.spyOn(accessKeysApi, 'create');
+  await screen.findByText('還沒有金鑰');
+
+  for (const name of [/運動紀錄/, '趨勢統計', '標籤']) {
+    await user.click(screen.getByRole('checkbox', { name }));
+  }
+  await user.type(screen.getByLabelText('金鑰名稱'), 'x');
+  await user.click(screen.getByRole('button', { name: '建立金鑰' }));
+
+  expect(await screen.findByText('至少要選一項範圍')).toBeInTheDocument();
+  expect(screen.queryByLabelText('密碼')).not.toBeInTheDocument();
+  expect(create).not.toHaveBeenCalled();
+});
+
+it('列表顯示每把金鑰的範圍', async () => {
+  renderSection([{ ...KEY, scopes: ['records', 'tags'] }]);
+
+  expect(await screen.findByText('範圍：運動紀錄、標籤')).toBeInTheDocument();
 });
 
 it('名稱空白不送出', async () => {

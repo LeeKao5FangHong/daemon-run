@@ -15,6 +15,14 @@ export const ACCESS_KEY_EXPIRY_DAYS = [1, 3, 15, 30, 60, 90] as const;
 export type AccessKeyExpiryDays = (typeof ACCESS_KEY_EXPIRY_DAYS)[number];
 export const DEFAULT_ACCESS_KEY_EXPIRY_DAYS = 90;
 
+/**
+ * 金鑰可讀的範圍（#250，暫定）：records 運動紀錄（列表、詳情、最長距離）、trends 趨勢、tags 標籤。
+ * 新增的端點預設不屬於任何範圍。
+ */
+export const ACCESS_KEY_SCOPES = ['records', 'trends', 'tags'] as const;
+export type AccessKeyScope = (typeof ACCESS_KEY_SCOPES)[number];
+export const accessKeyScopeSchema = z.enum(ACCESS_KEY_SCOPES);
+
 export const accessKeyNameSchema = z
   .string()
   .trim()
@@ -29,6 +37,12 @@ export const createAccessKeyRequestSchema = z.object({
     .nullable()
     .default(DEFAULT_ACCESS_KEY_EXPIRY_DAYS)
     .describe('有效天數：1、3、15、30、60、90 或 null（不過期）；沒帶時為 90'),
+  scopes: z
+    .array(accessKeyScopeSchema)
+    .min(1)
+    .refine((scopes) => new Set(scopes).size === scopes.length, '範圍不可重複')
+    .default([...ACCESS_KEY_SCOPES])
+    .describe('可讀的範圍：records、trends、tags，至少一項；沒帶時為全部'),
 });
 export type CreateAccessKeyRequest = z.infer<typeof createAccessKeyRequestSchema>;
 
@@ -39,6 +53,7 @@ export const accessKeySchema = z.object({
   createdAt: epochMsSchema,
   expiresAt: epochMsSchema.nullable().describe('null 表示不過期'),
   lastUsedAt: epochMsSchema.nullable().describe('null 表示還沒用過'),
+  scopes: z.array(accessKeyScopeSchema).describe('這把金鑰可讀的範圍'),
 });
 export type AccessKey = z.infer<typeof accessKeySchema>;
 

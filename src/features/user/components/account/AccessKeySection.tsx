@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { Checkbox } from '@/components/Checkbox';
 import { Dialog } from '@/components/Dialog';
+import { FieldError } from '@/components/FieldError';
 import { AlertIcon } from '@/components/icons/AlertIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
@@ -13,11 +15,13 @@ import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import {
   ACCESS_KEY_EXPIRY_DAYS,
+  ACCESS_KEY_SCOPES,
   DEFAULT_ACCESS_KEY_EXPIRY_DAYS,
   MAX_ACCESS_KEYS,
   MAX_ACCESS_KEY_NAME_LENGTH,
   type AccessKey,
   type AccessKeyExpiryDays,
+  type AccessKeyScope,
 } from '@/types/api/accessKeys';
 import { charCount } from '@/types/api/common';
 
@@ -46,7 +50,9 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
   const { keys, isLoading, error, create, revoke } = useAccessKeys();
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState(String(DEFAULT_ACCESS_KEY_EXPIRY_DAYS));
+  const [scopes, setScopes] = useState<AccessKeyScope[]>([...ACCESS_KEY_SCOPES]);
   const [nameError, setNameError] = useState<string>();
+  const [scopesError, setScopesError] = useState<string>();
   const [isPasswordStep, setIsPasswordStep] = useState(false);
   const [passwordError, setPasswordError] = useState<string>();
   const [createdKey, setCreatedKey] = useState<string>();
@@ -64,6 +70,8 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
       return setNameError(text.nameTooLong(MAX_ACCESS_KEY_NAME_LENGTH));
     }
     setNameError(undefined);
+    if (scopes.length === 0) return setScopesError(text.scopesRequired);
+    setScopesError(undefined);
     setPasswordError(undefined);
     setIsPasswordStep(true);
   };
@@ -80,12 +88,14 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
         name: name.trim(),
         expiresInDays: expiry === 'never' ? null : (Number(expiry) as AccessKeyExpiryDays),
         password,
+        scopes,
       },
       {
         onSuccess: ({ key }) => {
           setCreatedKey(key);
           setName('');
           setExpiry(String(DEFAULT_ACCESS_KEY_EXPIRY_DAYS));
+          setScopes([...ACCESS_KEY_SCOPES]);
           closePasswordStep();
         },
         onError: (createError) => {
@@ -141,6 +151,24 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           error={nameError}
           className="max-w-none"
         />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-bold">{text.scopes}</legend>
+          {ACCESS_KEY_SCOPES.map((scope) => (
+            <Checkbox
+              key={scope}
+              label={text.scopeOptions[scope]}
+              checked={scopes.includes(scope)}
+              onChange={(event) =>
+                setScopes((current) =>
+                  event.target.checked
+                    ? ACCESS_KEY_SCOPES.filter((item) => item === scope || current.includes(item))
+                    : current.filter((item) => item !== scope),
+                )
+              }
+            />
+          ))}
+          {scopesError && <FieldError message={scopesError} />}
+        </fieldset>
         <SelectField
           label={text.expiry}
           options={EXPIRY_OPTIONS}
@@ -173,6 +201,9 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="truncate font-bold">{key.name}</span>
                   <span className="font-mono text-small text-muted">{key.prefix}…</span>
+                  <span className="text-small text-muted">
+                    {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
+                  </span>
                   <span className="text-small text-muted">
                     {text.createdAt(formatDate(key.createdAt))}
                     {' · '}

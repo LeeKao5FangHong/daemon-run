@@ -7,6 +7,7 @@ import {
   ACCESS_KEY_PREFIX,
   MAX_ACCESS_KEYS,
   type AccessKey,
+  type AccessKeyScope,
   type CreateAccessKeyRequest,
   type CreateAccessKeyResponse,
 } from '../../../../src/types/api/accessKeys.ts';
@@ -32,9 +33,10 @@ interface KeyRow {
   created_at: string;
   expires_at: string | null;
   last_used_at: string | null;
+  scopes: AccessKeyScope[];
 }
 
-const LIST_COLUMNS = 'id, name, prefix, created_at, expires_at, last_used_at';
+const LIST_COLUMNS = 'id, name, prefix, created_at, expires_at, last_used_at, scopes';
 
 function toAccessKey(row: KeyRow): AccessKey {
   return {
@@ -44,6 +46,7 @@ function toAccessKey(row: KeyRow): AccessKey {
     createdAt: Date.parse(row.created_at),
     expiresAt: row.expires_at === null ? null : Date.parse(row.expires_at),
     lastUsedAt: row.last_used_at === null ? null : Date.parse(row.last_used_at),
+    scopes: row.scopes,
   };
 }
 
@@ -78,7 +81,7 @@ export async function listAccessKeys(db: SupabaseClient): Promise<AccessKey[]> {
 export async function createAccessKey(
   deps: ApiDeps,
   { userId, email }: { userId: string; email: string },
-  { name, expiresInDays, password }: CreateAccessKeyRequest,
+  { name, expiresInDays, password, scopes }: CreateAccessKeyRequest,
 ): Promise<CreateAccessKeyResponse> {
   // 長期金鑰不會隨登出失效，建立前重新確認密碼，避免借到登入狀態的人留下後門（#247）
   if (!(await verifyPassword(deps, email, password))) throw new EndpointError('invalid_password');
@@ -99,6 +102,7 @@ export async function createAccessKey(
       prefix: key.slice(0, DISPLAY_PREFIX_LENGTH),
       key_hash: await hashAccessKey(key),
       expires_at: expiresInDays === null ? null : new Date(Date.now() + expiresInDays * DAY_MS),
+      scopes,
     })
     .select(LIST_COLUMNS)
     .single();
@@ -127,6 +131,8 @@ export async function revokeAccessKey(db: SupabaseClient, id: string): Promise<v
 export interface AccessKeyOwner {
   keyId: string;
   userId: string;
+  /** 這把金鑰可讀的範圍（#250） */
+  scopes: AccessKeyScope[];
 }
 
 /**
@@ -140,7 +146,7 @@ export async function findAccessKeyOwner(
   if (!KEY_PATTERN.test(key)) return null;
   const { data, error } = await admin
     .from('access_keys')
-    .select('id, user_id, expires_at, last_used_at')
+    .select('id, user_id, expires_at, last_used_at, scopes')
     .eq('key_hash', await hashAccessKey(key))
     .maybeSingle();
   if (error) throw error;
@@ -150,6 +156,7 @@ export async function findAccessKeyOwner(
     user_id: string;
     expires_at: string | null;
     last_used_at: string | null;
+    scopes: AccessKeyScope[];
   };
   const now = Date.now();
   if (row.expires_at !== null && Date.parse(row.expires_at) <= now) {
@@ -165,7 +172,7 @@ export async function findAccessKeyOwner(
       .eq('id', row.id);
     if (updateError) console.error('update access key last_used_at failed', updateError.message);
   }
-  return { keyId: row.id, userId: row.user_id };
+  return { keyId: row.id, userId: row.user_id, scopes: row.scopes };
 }
 
 interface IssuedToken {
