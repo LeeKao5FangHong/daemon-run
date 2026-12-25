@@ -123,10 +123,7 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
   };
 
   return (
-    <section
-      aria-label={text.changePassword}
-      className="flex flex-col gap-4 border-t border-line pt-4 @xl:col-span-2"
-    >
+    <section aria-label={text.changePassword} className="flex flex-col gap-4 @xl:col-span-2">
       <ChangePasswordForm
         // 取消編輯時丟掉沒送出的輸入
         key={`${formKey}${isEditing}`}
