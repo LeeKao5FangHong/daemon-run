@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -204,7 +204,7 @@ describe('通知設定', () => {
     );
   });
 
-  it('運動提醒預設關閉；開啟後可選星期與時間新增，也能刪除', async () => {
+  it('運動提醒預設關閉；開啟後只有一個提醒時間，點星期就加入或取消', async () => {
     renderAt('/notifications/settings');
     const reminder = await group(text.types.workout_reminder.title);
     expect(reminder.getByRole('switch')).not.toBeChecked();
@@ -219,23 +219,34 @@ describe('通知設定', () => {
     const editor = within(await screen.findByRole('region', { name: text.workoutReminder.title }));
     expect(editor.getByText(text.workoutReminder.empty)).toBeInTheDocument();
 
+    // 預設 19:00；點星期就以這個時間加入
     await userEvent.click(editor.getByRole('button', { name: '三' }));
     await userEvent.click(editor.getByRole('button', { name: '六' }));
-    fireEvent.change(editor.getByLabelText(text.workoutReminder.time), {
-      target: { value: '18:30' },
-    });
-    await userEvent.click(editor.getByRole('button', { name: text.workoutReminder.add }));
     await waitFor(() =>
       expect(prefs.workoutReminders).toEqual([
-        { weekday: 3, time: '18:30' },
-        { weekday: 6, time: '18:30' },
+        { weekday: 3, time: '19:00' },
+        { weekday: 6, time: '19:00' },
       ]),
     );
 
-    await userEvent.click(
-      editor.getByRole('button', { name: text.workoutReminder.remove('三', '18:30') }),
+    // 點「提醒時間」從面板選：上午 07:30，所有星期一起換
+    await userEvent.click(editor.getByRole('button', { name: /提醒時間/ }));
+    const sheet = within(
+      await screen.findByRole('dialog', { name: text.workoutReminder.sheetTitle }),
     );
-    await waitFor(() => expect(prefs.workoutReminders).toEqual([{ weekday: 6, time: '18:30' }]));
+    await userEvent.click(sheet.getByRole('button', { name: '上午' }));
+    await userEvent.click(sheet.getByRole('button', { name: '07' }));
+    await userEvent.click(sheet.getByRole('button', { name: '30' }));
+    await userEvent.click(sheet.getByRole('button', { name: text.confirm }));
+    await waitFor(() =>
+      expect(prefs.workoutReminders).toEqual([
+        { weekday: 3, time: '07:30' },
+        { weekday: 6, time: '07:30' },
+      ]),
+    );
+
+    await userEvent.click(editor.getByRole('button', { name: '三' }));
+    await waitFor(() => expect(prefs.workoutReminders).toEqual([{ weekday: 6, time: '07:30' }]));
   });
 
   it('儲存失敗時提示並還原', async () => {

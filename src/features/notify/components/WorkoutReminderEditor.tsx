@@ -1,13 +1,12 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { Button } from '@/components/Button';
-import { CloseIcon } from '@/components/icons/CloseIcon';
 import { zhTW } from '@/locales/zh-TW';
 import type { NotificationPrefs } from '@/types/api/account';
 
+import { ReminderTimeSheet } from './ReminderTimeSheet';
+
 const text = zhTW.notify.workoutReminder;
-// 最多幾個提醒（暫定，避免一天被提醒太多次）
-export const MAX_WORKOUT_REMINDERS = 14;
+const DEFAULT_TIME = '19:00';
 // 星期的排列順序：一到日（0 = 週日，放最後）
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -18,30 +17,27 @@ type WorkoutReminderEditorProps = {
   onChange: (reminders: Reminder[]) => void;
 };
 
-const sortReminders = (list: Reminder[]) =>
-  [...list].sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
-
-// 運動提醒小卡裡的星期與時間（Penpot 68_Reminder_Settings）：
-// 分隔線、「提醒時間」列、「重複」的一到日圓點；按「新增」加入，已設定的以標籤列出、可刪除
+// 運動提醒小卡裡的時間與星期（Penpot 68_Reminder_Settings、68b）：
+// 只有一個提醒時間（00:00–23:55），點「提醒時間」從下方面板選；「重複」點圓點選要提醒的星期。
+// 資料仍是「星期＋時間」的清單，這裡讓每個星期都用同一個時間
 export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEditorProps) {
-  const timeId = useId();
-  const [weekdays, setWeekdays] = useState<number[]>([]);
-  const [time, setTime] = useState('19:00');
-  const isFull = reminders.length >= MAX_WORKOUT_REMINDERS;
+  const [isPicking, setIsPicking] = useState(false);
+  // 還沒選任何星期時，時間只存在畫面上；選了星期之後就以清單裡的時間為準
+  const [draftTime, setDraftTime] = useState(DEFAULT_TIME);
+  const time = reminders[0]?.time ?? draftTime;
+  const weekdays = reminders.map((reminder) => reminder.weekday);
 
-  const toggle = (weekday: number) =>
-    setWeekdays((current) =>
-      current.includes(weekday) ? current.filter((day) => day !== weekday) : [...current, weekday],
-    );
+  const toggle = (weekday: number) => {
+    const next = weekdays.includes(weekday)
+      ? weekdays.filter((day) => day !== weekday)
+      : [...weekdays, weekday];
+    onChange(next.toSorted((a, b) => a - b).map((day) => ({ weekday: day, time })));
+  };
 
-  const add = () => {
-    const added = weekdays
-      .filter(
-        (weekday) => !reminders.some((item) => item.weekday === weekday && item.time === time),
-      )
-      .map((weekday) => ({ weekday, time }));
-    onChange(sortReminders([...reminders, ...added]).slice(0, MAX_WORKOUT_REMINDERS));
-    setWeekdays([]);
+  const pickTime = (next: string) => {
+    setIsPicking(false);
+    setDraftTime(next);
+    if (reminders.length > 0) onChange(reminders.map(({ weekday }) => ({ weekday, time: next })));
   };
 
   return (
@@ -49,18 +45,17 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
       aria-label={text.title}
       className="mt-1 flex flex-col gap-3 border-t border-primary/15 pt-3"
     >
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={timeId} className="text-body font-medium">
-          {text.time}
-        </label>
-        <input
-          id={timeId}
-          type="time"
-          value={time}
-          onChange={(event) => setTime(event.target.value)}
-          className="focus-ring h-11 rounded-input border-2 border-primary bg-surface px-3 text-body font-bold text-primary"
-        />
-      </div>
+      <button
+        type="button"
+        onClick={() => setIsPicking(true)}
+        aria-haspopup="dialog"
+        className="focus-ring flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-input text-left"
+      >
+        <span className="text-body font-medium">{text.time}</span>
+        <span className="text-body font-bold">
+          {weekdays.length === WEEKDAY_ORDER.length ? text.everyDay(time) : time} ›
+        </span>
+      </button>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-body font-medium">{text.pickWeekdays}</legend>
         <div className="flex justify-between gap-1">
@@ -80,41 +75,10 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
           })}
         </div>
       </fieldset>
-      <div className="flex justify-end">
-        <Button
-          variant="primary"
-          size="pill"
-          disabled={weekdays.length === 0 || time === '' || isFull}
-          onClick={add}
-        >
-          {text.add}
-        </Button>
-      </div>
-      {reminders.length === 0 ? (
-        <p className="text-small text-muted">{text.empty}</p>
-      ) : (
-        <ul className="flex flex-wrap gap-2">
-          {reminders.map(({ weekday, time: at }) => (
-            <li
-              key={`${weekday}-${at}`}
-              className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface py-0.5 pr-1 pl-3 text-small font-bold"
-            >
-              {text.item(text.weekdays[weekday]!, at)}
-              <button
-                type="button"
-                aria-label={text.remove(text.weekdays[weekday]!, at)}
-                onClick={() =>
-                  onChange(reminders.filter((r) => !(r.weekday === weekday && r.time === at)))
-                }
-                className="focus-ring flex size-8 cursor-pointer items-center justify-center rounded-full text-primary"
-              >
-                <CloseIcon className="size-5" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {weekdays.length === 0 && <p className="text-small text-muted">{text.empty}</p>}
+      {isPicking && (
+        <ReminderTimeSheet value={time} onConfirm={pickTime} onCancel={() => setIsPicking(false)} />
       )}
-      {isFull && <p className="text-small text-muted">{text.full(MAX_WORKOUT_REMINDERS)}</p>}
     </section>
   );
 }
