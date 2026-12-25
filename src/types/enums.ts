@@ -52,6 +52,8 @@ export const notificationTypeSchema = z.enum([
   'account_security',
   // 好友催運動（#228、09-friend/friend.md FR-FRND-19）
   'friend_nudge',
+  // 收到好友邀請
+  'friend_request',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

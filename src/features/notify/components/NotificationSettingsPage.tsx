@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, Fragment } from 'react';
 
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
@@ -11,6 +11,7 @@ import type { NotificationPrefs } from '@/types/api/account';
 import { useNotificationPrefs } from '../hooks/useNotificationPrefs';
 import { NotificationTypeRow } from './NotificationTypeRow';
 import { QuietHoursPicker } from './QuietHoursPicker';
+import { WorkoutReminderEditor } from './WorkoutReminderEditor';
 
 const text = zhTW.notify;
 
@@ -19,6 +20,7 @@ const text = zhTW.notify;
 const TYPES = [
   { type: 'personal_record', channels: ['in_app'] },
   { type: 'badge_earned', channels: ['in_app'] },
+  { type: 'workout_reminder', channels: ['in_app'] },
   { type: 'weekly_summary', channels: ['in_app', 'email'] },
 ] as const;
 
@@ -60,21 +62,31 @@ export function NotificationSettingsContent() {
         {/* 放得下兩張時左右兩欄 */}
         <div className="grid gap-4 @xl:grid-cols-2">
           {TYPES.map(({ type, channels }) => (
-            <NotificationTypeRow
-              key={type}
-              {...text.types[type]}
-              channels={channels}
-              enabledChannels={enabledChannels(type)}
-              onChange={(next) =>
-                update({
-                  ...prefs,
-                  typePrefs: {
-                    ...prefs.typePrefs,
-                    [type]: { enabled: next.length > 0, channels: next },
-                  },
-                })
-              }
-            />
+            <Fragment key={type}>
+              <NotificationTypeRow
+                {...text.types[type]}
+                channels={channels}
+                enabledChannels={enabledChannels(type)}
+                onChange={(next) =>
+                  update({
+                    ...prefs,
+                    typePrefs: {
+                      ...prefs.typePrefs,
+                      [type]: { enabled: next.length > 0, channels: next },
+                    },
+                  })
+                }
+              />
+              {/* 運動提醒開啟後，星期與時間的設定接在它下面 */}
+              {type === 'workout_reminder' && enabledChannels(type).length > 0 && (
+                <div className="@xl:col-span-2">
+                  <WorkoutReminderEditor
+                    reminders={prefs.workoutReminders}
+                    onChange={(workoutReminders) => update({ ...prefs, workoutReminders })}
+                  />
+                </div>
+              )}
+            </Fragment>
           ))}
           <NotificationTypeRow
             {...text.types.account_security}

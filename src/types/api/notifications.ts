@@ -3,9 +3,25 @@ import { z } from 'zod';
 
 import { activityTypeSchema, badgeCategorySchema, notificationTypeSchema } from '../enums.ts';
 import { epochMsSchema, pageQuerySchema } from './common.ts';
+import { friendLookSchema } from './friends.ts';
 
 export const notificationListQuerySchema = pageQuerySchema;
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
+
+/** 通知左側要顯示的圖示資料；沒有時依通知類型顯示預設圖示 */
+export const notificationIconSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('device'), device: z.enum(['desktop', 'mobile']) }),
+  z.object({ kind: z.literal('password') }),
+  z.object({
+    kind: z.literal('friend'),
+    /** 好友的使用者 id；畫面優先用好友清單裡目前的造型 */
+    friendId: z.string().optional(),
+    /** 建立通知當下的造型，找不到好友時用 */
+    look: friendLookSchema,
+  }),
+  z.object({ kind: z.literal('badge'), iconUrl: z.string() }),
+]);
+export type NotificationIcon = z.infer<typeof notificationIconSchema>;
 
 export const notificationSchema = z.object({
   id: z.uuid(),
@@ -13,6 +29,10 @@ export const notificationSchema = z.object({
   title: z.string(),
   body: z.string(),
   link: z.string().nullable().describe('點擊後前往的前端路徑'),
+  icon: notificationIconSchema
+    .nullable()
+    .optional()
+    .describe('左側圖示的資料：新裝置登入的裝置種類、好友的造型、徽章圖等'),
   createdAt: epochMsSchema,
   readAt: epochMsSchema.nullable(),
 });
