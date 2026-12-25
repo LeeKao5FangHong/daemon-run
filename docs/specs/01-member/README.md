@@ -9,7 +9,7 @@ status: draft
 
 # 01 會員
 
-所有紀錄都綁在會員帳號下，換裝置也看得到。MVP 提供信箱註冊登入，第三方登入放後續版本。
+所有紀錄都綁在會員帳號下，換裝置也看得到。MVP 提供信箱註冊登入與 Google 登入，Apple 登入放後續版本。
 
 ## 子頁
 
@@ -48,6 +48,8 @@ status: draft
 兩種變更紀錄在生效前再修改時，以最後一筆為準。effectiveFrom 在未來的那一筆就是設定頁顯示的待生效新值（FR-PROF-08）。
 
 
+用 Google 建立的帳號沒有密碼（passwordHash 為空），直到使用者用忘記密碼設定；Google 的身分存在 Supabase Auth 的 identities，不另建欄位。
+
 後端採用 Supabase 時，email、emailVerifiedAt、passwordHash 存在 Supabase Auth 的 `auth.users`，UserSession 由 Supabase Auth 的 session 管理，不另建表；其餘欄位存在 `profiles` 資料表。
 
 ## 參數
@@ -65,4 +67,4 @@ status: draft
 
 | MVP                                                | 後續版本                               |
 | -------------------------------------------------- | -------------------------------------- |
-| 信箱註冊登入、忘記密碼、個人資料、偏好、刪除帳號 | Google／Apple 登入、裝置管理、資料匯出 |
+| 信箱註冊登入、Google 登入、忘記密碼、個人資料、偏好、刪除帳號 | Apple 登入、裝置管理、資料匯出 |
