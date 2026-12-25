@@ -10,6 +10,8 @@
 - 金鑰管理 API（`/api/v1/me/access-keys`）：建立（回傳明文，只有這一次）、列表、撤銷（刪除該列，立即生效）。名稱 1–40 字；有效期限 30 天、90 天或不過期（預設 90 天）；每人最多 10 把（暫定）
 - 驗證：`Authorization: Bearer drk_<43 字元>`。固定前綴 `drk_` 與 Supabase 的 JWT（`eyJ`）區分
   - 金鑰只能呼叫 GET／HEAD：POST、PUT、PATCH、DELETE 一律回 `access_key_forbidden`（403），在查任何資料前就擋下
+  - 金鑰只能讀路徑白名單（預設拒絕）：`/activities`、`/activities/{id}`、`/activities/max-distance`、`/trends/{summary,weekly-kcal,personal-records}`、`/tags`。個人資料與信箱（`/me`、`/auth`）、通知、好友與邀請碼、荷包蛋與角色、徽章、已刪除的紀錄一律拒絕（徽章暫定不開，MCP 用不到）
+  - GPS 座標：目前沒有任何端點回傳座標（只有 `hasTrack`），`activities.test.ts` 守住這點
   - 金鑰不能管理金鑰：`/me/access-keys` 三個端點（含 GET）用金鑰呼叫一律 `access_key_forbidden`
   - 不存在、已撤銷、已過期、格式錯誤都回 `unauthorized`（401）；每次請求都查資料庫，所以撤銷與過期立即生效
   - 金鑰請求不更新好友的「最後上線時間」（`touchLastSeen`）：MCP 讀資料不算使用者上線
@@ -22,7 +24,7 @@
 - **金鑰如何取得資料庫身分**：金鑰不是 Supabase JWT，但讀取仍要受 RLS 限制（不改成 service role 加手動篩選，避免漏篩外洩他人資料）。驗證通過後，api 函式代擁有者以 admin 產生一次性登入連結並立即兌換，取得短效 token 建立 RLS client；token 只留在伺服器記憶體（同一個 isolate 內重用，到期前 5 分鐘換新），不回傳給呼叫端。副作用：Supabase Auth 的 sessions 會多出這類紀錄，`last_sign_in_at` 會被更新
 - **雜湊**：金鑰是 256 bits 隨機值，直接用 SHA-256，不需要加鹽或慢雜湊
 - **撤銷＝刪除該列**：不留已撤銷的紀錄，列表只顯示有效與已過期（可撤銷清除）的金鑰
-- **只能讀＝只允許 GET、HEAD**：不分端點白名單。已知 GET 端點若有副作用（例如讀取時才發放的獎勵）會被金鑰觸發，使用前需注意
+- **只能讀＝GET／HEAD 加路徑白名單**：白名單內都是純讀取端點，沒有副作用；新增的端點預設不開放給金鑰
 
 ## Non-Goals
 

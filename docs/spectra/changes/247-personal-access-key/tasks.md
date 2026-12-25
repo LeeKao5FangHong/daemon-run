@@ -7,6 +7,7 @@
 - [x] 2.1 `src/types/api/accessKeys.ts` 與錯誤代碼 `access_key_forbidden`、`access_key_limit_reached`；驗證：`errors.test.ts` 兩邊代碼一致
 - [x] 2.2 `services/accessKeys.ts`：產生金鑰、雜湊、建立（含上限）、列表、撤銷、驗證與代為取得資料庫身分；驗證：`routes/accessKeys.test.ts` 斷言只存雜湊、回應不含雜湊
 - [x] 2.3 `session.ts`：Bearer `drk_` 走金鑰驗證，只允許 GET／HEAD，`requireUserSession` 擋金鑰管理；驗證：寫入四種方法被拒、金鑰管理被拒（含 GET）、過期、撤銷後、格式錯誤都回預期狀態碼
+- [x] 2.3a 路徑白名單：只開放紀錄、趨勢、標籤的 GET；個人資料、通知、好友、荷包蛋與角色、徽章、已刪除紀錄一律拒絕；驗證：`routes/accessKeys.test.ts` 逐一斷言被拒與放行的路徑，`activities.test.ts` 斷言紀錄回應不含座標欄位
 - [x] 2.4 `routes/accessKeys.ts` 註冊進 app，OpenAPI 文件加入端點與說明；驗證：`openapi.test.ts` 路由清單
 - [x] 2.5 明文不進日誌；驗證：攔截 console 輸出，建立與各種呼叫後不含金鑰
 

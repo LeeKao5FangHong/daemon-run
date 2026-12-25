@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
+  activityDetailResponseSchema,
   activityListQuerySchema,
+  activityListResponseSchema,
   batchActivitiesRequestSchema,
   defaultActivityTitle,
   parseMoodsParam,
@@ -111,5 +114,16 @@ describe('備註上限（#215，暫定 500 字）', () => {
       false,
     );
     expect(updateActivityRequestSchema.shape.changes.shape.note.safeParse(null).success).toBe(true);
+  });
+});
+
+describe('個人存取金鑰可讀的回應不含 GPS 座標（#247）', () => {
+  // 金鑰可讀紀錄列表與詳情；兩者只有 hasTrack，沒有座標欄位。新增座標欄位時這裡會失敗，需先決定金鑰是否可見
+  it.each([
+    ['紀錄列表', activityListResponseSchema],
+    ['紀錄詳情', activityDetailResponseSchema],
+  ])('%s', (_name, schema) => {
+    const json = JSON.stringify(z.toJSONSchema(schema));
+    expect(json).not.toMatch(/"(lat|lon|latitude|longitude|track|coordinates)"/i);
   });
 });

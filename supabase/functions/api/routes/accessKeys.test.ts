@@ -290,6 +290,44 @@ describe('以金鑰呼叫', () => {
     expect(mocks.userClientTokens).toEqual([]);
   });
 
+  it.each([
+    '/api/v1/me/profile',
+    '/api/v1/me/notification-prefs',
+    '/api/v1/auth/session',
+    '/api/v1/notifications',
+    '/api/v1/badges',
+    '/api/v1/friends',
+    '/api/v1/friends/invite',
+    '/api/v1/wallet',
+    '/api/v1/character/look',
+    '/api/v1/activities/deleted',
+  ])('GET %s 不在金鑰可讀的範圍，回傳 access_key_forbidden', async (path) => {
+    const { body } = await createKey();
+    mocks.userClientTokens.length = 0;
+
+    const response = await app.request(path, withKey(body.key));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: { code: 'access_key_forbidden' } });
+    expect(mocks.userClientTokens).toEqual([]);
+  });
+
+  it.each([
+    '/api/v1/activities',
+    '/api/v1/activities/max-distance',
+    `/api/v1/activities/${USER_ID}`,
+    '/api/v1/trends/summary',
+    '/api/v1/trends/weekly-kcal',
+    '/api/v1/trends/personal-records',
+    '/api/v1/tags',
+  ])('GET %s 在金鑰可讀的範圍，不會被擋在驗證這一關', async (path) => {
+    const { body } = await createKey();
+
+    const response = await app.request(path, withKey(body.key));
+
+    expect([401, 403]).not.toContain(response.status);
+  });
+
   it('不能用金鑰建立、列出或撤銷金鑰（含 GET）', async () => {
     const { body } = await createKey();
     const id = rows[0]!.id;

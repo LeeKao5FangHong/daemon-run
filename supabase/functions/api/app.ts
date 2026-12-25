@@ -53,7 +53,7 @@ export function createApp(deps: ApiDeps) {
     type: 'http',
     scheme: 'bearer',
     description:
-      'Supabase Auth 的 access token（給測試與 Swagger UI 試打用），或個人存取金鑰（drk_ 開頭，只能呼叫 GET 讀取端點，見「個人存取金鑰」）',
+      'Supabase Auth 的 access token（給測試與 Swagger UI 試打用），或個人存取金鑰（drk_ 開頭，只能 GET 運動紀錄、趨勢與標籤，見「個人存取金鑰」）',
   });
 
   app.route('/', registerAuthRoutes(deps));
@@ -79,7 +79,7 @@ export function createApp(deps: ApiDeps) {
         '- 失敗時回傳 `{ "error": { "code" } }`，代碼見各路由的錯誤回應；code_invalid 另帶 remainingAttempts，insufficient_coins 另帶 shortfall。',
         '- 時間點一律是 epoch 毫秒（UTC）；日期是使用者時區的 YYYY-MM-DD。',
         '- 用 Cookie 登入時，POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`。',
-        '- 個人存取金鑰（`Authorization: Bearer drk_...`）只能呼叫 GET 讀取端點；其他方法與金鑰管理端點回傳 access_key_forbidden。',
+        '- 個人存取金鑰（`Authorization: Bearer drk_...`）只能 GET 運動紀錄、趨勢與標籤；其他方法與端點回傳 access_key_forbidden。',
         '- v1 內只做相容的變更；不相容的變更會開 /api/v2。',
       ].join('\n'),
     },

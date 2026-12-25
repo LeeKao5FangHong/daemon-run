@@ -51,7 +51,7 @@ export function registerAccessKeyRoutes(deps: ApiDeps) {
       tags,
       summary: '建立個人存取金鑰',
       description:
-        '回應的 key 是金鑰明文，只出現這一次，之後無法再取得（資料庫只存雜湊）。以 `Authorization: Bearer <key>` 使用；金鑰只能呼叫 GET 讀取端點，寫入端點與金鑰管理端點一律回傳 access_key_forbidden。有效期限 30 天、90 天或不過期（預設 90 天）；每人最多 10 把。',
+        '回應的 key 是金鑰明文，只出現這一次，之後無法再取得（資料庫只存雜湊）。以 `Authorization: Bearer <key>` 使用；金鑰只能用 GET 讀取運動紀錄（列表、詳情、最長距離）、趨勢與標籤；寫入、金鑰管理，以及個人資料、通知、好友、荷包蛋與角色、徽章、已刪除的紀錄等其他端點一律回傳 access_key_forbidden。紀錄回應本來就不含 GPS 座標。有效期限 30 天、90 天或不過期（預設 90 天）；每人最多 10 把。',
       security: signedIn,
       middleware: [auth] as const,
       request: { body: jsonBody(createAccessKeyRequestSchema) },
