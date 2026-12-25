@@ -570,7 +570,7 @@ describe('evaluateBadges', () => {
 
   it('新發放時發一則通知，列出名稱', async () => {
     const { admin } = fakeAdmin({
-      badges: badgeRows,
+      badges: badgeRows.map((badge) => ({ ...badge, icon_url: `/badges/${badge.id}.svg` })),
       activities: [row],
       granted: ['run-100', 'run-1'],
     });
@@ -583,6 +583,8 @@ describe('evaluateBadges', () => {
       title: '獲得新徽章',
       body: '你獲得了「跑步 100 公里」、「跑步 1 公里」',
       link: '/badges',
+      // 左側圖示：第一枚徽章的圖
+      payload: { icon: { kind: 'badge', iconUrl: '/badges/run-100.svg' } },
     });
   });
 

@@ -84,7 +84,7 @@ export function MoodCalendar({ onOpenDay, onClose }: MoodCalendarProps) {
           isQuiet
           aria-label={copy.close}
           onClick={onClose}
-          className="absolute! top-3 right-2 lg:top-[19.5px] lg:right-3"
+          className="absolute! top-3 right-2 night:text-white lg:top-[19.5px] lg:right-3"
         >
           <CloseIcon />
         </IconButton>

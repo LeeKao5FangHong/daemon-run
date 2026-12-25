@@ -129,3 +129,47 @@ export function useSaveMyDisplay() {
     onSuccess: (saved) => queryClient.setQueryData(friendKeys.display, saved),
   });
 }
+
+export function useFriendUid() {
+  return useQuery({ queryKey: friendKeys.uid, queryFn: () => friendApi.getUid() });
+}
+
+// 預覽對方：每次輸入都是一次查詢，不快取（輸錯會累計次數）
+export function useLookupUid() {
+  return useMutation({ mutationFn: (uid: string) => friendApi.lookupUid(uid) });
+}
+
+export function useSendRequest() {
+  const refresh = useRefreshLists();
+  return useMutation({
+    mutationFn: (uid: string) => friendApi.sendRequest(uid),
+    // 對方先邀請過我時直接成為好友，要重讀好友列表
+    onSuccess: () => refresh(),
+  });
+}
+
+export function useFriendRequests() {
+  return useQuery({ queryKey: friendKeys.requests, queryFn: () => friendApi.listRequests() });
+}
+
+export function useAcceptRequest() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshLists();
+  return useMutation({
+    mutationFn: (requestId: string) => friendApi.acceptRequest(requestId),
+    onSuccess: async () => {
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: friendKeys.requests }),
+      ]);
+    },
+  });
+}
+
+export function useDeclineRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) => friendApi.declineRequest(requestId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: friendKeys.requests }),
+  });
+}

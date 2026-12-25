@@ -83,7 +83,10 @@ export function TextField({
           </span>
         )}
         {endAdornment !== undefined && (
-          <span className="absolute top-1/2 right-2 flex -translate-y-1/2">{endAdornment}</span>
+          // 瀏覽器自動填入時輸入框底色是淺的，右側的按鈕（顯示密碼的眼睛等）改成深藍字才看得見
+          <span className="absolute top-1/2 right-2 flex -translate-y-1/2 peer-autofill:**:text-ink">
+            {endAdornment}
+          </span>
         )}
       </div>
       {error && <FieldError id={errorId} message={error} isToastOff={isErrorToastOff} />}

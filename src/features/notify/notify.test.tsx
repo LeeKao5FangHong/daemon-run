@@ -102,6 +102,30 @@ describe('通知中心', () => {
     expect(await bell(1)).toBeInTheDocument();
   });
 
+  it('好友提醒的名稱粗體，和「提醒你去運動！」之間有空格（舊通知也補上）', async () => {
+    items = [
+      { ...record('a'), type: 'friend_nudge', title: '好友提醒', body: '小愛提醒你去運動！' },
+      { ...record('b'), type: 'friend_nudge', title: '好友提醒', body: '小明 提醒你去運動！' },
+    ];
+    renderAt('/notifications');
+
+    const first = (await screen.findByText('小愛')).parentElement;
+    expect(first?.textContent).toBe('小愛 提醒你去運動！');
+    expect(screen.getByText('小愛').tagName).toBe('B');
+    expect(screen.getByText('小明').parentElement?.textContent).toBe('小明 提醒你去運動！');
+  });
+
+  it('好友申請的名稱也是粗體', async () => {
+    items = [
+      { ...record('c'), type: 'friend_request', title: '好友申請', body: '阿明 想加你為好友' },
+    ];
+    renderAt('/notifications');
+
+    const name = await screen.findByText('阿明');
+    expect(name.tagName).toBe('B');
+    expect(name.parentElement?.textContent).toBe('阿明 想加你為好友');
+  });
+
   it('AC-NOTI-02 點擊通知標為已讀並開啟紀錄詳情', async () => {
     items = [record('a')];
     renderAt('/notifications');
@@ -178,6 +202,65 @@ describe('通知設定', () => {
     await waitFor(() =>
       expect(prefs.typePrefs.weekly_summary).toEqual({ enabled: false, channels: [] }),
     );
+  });
+
+  it('運動提醒預設關閉；開啟後只有一個提醒時間，點星期就加入或取消', async () => {
+    renderAt('/notifications/settings');
+    const reminder = await group(text.types.workout_reminder.title);
+    expect(reminder.getByRole('switch')).not.toBeChecked();
+    expect(
+      screen.queryByRole('region', { name: text.workoutReminder.title }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(reminder.getByRole('switch'));
+    await waitFor(() =>
+      expect(prefs.typePrefs.workout_reminder).toEqual({ enabled: true, channels: ['in_app'] }),
+    );
+    const editor = within(await screen.findByRole('region', { name: text.workoutReminder.title }));
+
+    // 預設 19:00；沒選星期顯示「隔日」，點星期就以這個時間加入
+    expect(editor.getByRole('button', { name: /提醒時間/ })).toHaveTextContent('19:00');
+    expect(editor.getByText('隔日')).toBeInTheDocument();
+    await userEvent.click(editor.getByRole('button', { name: '三' }));
+    await userEvent.click(editor.getByRole('button', { name: '六' }));
+    await waitFor(() =>
+      expect(prefs.workoutReminders).toEqual([
+        { weekday: 3, time: '19:00' },
+        { weekday: 6, time: '19:00' },
+      ]),
+    );
+
+    expect(editor.getByText('週三、六')).toBeInTheDocument();
+
+    // 點「提醒時間」從面板選：上午 07:30，所有星期一起換
+    await userEvent.click(editor.getByRole('button', { name: /提醒時間/ }));
+    const sheet = within(
+      await screen.findByRole('dialog', { name: text.workoutReminder.sheetTitle }),
+    );
+    await userEvent.click(sheet.getByRole('button', { name: '上午' }));
+    await userEvent.click(sheet.getByRole('button', { name: '07' }));
+    await userEvent.click(sheet.getByRole('button', { name: '30' }));
+    await userEvent.click(sheet.getByRole('button', { name: text.confirm }));
+    await waitFor(() =>
+      expect(prefs.workoutReminders).toEqual([
+        { weekday: 3, time: '07:30' },
+        { weekday: 6, time: '07:30' },
+      ]),
+    );
+
+    await userEvent.click(editor.getByRole('button', { name: '三' }));
+    await waitFor(() => expect(prefs.workoutReminders).toEqual([{ weekday: 6, time: '07:30' }]));
+
+    // 一到五＝平日、六日＝假日、一到日＝每日
+    const summary = () => editor.getByRole('group', { name: text.workoutReminder.pickWeekdays });
+    await userEvent.click(editor.getByRole('button', { name: '日' }));
+    await waitFor(() => expect(summary()).toHaveTextContent('假日'));
+    for (const name of ['一', '二', '三', '四', '五']) {
+      await userEvent.click(editor.getByRole('button', { name }));
+    }
+    await waitFor(() => expect(summary()).toHaveTextContent('每日'));
+    for (const name of ['六', '日']) await userEvent.click(editor.getByRole('button', { name }));
+    await waitFor(() => expect(summary()).toHaveTextContent('平日'));
   });
 
   it('儲存失敗時提示並還原', async () => {

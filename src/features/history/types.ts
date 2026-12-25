@@ -96,7 +96,7 @@ export type RoutePoint = { lat: number; lng: number };
 export type CreatedActivity = Pick<
   CreatedActivityResponse,
   'activityId' | 'kcal' | 'brokenRecords' | 'badges' | 'coins'
->;
+> & { previousRecords?: CreatedActivityResponse['previousRecords'] };
 
 // 建立或編輯紀錄時送出的欄位；熱量、速度由後端計算
 export type NewActivity = {

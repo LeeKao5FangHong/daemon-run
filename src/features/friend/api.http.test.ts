@@ -36,6 +36,64 @@ describe('httpFriendApi', () => {
     expect(call(fetchMock)).toMatchObject({ url: '/api/v1/friends/invite', method: 'DELETE' });
   });
 
+  it('UID：取得、預覽對方', async () => {
+    let fetchMock = respond(200, { uid: '123456789' });
+    expect(await httpFriendApi.getUid()).toBe('123456789');
+    expect(call(fetchMock)).toMatchObject({ url: '/api/v1/friends/uid', method: 'GET' });
+
+    const look = { colorId: 'sky', faceId: null, hatId: null, accessoryId: null };
+    fetchMock = respond(200, { preview: { name: '小明', look }, relation: 'none' });
+    expect(await httpFriendApi.lookupUid('123456789')).toEqual({
+      preview: { name: '小明', look },
+      relation: 'none',
+    });
+    expect(call(fetchMock)).toMatchObject({
+      url: '/api/v1/friends/uid/lookup',
+      method: 'POST',
+      body: { uid: '123456789' },
+    });
+  });
+
+  it('好友邀請：送出、列表、同意、婉拒', async () => {
+    let fetchMock = respond(200, { result: 'requested' });
+    expect(await httpFriendApi.sendRequest('123456789')).toBe('requested');
+    expect(call(fetchMock)).toMatchObject({
+      url: '/api/v1/friends/requests',
+      method: 'POST',
+      body: { uid: '123456789' },
+    });
+
+    const look = { colorId: 'sky', faceId: null, hatId: null, accessoryId: null };
+    fetchMock = respond(200, {
+      items: [{ id: ID, fromName: '小明', fromLook: look, createdAt: 1 }],
+    });
+    expect(await httpFriendApi.listRequests()).toHaveLength(1);
+    expect(call(fetchMock)).toMatchObject({ url: '/api/v1/friends/requests', method: 'GET' });
+
+    fetchMock = respond(204);
+    await httpFriendApi.declineRequest(ID);
+    expect(call(fetchMock)).toMatchObject({
+      url: `/api/v1/friends/requests/${ID}`,
+      method: 'DELETE',
+    });
+
+    fetchMock = respond(404, { error: { code: 'not_found' } });
+    await expect(httpFriendApi.acceptRequest(ID)).rejects.toMatchObject({ code: 'not_found' });
+    expect(call(fetchMock)).toMatchObject({
+      url: `/api/v1/friends/requests/${ID}/accept`,
+      method: 'POST',
+    });
+  });
+
+  it('UID 預覽失敗：後端的錯誤代碼對應成畫面用的原因', async () => {
+    respond(422, { error: { code: 'invite_invalid' } });
+    await expect(httpFriendApi.lookupUid('123456789')).rejects.toMatchObject({ code: 'invalid' });
+    respond(429, { error: { code: 'rate_limited' } });
+    await expect(httpFriendApi.sendRequest('123456789')).rejects.toMatchObject({
+      code: 'rate_limited',
+    });
+  });
+
   it('輸入邀請碼失敗：後端的錯誤代碼對應成畫面用的原因', async () => {
     const cases = [
       ['invite_invalid', 422, 'invalid'],

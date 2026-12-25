@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { HeaderScenery } from '@/components/HeaderScenery';
@@ -8,7 +8,16 @@ import { PageTitleRow } from '@/components/PageTitleRow';
 import { zhTW } from '@/locales/zh-TW';
 
 import { useSearchDraft } from '../hooks/useSearchDraft';
+import { buildSearchDraft, parseSearchDraft } from '../searchTags';
+import { SearchTagChip } from './SearchTagChip';
 import { SearchOverlay } from './SearchOverlay';
+
+// 中文字約兩個數字寬；用來估文字框要多寬才不會把字切掉
+function textWidthCh(text: string) {
+  let width = 0;
+  for (const char of text) width += char.charCodeAt(0) > 255 ? 2 : 1;
+  return width;
+}
 
 type HistoryHeaderProps = {
   // 目前套用的關鍵字
@@ -62,10 +71,36 @@ export function HistoryHeader({
 }: HistoryHeaderProps) {
   const navigate = useNavigate();
   const [isSearching, setIsSearching] = useState(false);
-  const openSearch = () => setIsSearching(true);
   const [draft, setDraft] = useSearchDraft(keyword);
+  const openSearch = () => {
+    // 開啟已送出的標籤搜尋：最後一個標籤後面補空白，搜尋欄裡也是標籤，而不是輸入到一半的字
+    if (draft.trim().startsWith('#') && draft.trim() === keyword.trim() && !/\s$/.test(draft)) {
+      setDraft(`${draft} `);
+    }
+    setIsSearching(true);
+  };
   // 搜尋畫面的進出動畫以這個搜尋列為起點與終點
   const searchBarRef = useRef<HTMLDivElement>(null);
+  // 標籤搜尋：標籤在搜尋欄裡是一顆顆標籤，X 把它移出搜尋並立刻重新搜尋；
+  // 已送出的搜尋最後一個字也算標籤，輸入到一半的字留在文字框裡
+  const { tags: searchTags, rest: searchRest } = parseSearchDraft(
+    draft,
+    draft.trim() === keyword.trim(),
+  );
+  const fieldRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 內容變長時捲到最後，看得到最新輸入的地方
+    const field = fieldRef.current;
+    if (field) field.scrollLeft = field.scrollWidth;
+  }, [draft, isSearching]);
+  const removeSearchTag = (name: string) => {
+    const next = buildSearchDraft(
+      searchTags.filter((tag) => tag !== name),
+      searchRest,
+    ).trim();
+    setDraft(next);
+    if (next !== keyword) onSearch(next);
+  };
 
   // 只有漸層部分有底色，紀錄捲動時從第三排按鈕下方通過；透明處不擋點擊
   return (
@@ -112,21 +147,32 @@ export function HistoryHeader({
               >
                 <SearchIcon />
               </button>
-              <input
-                type="search"
-                readOnly
-                aria-label={zhTW.history.search}
-                aria-haspopup="dialog"
-                placeholder={zhTW.history.searchPlaceholder}
-                value={draft}
-                onClick={openSearch}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return;
-                  event.preventDefault();
-                  openSearch();
-                }}
-                className="min-w-0 flex-1 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
-              />
+              {/* 標籤與文字排成一列，放不下時可以左右滑動 */}
+              <div
+                ref={fieldRef}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {searchTags.map((name) => (
+                  <SearchTagChip key={name} name={name} onRemove={() => removeSearchTag(name)} />
+                ))}
+                <input
+                  type="search"
+                  readOnly
+                  aria-label={zhTW.history.search}
+                  aria-haspopup="dialog"
+                  placeholder={searchTags.length === 0 ? zhTW.history.searchPlaceholder : undefined}
+                  value={searchRest}
+                  onClick={openSearch}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    openSearch();
+                  }}
+                  // 文字框寬度跟著文字長，超過的部分由外層捲動，而不是被切掉
+                  style={{ minWidth: `${textWidthCh(searchRest) + 1}ch` }}
+                  className="min-w-8 flex-1 shrink-0 cursor-pointer bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+                />
+              </div>
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -210,6 +256,9 @@ export function HistoryHeader({
             originRef={searchBarRef}
             draft={draft}
             onDraftChange={setDraft}
+            onCleared={() => {
+              if (keyword !== '') onSearch('');
+            }}
             onClose={() => setIsSearching(false)}
             onSearch={(next) => {
               setIsSearching(false);

@@ -201,7 +201,7 @@ function AskToggle({ isNever, disabled }: AskToggleProps) {
               // 被瀏覽器封鎖時開關本來就是關的；選「一律不」要一起記成關閉才會生效
               if (option.isNever) setGps(false);
             }}
-            className={`focus-ring relative h-7 cursor-pointer rounded-full px-2.5 text-small font-bold transition-colors duration-300 motion-reduce:transition-none disabled:cursor-not-allowed ${isSelected ? (disabled ? 'text-muted' : 'text-primary') : 'text-muted/60'}`}
+            className={`focus-ring relative h-7 cursor-pointer rounded-full px-2.5 text-small font-bold transition-colors duration-300 motion-reduce:transition-none disabled:cursor-not-allowed ${isSelected ? (disabled ? 'text-muted' : 'text-primary night:text-ink') : 'text-muted/60'}`}
           >
             {option.label}
           </button>

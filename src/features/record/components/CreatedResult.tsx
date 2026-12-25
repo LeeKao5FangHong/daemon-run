@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router';
 
 import { useActivity } from '@/features/history';
-import type { BrokenRecord } from '@/types/api/activities';
+import type { BrokenRecord, PreviousRecords } from '@/types/api/activities';
 import type { CoinReward } from '@/types/api/character';
 
 import { WorkoutResult } from './WorkoutResult';
@@ -11,11 +11,13 @@ export function CreatedResult({
   id,
   badgeIds,
   brokenRecords,
+  previousRecords,
   coins,
 }: {
   id: string;
   badgeIds?: string[];
   brokenRecords?: BrokenRecord[];
+  previousRecords?: PreviousRecords;
   coins?: CoinReward;
 }) {
   const { data, isError } = useActivity(id);
@@ -33,6 +35,7 @@ export function CreatedResult({
       kcal={data.kcal}
       earnedBadgeIds={badgeIds}
       brokenRecords={brokenRecords}
+      previousRecords={previousRecords}
       coins={coins}
     />
   );

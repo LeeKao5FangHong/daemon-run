@@ -85,13 +85,17 @@ function jobsApp() {
         calls.push('weekly');
         return { created: 1, emailLimited: 0 };
       },
+      runWorkoutReminders: async () => {
+        calls.push('workout');
+        return { created: 0 };
+      },
     },
   });
   return { app: created, calls };
 }
 
 describe('internal jobs', () => {
-  it.each(['dispatch-emails', 'weekly-summaries'])(
+  it.each(['dispatch-emails', 'weekly-summaries', 'workout-reminders'])(
     '%s without the right jobs secret is rejected and runs nothing',
     async (job) => {
       const { app: jobs, calls } = jobsApp();
@@ -138,6 +142,7 @@ describe('internal jobs', () => {
           calls.push('weekly');
           return { created: 1, emailLimited: 0 };
         },
+        runWorkoutReminders: async () => ({ created: 0 }),
       },
     });
     const headers = { Authorization: 'Bearer jobs-secret' };

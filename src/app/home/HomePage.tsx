@@ -13,7 +13,7 @@ import {
   useDailyGoalRewarded,
   useWeeklyReward,
 } from '@/features/character';
-import { HomeFriendButton } from '@/features/friend';
+import { HomeFriendButton, HomeFriendTile } from '@/features/friend';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
@@ -300,6 +300,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   {/* 手機版沒有設定捷徑（設定在選單），原本的位置放「我的角色」 */}
                   {isSettings ? (
                     !isDesktop && <HomeCharacterTile className={`${TILE_CLASS} relative`} />
+                  ) : to === '/friends' ? (
+                    // 手機版的「好友」：有待處理的好友申請時右上角顯示「!」
+                    <HomeFriendTile className={`${TILE_CLASS} relative`} />
                   ) : (
                     <Link
                       to={to}

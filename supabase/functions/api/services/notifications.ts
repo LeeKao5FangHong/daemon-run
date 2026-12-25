@@ -5,6 +5,7 @@ import { sha256Hex } from '../../_shared/emailDispatch.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import { NOTIFICATION_RETENTION_DAYS } from '../../_shared/notify.ts';
 import type {
+  NotificationIcon,
   NotificationListQuery,
   NotificationListResponse,
   UnsubscribeResponse,
@@ -18,6 +19,7 @@ interface NotificationRow {
   title: string;
   body: string;
   link: string | null;
+  payload: { icon?: NotificationIcon } | null;
   created_at: string;
   read_at: string | null;
 }
@@ -38,7 +40,7 @@ export async function listNotifications(
   const visible = visibleWindow();
   let query = db
     .from('notifications')
-    .select('id, type, title, body, link, created_at, read_at')
+    .select('id, type, title, body, link, payload, created_at, read_at')
     .contains('channels', ['in_app'])
     .gte('created_at', visible.since)
     .or(visible.due)
@@ -68,6 +70,7 @@ export async function listNotifications(
     title: row.title,
     body: row.body,
     link: row.link,
+    icon: row.payload?.icon ?? null,
     createdAt: toEpochMs(row.created_at),
     readAt: toEpochMsOrNull(row.read_at),
   }));

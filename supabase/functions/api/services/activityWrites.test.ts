@@ -65,6 +65,7 @@ describe('uploadGpsActivity', () => {
       version: 1,
       kcal: 52.3,
       brokenRecords: [],
+      previousRecords: {},
       badges: [],
       // 荷包蛋在第一次上傳時已發放，重送不再列出
       coins: { items: [], isTooOld: false },

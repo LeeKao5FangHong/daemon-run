@@ -14,6 +14,13 @@ import { createNotification } from './notify.ts';
 /** 還沒有個人資料（例如註冊第二步之前）時用的時區 */
 export const FALLBACK_TIME_ZONE = 'Asia/Taipei';
 
+/** 通知左側的圖示：新裝置登入看裝置、密碼變更是編輯圖示，帳號待刪除用類型的預設圖示 */
+function iconOf(kind: AccountSecurityKind, deviceKind: 'desktop' | 'mobile' | undefined) {
+  if (kind === 'new_device') return { kind: 'device', device: deviceKind ?? 'desktop' };
+  if (kind === 'password_changed') return { kind: 'password' };
+  return undefined;
+}
+
 export interface AccountSecurityDeps {
   admin: SupabaseClient;
   email: EmailSender;
@@ -29,6 +36,8 @@ export interface AccountSecurityEvent extends Omit<
   /** 帳號的信箱；登入、改密碼、刪除帳號都需要已驗證的信箱，所以不另外檢查驗證狀態 */
   email: string;
   kind: AccountSecurityKind;
+  /** 新裝置登入：這個裝置是電腦或手機，通知左側的圖示用 */
+  deviceKind?: 'desktop' | 'mobile';
   at?: number;
 }
 
@@ -55,7 +64,7 @@ async function profileOf(
  */
 export async function notifyAccountSecurity(
   deps: AccountSecurityDeps,
-  { userId, email, kind, at = Date.now(), ...details }: AccountSecurityEvent,
+  { userId, email, kind, deviceKind, at = Date.now(), ...details }: AccountSecurityEvent,
 ): Promise<void> {
   let profile: { timeZone: string; nickname?: string } = { timeZone: FALLBACK_TIME_ZONE };
   try {
@@ -72,6 +81,7 @@ export async function notifyAccountSecurity(
       title: content.inApp.title,
       body: content.inApp.body,
       link: content.inApp.link,
+      payload: { icon: iconOf(kind, deviceKind) },
     });
   } catch (error) {
     console.error('account security notification failed', kind, error);

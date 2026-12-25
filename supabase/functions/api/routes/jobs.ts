@@ -36,5 +36,9 @@ export function registerJobRoutes(deps: ApiDeps) {
     c.json(await deps.jobs!.runWeeklySummaries(), 200),
   );
 
+  router.post('/internal/jobs/workout-reminders', async (c) =>
+    c.json(await deps.jobs!.runWorkoutReminders(), 200),
+  );
+
   return router;
 }

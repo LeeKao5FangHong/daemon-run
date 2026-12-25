@@ -6,6 +6,9 @@ import { idParamSchema } from '../../../../src/types/api/common.ts';
 import {
   blockedListResponseSchema,
   friendFavoriteRequestSchema,
+  friendRequestListResponseSchema,
+  friendUidRequestSchema,
+  friendUidResponseSchema,
   friendListResponseSchema,
   friendRemarkRequestSchema,
   friendSchema,
@@ -16,22 +19,30 @@ import {
   nudgeResponseSchema,
   profileDisplaySchema,
   redeemInviteRequestSchema,
+  sendRequestResponseSchema,
+  uidLookupResponseSchema,
 } from '../../../../src/types/api/friends.ts';
 import type { ApiDeps } from '../deps.ts';
 import { createRouter, errorResponses, jsonResponse, noContent, signedIn } from '../openapi.ts';
 import {
+  acceptFriendRequest,
   blockFriend,
   closeInvite,
   createInvite,
+  declineFriendRequest,
+  getFriendUid,
   getInvite,
   getMyDisplay,
   getMyStats,
   listBlocked,
+  listFriendRequests,
   listFriends,
+  lookupFriendUid,
   nudgeFriend,
   redeemInvite,
   removeFriend,
   saveMyDisplay,
+  sendFriendRequest,
   setFavorite,
   setRemark,
   takeIncomingNudges,
@@ -179,6 +190,131 @@ export function registerFriendRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => c.json(await redeemInvite(c.get('session').db, c.req.valid('json').code), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/friends/uid',
+      tags,
+      summary: '我的好友 UID',
+      description: '每人固定一組 9 碼數字，不會重複、永遠有效、可重複使用；第一次查詢時產生。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(friendUidResponseSchema, '我的 UID'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) => c.json(await getFriendUid(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/friends/uid/lookup',
+      tags,
+      summary: '用 UID 預覽對方',
+      description:
+        '還不會送出邀請，只回對方的暱稱、造型與目前的關係。失敗原因：invite_invalid（UID 不存在、對方封鎖了你；輸錯太多次會 rate_limited）、invite_self、blocked_by_me。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(friendUidRequestSchema) },
+      responses: {
+        200: jsonResponse(uidLookupResponseSchema, '對方預覽'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'invite_invalid',
+          'invite_self',
+          'blocked_by_me',
+          'rate_limited',
+        ),
+      },
+    }),
+    async (c) => c.json(await lookupFriendUid(c.get('session').db, c.req.valid('json').uid), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/friends/requests',
+      tags,
+      summary: '送出好友邀請',
+      description:
+        '對方在好友頁同意後才成為好友；對方已經邀請過你時直接成為好友（result 為 friends）。失敗原因同預覽，另有 already_friend、friend_limit_reached。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(friendUidRequestSchema) },
+      responses: {
+        200: jsonResponse(sendRequestResponseSchema, '送出結果'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'invite_invalid',
+          'invite_self',
+          'blocked_by_me',
+          'rate_limited',
+          'already_friend',
+          'friend_limit_reached',
+        ),
+      },
+    }),
+    async (c) => c.json(await sendFriendRequest(c.get('session').db, c.req.valid('json').uid), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/friends/requests',
+      tags,
+      summary: '收到的好友邀請',
+      description: '還沒同意或婉拒的邀請，新的在前；對方已被你放進黑名單的不列出。',
+      security: signedIn,
+      middleware: [auth] as const,
+      responses: {
+        200: jsonResponse(friendRequestListResponseSchema, '待回覆的邀請，新的在前'),
+        ...errorResponses('unauthorized'),
+      },
+    }),
+    async (c) => c.json(await listFriendRequests(c.get('session').db), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/friends/requests/{id}/accept',
+      tags,
+      summary: '同意好友邀請',
+      description: '成為雙向好友；任一邊好友已滿回 friend_limit_reached。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { params: idParamSchema },
+      responses: {
+        200: jsonResponse(friendSchema, '新的好友'),
+        ...errorResponses('unauthorized', 'not_found', 'friend_limit_reached'),
+      },
+    }),
+    async (c) =>
+      c.json(await acceptFriendRequest(c.get('session').db, c.req.valid('param').id), 200),
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/friends/requests/{id}',
+      tags,
+      summary: '婉拒好友邀請',
+      description: '不通知對方。',
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { params: idParamSchema },
+      responses: { 204: noContent, ...errorResponses('unauthorized', 'not_found') },
+    }),
+    async (c) => {
+      await declineFriendRequest(c.get('session').db, c.req.valid('param').id);
+      return c.body(null, 204);
+    },
   );
 
   router.openapi(

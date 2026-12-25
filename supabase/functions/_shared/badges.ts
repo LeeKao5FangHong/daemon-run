@@ -273,11 +273,11 @@ async function judgeAndSave(
   admin: SupabaseClient,
   userId: string,
   activityId: string | null,
-): Promise<{ id: string; name: string }[]> {
+): Promise<{ id: string; name: string; iconUrl: string }[]> {
   const badges = await admin
     .from('badges')
     // 上下架目前手動改 status（自動上下架 FR-BADGE-07 是後續版本）
-    .select('id, name, rule, category, starts_at, ends_at')
+    .select('id, name, icon_url, rule, category, starts_at, ends_at')
     .eq('status', 'active');
   if (badges.error) throw badges.error;
   if (badges.data.length === 0) return [];
@@ -323,9 +323,14 @@ async function judgeAndSave(
   if (saved.error) throw saved.error;
 
   const granted = new Set(saved.data as string[]);
+  const iconOf = new Map(badges.data.map((badge) => [badge.id as string, badge.icon_url]));
   return results
     .filter((r) => granted.has(r.badgeId))
-    .map((r) => ({ id: r.badgeId, name: r.name }));
+    .map((r) => ({
+      id: r.badgeId,
+      name: r.name,
+      iconUrl: (iconOf.get(r.badgeId) as string | undefined) ?? '',
+    }));
 }
 
 /**
@@ -339,7 +344,7 @@ export async function evaluateBadges(
   userId: string,
   activityId: string | null,
 ): Promise<BadgeGrant[]> {
-  let granted: { id: string; name: string }[];
+  let granted: { id: string; name: string; iconUrl: string }[];
   try {
     granted = await judgeAndSave(admin, userId, activityId);
   } catch (error) {
@@ -356,6 +361,8 @@ export async function evaluateBadges(
         title: '獲得新徽章',
         body: `你獲得了${granted.map((badge) => `「${badge.name}」`).join('、')}`,
         link: '/badges',
+        // 左側顯示獲得的徽章圖（多枚時用第一枚）
+        payload: { icon: { kind: 'badge', iconUrl: granted[0]!.iconUrl } },
       });
     } catch (error) {
       console.error('badge notification failed', error);
