@@ -4,7 +4,6 @@ export { FriendDetailPage } from './components/FriendDetailPage';
 export { FriendsPage } from './components/FriendsPage';
 export { AddFriendPage } from './components/AddFriendPage';
 export { BlockListPage } from './components/BlockListPage';
-export { MyStatusSection } from './components/MyStatusSection';
 export { NudgeToastHost } from './components/NudgeToastHost';
 export { simulateIncomingNudge } from './api.sample';
 export { FriendDialog } from './components/FriendDialog';
