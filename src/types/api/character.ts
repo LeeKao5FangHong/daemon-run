@@ -139,6 +139,38 @@ export const purchaseResponseSchema = z.object({
 });
 export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
 
+// ---------- 鹹酥雞訂單（#216） ----------
+
+export const gemPackSchema = z
+  .union([z.literal(30), z.literal(50), z.literal(100), z.literal(150), z.literal(300)])
+  .describe('鹹酥雞方案：30、50、100、150、300 個（1 元 = 1 個，FR-SHOP-07）');
+
+export const createGemOrderRequestSchema = z.object({ gems: gemPackSchema });
+export type CreateGemOrderRequest = z.infer<typeof createGemOrderRequestSchema>;
+
+export const createGemOrderResponseSchema = z.object({
+  orderId: uuidSchema,
+  action: z.url().describe('綠界付款頁網址：前端以表單 POST 導向這裡'),
+  fields: z
+    .record(z.string(), z.string())
+    .describe('表單欄位（含 CheckMacValue），逐一放進 hidden input 送出'),
+});
+export type CreateGemOrderResponse = z.infer<typeof createGemOrderResponseSchema>;
+
+export const gemOrderStatusSchema = z
+  .enum(['pending', 'paid', 'failed', 'canceled', 'refunded'])
+  .describe('待付款、已付款、付款失敗、已取消、已退款');
+
+export const gemOrderSchema = z.object({
+  id: uuidSchema,
+  gems: gemPackSchema,
+  amountTwd: z.number().int().describe('新台幣'),
+  status: gemOrderStatusSchema,
+  createdAt: epochMsSchema,
+  paidAt: epochMsSchema.nullable(),
+});
+export type GemOrderResponse = z.infer<typeof gemOrderSchema>;
+
 // ---------- 運動獎勵 ----------
 
 /** 一筆荷包蛋發放（CoinGrant）：運動獎勵、目標獎勵或每週目標獎勵與數量 */

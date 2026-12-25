@@ -35,6 +35,7 @@ export const errorCodeSchema = z.enum([
   'item_not_owned',
   'already_owned',
   'insufficient_coins',
+  'payment_unavailable',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

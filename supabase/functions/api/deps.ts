@@ -2,6 +2,7 @@
 // Edge Function 從 Deno.env 建立；test:db 從 process.env 建立，走同一段程式。
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import { ecpayConfigOf, type EcpayConfig } from '../_shared/ecpay.ts';
 import { createEmailSender, type EmailSender } from '../_shared/email/sender.ts';
 import { dispatchPendingEmails, supabaseEmailQueue } from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
@@ -22,8 +23,10 @@ export interface ApiDeps {
    * test:db 換成記錄呼叫的版本。
    */
   email: EmailSender;
-  /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕 */
+  /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕。綠界付款後也回到這裡 */
   appUrl?: string;
+  /** 綠界全方位金流設定（ECPAY_*，#216）；缺少時不能建立鹹酥雞訂單 */
+  ecpay?: EcpayConfig;
   /**
    * 新版 secret API key（sb_secret_ 開頭）。有設定時，呼叫 Supabase Auth 改用它並帶上使用者 IP（Sb-Forwarded-For），
    * 讓 Auth 的頻率限制依使用者 IP 計算，而不是全站共用 Edge Function 的 IP（design.md「Auth 頻率限制依使用者 IP 計算」）。
@@ -140,6 +143,7 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     admin,
     email,
     appUrl,
+    ecpay: ecpayConfigOf(env),
     secretKey: authSecretKey(env),
     testEndpoints: env.get('ENABLE_TEST_ENDPOINTS') === 'true',
     jobs: createJobs(env, { admin, email, appUrl }),

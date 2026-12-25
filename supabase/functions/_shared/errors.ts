@@ -33,6 +33,8 @@ export const endpointErrorStatus = {
   item_not_owned: 403,
   already_owned: 409,
   insufficient_coins: 409,
+  // 鹹酥雞付款（#216）：綠界設定缺少，暫時不能建立訂單
+  payment_unavailable: 503,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;

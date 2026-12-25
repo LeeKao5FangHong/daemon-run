@@ -31,20 +31,21 @@
 
 新增 `public.gem_orders`，欄位照 README.md 的 GemOrder：`id uuid`、`user_id`、`gems`（check in 30, 50, 100, 150, 300）、`amount_twd`（check = gems）、`provider`（check = `'ecpay'`）、`provider_order_id text unique not null`（check `^[A-Za-z0-9]{1,20}$`）、`provider_trade_no text unique`、`status`（pending／paid／failed／canceled／refunded，預設 pending）、`payment_type text`、`payment_info jsonb`、`expires_at timestamptz`、`created_at`、`paid_at`。`payment_info`、`expires_at` 本 change 不寫入，保留給 #232。
 
-`provider_order_id` 格式：`DR` + UTC 時間 `yyMMddHHmmss`（12 碼）+ 6 碼大寫英數隨機碼，共 20 碼。撞到 unique 時重新產生，最多 3 次。
+`provider_order_id` 格式：`DR` + UTC 時間 `yyMMddHHmmss`（12 碼）+ 6 碼大寫英數隨機碼，共 20 碼。由 `create_gem_order` 在資料庫內產生，撞到 unique 時重新產生，最多 3 次（實作時改在資料庫產生，api 函式不必處理重試）。
 
 替代方案：直接把 UUID 去掉連字號（32 碼）送綠界 → 超過 20 碼，不可行；用流水號 → 需要額外 sequence，且容易被猜到下單量。
 
 ### 入帳在資料庫函式內單一交易完成
 
-新增兩個只給 service role 呼叫的函式（`security definer`、`search_path = ''`，revoke public／anon／authenticated）：
+新增兩個只給 service role 呼叫的函式（照既有 `purchase_character_item` 的寫法：`search_path = ''`，revoke public／anon／authenticated、只 grant 給 service_role；service role 本來就略過列級權限，所以不用 `security definer`）：
 
-- `public.create_gem_order(p_user_id uuid, p_gems integer, p_provider_order_id text) returns public.gem_orders`：金額由 `p_gems` 算（1 元 = 1 個），方案不在五種內丟錯。
+- `public.create_gem_order(p_user_id uuid, p_gems integer) returns public.gem_orders`：金額由 `p_gems` 算（1 元 = 1 個），方案不在五種內丟錯，並產生 `provider_order_id`。
 - `public.settle_gem_order(p_provider_order_id text, p_trade_no text, p_trade_amt integer, p_is_success boolean, p_payment_type text) returns jsonb`：`select ... for update` 鎖訂單後：
   - 找不到訂單 → `{ "result": "not_found" }`
   - 訂單已是 paid → `{ "result": "duplicate" }`，不動餘額（AC-SHOP-13）
+  - 訂單已是 canceled 或 refunded → `{ "result": "ignored" }`，不動餘額
   - `p_trade_amt <> amount_twd` → `{ "result": "amount_mismatch" }`，訂單不變（AC-SHOP-17）
-  - `p_is_success` 為 false 且訂單為 pending → 改為 failed，`{ "result": "failed" }`
+  - `p_is_success` 為 false 且訂單為 pending → 改為 failed，`{ "result": "failed" }`（之後同一訂單又收到成功通知時照常入帳）
   - 其餘 → 訂單改 paid、存 `provider_trade_no`、`payment_type`、`paid_at`；`internal.lock_wallet` 後 `gem_balance + gems`；寫一筆 `wallet_ledger`（currency `gem`、reason `gem_purchase`、ref_id 訂單 id、balance_after）；`{ "result": "paid" }`
 
 去重靠「鎖訂單列 + 狀態檢查」，`provider_trade_no` 的 unique 是第二道防線（同一筆綠界交易不會對到兩張訂單）。
@@ -109,7 +110,7 @@
 - `cloudflared` 是開發工具，不是 npm 套件，不加進 `package.json`。兩種執行方式擇一，由使用者自行準備：
   - 直接安裝：Windows 用 `winget install --id Cloudflare.cloudflared`，執行 `cloudflared tunnel --url http://localhost:5173`。
   - Docker（Docker Desktop）：`docker run --rm --name ecpay-tunnel cloudflare/cloudflared:<固定版本> tunnel --no-autoupdate --url http://host.docker.internal:5173`。容器裡的 `localhost` 是容器自己，所以改連 `host.docker.internal`；映像檔版本寫死，不用 `latest`；tunnel 網址看容器輸出或 `docker logs ecpay-tunnel`。若 tunnel 網址回 502 或 cloudflared 記錄連不到 Vite，改用 `npm run dev -- --host` 啟動 Vite（會讓同一區網也能連，只在測試時用）。Vite 的 `/api` 轉發、`allowedHosts`、環境變數都和直接安裝相同。
-- 安裝與測試步驟（兩種方式都列）寫進 `docs/conventions/README.md` 的「本機測試綠界付款」一節，PR 說明也要寫用途與注意事項。
+- 安裝與測試步驟（兩種方式都列）寫進 `supabase/README.md` 的「本機測試綠界付款」一節（和「在本機測試 PR」放在一起），PR 說明也要寫用途與注意事項。
 
 替代方案：
 - 只 tunnel 本機 Supabase（54321）、前端留在 `localhost:5173` → 返回網址帶 port，可能被綠界拒絕，而且前端與 API 不同源，不採用。

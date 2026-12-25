@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     server: {
+      // 本機測綠界付款時用 Cloudflare quick tunnel 把開發伺服器開成公開網址（supabase/README.md
+      // 「本機測試綠界付款」）。Vite 預設擋下 Host 不是 localhost 的請求，只影響開發伺服器
+      allowedHosts: ['.trycloudflare.com'],
       // 開發時前端與 API 同源：/api/v1/... 轉到 dev 專案的 api 函式（21-supabase-schema design.md
       // 「前端一律呼叫 /api/v1」）。正式環境由部署平台的轉發設定做同樣的事。
       proxy: API_PROXY_TARGET
