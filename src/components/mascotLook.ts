@@ -39,12 +39,14 @@ export type MascotPart = {
   art: Partial<Record<MascotPose, MascotArt>>;
 };
 
-// 已解析的造型：顏色加三類各自穿的配件（沒有就是不佩戴）
+// 已解析的造型：顏色加四類各自穿的配件（沒有就是不佩戴）
 export type MascotLook = {
   colorHex: string;
   face?: MascotPart;
   hat?: MascotPart;
   accessory?: MascotPart;
+  sock?: MascotPart;
+  special?: MascotPart;
 };
 
 export const DEFAULT_MASCOT_LOOK: MascotLook = { colorHex: DEFAULT_MASCOT_COLOR };

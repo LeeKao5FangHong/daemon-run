@@ -22,6 +22,8 @@ describe('httpCharacterApi', () => {
       faceId: null,
       hatId: null,
       accessoryId: null,
+      sockId: null,
+      specialId: null,
       updatedAt: null,
     });
 
@@ -32,8 +34,15 @@ describe('httpCharacterApi', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/character/look');
   });
 
-  it('儲存造型用 PUT 送出四個欄位', async () => {
-    const look = { colorId: 'sky', faceId: null, hatId: 'cap', accessoryId: 'scarf' };
+  it('儲存造型用 PUT 送出五個欄位', async () => {
+    const look = {
+      colorId: 'sky',
+      faceId: null,
+      hatId: 'cap',
+      accessoryId: 'scarf',
+      sockId: 'red-stripe-socks',
+      specialId: null,
+    };
     const fetchMock = respond({ ...look, updatedAt: 1797825927480 });
 
     await httpCharacterApi.saveLook(look);
@@ -53,6 +62,8 @@ describe('httpCharacterApi', () => {
         faceId: null,
         hatId: 'crown',
         accessoryId: null,
+        sockId: null,
+        specialId: null,
       }),
     ).rejects.toMatchObject({ code: 'item_not_owned' });
   });

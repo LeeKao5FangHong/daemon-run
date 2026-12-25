@@ -2,12 +2,26 @@ import { describe, expect, it } from 'vitest';
 
 import { isSameLook, selectAccessory, selectColor } from './lookDraft';
 
-const base = { colorId: 'default', faceId: null, hatId: null, accessoryId: null };
+const base = {
+  colorId: 'default',
+  faceId: null,
+  hatId: null,
+  accessoryId: null,
+  sockId: null,
+  specialId: null,
+};
 
 describe('衣櫃草稿', () => {
   it('AC-CHAR-03：帽子與面飾可以同時佩戴', () => {
     const draft = selectAccessory(selectAccessory(base, 'hat', 'cap'), 'face', 'sunglasses');
     expect(draft).toMatchObject({ hatId: 'cap', faceId: 'sunglasses' });
+  });
+
+  it('襪子是獨立的一類：不影響其他類，也能取消', () => {
+    const worn = selectAccessory(selectAccessory(base, 'hat', 'cap'), 'sock', 'red-stripe-socks');
+    expect(worn).toMatchObject({ hatId: 'cap', sockId: 'red-stripe-socks' });
+    expect(selectAccessory(worn, 'sock', null)).toMatchObject({ hatId: 'cap', sockId: null });
+    expect(isSameLook(worn, base)).toBe(false);
   });
 
   it('AC-CHAR-04：同類選另一件會取代原本那件', () => {

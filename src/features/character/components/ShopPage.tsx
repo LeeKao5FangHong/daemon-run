@@ -171,8 +171,8 @@ export function ShopPage() {
           role="tabpanel"
           id="shop-panel"
           aria-labelledby={`shop-tab-${tab}`}
-          // 兩個分頁的內容框同高，切換時版面不跳動
-          className={`${TABPANEL_CLASS} h-[32.5rem] overflow-y-auto max-lg:h-[35.25rem]`}
+          // 高度跟著內容走（容納目前所有內容，不再固定高度、不用捲動）
+          className={TABPANEL_CLASS}
         >
           {tab === 'outfit' ? (
             <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
@@ -209,7 +209,9 @@ export function ShopPage() {
       title={text.title}
       backFallback="/character"
       isCard
-      isCentered
+      // 底部不留白：內容貼著頁面下緣，不會多出一段空白讓頁面能滑動
+      isBottomFlush
+      isEvenCardPadding
       isCreamInDialog
       action={
         isInDialog && wallet.data ? (

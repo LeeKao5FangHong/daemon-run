@@ -83,6 +83,8 @@ export const friendLookSchema = z.object({
   faceId: z.string().nullable(),
   hatId: z.string().nullable(),
   accessoryId: z.string().nullable(),
+  sockId: z.string().nullable().default(null),
+  specialId: z.string().nullable().default(null),
 });
 export type FriendLook = z.infer<typeof friendLookSchema>;
 

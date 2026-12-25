@@ -26,6 +26,8 @@ type SceneryPageFrameProps = {
   isCentered?: boolean;
   // 內容下方不留空白（手機版頁面底部的 4rem 留白拿掉），內容能放得下就不會捲動
   isBottomFlush?: boolean;
+  // 底部不留白時，米白底上下露出的高度一樣（商店）
+  isEvenCardPadding?: boolean;
   // 手機版內容區至少撐滿到畫面底（下方不留白），讓內容自己鋪底色（例如好友列表的米白底）
   isFillHeight?: boolean;
   // 電腦版視窗裡整個底色改米白（預設白色）
@@ -47,6 +49,7 @@ export function SceneryPageFrame({
   isWide = false,
   isCentered = false,
   isBottomFlush = false,
+  isEvenCardPadding = false,
   isFillHeight = false,
   isCreamInDialog = false,
   onBack,
@@ -110,7 +113,9 @@ export function SceneryPageFrame({
         >
           {isCard ? (
             // 底部不留白的版面（衣櫃）上下內距也縮小，內容才放得下
-            <div className={`rounded-card bg-cream px-3 ${isBottomFlush ? 'pt-2 pb-0.5' : 'py-5'}`}>
+            <div
+              className={`rounded-card bg-cream px-3 ${isBottomFlush ? (isEvenCardPadding ? 'py-2' : 'pt-2 pb-0.5') : 'py-5'}`}
+            >
               {children}
             </div>
           ) : (

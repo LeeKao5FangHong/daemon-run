@@ -117,11 +117,6 @@ export function PurchaseConfirmModal({
       description={
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-left">
-            {isShort && (
-              <dd role="alert" className="col-span-2 text-center font-bold text-error">
-                {text.shortfall(-after)}
-              </dd>
-            )}
             {rule && (
               <>
                 <dt className="text-muted">{text.condition}</dt>
@@ -141,7 +136,13 @@ export function PurchaseConfirmModal({
               </>
             )}
           </dl>
+          {rule && <p className="my-1 text-center text-small text-muted">{text.or}</p>}
           {priceRow}
+          {isShort && (
+            <p role="alert" className="mt-1 text-center font-bold text-error">
+              {text.shortfall(-after)}
+            </p>
+          )}
         </>
       }
       onClose={close}

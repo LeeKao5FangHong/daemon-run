@@ -50,7 +50,13 @@ function pantingFace(open: number): string {
 }
 
 // 身上的配件：直接用正面站姿的穿戴圖，不另外畫側面角度
-export type MotionArt = { face?: MascotArt; hat?: MascotArt; accessory?: MascotArt };
+export type MotionArt = {
+  face?: MascotArt;
+  hat?: MascotArt;
+  accessory?: MascotArt;
+  // 特殊類（紅鼻子）跟著臉走
+  special?: MascotArt;
+};
 
 // 站姿素材的身體圓心與這裡身體圓（r=39）相對站姿身體（r≈44）的比例
 const STAND_BODY = { x: 50.47, y: 50.42 };
@@ -72,6 +78,7 @@ function body(
     [art.face, onFace],
     [art.hat, onBody],
     [art.accessory, onBody],
+    [art.special, onFace],
   ] as const;
 
   return (

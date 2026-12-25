@@ -66,7 +66,7 @@ export function HomeShopTile({ className }: { className: string }) {
   return (
     <Link to="/shop" data-sfx="button" className={className}>
       <span className={TILE_ICON}>
-        <ShopBagIcon className="size-12" />
+        <ShopBagIcon className="size-12 **:[stroke-width:1.33]" />
       </span>
       {zhTW.shop.title}
     </Link>

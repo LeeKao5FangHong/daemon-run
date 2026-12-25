@@ -184,7 +184,7 @@ export function MenuDrawer({
               <MenuItemContent item={item} />
             </NavLink>
             {item.hasDividerAfter && (
-              <div aria-hidden="true" className="mx-2 border-t border-line lg:hidden" />
+              <div aria-hidden="true" className="mx-2 border-t border-line" />
             )}
           </Fragment>
         ))}

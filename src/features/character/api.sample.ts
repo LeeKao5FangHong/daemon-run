@@ -19,7 +19,14 @@ const unlock = (metric: UnlockRule['metric'], threshold: number): UnlockRule => 
   threshold,
 });
 
-type AccessorySeed = Omit<AccessoryEntry, 'isOwned' | 'progress'>;
+// 2026 聖誕活動期間（coins.md「活動款」）
+const CHRISTMAS_2026 = { eventStart: '2026-12-01', eventEnd: '2027-01-31' } as const;
+
+type AccessorySeed = Omit<
+  AccessoryEntry,
+  'isOwned' | 'progress' | 'eventStart' | 'eventEnd' | 'isEventActive'
+> &
+  Partial<Pick<AccessoryEntry, 'eventStart' | 'eventEnd'>>;
 const ACCESSORIES: AccessorySeed[] = [
   {
     id: 'cap',
@@ -156,6 +163,81 @@ const ACCESSORIES: AccessorySeed[] = [
     unlockRule: unlock('activity_count', 50),
     sortOrder: 3,
   },
+  {
+    id: 'rubber-duck',
+    name: '洗澡小鴨',
+    category: 'hat',
+    acquire: 'basic',
+    price: 90,
+    unlockRule: null,
+    sortOrder: 9,
+  },
+  {
+    id: 'fried-egg',
+    name: '煎蛋',
+    category: 'hat',
+    acquire: 'goal',
+    price: 200,
+    unlockRule: unlock('coin_earned_total', 500),
+    sortOrder: 10,
+  },
+  {
+    id: 'santa-hat',
+    name: '聖誕帽',
+    category: 'hat',
+    acquire: 'event',
+    price: 150,
+    unlockRule: unlock('event_activity_count', 5),
+    ...CHRISTMAS_2026,
+    sortOrder: 11,
+  },
+  {
+    id: 'swirl-glasses',
+    name: '圈圈眼鏡',
+    category: 'face',
+    acquire: 'basic',
+    price: 60,
+    unlockRule: null,
+    sortOrder: 5,
+  },
+  {
+    id: 'red-nose',
+    name: '紅鼻子',
+    category: 'special',
+    acquire: 'goal',
+    price: 200,
+    unlockRule: unlock('winter_activity_count', 15),
+    sortOrder: 1,
+  },
+  {
+    id: 'reindeer-antlers',
+    name: '馴鹿角',
+    category: 'accessory',
+    acquire: 'event',
+    price: 200,
+    unlockRule: unlock('event_activity_count', 10),
+    ...CHRISTMAS_2026,
+    sortOrder: 4,
+  },
+  {
+    id: 'red-stripe-socks',
+    name: '白底紅條紋襪子',
+    category: 'sock',
+    acquire: 'basic',
+    price: 60,
+    unlockRule: null,
+    sortOrder: 1,
+  },
+  {
+    id: 'christmas-socks',
+    name: '聖誕襪',
+    category: 'sock',
+    acquire: 'event',
+    price: 250,
+    unlockRule: unlock('event_goal_met_count', 10),
+    ...CHRISTMAS_2026,
+    sortOrder: 2,
+  },
 ];
 
 type ColorSeed = Omit<ColorEntry, 'isOwned' | 'progress'>;
@@ -227,7 +309,15 @@ type SampleState = {
 
 // 墨鏡與「陽光黃」是展示用：AC-SHOP-03 需要一件已擁有的物品
 const initialState = (): SampleState => ({
-  look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null, updatedAt: 0 },
+  look: {
+    colorId: 'default',
+    faceId: null,
+    hatId: null,
+    accessoryId: null,
+    sockId: null,
+    specialId: null,
+    updatedAt: 0,
+  },
   ownedColorIds: ['sun'],
   ownedAccessoryIds: ['sunglasses'],
   wallet: { coinBalance: 1280, gemBalance: 12 },
@@ -252,6 +342,9 @@ const progressOf = (rule: UnlockRule | null) => (rule ? (SAMPLE_PROGRESS[rule.me
 const accessoryEntries = (): AccessoryEntry[] =>
   ACCESSORIES.map((item) => ({
     ...item,
+    eventStart: item.eventStart ?? null,
+    eventEnd: item.eventEnd ?? null,
+    isEventActive: item.acquire === 'event',
     progress: progressOf(item.unlockRule),
     isOwned: state.ownedAccessoryIds.includes(item.id),
   }));
@@ -280,7 +373,9 @@ export const sampleCharacterApi: CharacterApi = {
       !color?.isOwned ||
       !isWearable(input.faceId, 'face') ||
       !isWearable(input.hatId, 'hat') ||
-      !isWearable(input.accessoryId, 'accessory')
+      !isWearable(input.accessoryId, 'accessory') ||
+      !isWearable(input.sockId, 'sock') ||
+      !isWearable(input.specialId, 'special')
     ) {
       return Promise.reject(new CharacterError('not_owned'));
     }
