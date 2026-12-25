@@ -22,4 +22,8 @@
 
 - [x] 4.1 `npm run lint`、`format:check`、`typecheck`、`build` 與完整測試通過
 - [x] 4.2 `npm run test:db -- accessKeys` 在 dev 專案通過（5 項，含金鑰換身分只看得到本人資料）；auth、accountSecurity、rls 也通過
-- [ ] 4.3 #221 合併後套用 `mcp/README.md` 的改動（內容在 side-session 筆記 `mcp-readme-patch-for-221.md`）
+
+## 不屬於本 change 的後續
+
+- `mcp/README.md` 的「取得 access token」改成個人存取金鑰：#221 尚未合併，待合併後另外處理（改動內容在 side-session 筆記 `mcp-readme-patch-for-221.md`）
+- 後續 issue：#249（沒有密碼帳號的重新驗證）、#250（金鑰範圍）、#251（呼叫紀錄）、#252（撤銷與到期通知）
