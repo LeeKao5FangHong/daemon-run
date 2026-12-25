@@ -41,6 +41,9 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- 同一把金鑰的寫入排隊：同時進來的呼叫看不到彼此未提交的資料，不鎖會留下超過上限的筆數
+  perform pg_advisory_xact_lock(hashtextextended(p_key_id::text, 0));
+
   insert into public.access_key_logs (key_id, user_id, method, path, status, ip_hint)
   values (p_key_id, p_user_id, p_method, left(p_path, 200), p_status, p_ip_hint);
 

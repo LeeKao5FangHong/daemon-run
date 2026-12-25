@@ -16,4 +16,4 @@
 ## 4. 收尾
 
 - [x] 4.1 `tsc`、lint、format:check、build 與完整測試通過
-- [ ] 4.2 `npm run test:db -- accessKeys` 在 dev 專案通過（需先套用 `20261225020000` 與 `20261225030000` 兩個 migration，由使用者套用）
+- [x] 4.2 `npm run test:db -- accessKeys` 在 dev 專案通過（需先套用 `20261225020000` 與 `20261225030000` 兩個 migration，由使用者套用）
