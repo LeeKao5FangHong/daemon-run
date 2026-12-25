@@ -203,8 +203,9 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           {keys.map((key) => {
             const isExpired = key.expiresAt !== null && key.expiresAt <= now;
             return (
-              <li key={key.id} className="flex flex-col gap-2 rounded-input border border-line p-3">
-                <div className="flex items-center justify-between gap-3">
+              <li key={key.id} className="relative rounded-input border border-line p-3">
+                {/* 撤銷鈕在卡片右側垂直置中；內容右邊留出按鈕的位置 */}
+                <div className="flex flex-col gap-2 pr-24 @xl:pr-36">
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate font-bold">{key.name}</span>
                     <span className="font-mono text-small text-muted">{key.prefix}…</span>
@@ -234,31 +235,21 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
                       </span>
                     </div>
                   </div>
-                  <Button
-                    variant="danger"
-                    size="dialog"
-                    // 手機版：叉叉在「撤銷」上方；電腦版維持小膠囊
-                    className="h-auto! w-20 shrink-0 flex-col gap-0.5 py-1.5 text-small font-bold @xl:h-8.5! @xl:w-31 @xl:flex-row @xl:gap-2 @xl:rounded-full @xl:py-0"
-                    aria-label={text.revokeLabel(key.name)}
-                    onClick={() => setToRevoke(key)}
-                  >
-                    <svg
-                      viewBox="1 1 10 10"
-                      aria-hidden="true"
-                      className="size-[1.4em] shrink-0 @xl:hidden"
-                    >
-                      <path
-                        d="M2 2L10 10M10 2L2 10"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        fill="none"
-                      />
-                    </svg>
-                    {text.revoke}
-                  </Button>
+                  <AccessKeyLogs
+                    keyId={key.id}
+                    keyName={key.name}
+                    formatDateTime={formatDateTime}
+                  />
                 </div>
-                <AccessKeyLogs keyId={key.id} keyName={key.name} formatDateTime={formatDateTime} />
+                <Button
+                  variant="danger"
+                  size="pill"
+                  className="absolute top-1/2 right-3 w-20! -translate-y-1/2 @xl:w-31!"
+                  aria-label={text.revokeLabel(key.name)}
+                  onClick={() => setToRevoke(key)}
+                >
+                  {text.revoke}
+                </Button>
               </li>
             );
           })}
