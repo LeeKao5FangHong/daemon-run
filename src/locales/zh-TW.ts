@@ -1580,10 +1580,12 @@ export const zhTW = {
       forgotPassword: '忘記密碼？',
       noAccount: '還沒有帳號？',
       register: '立即註冊',
-      // 設計稿 03_Login 的其他登入方式；Google 登入是後續（FR-AUTH-12），先只放按鈕
+      // 設計稿 03_Login 的其他登入方式
       otherMethods: '其他登入方式',
       google: '使用 Google 登入',
-      // 暫定
+      // FR-AUTH-19、AC-AUTH-26：取消或失敗都用同一句，不說明原因
+      googleFailed: 'Google 登入失敗，請再試一次',
+      // 帳號設定的 Google 連接按鈕還沒接上（之後改成顯示連接狀態，FR-AUTH-12）
       googleComingSoon: 'Google 登入即將開放',
     },
     // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）

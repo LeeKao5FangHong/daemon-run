@@ -9,6 +9,7 @@ import type { ApiDeps } from './deps.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
+import { registerGoogleAuthRoutes } from './routes/googleAuth.ts';
 import { registerFriendRoutes } from './routes/friends.ts';
 import { registerCharacterRoutes } from './routes/character.ts';
 import { registerJobRoutes } from './routes/jobs.ts';
@@ -55,6 +56,7 @@ export function createApp(deps: ApiDeps) {
   });
 
   app.route('/', registerAuthRoutes(deps));
+  app.route('/', registerGoogleAuthRoutes(deps));
   app.route('/', registerAccountRoutes(deps));
   app.route('/', registerActivityRoutes(deps));
   app.route('/', registerTagRoutes(deps));

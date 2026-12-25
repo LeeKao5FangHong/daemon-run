@@ -7,8 +7,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
 
+import { startGoogleSignIn } from '@/features/user/googleSignIn';
+
 import { AuthProvider } from './AuthProvider';
 import { LoginPage } from './LoginPage';
+
+vi.mock('@/features/user/googleSignIn', () => ({
+  GOOGLE_FAILED_PARAM: 'google',
+  GOOGLE_FAILED_VALUE: 'failed',
+  startGoogleSignIn: vi.fn(),
+}));
 
 const USER = {
   id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
@@ -155,12 +163,19 @@ it('NFR-COM-08 網路錯誤時以一般用語說明，不顯示錯誤碼', async
   expect(screen.queryByText(/network/)).not.toBeInTheDocument();
 });
 
-it('FR-AUTH-12 Google 登入是後續功能，按下只提示即將開放', async () => {
+it('FR-AUTH-12 按「使用 Google 登入」導向後端的 Google 登入', async () => {
   const user = userEvent.setup();
   renderLogin();
 
   await user.click(await screen.findByRole('button', { name: '使用 Google 登入' }));
 
-  expect(await screen.findByText('Google 登入即將開放')).toBeInTheDocument();
+  expect(startGoogleSignIn).toHaveBeenCalledOnce();
   expect(screen.getByText('其他登入方式')).toBeInTheDocument();
+});
+
+it('AC-AUTH-26 Google 登入取消或失敗導回登入頁時顯示提示，且仍是未登入', async () => {
+  renderLogin('/login?google=failed');
+
+  expect(await screen.findByText('Google 登入失敗，請再試一次')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '登入' })).toBeInTheDocument();
 });
