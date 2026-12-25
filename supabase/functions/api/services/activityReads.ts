@@ -280,17 +280,20 @@ interface TagLinkRow {
   tag: { id: string; name: string } | null;
 }
 
-/** 詳情：紀錄、標籤、目前快照（熱量明細）、區段、編修紀錄。查不到（含他人、已刪除）回傳 not_found */
+/** 詳情：紀錄、標籤、目前快照（熱量明細）、區段、編修紀錄。查不到（含他人、已刪除；excludeHidden 時含已隱藏）回傳 not_found */
 export async function getActivityDetail(
   db: SupabaseClient,
   id: string,
+  { excludeHidden = false }: { excludeHidden?: boolean } = {},
 ): Promise<ActivityDetailResponse> {
-  const { data: row, error } = await db
+  let query = db
     .from('activities')
     .select(`${ACTIVITY_COLUMNS}, timezone, descent_m, max_speed_mps, current_snapshot_id`)
     .eq('id', id)
-    .is('deleted_at', null)
-    .maybeSingle<DetailRow>();
+    .is('deleted_at', null);
+  // 個人存取金鑰不讀已隱藏的紀錄，視同不存在
+  if (excludeHidden) query = query.eq('hidden', false);
+  const { data: row, error } = await query.maybeSingle<DetailRow>();
   if (error) throw error;
   if (!row) throw new EndpointError('not_found');
 

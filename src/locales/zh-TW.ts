@@ -1507,7 +1507,7 @@ export const zhTW = {
     // 個人存取金鑰（#247）；規格沒有，文字與版面暫定
     accessKeys: {
       title: '個人存取金鑰',
-      hint: '給 MCP 等工具用來唯讀查詢你的紀錄，不能新增、修改或刪除。',
+      hint: '給 MCP 等工具用來唯讀查詢你的紀錄，不能新增、修改或刪除。已隱藏的紀錄不會被讀取。',
       hintWarning: '金鑰只會在建立時顯示一次，請妥善保管。',
       name: '金鑰名稱',
       namePlaceholder: '例如：筆電的 MCP',

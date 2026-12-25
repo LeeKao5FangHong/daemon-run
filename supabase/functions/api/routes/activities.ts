@@ -67,7 +67,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       tags,
       summary: '紀錄列表',
       description:
-        '未刪除的紀錄，每頁預設 20 筆；預設不含已隱藏（FR-HIST-01..04）。可同時使用關鍵字、類型、心情、標籤、距離、日期與排序，結果須符合全部條件（FR-HIST-03、06、08、12～16）。項目含標題與心情，不含標籤（FR-HIST-09）。',
+        '未刪除的紀錄，每頁預設 20 筆；預設不含已隱藏（FR-HIST-01..04）；用個人存取金鑰讀取時一律不含已隱藏，includeHidden 會被忽略。可同時使用關鍵字、類型、心情、標籤、距離、日期與排序，結果須符合全部條件（FR-HIST-03、06、08、12～16）。項目含標題與心情，不含標籤（FR-HIST-09）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { query: activityListQuerySchema },
@@ -77,8 +77,11 @@ export function registerActivityRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
+      const { db, viaAccessKey } = c.get('session');
       const options = toListOptions(c.req.valid('query'));
-      return c.json(await listActivities(c.get('session').db, options), 200);
+      // 個人存取金鑰一律不含已隱藏的紀錄；帶 includeHidden=true 不報錯，直接忽略（#247）
+      if (viaAccessKey) options.includeHidden = false;
+      return c.json(await listActivities(db, options), 200);
     },
   );
 
@@ -156,7 +159,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       tags,
       summary: '紀錄詳情',
       description:
-        '紀錄（含標題、心情、標籤）、熱量明細、區段與編修紀錄（FR-DTL-01..04、FR-HIST-09）。他人或已刪除的紀錄回傳 not_found。',
+        '紀錄（含標題、心情、標籤）、熱量明細、區段與編修紀錄（FR-DTL-01..04、FR-HIST-09）。他人或已刪除的紀錄回傳 not_found；用個人存取金鑰讀取時，已隱藏的紀錄也回傳 not_found。',
       security: signedIn,
       middleware: [auth] as const,
       request: { params: idParamSchema },
@@ -165,7 +168,14 @@ export function registerActivityRoutes(deps: ApiDeps) {
         ...errorResponses('unauthorized', 'not_found', 'invalid_request'),
       },
     }),
-    async (c) => c.json(await getActivityDetail(c.get('session').db, c.req.valid('param').id), 200),
+    async (c) => {
+      const { db, viaAccessKey } = c.get('session');
+      // 個人存取金鑰讀不到已隱藏的紀錄，視同不存在（#247）
+      return c.json(
+        await getActivityDetail(db, c.req.valid('param').id, { excludeHidden: viaAccessKey }),
+        200,
+      );
+    },
   );
 
   router.openapi(
