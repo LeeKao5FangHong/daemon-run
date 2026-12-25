@@ -115,6 +115,11 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
         <Button type="submit" size="dialog" disabled={create.isPending}>
           {create.isPending ? text.creating : text.create}
         </Button>
+        {expiry === 'never' && (
+          <p role="alert" className="text-small font-bold text-error @xl:col-span-3">
+            {text.neverExpiresWarning}
+          </p>
+        )}
       </form>
 
       {isLoading ? null : error ? (

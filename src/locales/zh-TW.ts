@@ -1513,6 +1513,8 @@ export const zhTW = {
       nameTooLong: (max: number) => `名稱最多 ${max} 字`,
       expiry: '有效期限',
       expiryOptions: { '30': '30 天', '90': '90 天', never: '不過期' },
+      neverExpiresWarning:
+        '不過期的金鑰一旦外洩，別人可以一直讀取你的運動紀錄，直到你手動撤銷。建議選 30 或 90 天。',
       create: '建立金鑰',
       creating: '建立中⋯',
       empty: '還沒有金鑰',

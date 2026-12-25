@@ -109,3 +109,18 @@ it('撤銷要先確認，確認後呼叫 API', async () => {
 
   await waitFor(() => expect(revoke).toHaveBeenCalledWith(KEY.id));
 });
+
+it('選「不過期」時顯示紅字警告，改回有期限就消失', async () => {
+  const user = userEvent.setup();
+  renderSection([]);
+  await screen.findByText('還沒有金鑰');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /有效期限/ }));
+  await user.click(screen.getByRole('button', { name: '不過期' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('不過期的金鑰一旦外洩');
+
+  await user.click(screen.getByRole('button', { name: /有效期限/ }));
+  await user.click(screen.getByRole('button', { name: '30 天' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
