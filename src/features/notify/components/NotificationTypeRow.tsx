@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { Card } from '@/components/Card';
 import { Checkbox } from '@/components/Checkbox';
@@ -16,6 +16,8 @@ type NotificationTypeRowProps = {
   // 固定開啟、不可關閉的原因
   lockedNote?: string;
   onChange?: (enabledChannels: NotificationChannel[]) => void;
+  // 卡片下半部的額外設定（例如運動提醒的星期與時間）
+  children?: ReactNode;
 };
 
 // Penpot「#27 通知」通知設定的類型卡片
@@ -26,6 +28,7 @@ export function NotificationTypeRow({
   enabledChannels,
   lockedNote,
   onChange,
+  children,
 }: NotificationTypeRowProps) {
   const titleId = useId();
   const isLocked = lockedNote !== undefined;
@@ -81,6 +84,7 @@ export function NotificationTypeRow({
             {zhTW.notify.channelLine(channels.map((c) => zhTW.notify.channels[c]).join('、'))}
           </p>
         )}
+        {children}
       </fieldset>
     </Card>
   );

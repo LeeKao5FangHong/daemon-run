@@ -76,16 +76,15 @@ export function NotificationSettingsContent() {
                     },
                   })
                 }
-              />
-              {/* 運動提醒開啟後，星期與時間的設定接在它下面 */}
-              {type === 'workout_reminder' && enabledChannels(type).length > 0 && (
-                <div className="@xl:col-span-2">
+              >
+                {/* 運動提醒開啟後，星期與時間的設定在同一張小卡裡（Penpot 68） */}
+                {type === 'workout_reminder' && enabledChannels(type).length > 0 && (
                   <WorkoutReminderEditor
                     reminders={prefs.workoutReminders}
                     onChange={(workoutReminders) => update({ ...prefs, workoutReminders })}
                   />
-                </div>
-              )}
+                )}
+              </NotificationTypeRow>
             </Fragment>
           ))}
           <NotificationTypeRow
