@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
+import { AlertIcon } from '@/components/icons/AlertIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
@@ -91,7 +92,13 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
       <SectionTitle as="h3" id={headingId} isMobileOnly className="text-body font-bold">
         {text.title}
       </SectionTitle>
-      <p className="text-small text-muted">{text.hint}</p>
+      <div className="flex flex-col gap-1 text-small text-muted">
+        <p>{text.hint}</p>
+        <p className="flex items-start gap-1 font-bold">
+          <AlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {text.hintWarning}
+        </p>
+      </div>
 
       <form
         noValidate
