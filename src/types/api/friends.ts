@@ -18,8 +18,6 @@ export const INVITE_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const MAX_FRIENDS = 50;
 /** 好友備註最多 20 字（暫定，以 Unicode 字元計） */
 export const MAX_REMARK_LENGTH = 20;
-/** 提示小窗自動收起的時間（暫定） */
-export const NUDGE_TOAST_MS = 5000;
 
 /** 展示項目：可以顯示或隱藏、可以排順序（吉祥物頭像與名稱固定顯示，不在其中） */
 export const displayKeySchema = z.enum([
@@ -134,7 +132,13 @@ export type RedeemFailure = 'invalid' | 'self' | 'already_friend' | 'blocked_by_
 export type NudgeResult = 'sent' | 'already_nudged';
 
 /** 被提醒時收到的資料，提示小窗用 */
-export type IncomingNudge = { id: string; fromName: string; fromLook: FriendLook };
+export type IncomingNudge = {
+  id: string;
+  fromName: string;
+  /** 我替對方取的備註；沒有是 null，小窗顯示成「名稱（備註）」 */
+  fromRemark: string | null;
+  fromLook: FriendLook;
+};
 
 // ───────────────────────── /api/v1/friends 端點的請求與回應（#228） ─────────────────────────
 
@@ -156,6 +160,7 @@ export const nudgeResponseSchema = z.object({ result: z.enum(['sent', 'already_n
 export const incomingNudgeSchema = z.object({
   id: uuidSchema,
   fromName: z.string(),
+  fromRemark: z.string().nullable(),
   fromLook: friendLookSchema,
 });
 export const incomingNudgesResponseSchema = z.object({ items: z.array(incomingNudgeSchema) });

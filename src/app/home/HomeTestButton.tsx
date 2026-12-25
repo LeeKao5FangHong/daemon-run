@@ -1,11 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
-import { badgeApi, badgeKeys, resetNewBadges, useTestBadgeGrant } from '@/features/badge';
-import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
+import {
+  badgeApi,
+  badgeKeys,
+  BadgeEarnedOverlay,
+  resetNewBadges,
+  useTestBadgeGrant,
+  type OverlayItem,
+} from '@/features/badge';
+import {
+  useClearTestOwned,
+  useGrantTestCoins,
+  useGrantTestOutfit,
+  useResetDailyReward,
+} from '@/features/character';
+import { simulateNudge, useResetTestNudges } from '@/features/friend';
 import { useTestGoals } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
@@ -26,12 +40,16 @@ export function HomeTestButton({
   isRound?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  // 剛拿到的測試服裝：用獲得徽章的同一套動畫播放
+  const [grantedOutfit, setGrantedOutfit] = useState<OverlayItem | null>(null);
   const { play, overlay } = useTestBadgeGrant();
   const queryClient = useQueryClient();
   const grantOutfit = useGrantTestOutfit();
+  const grantCoins = useGrantTestCoins();
   const clearOwned = useClearTestOwned();
   const resetDailyReward = useResetDailyReward();
   const goals = useTestGoals();
+  const resetNudges = useResetTestNudges();
 
   return (
     <>
@@ -54,7 +72,6 @@ export function HomeTestButton({
         isOpen={isOpen}
         title={copy.title}
         closeLabel={copy.close}
-        description={copy.description}
         isStacked
         onClose={() => setIsOpen(false)}
       >
@@ -79,9 +96,23 @@ export function HomeTestButton({
         <Button
           onClick={() => {
             setIsOpen(false);
+            void grantCoins().then(
+              () => showToast(copy.coinsGranted),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.coins}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
             // 後端隨機送一件還沒擁有的服裝或顏色（只有開發、驗證環境有這支 API）
             void grantOutfit().then(
-              (granted) => showToast(granted ? copy.outfitGranted(granted.name) : copy.outfitNone),
+              (granted) => {
+                if (granted) setGrantedOutfit(granted);
+                else showToast(copy.outfitNone);
+              },
               () => showToast(copy.testFailed),
             );
           }}
@@ -98,6 +129,26 @@ export function HomeTestButton({
           }}
         >
           {copy.applyGoals}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            void simulateNudge();
+          }}
+        >
+          {copy.simulateNudge}
+        </Button>
+        <Button
+          variant="white"
+          onClick={() => {
+            setIsOpen(false);
+            void resetNudges().then(
+              () => showToast(copy.nudgesReset),
+              () => showToast(copy.testFailed),
+            );
+          }}
+        >
+          {copy.resetNudges}
         </Button>
         <Button
           variant="white"
@@ -175,6 +226,17 @@ export function HomeTestButton({
         </Button>
       </Dialog>
       {overlay}
+      {grantedOutfit &&
+        createPortal(
+          <BadgeEarnedOverlay
+            badges={[grantedOutfit]}
+            motion="rise"
+            placeholder="shirt"
+            texts={{ intro: copy.outfitIntro }}
+            onClose={() => setGrantedOutfit(null)}
+          />,
+          document.body,
+        )}
     </>
   );
 }

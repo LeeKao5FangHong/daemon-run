@@ -11,6 +11,8 @@ import {
   useNewBadges,
 } from '@/features/badge/newBadgeStore';
 import { badgeApi } from '@/features/badge';
+import { friendApi } from '@/features/friend/api';
+import { subscribeSimulatedNudge } from '@/features/friend/simulatedNudge';
 import { shopApi } from '@/features/character/api';
 import type { CoinGrant } from '@/features/character/types';
 import { resetSampleCharacter } from '@/features/character/api.sample';
@@ -202,6 +204,21 @@ describe('首頁（#68）', () => {
     expect(await screen.findByText(zhTW.home.testDialog.backendBadgesFailed)).toBeInTheDocument();
   });
 
+  it('按「測試」選「獲得 100 荷包蛋」，呼叫後端並提示；失敗時提示失敗', async () => {
+    const grant = vi.spyOn(shopApi, 'grantTestCoins');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.coins }));
+    expect(await screen.findByText(zhTW.home.testDialog.coinsGranted)).toBeInTheDocument();
+    expect(grant).toHaveBeenCalledTimes(1);
+
+    grant.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.coins }));
+    expect(await screen.findByText(zhTW.home.testDialog.testFailed)).toBeInTheDocument();
+  });
+
   it('按「測試」選「獲得服裝」，向後端要一件並提示名稱；都已擁有時提示', async () => {
     const grant = vi
       .spyOn(shopApi, 'grantTestOutfit')
@@ -210,9 +227,13 @@ describe('首頁（#68）', () => {
     renderPage(true);
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
-    expect(
-      await screen.findByText(zhTW.home.testDialog.outfitGranted('棒球帽')),
-    ).toBeInTheDocument();
+    // 播獲得動畫：先是「獲得新服裝！」，再顯示名稱
+    expect(await screen.findByText(zhTW.home.testDialog.outfitIntro)).toBeInTheDocument();
+    expect(await screen.findByText('棒球帽', undefined, { timeout: 4000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.badge.earnedOverlay.close }));
+    await waitFor(() =>
+      expect(screen.queryByText(zhTW.home.testDialog.outfitIntro)).not.toBeInTheDocument(),
+    );
 
     grant.mockResolvedValueOnce(null);
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
@@ -258,6 +279,32 @@ describe('首頁（#68）', () => {
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.applyGoals }));
     expect(await screen.findByText(zhTW.home.testDialog.goalsApplied)).toBeInTheDocument();
     expect(applyGoals).toHaveBeenCalledTimes(1);
+  });
+
+  it('按「測試」選「模擬被催促」，通知提示小窗（小窗本身掛在全站，不在這個頁面）', async () => {
+    const received: unknown[] = [];
+    const unsubscribe = subscribeSimulatedNudge((nudge) => received.push(nudge));
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.simulateNudge }));
+    await waitFor(() => expect(received).toHaveLength(1));
+    unsubscribe();
+  });
+
+  it('按「測試」選「重置催促次數」，呼叫後端並提示；失敗時提示失敗', async () => {
+    const reset = vi.spyOn(friendApi, 'resetTestNudges');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.resetNudges }));
+    expect(await screen.findByText(zhTW.home.testDialog.nudgesReset)).toBeInTheDocument();
+    expect(reset).toHaveBeenCalledTimes(1);
+
+    reset.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.resetNudges }));
+    expect(await screen.findByText(zhTW.home.testDialog.testFailed)).toBeInTheDocument();
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {

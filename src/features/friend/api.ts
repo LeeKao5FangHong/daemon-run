@@ -38,6 +38,9 @@ export type FriendApi = {
   getMyStats(): Promise<MyStats>;
   // 取走還沒顯示的提醒（提示小窗用）
   takeIncomingNudges(): Promise<IncomingNudge[]>;
+  // 測試用（首頁「測試」鈕）：只有開了測試工具的環境（開發、驗證）有這支 API，正式環境會失敗
+  // 重置催運動次數：今天可以再催同一位好友
+  resetTestNudges(): Promise<void>;
 };
 
 export type MyStats = {

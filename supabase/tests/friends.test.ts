@@ -512,10 +512,15 @@ describe('催運動（FR-FRND-19..21）', () => {
       { type: 'friend_nudge', body: '小愛提醒你去運動！', channels: ['in_app'] },
     ]);
 
-    const taken = await callApi<{ items: { fromName: string }[] }>('POST /friends/me/nudges/take', {
-      user: bob,
-    });
-    expect(taken.body.items.map((item) => item.fromName)).toEqual(['小愛']);
+    const taken = await callApi<{ items: { fromName: string; fromRemark: string | null }[] }>(
+      'POST /friends/me/nudges/take',
+      {
+        user: bob,
+      },
+    );
+    expect(taken.body.items.map((item) => [item.fromName, item.fromRemark])).toEqual([
+      ['小愛', null],
+    ]);
     const again = await callApi<{ items: unknown[] }>('POST /friends/me/nudges/take', {
       user: bob,
     });

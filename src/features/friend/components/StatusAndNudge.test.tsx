@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetSampleCharacter } from '@/features/character/api.sample';
 import { dismissToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
-import { NUDGE_TOAST_MS, type IncomingNudge } from '@/types/api/friends';
+import type { IncomingNudge } from '@/types/api/friends';
 
 import { friendApi } from '../api';
 import { resetFriendSample, setFriendSampleOwner } from '../api.sample';
@@ -18,6 +18,7 @@ const text = zhTW.friend;
 const nudge: IncomingNudge = {
   id: 'n1',
   fromName: '小美',
+  fromRemark: null,
   fromLook: { colorId: 'c', accessories: {} } as unknown as IncomingNudge['fromLook'],
 };
 
@@ -114,12 +115,98 @@ function renderStack(props: React.ComponentProps<typeof NudgeToastStack>) {
 }
 
 describe('被催促的提示小窗（FR-FRND-20）', () => {
-  it('AC-FRND-23 顯示「好友名提醒你去運動！」，尺寸 200×50，有關閉鈕', () => {
+  it('AC-FRND-23 顯示好友名與「去運動」的提醒，尺寸 200×50，有關閉鈕', () => {
     renderStack({ queue: [nudge], onDismiss: () => {} });
     const toast = screen.getByTestId('nudge-toast');
-    expect(toast).toHaveTextContent(text.nudge.message('小美'));
-    expect(toast).toHaveStyle({ width: '200px', height: '50px' });
+    // 名稱與句子分開排：手機版「催你去運動！」、電腦版「提醒你去運動！」，用 CSS 切換
+    expect(toast).toHaveTextContent('小美');
+    expect(toast).toHaveTextContent(text.nudge.toastSuffix);
+    expect(toast).toHaveTextContent(text.nudge.messageSuffix);
+    // 電腦版 200×50；手機版寬度跟畫面、高度固定 96px（三行文字的高度）
+    expect(toast).toHaveClass('h-[50px]', 'w-[200px]', 'max-lg:h-24');
     expect(screen.getByRole('button', { name: text.nudge.close })).toBeInTheDocument();
+  });
+
+  it('有備註時顯示成「名稱（備註）」，備註是淺藍字', () => {
+    renderStack({ queue: [{ ...nudge, fromRemark: '週末騎車' }], onDismiss: () => {} });
+    const remark = screen.getByText('（週末騎車）');
+    expect(remark).toHaveClass('text-sky-top');
+    expect(screen.getByTestId('nudge-toast')).toHaveTextContent('小美（週末騎車）');
+  });
+
+  it('手機版「名稱（備註）催你去運動！」合計最多三行：名稱太長時從第一個字開始顯示，用「…」取代，右括號與句子完整保留', () => {
+    // jsdom 沒有版面：假裝每 10 個字一行、每行 25px，並當作手機寬度
+    const proto = HTMLElement.prototype;
+    Object.defineProperty(proto, 'scrollHeight', {
+      configurable: true,
+      get() {
+        // 電腦版那句用 CSS 藏起來，不算進高度
+        const visible = (this as HTMLElement).textContent!.length - text.nudge.messageSuffix.length;
+        return Math.ceil(visible / 10) * 25;
+      },
+    });
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      }) as unknown as MediaQueryList) as typeof window.matchMedia;
+    try {
+      renderStack({
+        queue: [{ ...nudge, fromName: 'ypp', fromRemark: '詩'.repeat(60) }],
+        onDismiss: () => {},
+      });
+      const content = screen.getByTestId('nudge-toast').querySelector('.wrap-anywhere')!;
+      const textOf = content.textContent!;
+      // 從第一個字開始、結尾「…」後面仍有右括號，最後接完整的句子
+      expect(textOf.startsWith('ypp（詩')).toBe(true);
+      expect(textOf).toContain('…）');
+      expect(textOf).toContain(text.nudge.toastSuffix);
+      // 手機版顯示的是「催你去運動！」，電腦版那句「提醒你去運動！」用 CSS 藏起來
+      expect(textOf.length - text.nudge.messageSuffix.length).toBeLessThanOrEqual(30);
+    } finally {
+      delete (proto as { scrollHeight?: number }).scrollHeight;
+      window.matchMedia = original;
+    }
+  });
+
+  it('往上滑關閉：先往上滑出並淡出，動畫結束（0.3 秒）才真的關閉', () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    renderStack({ queue: [nudge], onDismiss });
+    const toast = screen.getByTestId('nudge-toast');
+    fireEvent.pointerDown(toast, { clientY: 100 });
+    fireEvent.pointerMove(toast, { clientY: 60 });
+    // 還沒關，小窗正在往上滑出
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(toast).toHaveClass('-translate-y-24', 'opacity-0');
+    act(() => void vi.advanceTimersByTime(299));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledWith('n1');
+  });
+
+  it('往上滑關閉時系統要求減少動態，就直接關閉', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query.includes('reduce'),
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      }) as unknown as MediaQueryList) as typeof window.matchMedia;
+    try {
+      const onDismiss = vi.fn();
+      renderStack({ queue: [nudge], onDismiss });
+      const toast = screen.getByTestId('nudge-toast');
+      fireEvent.pointerDown(toast, { clientY: 100 });
+      fireEvent.pointerMove(toast, { clientY: 60 });
+      expect(onDismiss).toHaveBeenCalledWith('n1');
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('按 X 關閉', async () => {
@@ -129,12 +216,13 @@ describe('被催促的提示小窗（FR-FRND-20）', () => {
     expect(onDismiss).toHaveBeenCalledWith('n1');
   });
 
-  it('5 秒後自動關閉', () => {
+  it('5 秒後自動收起，沒到之前還在', () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     renderStack({ queue: [nudge], onDismiss });
-    act(() => void vi.advanceTimersByTime(NUDGE_TOAST_MS - 1));
+    act(() => void vi.advanceTimersByTime(4999));
     expect(onDismiss).not.toHaveBeenCalled();
+    expect(screen.getByTestId('nudge-toast')).toBeInTheDocument();
     act(() => void vi.advanceTimersByTime(1));
     expect(onDismiss).toHaveBeenCalledWith('n1');
   });
@@ -146,5 +234,23 @@ describe('被催促的提示小窗（FR-FRND-20）', () => {
     });
     expect(screen.getAllByTestId('nudge-toast')).toHaveLength(1);
     expect(screen.getByTestId('nudge-toast')).toHaveTextContent('小美');
+  });
+});
+
+describe('首頁測試鈕的模擬被催促', () => {
+  it('不經後端，直接通知小窗，名稱與造型取第一位好友', async () => {
+    const { simulateNudge, subscribeSimulatedNudge } = await import('../simulatedNudge');
+    const received: IncomingNudge[] = [];
+    const unsubscribe = subscribeSimulatedNudge((item) => received.push(item));
+    const first = (await friendApi.listFriends())[0]!;
+    await simulateNudge();
+    unsubscribe();
+    await simulateNudge();
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({
+      fromName: first.name,
+      fromRemark: first.remark,
+      fromLook: first.look,
+    });
   });
 });

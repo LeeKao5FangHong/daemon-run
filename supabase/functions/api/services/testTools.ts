@@ -164,3 +164,44 @@ export async function applyPendingGoals(admin: SupabaseClient, userId: string): 
     if (added.error) throw added.error;
   }
 }
+
+/** 清掉本人送出的所有催運動紀錄，今天可以再催同一位好友（一天一次的限制重置）；對方還沒顯示的提醒也一併刪掉 */
+export async function resetSentNudges(admin: SupabaseClient, userId: string): Promise<void> {
+  const { error } = await admin.from('friend_nudges').delete().eq('from_user_id', userId);
+  if (error) throw error;
+}
+
+/** 測試用：直接加荷包蛋並記一筆流水（reason 為 adjust，ref_id 為 test）；沒有錢包那一列就建立 */
+export async function grantTestCoins(
+  admin: SupabaseClient,
+  userId: string,
+  amount: number,
+): Promise<void> {
+  const wallet = await admin
+    .from('wallets')
+    .select('coin_balance, gem_balance')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (wallet.error) throw wallet.error;
+  const coinBalance = ((wallet.data?.coin_balance as number | undefined) ?? 0) + amount;
+  const gemBalance = (wallet.data?.gem_balance as number | undefined) ?? 0;
+  const saved = await admin.from('wallets').upsert(
+    {
+      user_id: userId,
+      coin_balance: coinBalance,
+      gem_balance: gemBalance,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  );
+  if (saved.error) throw saved.error;
+  const ledger = await admin.from('wallet_ledger').insert({
+    user_id: userId,
+    currency: 'coin',
+    delta: amount,
+    reason: 'adjust',
+    ref_id: 'test',
+    balance_after: coinBalance,
+  });
+  if (ledger.error) throw ledger.error;
+}

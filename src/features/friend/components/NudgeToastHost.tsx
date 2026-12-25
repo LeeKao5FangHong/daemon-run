@@ -5,6 +5,7 @@ import type { IncomingNudge } from '@/types/api/friends';
 
 import { friendApi } from '../api';
 import { setFriendSampleOwner } from '../api.sample';
+import { subscribeSimulatedNudge } from '../simulatedNudge';
 import { NudgeToastStack } from './NudgeToast';
 
 // 每 15 秒向後端取走還沒顯示的提醒，沒有推播（NFR-NOTI-02）
@@ -36,6 +37,9 @@ export function NudgeToastHost() {
       clearInterval(timer);
     };
   }, [isEnabled]);
+
+  // 首頁「測試」鈕的「模擬被催促」
+  useEffect(() => subscribeSimulatedNudge((nudge) => setQueue((list) => [...list, nudge])), []);
 
   const dismiss = useCallback(
     (id: string) => setQueue((list) => list.filter((item) => item.id !== id)),

@@ -398,6 +398,11 @@ export const sampleShopApi: ShopApi = {
     return Promise.resolve();
   },
 
+  grantTestCoins() {
+    state = { ...state, wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + 100 } };
+    return Promise.resolve();
+  },
+
   buyGems({ gems, requestId }) {
     if (!state.requestIds.includes(requestId)) {
       state = {

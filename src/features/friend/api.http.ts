@@ -108,4 +108,7 @@ export const httpFriendApi: FriendApi = {
     });
     return items;
   },
+  async resetTestNudges() {
+    await apiClient.delete('/test/nudges');
+  },
 };

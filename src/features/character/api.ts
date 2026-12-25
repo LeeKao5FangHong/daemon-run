@@ -46,6 +46,8 @@ export type ShopApi = {
   clearTestOutfits(): Promise<void>;
   // 清掉今天的荷包蛋獎勵領取紀錄，之後新增紀錄可以再領一次每日獎勵
   resetTodayCoinGrants(): Promise<void>;
+  // 直接加 100 荷包蛋（首頁「測試」鈕）
+  grantTestCoins(): Promise<void>;
 };
 
 // 接 /api/v1；範例實作 api.sample.ts 只給測試用（src/test/setup.ts 預設替換成它）。
