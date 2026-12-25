@@ -63,9 +63,11 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
         aria-haspopup="dialog"
         className="focus-ring flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-input text-left"
       >
-        <span className="text-body font-medium">{text.time}</span>
-        <span className="text-right text-body font-bold">
-          {repeatLabel(weekdays)} {time} ›
+        <span className="shrink-0 text-body font-medium whitespace-nowrap">{text.time}</span>
+        {/* 星期說明與時間並排；放不下時時間換到下一行，「提醒時間」文字不動 */}
+        <span className="flex min-w-0 flex-wrap justify-end gap-x-1.5 text-right text-body font-bold">
+          <span className="whitespace-nowrap">{repeatLabel(weekdays)}</span>
+          <span className="whitespace-nowrap">{time} ›</span>
         </span>
       </button>
       <fieldset className="flex min-w-0 flex-col gap-2">
