@@ -423,10 +423,8 @@ export const zhTW = {
       priceTwd: (amount: number) => `NT$ ${amount}`,
       buy: '購買',
       buying: '處理中',
-      // 金流服務尚未選定：只做畫面與流程，直接入帳（暫定）
-      placeholderNote: '付款服務尚未開通，目前購買不會收費，鹹酥雞會直接入帳（測試用）',
       confirm: { title: '確認購買？', confirm: '確認購買', cancel: '取消' },
-      failed: '儲值失敗，請稍後再試',
+      failed: '無法前往付款頁，請稍後再試',
     },
     loadFailedTitle: '商店載入失敗',
   },

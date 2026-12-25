@@ -70,15 +70,23 @@ export type Wallet = { coinBalance: number; gemBalance: number };
 // 一筆荷包蛋發放（CoinGrant）：運動獎勵、目標獎勵或每週目標獎勵（FR-COIN-01、02、28）
 export type CoinGrant = { type: 'activity' | 'daily_goal' | 'weekly_goal'; amount: number };
 
-export type GemPack = 3 | 5 | 15 | 30;
+export type GemPack = 30 | 50 | 100 | 150 | 300;
 
-// 儲值幣方案與價格（新台幣，暫定）
-export const GEM_PACKS: readonly { gems: GemPack; amountTwd: number }[] = [
-  { gems: 3, amountTwd: 30 },
-  { gems: 5, amountTwd: 50 },
-  { gems: 15, amountTwd: 150 },
-  { gems: 30, amountTwd: 300 },
-];
+// 鹹酥雞方案（FR-SHOP-07）：1 元 = 1 個。實際金額由後端依方案決定，這裡只用來顯示
+export const GEM_PACKS: readonly { gems: GemPack; amountTwd: number }[] = (
+  [30, 50, 100, 150, 300] as const
+).map((gems) => ({ gems, amountTwd: gems }));
+
+export type GemOrderStatus = 'pending' | 'paid' | 'failed' | 'canceled' | 'refunded';
+
+export type GemOrder = {
+  id: string;
+  gems: GemPack;
+  amountTwd: number;
+  status: GemOrderStatus;
+  createdAt: number;
+  paidAt: number | null;
+};
 
 export type ItemKind = 'accessory' | 'color';
 
@@ -94,8 +102,9 @@ export type PurchaseItemResult = { wallet: Wallet; itemKind: ItemKind; itemId: s
 // 測試用：送出的物品
 export type TestOutfit = { kind: 'accessory' | 'color'; id: string; name: string };
 
-export type BuyGemsInput = { gems: GemPack; requestId: string };
-export type BuyGemsResult = { wallet: Wallet };
+export type BuyGemsInput = { gems: GemPack };
+// 新訂單與導向綠界付款頁的表單：前端以表單 POST 把 fields 送到 action
+export type BuyGemsResult = { orderId: string; action: string; fields: Record<string, string> };
 
 export type ExchangeGemsInput = { gems: number; requestId: string };
 export type ExchangeGemsResult = { wallet: Wallet };

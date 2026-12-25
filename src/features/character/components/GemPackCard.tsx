@@ -7,7 +7,7 @@ import type { GemPack } from '../types';
 const text = zhTW.shop.gem;
 
 // 個數越多圖越豐盛
-const PICTURES = { 3: 'single', 5: 'pile', 15: 'box', 30: 'double' } as const;
+const PICTURES = { 30: 'single', 50: 'pile', 100: 'box', 150: 'box', 300: 'double' } as const;
 
 type GemPackCardProps = {
   gems: GemPack;
@@ -16,7 +16,7 @@ type GemPackCardProps = {
   onBuy: (gems: GemPack) => void;
 };
 
-// 單一儲值幣方案（FR-SHOP-07）：個數、價格與「購買」
+// 單一鹹酥雞方案（FR-SHOP-07）：個數、價格與「購買」
 export function GemPackCard({ gems, amountTwd, isPending, onBuy }: GemPackCardProps) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-card border-2 border-primary bg-surface p-4 shadow-card">

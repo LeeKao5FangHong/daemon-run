@@ -7,6 +7,8 @@ import {
   characterLookSchema,
   coinGrantListResponseSchema,
   colorListResponseSchema,
+  createGemOrderResponseSchema,
+  gemOrderSchema,
   purchaseResponseSchema,
   walletSchema,
   type CharacterLookResponse,
@@ -64,8 +66,12 @@ export const httpShopApi: ShopApi = {
   purchaseItem: (input) =>
     apiClient.post('/shop/purchases', { body: input, schema: purchaseResponseSchema }),
 
-  // 鹹酥雞儲值與兌換還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
-  buyGems: () => Promise.reject(new Error('not_available')),
+  // 鹹酥雞：建立訂單並取得綠界付款表單；入帳由綠界的付款結果通知決定（#216）
+  buyGems: (input) =>
+    apiClient.post('/gem-orders', { body: input, schema: createGemOrderResponseSchema }),
+  getGemOrder: (id) => apiClient.get(`/gem-orders/${id}`, { schema: gemOrderSchema }),
+
+  // 兌換還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
   exchangeGems: () => Promise.reject(new Error('not_available')),
   // 首頁的每日達標獎勵視窗（#187）沒有後端：達成每日目標的荷包蛋由新增紀錄時發放（目標獎勵 +5，
   // FR-COIN-02、03），顯示在結算頁，這裡不再另外發，視窗不會跳出。首頁的「已領取」看 getCoinGrants

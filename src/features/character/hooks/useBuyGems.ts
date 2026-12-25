@@ -1,14 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 
 import { shopApi } from '../api';
-import { characterKeys } from '../queryKeys';
+import { submitPaymentForm } from '../paymentForm';
 import type { BuyGemsInput } from '../types';
 
-// 購買儲值幣（FR-SHOP-08）。金流服務未定，目前是假付款：直接入帳
+// 購買鹹酥雞（FR-SHOP-07）：建立訂單後以表單導向綠界付款頁。入帳由綠界的付款結果通知決定，
+// 回到商店後用 useGemOrder 看結果
 export function useBuyGems() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: BuyGemsInput) => shopApi.buyGems(input),
-    onSuccess: ({ wallet }) => queryClient.setQueryData(characterKeys.wallet, wallet),
+    onSuccess: ({ action, fields }) => submitPaymentForm(action, fields),
   });
 }

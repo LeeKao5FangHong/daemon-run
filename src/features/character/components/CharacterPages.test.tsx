@@ -416,21 +416,95 @@ describe('商店', () => {
     expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
   });
 
-  it('AC-SHOP-10：鹹酥雞有四種數量', async () => {
+  it('AC-SHOP-10 gem tab shows five packs', async () => {
     renderAt('/shop?tab=gem');
-    expect(await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ })).toHaveLength(4);
+    const panel = await screen.findByRole('tabpanel');
+
+    for (const gems of [30, 50, 100, 150, 300]) {
+      const buy = within(panel).getByRole('button', { name: `購買 ${gems} 個鹹酥雞` });
+      expect(buy.parentElement).toHaveTextContent(`NT$ ${gems}`);
+    }
+    expect(within(panel).getAllByRole('button', { name: /^購買 / })).toHaveLength(5);
+    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
-  it('AC-SHOP-11：購買鹹酥雞後餘額增加（暫代付款）', async () => {
+  it('FR-SHOP-01：按鹹酥雞旁的「+」進入購買鹹酥雞分頁', async () => {
     const user = userEvent.setup();
-    dismissToast();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addGems }));
+
+    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '購買 30 個鹹酥雞' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/shop?tab=gem');
+  });
+
+  it('NFR-COM-06：分頁可用鍵盤切換', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    const gemTab = await screen.findByRole('tab', { name: shop.tabs.gem });
+
+    gemTab.focus();
+    await user.keyboard('{Enter}');
+
+    expect(gemTab).toHaveAttribute('aria-selected', 'true');
+    screen.getByRole('tab', { name: shop.tabs.outfit }).focus();
+    await user.keyboard(' ');
+    expect(screen.getByRole('tab', { name: shop.tabs.outfit })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('FR-SHOP-07：確認購買後以表單 POST 把綠界付款欄位送到付款頁', async () => {
+    const user = userEvent.setup();
+    const buyGems = vi.spyOn(shopApi, 'buyGems').mockResolvedValue({
+      orderId: '11111111-1111-4111-8111-111111111111',
+      action: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5',
+      fields: { MerchantID: '3002607', TotalAmount: '30', CheckMacValue: 'ABC' },
+    });
+    const submitted: HTMLFormElement[] = [];
+    vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (
+      this: HTMLFormElement,
+    ) {
+      submitted.push(this);
+    });
     renderAt('/shop?tab=gem');
-    await user.click((await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ }))[0]);
-    // 先跳確認視窗，還沒確認前不入帳
-    expect((await shopApi.getWallet()).gemBalance).toBe(12);
-    await user.click(await screen.findByRole('button', { name: shop.gem.confirm.confirm }));
-    await waitFor(() => expect(getToast()).toBe(shop.success.title));
-    expect((await shopApi.getWallet()).gemBalance).toBe(15);
+
+    await user.click(await screen.findByRole('button', { name: '購買 30 個鹹酥雞' }));
+    await user.click(screen.getByRole('button', { name: shop.gem.confirm.confirm }));
+
+    await waitFor(() => expect(submitted).toHaveLength(1));
+    expect(buyGems).toHaveBeenCalledWith({ gems: 30 });
+    const [form] = submitted;
+    expect(form.method).toBe('post');
+    expect(form.action).toBe('https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5');
+    const fields = Object.fromEntries(
+      Array.from(form.querySelectorAll('input'), (input) => [input.name, input.value]),
+    );
+    expect(fields).toEqual({ MerchantID: '3002607', TotalAmount: '30', CheckMacValue: 'ABC' });
+    expect(form.querySelectorAll('input[type="hidden"]')).toHaveLength(3);
+  });
+
+  it('NFR-COM-08：建立訂單失敗時說明並可重試，不前往付款頁', async () => {
+    const user = userEvent.setup();
+    const buyGems = vi.spyOn(shopApi, 'buyGems').mockRejectedValueOnce(new Error('network'));
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    renderAt('/shop?tab=gem');
+
+    await user.click(await screen.findByRole('button', { name: '購買 50 個鹹酥雞' }));
+    await user.click(screen.getByRole('button', { name: shop.gem.confirm.confirm }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(shop.gem.failed);
+    expect(submit).not.toHaveBeenCalled();
+    buyGems.mockResolvedValueOnce({ orderId: 'x', action: 'https://pay.example/', fields: {} });
+    await user.click(screen.getByRole('button', { name: shop.gem.confirm.confirm }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   });
 
   it('AC-SHOP-02：類別篩選只顯示該類商品', async () => {
