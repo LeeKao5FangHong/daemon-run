@@ -27,7 +27,8 @@ export type CharacterApi = {
 
 export type ShopApi = {
   getWallet(): Promise<Wallet>;
-  // 某一天（YYYY-MM-DD，台灣時間）本人得到的荷包蛋：運動獎勵、目標獎勵，以後端的發放紀錄為準
+  // 某一天（YYYY-MM-DD，台灣時間）本人得到的荷包蛋：運動獎勵、目標獎勵，以後端的發放紀錄為準。
+  // 每週目標獎勵列在那一週的週一
   getCoinGrants(day: string): Promise<CoinGrant[]>;
   // 購買一件配件或一種特殊顏色；餘額不足、已擁有、不販售都回錯誤（價格與餘額由後端判定）
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
@@ -35,8 +36,6 @@ export type ShopApi = {
   buyGems(input: BuyGemsInput): Promise<BuyGemsResult>;
   // 鹹酥雞換荷包蛋；鹹酥雞不足時回錯誤
   exchangeGems(input: ExchangeGemsInput): Promise<ExchangeGemsResult>;
-  // 每週達標獎勵：同一週（週起始日）只發一次
-  claimWeeklyReward(weekStart: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
   // 每日達標獎勵：同一天（YYYY-MM-DD，台灣時間）只發一次
   claimDailyReward(day: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
   // 測試用（首頁「測試」鈕）：只有開了測試工具的環境（開發、驗證）有這幾支 API，正式環境會失敗

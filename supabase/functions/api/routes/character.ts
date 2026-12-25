@@ -133,7 +133,8 @@ export function registerCharacterRoutes(deps: ApiDeps) {
       summary: '某一天的荷包蛋發放紀錄',
       description: [
         '指定日期（紀錄的 localDate）本人得到的運動獎勵與目標獎勵（FR-COIN-01、02），同一天同一種最多一筆（NFR-COIN-01）。',
-        '荷包蛋在新增紀錄時發放，首頁用它判斷今天的目標獎勵發了沒：目標獎勵要當天合計達到 10 分鐘加上每日目標，與首頁的「已達成」不同（FR-COIN-06）。',
+        '每週目標獎勵（FR-COIN-28）列在那一週的週一，同一週最多一筆。',
+        '荷包蛋在新增紀錄時發放，首頁用它判斷今天的目標獎勵、本週的每週目標獎勵發了沒：目標獎勵要當天合計達到 10 分鐘加上每日目標，與首頁的「已達成」不同（FR-COIN-06）。',
       ].join('\n\n'),
       security: signedIn,
       middleware: [auth] as const,
