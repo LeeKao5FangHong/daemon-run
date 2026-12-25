@@ -265,7 +265,7 @@ export const zhTW = {
       qrAlt: '我的好友 QR code',
       viewQr: '查看我的 QR code',
       qrDialogTitle: '我的 QR code',
-      qrDialogHint: '請朋友用「掃描 QR code」掃這張圖，就能送出好友邀請',
+      qrDialogHint: '用「掃描 QR code」掃這張圖，就能送出好友邀請',
       qrClose: '關閉',
       share: '分享',
       shareText: (uid: string, link: string) =>

@@ -25,7 +25,13 @@ export function MyQrDialog({ uid, onClose }: MyQrDialogProps) {
       onClose={onClose}
     >
       <div className="flex flex-col items-center gap-2">
-        <QrCode value={uidLink(uid)} label={text.qrAlt} className="size-56 max-w-full" />
+        <QrCode
+          value={uidLink(uid)}
+          label={text.qrAlt}
+          className="size-56 max-w-full"
+          // 中間放 App 圖示
+          logoSrc="/favicon.svg"
+        />
         {profile && <p className="text-button font-bold">{profile.nickname}</p>}
       </div>
       <Button size="dialog" variant="white" onClick={onClose}>
