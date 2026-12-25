@@ -511,6 +511,9 @@ function activitiesDb() {
     const self: Record<string, unknown> = {
       select: () => self,
       is: () => self,
+      neq: () => self,
+      not: () => self,
+      limit: () => self,
       order: () => self,
       returns: () => self,
       eq: (column: string, value: unknown) => {
@@ -522,7 +525,12 @@ function activitiesDb() {
       },
       maybeSingle: async () => ({ data: excludeHidden ? null : hiddenRow, error: null }),
       // oxlint-disable-next-line unicorn/no-thenable -- 模擬 Supabase 查詢物件：可 await
-      then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+      then: (resolve: (value: unknown) => unknown) =>
+        // 最長距離的查詢：只有隱藏的那筆時，排除隱藏後沒有資料
+        resolve({
+          data: table === 'activities' && !excludeHidden ? [{ distance_m: 100 }] : [],
+          error: null,
+        }),
     };
     return self;
   }
@@ -564,6 +572,22 @@ describe('金鑰讀不到已隱藏的紀錄', () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: { code: 'not_found' } });
+    expect(fake.hiddenFilters).toEqual([false]);
+  });
+
+  it('最長距離：金鑰不含已隱藏的紀錄，一般登入的使用者照舊含', async () => {
+    const { body } = await createKey();
+    const fake = activitiesDb();
+    mocks.userDb = fake.db;
+
+    const asKey = await app.request('/api/v1/activities/max-distance', withKey(body.key));
+    expect(asKey.status).toBe(200);
+    expect(await asKey.json()).toEqual({ maxDistanceM: 0 });
+    expect(fake.hiddenFilters).toEqual([false]);
+
+    const asSignedIn = await app.request('/api/v1/activities/max-distance', { headers: asUser });
+    expect(asSignedIn.status).toBe(200);
+    expect(await asSignedIn.json()).toEqual({ maxDistanceM: 100 });
     expect(fake.hiddenFilters).toEqual([false]);
   });
 

@@ -226,14 +226,20 @@ export async function listDeletedActivities(
   };
 }
 
-/** 最長距離（FR-HIST-14）：本人未刪除（含已隱藏）紀錄的最大距離，沒有時為 0 */
-export async function getMaxDistance(db: SupabaseClient): Promise<MaxDistanceResponse> {
-  const { data, error } = await db
+/** 最長距離（FR-HIST-14）：本人未刪除（含已隱藏；excludeHidden 時不含）紀錄的最大距離，沒有時為 0 */
+export async function getMaxDistance(
+  db: SupabaseClient,
+  { excludeHidden = false }: { excludeHidden?: boolean } = {},
+): Promise<MaxDistanceResponse> {
+  let query = db
     .from('activities')
     .select('distance_m')
     .is('deleted_at', null)
     .neq('status', 'recording')
-    .not('distance_m', 'is', null)
+    .not('distance_m', 'is', null);
+  // 個人存取金鑰不讀已隱藏的紀錄
+  if (excludeHidden) query = query.eq('hidden', false);
+  const { data, error } = await query
     .order('distance_m', { ascending: false })
     .limit(1)
     .returns<{ distance_m: number }[]>();

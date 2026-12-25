@@ -114,7 +114,7 @@ export function registerActivityRoutes(deps: ApiDeps) {
       tags,
       summary: '最長距離',
       description:
-        '未刪除（含已隱藏）紀錄中最長的距離（公尺），沒有時為 0；距離篩選的上限用（FR-HIST-14）。',
+        '未刪除（含已隱藏）紀錄中最長的距離（公尺），沒有時為 0；距離篩選的上限用（FR-HIST-14）。用個人存取金鑰讀取時不含已隱藏的紀錄。',
       security: signedIn,
       middleware: [auth] as const,
       responses: {
@@ -122,7 +122,11 @@ export function registerActivityRoutes(deps: ApiDeps) {
         ...errorResponses('unauthorized'),
       },
     }),
-    async (c) => c.json(await getMaxDistance(c.get('session').db), 200),
+    async (c) => {
+      const { db, viaAccessKey } = c.get('session');
+      // 個人存取金鑰不含已隱藏的紀錄，避免從最長距離推出隱藏紀錄的距離（#247）
+      return c.json(await getMaxDistance(db, { excludeHidden: viaAccessKey }), 200);
+    },
   );
 
   for (const action of ['delete', 'restore'] as const) {
