@@ -64,15 +64,17 @@ export function WorkoutReminderEditor({ reminders, onChange }: WorkoutReminderEd
         className="focus-ring flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-input text-left"
       >
         <span className="shrink-0 text-body font-medium whitespace-nowrap">{text.time}</span>
-        {/* 星期說明與時間並排；放不下時時間換到下一行，「提醒時間」文字不動 */}
-        <span className="flex min-w-0 flex-wrap justify-end gap-x-1.5 text-right text-body font-bold">
-          <span className="whitespace-nowrap">{repeatLabel(weekdays)}</span>
-          {/* 文字之間留空格（flex 版面不會顯示它），螢幕閱讀器才不會把星期和時間讀在一起 */}{' '}
-          <span className="whitespace-nowrap">{time} ›</span>
-        </span>
+        <span className="text-body font-bold">{time} ›</span>
       </button>
       <fieldset className="flex min-w-0 flex-col gap-2">
-        <legend className="mb-2 text-body font-medium">{text.pickWeekdays}</legend>
+        <legend className="sr-only">{text.pickWeekdays}</legend>
+        {/* 「重複」右邊顯示選了哪些星期 */}
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <span aria-hidden="true" className="shrink-0 text-body font-medium whitespace-nowrap">
+            {text.pickWeekdays}
+          </span>
+          <span className="text-right text-body font-bold">{repeatLabel(weekdays)}</span>
+        </div>
         <div className="grid grid-cols-7 gap-1">
           {WEEKDAY_ORDER.map((weekday) => {
             const isOn = weekdays.includes(weekday);
