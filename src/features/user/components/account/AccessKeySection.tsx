@@ -256,7 +256,7 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           })}
         </ul>
       ) : (
-        <p className="text-small text-muted">{text.empty}</p>
+        <p className="text-center text-small text-muted">{text.empty}</p>
       )}
 
       <ConfirmPasswordDialog
