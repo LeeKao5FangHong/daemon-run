@@ -112,7 +112,10 @@ describe('個人存取金鑰與資料庫', () => {
     expect(stored.data).toEqual([{ scopes: ['tags'] }]);
 
     const admin = createAdminClient();
-    const invalid = await admin.from('access_keys').update({ scopes: [] }).eq('id', created.body.item.id);
+    const invalid = await admin
+      .from('access_keys')
+      .update({ scopes: [] })
+      .eq('id', created.body.item.id);
     expect(invalid.error).not.toBeNull();
     const unknown = await admin
       .from('access_keys')
