@@ -32,7 +32,9 @@ API 失敗時回傳 HTTP 狀態碼與 `{ "error": { "code": string } }`。前端
 | invalid_credentials | 401  | 登入時信箱或密碼不正確；不區分是哪一個                             | FR-AUTH-06、NFR-AUTH-02 |
 | account_locked      | 429  | 連續 5 次登入失敗，15 分鐘內不能登入                               | NFR-AUTH-03             |
 | email_taken         | 409  | 註冊第一步送出的信箱已有帳號                                       | FR-AUTH-04、AC-AUTH-03  |
-| invalid_password    | 401  | 修改密碼或刪除帳號時，目前密碼輸入錯誤                             | NFR-ACC-01              |
+| invalid_password    | 401  | 修改密碼、刪除帳號或建立個人存取金鑰時，目前密碼輸入錯誤           | NFR-ACC-01              |
+| access_key_forbidden | 403 | 用個人存取金鑰呼叫了不開放的操作：非 GET、不在開放路徑內、不在金鑰勾選的範圍內，或管理金鑰與讀取金鑰紀錄（暫定） | FR-ACC-07、FR-ACC-11    |
+| access_key_limit_reached | 409 | 已有 10 把個人存取金鑰，不能再建立（暫定）                     | FR-ACC-06               |
 | reset_link_invalid  | 410  | 重設密碼連結已過期或已使用。忘記密碼改為驗證碼後由新的代碼取代，見下方「待補」 | FR-AUTH-09              |
 
 ## 共用
