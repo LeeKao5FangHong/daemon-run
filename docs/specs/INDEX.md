@@ -24,7 +24,7 @@ status: draft
 | [01-member/README.md](01-member/README.md)   | 模組概述、User、UserSession、DailyGoalChange、WeeklyGoalChange、參數、MVP  | —                                               | shared/data-conventions                | 做任何會員功能前     |
 | [01-member/auth.md](01-member/auth.md)       | 註冊、登入、信箱驗證、忘記密碼                            | FR-AUTH-01..15、NFR-AUTH-01..06、AC-AUTH-01..20 | 01-member/README                       | 做註冊、登入、驗證信 |
 | [01-member/profile.md](01-member/profile.md) | 個人資料、體重、時區、單位、預設活動、每日目標、每週目標  | FR-PROF-01..08、NFR-PROF-01、AC-PROF-01..12     | 01-member/README、02-activity/calories | 做個人資料或偏好設定 |
-| [01-member/account.md](01-member/account.md) | 修改密碼、刪除帳號（30 天待刪除期）、個人存取金鑰（暫定）、資料匯出（第二階段） | FR-ACC-01..10、NFR-ACC-01..07、AC-ACC-01..14    | 01-member/README                       | 做帳號設定           |
+| [01-member/account.md](01-member/account.md) | 修改密碼、刪除帳號（30 天待刪除期）、個人存取金鑰（暫定）、資料匯出（第二階段） | FR-ACC-01..12、NFR-ACC-01..08、AC-ACC-01..21    | 01-member/README                       | 做帳號設定           |
 
 ## 02 運動紀錄
 
