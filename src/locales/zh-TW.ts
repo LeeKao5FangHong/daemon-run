@@ -326,7 +326,6 @@ export const zhTW = {
     },
   },
   shop: {
-    weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
     dailyReward: {
       title: '每日任務完成！',
       // 荷包蛋插圖放在數量前：「已獲得 [蛋] 5 荷包蛋！」
@@ -962,7 +961,7 @@ export const zhTW = {
     coins: {
       title: '荷包蛋',
       earned: (n: number) => `獲得 ${n} 個荷包蛋`,
-      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵' },
+      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵', weekly_goal: '每週目標獎勵' },
       tooOld: '超過 7 天的紀錄不會獲得荷包蛋',
     },
     // 完成冒險畫面的「運動目標達成進度」卡片：今日累積（含這次）對每日目標

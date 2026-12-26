@@ -121,16 +121,20 @@ export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
 
 // ---------- 運動獎勵 ----------
 
-/** 一筆荷包蛋發放（CoinGrant）：運動獎勵或目標獎勵與數量 */
+/** 一筆荷包蛋發放（CoinGrant）：運動獎勵、目標獎勵或每週目標獎勵與數量 */
 const coinGrantItemSchema = z.object({
-  type: z.enum(['activity', 'daily_goal']).describe('運動獎勵或目標獎勵（FR-COIN-01、02）'),
+  type: z
+    .enum(['activity', 'daily_goal', 'weekly_goal'])
+    .describe('運動獎勵、目標獎勵或每週目標獎勵（FR-COIN-01、02、28）'),
   amount: z.number().int(),
 });
 export type CoinGrantItem = z.infer<typeof coinGrantItemSchema>;
 
 export const coinRewardSchema = z
   .object({
-    items: z.array(coinGrantItemSchema).describe('這筆紀錄發放的荷包蛋；當天已發過的不再列出'),
+    items: z
+      .array(coinGrantItemSchema)
+      .describe('這筆紀錄發放的荷包蛋；已經發過的（每週目標獎勵是同一週發過的）不再列出'),
     isTooOld: z.boolean().describe('紀錄日期超過最近 7 天，不發放（FR-COIN-04）'),
   })
   .describe('這筆紀錄得到的荷包蛋（FR-COIN-05）');
@@ -139,7 +143,9 @@ export type CoinReward = z.infer<typeof coinRewardSchema>;
 export const noCoinReward: CoinReward = { items: [], isTooOld: false };
 
 export const coinGrantListQuerySchema = z.object({
-  date: localDateSchema.describe('荷包蛋屬於哪一天（紀錄的 localDate）'),
+  date: localDateSchema.describe(
+    '荷包蛋屬於哪一天（紀錄的 localDate）；每週目標獎勵屬於那一週的週一',
+  ),
 });
 export type CoinGrantListQuery = z.infer<typeof coinGrantListQuerySchema>;
 

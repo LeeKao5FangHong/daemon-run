@@ -11,7 +11,7 @@ import {
   HomeShopButton,
   HomeShopTile,
   useDailyGoalRewarded,
-  useWeeklyReward,
+  useWeeklyGoalRewarded,
 } from '@/features/character';
 import { HomeFriendButton } from '@/features/friend';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
@@ -54,7 +54,7 @@ const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
-// 今日運動目標的「已領取」標籤
+// 今日運動目標與本週運動進度的「已領取」標籤
 const CLAIMED_CLASS = 'rounded-full bg-sky px-3 text-[1rem] leading-6 font-bold text-ink';
 // 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）
 const CLAIMED_OFFSET = 'ml-2.5';
@@ -105,8 +105,8 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   // 格數為每週目標；達成天數超過目標時多的天數也顯示（FR-HOME-05）
   const markCount = Math.max(weeklyGoalCount, days.length);
   const isWeekDone = days.length >= weeklyGoalCount;
-  // 週獎勵：本週有紀錄的天數達到本週生效的每週目標就領，一週只發一次
-  useWeeklyReward(mondayOf(today), isWeekDone);
+  // 後端發了本週的每週目標獎勵才標「已領取」：只算新增時在 7 天內的紀錄，和「已完成」可能不同（FR-COIN-28、29）
+  const isWeeklyRewardClaimed = useWeeklyGoalRewarded(mondayOf(today), isWeekDone);
   // 離開首頁就重設，下次回來再等一次獎勵視窗
   useEffect(() => () => setHomeSettled(false), []);
 
@@ -245,7 +245,10 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
               {copy.weekTitle}
             </span>
-            {/* 規格沒有每週獎勵，所以本週卡片不標「已領取」 */}
+            {/* 規格沒有，文字暫定（同今日運動目標）：後端已發本週的每週目標獎勵才標示，離標題固定距離 */}
+            {isWeekDone && isWeeklyRewardClaimed && (
+              <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
+            )}
             <span className="ml-auto flex items-center gap-2">
               {isWeekDone && <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>}
               {copy.weekCount(days.length, weeklyGoalCount)}

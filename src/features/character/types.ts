@@ -56,8 +56,8 @@ export type AccessoryEntry = {
 
 export type Wallet = { coinBalance: number; gemBalance: number };
 
-// 一筆荷包蛋發放（CoinGrant）：運動獎勵或目標獎勵（FR-COIN-01、02）
-export type CoinGrant = { type: 'activity' | 'daily_goal'; amount: number };
+// 一筆荷包蛋發放（CoinGrant）：運動獎勵、目標獎勵或每週目標獎勵（FR-COIN-01、02、28）
+export type CoinGrant = { type: 'activity' | 'daily_goal' | 'weekly_goal'; amount: number };
 
 export type GemPack = 3 | 5 | 15 | 30;
 
@@ -92,6 +92,4 @@ export type ExchangeGemsResult = { wallet: Wallet };
 // 一個鹹酥雞換幾個荷包蛋（暫定）
 export const EGGS_PER_GEM = 1;
 
-// 每週達標獎勵的荷包蛋數量（暫定）
-export const WEEKLY_REWARD_COINS = 100;
 export { DAILY_REWARD_COINS } from '@/lib/dailyReward';

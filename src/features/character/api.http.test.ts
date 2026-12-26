@@ -115,15 +115,6 @@ describe('httpShopApi', () => {
     expect(error).toMatchObject({ code: 'insufficient_coins', status: 409 });
   });
 
-  it('每週達標獎勵沒有後端，不發放', async () => {
-    respond({ coinBalance: 20, gemBalance: 0 });
-
-    await expect(httpShopApi.claimWeeklyReward('2026-12-21')).resolves.toEqual({
-      wallet: { coinBalance: 20, gemBalance: 0 },
-      isGranted: false,
-    });
-  });
-
   it('某一天的荷包蛋發放紀錄：帶日期查詢，回傳運動獎勵與目標獎勵', async () => {
     const fetchMock = respond({
       items: [
@@ -137,5 +128,19 @@ describe('httpShopApi', () => {
       { type: 'daily_goal', amount: 5 },
     ]);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/wallet/grants?date=2026-12-23');
+  });
+
+  it('FR-COIN-28 週一的發放紀錄包含那一週的每週目標獎勵', async () => {
+    respond({
+      items: [
+        { type: 'activity', amount: 10 },
+        { type: 'weekly_goal', amount: 10 },
+      ],
+    });
+
+    await expect(httpShopApi.getCoinGrants('2026-12-21')).resolves.toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'weekly_goal', amount: 10 },
+    ]);
   });
 });
