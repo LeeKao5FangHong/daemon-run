@@ -590,6 +590,29 @@ describe('notifications', () => {
     expect(read.body.quietStart).toBe('22:00');
   });
 
+  it('AC-NOTI-18 gem purchase notifications cannot be turned off', async () => {
+    const response = await callApi<{ typePrefs: Record<string, unknown> }>(
+      'PUT /me/notification-prefs',
+      {
+        user,
+        body: {
+          typePrefs: { gem_purchase: { enabled: false, channels: [] } },
+          quietStart: '22:00',
+          quietEnd: '08:00',
+          workoutReminders: [],
+        },
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.typePrefs.gem_purchase).toEqual({ enabled: true, channels: ['in_app'] });
+    const read = await callApi<{ typePrefs: Record<string, unknown> }>(
+      'GET /me/notification-prefs',
+      { user },
+    );
+    expect(read.body.typePrefs.gem_purchase).toEqual({ enabled: true, channels: ['in_app'] });
+  });
+
   it('AC-NOTI-08 a 91 day old or not yet due notification is not listed or counted', async () => {
     const day = 24 * 60 * 60 * 1000;
     const base = { user_id: user.id, type: 'personal_record', channels: ['in_app'], body: '-' };

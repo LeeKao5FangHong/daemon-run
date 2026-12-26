@@ -161,6 +161,17 @@ describe('通知設定', () => {
     expect(weekly.getByRole('checkbox', { name: text.channels.email })).not.toBeChecked();
   });
 
+  it('AC-NOTI-18 購買鹹酥雞通知固定開啟，無法操作', async () => {
+    renderAt('/notifications/settings');
+
+    const row = await group(text.types.gem_purchase.title);
+    const toggle = row.getByRole('switch');
+
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
+    expect(row.getByText(text.gemPurchaseNote)).toBeInTheDocument();
+  });
+
   it('AC-NOTI-04 關閉每週摘要的信箱，只保留 App 內', async () => {
     prefs.typePrefs.weekly_summary = { enabled: true, channels: ['in_app', 'email'] };
     renderAt('/notifications/settings');

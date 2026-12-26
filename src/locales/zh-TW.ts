@@ -425,6 +425,22 @@ export const zhTW = {
       buying: '處理中',
       confirm: { title: '確認購買？', confirm: '確認購買', cancel: '取消' },
       failed: '無法前往付款頁，請稍後再試',
+      // 從綠界回到商店後的結果彈窗（FR-SHOP-08）
+      result: {
+        done: {
+          title: '購買完成',
+          description: (gems: number, balance: number) =>
+            `已購買 ${gems} 個鹹酥雞，目前共 ${balance} 個`,
+        },
+        processing: {
+          title: '處理中',
+          description: '正在確認付款結果，完成後會自動更新',
+          slow: '付款結果還在確認中，完成後會在通知中心通知你',
+        },
+        failed: { title: '付款失敗', description: '沒有扣款，可以重新購買' },
+        notCompleted: { title: '未完成付款', description: '這筆訂單沒有付款，鹹酥雞沒有變動' },
+        ok: '確定',
+      },
     },
     loadFailedTitle: '商店載入失敗',
   },
@@ -528,10 +544,12 @@ export const zhTW = {
       badge_earned: { title: '獲得徽章', description: '符合徽章取得條件時' },
       weekly_summary: { title: '每週摘要', description: '每週一 08:00，上週有運動才發' },
       account_security: { title: '帳號安全', description: '新裝置登入、密碼變更、帳號待刪除' },
+      gem_purchase: { title: '購買鹹酥雞', description: '鹹酥雞付款成功或失敗時' },
     },
     channels: { in_app: 'App 內', email: '信箱' },
     channelLine: (names: string) => `管道：${names}`,
     accountSecurityNote: '帳號安全通知一定會寄到信箱，無法關閉',
+    gemPurchaseNote: '付款結果一定會留在通知中心，無法關閉',
     quietHours: '勿擾時段',
     quietHoursDescription: '這段時間的通知會延到結束後才送',
     quietHoursSheetDescription: '這段時間的提醒會延到結束後才送',

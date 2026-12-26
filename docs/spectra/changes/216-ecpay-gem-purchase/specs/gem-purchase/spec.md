@@ -25,26 +25,26 @@ The shop's gem tab SHALL offer exactly five fixed packs of 30, 50, 100, 150 and 
 
 ### Requirement: Credit gems only from a confirmed payment
 
-The system SHALL credit gems only when it processes a verified ECPay payment notification for a pending order; in the same database transaction it SHALL mark the order paid, add the pack's gems to the wallet, and append one wallet ledger entry with reason `gem_purchase` referencing the order (FR-SHOP-08, FR-SHOP-10). A failed or canceled payment SHALL NOT credit gems, and the shop SHALL explain the result to the user (FR-SHOP-08).
+The system SHALL credit gems only when it processes a verified ECPay payment notification for a pending order; in the same database transaction it SHALL mark the order paid, add the pack's gems to the wallet, and append one wallet ledger entry with reason `gem_purchase` referencing the order (FR-SHOP-08, FR-SHOP-10). A failed or canceled payment SHALL NOT credit gems, and the shop SHALL explain the result to the user in a dialog (FR-SHOP-08). Because the ECPay payment page has no cancel button, a cancel is the user leaving the payment page with the browser's back button; the shop SHALL remember the order it just sent to ECPay and, when the user comes back without a result, SHALL check that order and explain that payment was not completed if it is still pending.
 
 #### Scenario: AC-SHOP-11 completed payment credits gems
 
 - **WHEN** a user with 12 gems buys the 30-gem pack and completes payment on the payment page
-- **THEN** after returning to the shop the gem balance is 42 and the ledger has a new +30 entry
+- **THEN** after returning to the shop a dialog says the purchase is complete, the gem balance is 42 and the ledger has a new +30 entry
 
 #### Scenario: AC-SHOP-12 canceled payment does not credit gems
 
-- **WHEN** a user with 12 gems buys the 30-gem pack but cancels on the payment page
-- **THEN** the user returns to the shop, the shop explains that payment was not completed, and the gem balance stays 12
+- **WHEN** a user with 12 gems buys the 30-gem pack and presses the browser's back button on the payment page without paying
+- **THEN** the user is back in the shop, a dialog explains that payment was not completed, and the gem balance stays 12
 
 ### Requirement: Processing state while the notification is pending
 
-When the user returns to the shop after paying and the order is still pending because the payment notification has not arrived, the shop SHALL show "處理中" and SHALL NOT show a failure; once the notification is processed the shop SHALL show the updated balance (FR-SHOP-08, NFR-SHOP-05).
+When the user returns to the shop after paying and the order is still pending because the payment notification has not arrived, the shop's result dialog SHALL show "處理中" and SHALL NOT show a failure; once the notification is processed the same dialog SHALL change to purchase complete and the shop SHALL show the updated balance (FR-SHOP-08, NFR-SHOP-05).
 
 #### Scenario: AC-SHOP-18 notification arrives after return
 
 - **WHEN** a pending 30-gem order is paid, the user returns to the shop, and the notification has not arrived yet
-- **THEN** the shop shows "處理中" and no failure, and after the notification arrives the balance updates
+- **THEN** the dialog shows "處理中" and no failure, and after the notification arrives it shows purchase complete and the balance updates
 
 ### Requirement: Redelivered notifications credit once
 
@@ -68,3 +68,27 @@ The system SHALL verify a payment notification's CheckMacValue before handling i
 
 - **WHEN** a 30-gem order is pending and a success notification with amount 50 arrives
 - **THEN** no gems are credited and the order does not become paid
+
+### Requirement: Purchase result notifications
+
+When the system credits a gem order from a verified success notification, or marks a pending gem order failed, it SHALL add one in-app notification of type `gem_purchase` in the same database transaction, linking to `/shop?tab=gem` (FR-NOTI-12). A success notification SHALL state the pack size and the new gem balance; a failure notification SHALL state that nothing was charged. Redelivered notifications for the same order and result SHALL NOT add another notification. These notifications SHALL NOT be limited by the one-per-type-per-24-hours rule or delayed by quiet hours, and SHALL NOT be possible to turn off (FR-NOTI-04).
+
+#### Scenario: AC-NOTI-15 successful payment leaves a notification
+
+- **WHEN** a user with 12 gems and no unread notifications buys the 30-gem pack and the payment succeeds
+- **THEN** the notification center has one new unread notification "已購買 30 個鹹酥雞，目前共 42 個" that opens the shop's gem tab
+
+#### Scenario: AC-NOTI-16 failed payment leaves a notification
+
+- **WHEN** a 30-gem order is pending for a user with 12 gems and ECPay sends a payment failure notification
+- **THEN** the notification center has one new notification saying the payment failed and nothing was charged, and the gem balance stays 12
+
+#### Scenario: AC-NOTI-17 every purchase is notified once
+
+- **WHEN** a user already received a gem purchase notification today, buys the 50-gem pack and pays, and ECPay then redelivers the first order's success notification
+- **THEN** the notification center has exactly one more notification, for the 50-gem purchase
+
+#### Scenario: AC-NOTI-18 gem purchase notifications cannot be turned off
+
+- **WHEN** the user is on the notification settings page and tries to turn off gem purchase notifications
+- **THEN** the switch stays on and cannot be operated, and saving preferences keeps the type enabled

@@ -92,6 +92,17 @@ async function orderOf(id: string): Promise<GemOrderRow> {
   return data as GemOrderRow;
 }
 
+async function gemNotificationsOf(user: TestUser) {
+  const { data, error } = await admin
+    .from('notifications')
+    .select('type, channels, title, body, link, scheduled_at')
+    .eq('user_id', user.id)
+    .eq('type', 'gem_purchase')
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
 describe('create_gem_order', () => {
   it('建立 30 個方案：金額 30、待付款、20 碼綠界訂單編號', async () => {
     const user = await newUser();
@@ -295,6 +306,64 @@ async function notify(fields: Record<string, string>, app = stageApp) {
     type: response.headers.get('Content-Type'),
   };
 }
+
+// 05-notification/notification.md FR-NOTI-12：付款成功與失敗在通知中心留一則
+describe('購買鹹酥雞通知', () => {
+  it('AC-NOTI-15 付款成功：通知中心多一則，點擊前往購買鹹酥雞分頁', async () => {
+    const user = await newUser(12);
+    await settle(await createOrder(user, 30));
+
+    expect(await gemNotificationsOf(user)).toEqual([
+      {
+        type: 'gem_purchase',
+        channels: ['in_app'],
+        title: '購買鹹酥雞完成',
+        body: '已購買 30 個鹹酥雞，目前共 42 個',
+        link: '/shop?tab=gem',
+        scheduled_at: null,
+      },
+    ]);
+  });
+
+  it('AC-NOTI-16 付款失敗：通知說明沒有扣款，鹹酥雞不變', async () => {
+    const user = await newUser(12);
+    await settle(await createOrder(user, 30), { isSuccess: false });
+
+    expect(await gemNotificationsOf(user)).toMatchObject([
+      {
+        title: '鹹酥雞付款失敗',
+        body: '30 個鹹酥雞付款失敗，沒有扣款，可以重新購買',
+        link: '/shop?tab=gem',
+      },
+    ]);
+    expect(await gemsOf(user)).toBe(12);
+  });
+
+  it('AC-NOTI-17 同一天第二筆購買也發；重送同一筆的通知不再多', async () => {
+    const user = await newUser(12);
+    const first = await createOrder(user, 30);
+    await settle(first);
+    await settle(await createOrder(user, 50));
+    await settle(first);
+
+    const failed = await createOrder(user, 100);
+    await settle(failed, { isSuccess: false });
+    await settle(failed, { isSuccess: false });
+
+    expect((await gemNotificationsOf(user)).map((item) => item.body)).toEqual([
+      '已購買 30 個鹹酥雞，目前共 42 個',
+      '已購買 50 個鹹酥雞，目前共 92 個',
+      '100 個鹹酥雞付款失敗，沒有扣款，可以重新購買',
+    ]);
+  });
+
+  it('金額不符的通知不發', async () => {
+    const user = await newUser();
+    await settle(await createOrder(user, 30), { amount: 50 });
+
+    expect(await gemNotificationsOf(user)).toEqual([]);
+  });
+});
 
 describe('POST /gem-orders', () => {
   it('建立訂單並回傳導向綠界信用卡付款頁的表單欄位', async () => {

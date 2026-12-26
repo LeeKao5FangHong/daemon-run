@@ -81,15 +81,26 @@
 
 綠界的付款頁取消與付款完成都不一定有通知，回到商店時訂單可能都還是 pending，所以用「從哪個網址回來」區分：
 
-- `ClientBackURL` = `${APP_URL}/shop?tab=gem&order=<訂單 id>&result=back`：使用者在付款頁按返回商店 → 顯示「未完成付款」（AC-SHOP-12）。
+- `ClientBackURL` = `${APP_URL}/shop?tab=gem&order=<訂單 id>&result=back`：綠界只在付款完成頁、取號完成頁與簡訊 OTP 驗證失敗頁顯示「返回商店」，付款頁本身沒有取消按鈕（[產生訂單](https://developers.ecpay.com.tw/2862/)）。信用卡付款完成時以 `OrderResultURL` 為主，所以實際上只有 OTP 驗證失敗會走到這裡 → 顯示「未完成付款」。
 - `OrderResultURL` = `<回呼前綴>/v1/payments/ecpay/return`：付款流程結束後綠界讓瀏覽器 POST 到這裡。後端驗檢查碼後以 303 轉到 `${APP_URL}/shop?tab=gem&order=<CustomField1>&result=done`；檢查碼錯或欄位缺少時轉到 `${APP_URL}/shop?tab=gem`（不帶訂單）。這個端點不改訂單狀態，入帳只看通知。
 - `ReturnURL` = `<回呼前綴>/v1/payments/ecpay/notify`。
 
 `<回呼前綴>` 是外部能連到 api 函式 `/api` 的公開網址：有設定 `ECPAY_CALLBACK_BASE_URL` 時用它，否則用 `${SUPABASE_URL}/functions/v1/api`。雲端不設定，直接打 Supabase、不經 Vercel 轉發（綠界要求填主機網址而非 CDN）；本機設定為 tunnel 網址（見下一節）。
 
+取消是使用者在綠界頁按瀏覽器的上一頁（或關掉分頁），回到商店時網址沒有 `result`，綠界也不送通知。所以前端送出付款表單前，把訂單 id 存進 `sessionStorage`（key `gemOrder:pending`）；購買鹹酥雞分頁載入、或 `pageshow` 事件（含從瀏覽器快取還原）時，網址沒有 `order` 就讀這個 id 當作「上一頁回來」：訂單仍 pending → 「未完成付款」；已 paid／failed → 照下面的結果顯示。讀過就刪除，網址有 `order` 時也刪除。`pageshow` 是從快取還原時一併重設購買狀態，避免確認視窗停在「處理中」。
+
 前端看到 `result=done` 時以 `GET /gem-orders/{id}` 的狀態為準：paid → 成功並更新餘額；failed → 付款失敗；pending → 「處理中」並每 1 秒重查，30 秒後仍 pending 就停止重查、保留「處理中」並提示稍後再查看。
 
+結果一律用彈窗（共用 `Dialog`，寫在 `ShopGemTab` 內，不新增功能元件）：購買完成（+N 個、目前共 M 個）、處理中（轉為購買完成時同一個彈窗換內容）、付款失敗（沒有扣款，可重新購買）、未完成付款。彈窗以 `role="dialog"` 呈現，處理中用 `aria-live` 讓輔助技術讀到狀態變化。按「確定」關閉並移除網址的 `order`、`result`，重新整理不再跳出。
+
 替代方案：只用 `ClientBackURL` → 付款成功後使用者要自己按返回，且無法區分取消與完成，不採用。
+替代方案：用網址參數區分取消（例如把 `ClientBackURL` 當取消網址）→ 綠界付款頁沒有返回按鈕，做不到，改用 `sessionStorage`。
+
+### 購買通知寫在入帳函式內
+
+`settle_gem_order` 在 paid 時、以及 pending 改為 failed 時（`found` 為真），在同一個交易 `insert` 一則 `notifications`（type `gem_purchase`、channels `{in_app}`、link `/shop?tab=gem`）。重送的成功通知在前面就回 duplicate，重送的失敗通知不會再讓 pending 變 failed，所以不會重複發。不經過 `createNotification`：它會套用使用者的開關與「同類型 24 小時一則」，這一類兩者都不適用（FR-NOTI-12）。另一個 migration 把 `notifications_type_check` 換成包含 `gem_purchase` 的版本並 `create or replace` 這個函式。通知設定 API 讀取與儲存時把 `gem_purchase` 固定為 `{ enabled: true, channels: ['in_app'] }`，設定頁顯示鎖定的一列。
+
+替代方案：在 TypeScript 的通知端點依 rpc 結果呼叫 `createNotification` → 入帳與通知不在同一個交易，函式中途失敗會有入帳沒通知；也要另外處理 24 小時限制的例外，不採用。
 
 ### 本機以 Cloudflare Tunnel 測試綠界
 
@@ -138,7 +149,8 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 
 - 商店有「購買服飾」「購買鹹酥雞」兩個分頁；鹹酥雞餘額旁有「+」切到購買鹹酥雞分頁。
 - 購買鹹酥雞分頁顯示 30、50、100、150、300 個五種方案，價格 30～300 元；按購買、確認後，瀏覽器以表單 POST 前往綠界信用卡付款頁。
-- 付款完成回到商店：已入帳顯示成功與新餘額；通知未到顯示「處理中」並自動更新；付款失敗顯示失敗說明並可重新購買。在付款頁按返回商店：顯示未完成付款，餘額不變。
+- 付款完成回到商店：彈窗顯示購買完成與新餘額；通知未到時彈窗顯示「處理中」並自動更新為購買完成；付款失敗時彈窗說明沒有扣款並可重新購買。在綠界頁按瀏覽器上一頁回來：彈窗顯示未完成付款，餘額不變。
+- 付款成功入帳與付款失敗各在通知中心留一則，點擊前往購買鹹酥雞分頁；重送不重複；通知設定裡這一類固定開啟。
 - 綠界通知：通過驗證且成功的訂單只入帳一次；不入帳的情況照「付款結果通知回應」。
 
 **Interface / data shape**
@@ -159,13 +171,14 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 
 - `supabase/functions/_shared/ecpay.test.ts`：檢查碼用綠界文件的範例值得到相同結果；轉換表字元；驗證失敗與大小寫。
 - `supabase/tests/gemOrders.test.ts`（`npm run test:db`）：AC-SHOP-11、13、16、17 與 RtnCode 不是 1、正式環境模擬付款、他人訂單 404。
-- 前端 Vitest：AC-SHOP-10、12、18 與成功返回（AC-SHOP-11 的畫面部分）。
+- 前端 Vitest：AC-SHOP-10、12、18 與成功返回（AC-SHOP-11 的畫面部分）；AC-NOTI-18 設定頁鎖定。
+- `supabase/tests/gemOrders.test.ts`：AC-NOTI-15、16、17；`supabase/tests/profileAndNotifications.test.ts`：AC-NOTI-18 儲存後仍為開啟。
 - 本機透過 Cloudflare Tunnel 以綠界測試環境走一次信用卡付款成功、取消與通知重送（手動）；雲端開發專案再走一次付款與取消（手動）。
 - `npm run lint`、`npm run format:check`、`npm run typecheck` 通過。
 
 **Scope boundaries**
 
-- In scope：信用卡付款、訂單、通知、返回、商店分頁與「+」、五種方案；本機 tunnel 測試需要的 `allowedHosts`、`ECPAY_CALLBACK_BASE_URL` 與文件。
+- In scope：信用卡付款、訂單、通知、返回、結果彈窗、通知中心的購買通知、商店分頁與「+」、五種方案；本機 tunnel 測試需要的 `allowedHosts`、`ECPAY_CALLBACK_BASE_URL` 與文件。
 - Out of scope：把 `cloudflared` 加進 npm 指令或自動化腳本、具名 tunnel。
 - Out of scope：見 Non-Goals。
 
@@ -177,6 +190,13 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 - [trycloudflare.com 被綠界或公司網路擋下] → 改在雲端開發專案測（task 5.1 的做法）。
 - [使用者在付款頁關掉分頁，訂單永遠 pending] → 不影響餘額；規格沒有 pending 訂單的清理規則，列為待確認。
 - [Facebook、LINE 等 iOS 內建瀏覽器可能無法 POST 表單] → 本 change 不處理，列為待確認。
+- [使用者在另一個分頁開商店，`sessionStorage` 沒有剛送出的訂單] → 不顯示未完成付款，只少一則說明；餘額正確，付款成功或失敗仍會留通知。
+
+### 本機實測結果（task 4.3，2026-12-26，綠界測試環境、Cloudflare quick tunnel）
+
+- 信用卡付款成功：瀏覽器經 `OrderResultURL` 303 回到 `/shop?tab=gem&order=<id>&result=done`；通知送到本機函式並通過檢查碼，鹹酥雞 +30，`wallet_ledger` 一筆。兩筆 30 個的訂單各入帳一次。
+- 取消：綠界付款頁沒有「返回商店」按鈕，與原本的 design 不同（已改上面「返回商店的網址與結果區分」）。按瀏覽器上一頁回到商店，畫面正常、確認視窗沒有卡住，50 個的訂單維持 pending、未入帳。
+- 通知重送：每筆已付款訂單在 `wallet_ledger` 都只有一筆；資料庫測試另涵蓋同一通知送兩次。
 
 ## Migration Plan
 

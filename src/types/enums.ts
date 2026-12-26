@@ -52,6 +52,8 @@ export const notificationTypeSchema = z.enum([
   'account_security',
   // 好友催運動（#228、09-friend/friend.md FR-FRND-19）
   'friend_nudge',
+  // 購買鹹酥雞（FR-NOTI-12）：付款成功或失敗，不可關
+  'gem_purchase',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

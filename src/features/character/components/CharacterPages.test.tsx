@@ -43,6 +43,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   resetSampleCharacter();
   resetNewOutfits();
 });
@@ -489,6 +490,8 @@ describe('商店', () => {
     );
     expect(fields).toEqual({ MerchantID: '3002607', TotalAmount: '30', CheckMacValue: 'ABC' });
     expect(form.querySelectorAll('input[type="hidden"]')).toHaveLength(3);
+    // 按上一頁回來時用來說明未完成付款
+    expect(sessionStorage.getItem('gemOrder:pending')).toBe('11111111-1111-4111-8111-111111111111');
   });
 
   it('NFR-COM-08：建立訂單失敗時說明並可重試，不前往付款頁', async () => {
@@ -669,5 +672,85 @@ describe('商店', () => {
     await waitFor(() => expect(getToast()).toBe(shop.success.title));
     expect(buy).toHaveBeenCalledTimes(1);
     expect((await shopApi.getWallet()).coinBalance).toBe(1190);
+  });
+});
+
+describe('購買鹹酥雞的付款結果', () => {
+  const ORDER_ID = '11111111-1111-4111-8111-111111111111';
+  const result = shop.gem.result;
+  const order = (status: 'pending' | 'paid' | 'failed') => ({
+    id: ORDER_ID,
+    gems: 30 as const,
+    amountTwd: 30,
+    status,
+    createdAt: 0,
+    paidAt: status === 'paid' ? 1 : null,
+  });
+  const withOrder = (status: 'pending' | 'paid' | 'failed', gemBalance: number) =>
+    resetSampleCharacter({ wallet: { coinBalance: 1280, gemBalance }, gemOrders: [order(status)] });
+  const resultDialog = () => screen.findByRole('dialog');
+
+  it('AC-SHOP-11 completed payment credits gems：返回後彈窗顯示購買完成與 42 個', async () => {
+    withOrder('paid', 42);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.done.title);
+    expect(dialog).toHaveTextContent(result.done.description(30, 42));
+  });
+
+  it('AC-SHOP-18 notification arrives after return：先顯示處理中且無失敗，入帳後改為購買完成', async () => {
+    withOrder('pending', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.processing.title);
+    expect(screen.queryByText(result.failed.title)).not.toBeInTheDocument();
+
+    withOrder('paid', 42);
+    await waitFor(() => expect(dialog).toHaveTextContent(result.done.description(30, 42)), {
+      timeout: 3000,
+    });
+  });
+
+  it('AC-SHOP-12 canceled payment does not credit gems：按上一頁回來彈窗說明未完成付款，鹹酥雞仍為 12', async () => {
+    withOrder('pending', 12);
+    sessionStorage.setItem('gemOrder:pending', ORDER_ID);
+    renderAt('/shop?tab=gem');
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.notCompleted.title);
+    expect(screen.getByRole('group', { name: shop.balanceLabel })).toHaveTextContent(
+      `${shop.currency.gem}12`,
+    );
+    expect(sessionStorage.getItem('gemOrder:pending')).toBeNull();
+  });
+
+  it('FR-SHOP-08：從綠界的返回商店（result=back）回來也說明未完成付款', async () => {
+    withOrder('pending', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=back`);
+
+    expect(await resultDialog()).toHaveTextContent(result.notCompleted.title);
+  });
+
+  it('FR-SHOP-08：付款失敗時彈窗說明沒有扣款', async () => {
+    withOrder('failed', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.failed.title);
+    expect(dialog).toHaveTextContent(result.failed.description);
+  });
+
+  it('FR-SHOP-08：按確定關閉彈窗並移除網址上的訂單參數', async () => {
+    const user = userEvent.setup();
+    withOrder('paid', 42);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    await resultDialog();
+    await user.click(screen.getByRole('button', { name: result.ok }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/shop\?tab=gem$/);
   });
 });
