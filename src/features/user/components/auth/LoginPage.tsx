@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
-import googleLogo from '@/assets/brand/google-g.svg';
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
@@ -13,11 +12,7 @@ import {
   redirectPathAfterLogin,
   type LoginNotice,
 } from '@/features/user/authRoutes';
-import {
-  GOOGLE_FAILED_PARAM,
-  GOOGLE_FAILED_VALUE,
-  startGoogleSignIn,
-} from '@/features/user/googleSignIn';
+import { GOOGLE_FAILED_PARAM, GOOGLE_FAILED_VALUE } from '@/features/user/googleSignIn';
 import { useAuth } from '@/features/user/hooks/useAuth';
 import type { LoginFormValues } from '@/features/user/schemas';
 import { ApiError } from '@/lib/apiError';
@@ -26,6 +21,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { AuthLayout } from './AuthLayout';
 import { EmailVerifyBanner } from './EmailVerifyBanner';
+import { GoogleSignInButton } from './GoogleSignInButton';
 import { LoginForm } from './LoginForm';
 
 const text = zhTW.auth.login;
@@ -147,14 +143,7 @@ export function LoginPage() {
         <p className="flex w-full items-center gap-3 text-small font-bold before:h-0.5 before:flex-1 before:bg-primary after:h-0.5 after:flex-1 after:bg-primary">
           {text.otherMethods}
         </p>
-        <button
-          type="button"
-          aria-label={text.google}
-          onClick={startGoogleSignIn}
-          className="focus-ring press-bounce flex h-12 w-full max-w-68 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip enabled:hover:shadow-hover"
-        >
-          <img src={googleLogo} alt="" className="size-5" />
-        </button>
+        <GoogleSignInButton label={text.google} />
       </div>
       <p className="text-body">
         {text.noAccount}

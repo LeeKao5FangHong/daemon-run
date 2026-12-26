@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { startGoogleSignIn } from '@/features/user/googleSignIn';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
 
 import { RegisterPage } from './RegisterPage';
+
+vi.mock('@/features/user/googleSignIn', () => ({ startGoogleSignIn: vi.fn() }));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -106,4 +109,13 @@ it('NFR-COM-08 其他錯誤以一般用語提示，不顯示錯誤碼', async ()
 
   expect(await screen.findByText('操作太頻繁，請稍後再試')).toBeInTheDocument();
   expect(screen.queryByText('已寄送驗證碼，請查看信箱')).not.toBeInTheDocument();
+});
+
+it('FR-AUTH-12 註冊第一步按「使用 Google 註冊」導向後端的 Google 登入流程', async () => {
+  const user = userEvent.setup();
+  renderRegister();
+
+  await user.click(screen.getByRole('button', { name: '使用 Google 註冊' }));
+
+  expect(startGoogleSignIn).toHaveBeenCalledOnce();
 });

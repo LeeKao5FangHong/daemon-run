@@ -9,6 +9,7 @@ import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
 import { AuthLayout } from './AuthLayout';
+import { GoogleSignInButton } from './GoogleSignInButton';
 import { RegisterAccountForm } from './RegisterAccountForm';
 import { RegisterStepper } from './RegisterStepper';
 import { SignupSentNotice } from './SignupSentNotice';
@@ -86,15 +87,21 @@ export function RegisterPage() {
             onGoToLogin={() => void navigate(LOGIN_PATH)}
             onChangeEmail={() => setIsEmailTaken(false)}
             footer={
-              <p className="text-body whitespace-nowrap">
-                {text.register.haveAccount}
-                <Link
-                  to={LOGIN_PATH}
-                  className="focus-ring rounded-sm px-1 font-bold underline-offset-4 hover:underline"
-                >
-                  {text.login.submit}
-                </Link>
-              </p>
+              <div className="flex w-full flex-col items-center gap-3">
+                <p className="flex w-full items-center gap-3 text-small font-bold before:h-0.5 before:flex-1 before:bg-primary after:h-0.5 after:flex-1 after:bg-primary">
+                  {text.register.otherMethods}
+                </p>
+                <GoogleSignInButton label={text.register.google} />
+                <p className="text-body whitespace-nowrap">
+                  {text.register.haveAccount}
+                  <Link
+                    to={LOGIN_PATH}
+                    className="focus-ring rounded-sm px-1 font-bold underline-offset-4 hover:underline"
+                  >
+                    {text.login.submit}
+                  </Link>
+                </p>
+              </div>
             }
           />
         )}

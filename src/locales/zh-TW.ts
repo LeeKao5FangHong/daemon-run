@@ -1562,6 +1562,8 @@ export const zhTW = {
       // 依設計稿 29_Register_Duplicate
       emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
       haveAccount: '已有帳號？',
+      otherMethods: '其他註冊方式',
+      google: '使用 Google 註冊',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
