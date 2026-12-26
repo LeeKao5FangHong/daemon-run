@@ -20,6 +20,8 @@ it('/badges 顯示徽章列表頁', async () => {
     email: 'ming@example.com',
     emailVerified: true,
     hasProfile: true,
+    hasPassword: true,
+    googleLinked: false,
   });
   await act(() => router.navigate('/badges'));
   render(<App />);

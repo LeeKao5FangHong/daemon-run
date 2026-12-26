@@ -87,7 +87,13 @@ export const createProfileRequestSchema = z.object({
 });
 export type CreateProfileRequest = z.infer<typeof createProfileRequestSchema>;
 
-export const requestDeletionRequestSchema = z.object({ password: z.string().min(1) });
+export const requestDeletionRequestSchema = z.object({
+  password: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('有設密碼的帳號必填；沒有密碼的帳號不用，改看 5 分鐘內是否重新用 Google 登入確認'),
+});
 export type RequestDeletionRequest = z.infer<typeof requestDeletionRequestSchema>;
 
 export const requestDeletionResponseSchema = z.object({

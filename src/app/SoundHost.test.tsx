@@ -45,6 +45,8 @@ const USER = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 async function renderSignedIn(path: string) {

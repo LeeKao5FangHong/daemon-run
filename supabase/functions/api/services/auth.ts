@@ -13,7 +13,7 @@ import type {
 } from '../../../../src/types/api/auth.ts';
 import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
-import { hasProfile } from './account.ts';
+import { hasProfile, signInMethods } from './account.ts';
 import { deviceLabelOf } from './devices.ts';
 
 export interface SignedIn {
@@ -21,15 +21,21 @@ export interface SignedIn {
   session: Session;
 }
 
-export function toCurrentUser(
+/** 回給前端的目前使用者：帳號資料加上有沒有建立角色、有沒有密碼、有沒有連 Google */
+export async function currentUserOf(
+  deps: ApiDeps,
   user: Pick<User, 'id' | 'email' | 'email_confirmed_at'>,
-  profileExists: boolean,
-): CurrentUser {
+): Promise<CurrentUser> {
+  const [profileExists, methods] = await Promise.all([
+    hasProfile(deps.admin, user.id),
+    signInMethods(deps, user.id),
+  ]);
   return {
     id: user.id,
     email: user.email ?? '',
     emailVerified: Boolean(user.email_confirmed_at),
     hasProfile: profileExists,
+    ...methods,
   };
 }
 
@@ -92,7 +98,7 @@ export async function verifyEmail(deps: ApiDeps, tokenHash: string): Promise<Sig
   if (error?.status === 429) throw new EndpointError('rate_limited');
   if (error || !data.user || !data.session) throw new EndpointError('verification_link_invalid');
   return {
-    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    user: await currentUserOf(deps, data.user),
     session: data.session,
   };
 }
@@ -130,7 +136,7 @@ export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): P
   });
   if (clearError) throw clearError;
   return {
-    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    user: await currentUserOf(deps, data.user),
     session: data.session,
   };
 }

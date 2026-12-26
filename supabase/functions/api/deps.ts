@@ -163,7 +163,10 @@ export function appUrlOf(env: { get(name: string): string | undefined }): string
 type AuthTarget = Pick<ApiDeps, 'url' | 'anonKey' | 'secretKey' | 'clientIp'>;
 
 /** 呼叫 Supabase Auth 用的金鑰與標頭：有 secret key 與使用者 IP 時轉送 IP */
-function authRequestHeaders(target: AuthTarget): { key: string; headers: Record<string, string> } {
+export function authRequestHeaders(target: AuthTarget): {
+  key: string;
+  headers: Record<string, string>;
+} {
   if (!target.secretKey) return { key: target.anonKey, headers: {} };
   return {
     key: target.secretKey,

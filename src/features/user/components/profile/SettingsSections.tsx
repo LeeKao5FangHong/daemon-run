@@ -12,6 +12,7 @@ import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 import type { UpdateProfileRequest } from '@/types/api/account';
 
+import { GoogleReauthHandler } from '../account/GoogleReauthHandler';
 import { AccountSettings } from './AccountSettings';
 import { SettingsExtraContext } from './settingsExtra';
 import { PersonalSettings } from './PersonalSettings';
@@ -30,6 +31,7 @@ export function SettingsSections({ openSection }: { openSection?: SettingsSectio
 
   return (
     <div className="flex flex-col gap-4">
+      <GoogleReauthHandler />
       <CollapsibleCard title={zhTW.user.account.title} isLazy>
         <AccountSettings />
       </CollapsibleCard>

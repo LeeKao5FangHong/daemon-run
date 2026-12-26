@@ -21,7 +21,6 @@ import {
   noContent,
   signedIn,
 } from '../openapi.ts';
-import { hasProfile } from '../services/account.ts';
 import {
   logIn,
   logOut,
@@ -29,7 +28,7 @@ import {
   resendSignup,
   resetPassword,
   signUp,
-  toCurrentUser,
+  currentUserOf,
   verifyEmail,
   verifyResetCode,
 } from '../services/auth.ts';
@@ -193,14 +192,11 @@ export function registerAuthRoutes(deps: ApiDeps) {
     async (c) => {
       const session = c.get('session');
       return c.json(
-        toCurrentUser(
-          {
-            id: session.userId,
-            email: session.email,
-            email_confirmed_at: session.emailVerified ? 'verified' : undefined,
-          },
-          await hasProfile(deps.admin, session.userId),
-        ),
+        await currentUserOf(deps, {
+          id: session.userId,
+          email: session.email,
+          email_confirmed_at: session.emailVerified ? 'verified' : undefined,
+        }),
         200,
       );
     },

@@ -9,6 +9,8 @@ const USER = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 afterEach(() => {
@@ -72,7 +74,9 @@ it('FR-AUTH-03 重寄驗證信呼叫 POST /auth/signup/resend', async () => {
 });
 
 it('AC-AUTH-06 驗證連結送出 tokenHash 並回傳登入的使用者', async () => {
-  const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ ...USER, hasProfile: false });
+  const post = vi
+    .spyOn(apiClient, 'post')
+    .mockResolvedValue({ ...USER, hasProfile: false, hasPassword: true, googleLinked: false });
 
   const user = await httpAuthService.verifyEmail('hash-123');
 

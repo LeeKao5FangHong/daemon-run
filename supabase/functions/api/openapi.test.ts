@@ -15,6 +15,8 @@ const designRoutes = [
   'post /auth/login',
   'post /auth/logout',
   'get /auth/session',
+  'get /auth/google/start',
+  'get /auth/google/callback',
   'post /auth/password/forgot',
   'post /auth/password/verify',
   'post /auth/password/reset',

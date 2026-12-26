@@ -1472,7 +1472,8 @@ export const zhTW = {
       title: '帳號設定',
       email: '信箱',
       google: 'Google',
-      notConnected: '未連接',
+      connected: '已連接',
+      notConnected: '尚未連接',
       changePassword: '修改密碼',
       editPassword: '編輯密碼',
       enterCurrentPassword: '輸入目前密碼',
@@ -1496,6 +1497,10 @@ export const zhTW = {
       confirmPasswordTitle: '請輸入密碼',
       confirmPasswordDescription: '為了確認是你本人，請再輸入一次密碼',
       password: '密碼',
+      confirmGoogleTitle: '請用 Google 確認',
+      confirmGoogleDescription: '你的帳號沒有設定密碼，請再用 Google 登入一次，確認是你本人',
+      confirmWithGoogle: '用 Google 確認',
+      googleConfirmFailed: 'Google 確認失敗，帳號沒有變更，請再試一次',
       confirmDelete: '確認刪除',
       wrongPassword: '密碼錯誤',
       deletionScheduled: (month: number, day: number) => `帳號將於 ${month} 月 ${day} 日刪除`,
@@ -1562,6 +1567,8 @@ export const zhTW = {
       // 依設計稿 29_Register_Duplicate
       emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
       haveAccount: '已有帳號？',
+      otherMethods: '其他註冊方式',
+      google: '使用 Google 註冊',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -1580,11 +1587,12 @@ export const zhTW = {
       forgotPassword: '忘記密碼？',
       noAccount: '還沒有帳號？',
       register: '立即註冊',
-      // 設計稿 03_Login 的其他登入方式；Google 登入是後續（FR-AUTH-12），先只放按鈕
+      // 設計稿 03_Login 的其他登入方式
       otherMethods: '其他登入方式',
       google: '使用 Google 登入',
-      // 暫定
-      googleComingSoon: 'Google 登入即將開放',
+      // FR-AUTH-19、AC-AUTH-26：取消或失敗都用同一句，不說明原因
+      googleFailed: 'Google 登入失敗，請再試一次',
+      // 帳號設定的 Google 連接按鈕還沒接上（之後改成顯示連接狀態，FR-AUTH-12）
     },
     // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
     forgotPassword: {

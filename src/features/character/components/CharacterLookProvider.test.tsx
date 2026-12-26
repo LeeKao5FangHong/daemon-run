@@ -8,9 +8,12 @@ import { resetSampleCharacter } from '../api.sample';
 import { CharacterLookProvider } from './CharacterLookProvider';
 
 const auth = vi.hoisted(() => ({
-  current: { status: 'signedIn', user: { hasProfile: true } } as {
+  current: {
+    status: 'signedIn',
+    user: { hasProfile: true, hasPassword: true, googleLinked: false },
+  } as {
     status: string;
-    user: { id?: string; hasProfile: boolean } | null;
+    user: { id?: string; hasProfile: boolean; hasPassword: true; googleLinked: false } | null;
   },
 }));
 
@@ -47,7 +50,10 @@ afterEach(cleanup);
 
 describe('CharacterLookProvider', () => {
   it('AC-CHAR-09：登入後所有吉祥物畫面都套用已儲存的造型', async () => {
-    auth.current = { status: 'signedIn', user: { hasProfile: true } };
+    auth.current = {
+      status: 'signedIn',
+      user: { hasProfile: true, hasPassword: true, googleLinked: false },
+    };
     renderMascot();
     await waitFor(() =>
       expect(screen.getAllByTestId('mascot')[0]).toHaveAttribute('data-hat', 'cap'),
@@ -69,7 +75,10 @@ describe('CharacterLookProvider', () => {
   it('AC-CHAR-09：造型跟著帳號，登出再登入一樣，別的帳號看不到', async () => {
     const hat = () => screen.getAllByTestId('mascot')[0];
     const signInAs = async (id: string, expected: string) => {
-      auth.current = { status: 'signedIn', user: { id, hasProfile: true } };
+      auth.current = {
+        status: 'signedIn',
+        user: { id, hasProfile: true, hasPassword: true, googleLinked: false },
+      };
       renderMascot();
       await waitFor(() => expect(hat()).toHaveAttribute('data-hat', expected));
       cleanup();

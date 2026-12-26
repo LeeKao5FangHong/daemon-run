@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
-import googleLogo from '@/assets/brand/google-g.svg';
 import { Toast } from '@/components/Toast';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
@@ -13,6 +12,7 @@ import {
   redirectPathAfterLogin,
   type LoginNotice,
 } from '@/features/user/authRoutes';
+import { GOOGLE_FAILED_PARAM, GOOGLE_FAILED_VALUE } from '@/features/user/googleSignIn';
 import { useAuth } from '@/features/user/hooks/useAuth';
 import type { LoginFormValues } from '@/features/user/schemas';
 import { ApiError } from '@/lib/apiError';
@@ -21,6 +21,7 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { AuthLayout } from './AuthLayout';
 import { EmailVerifyBanner } from './EmailVerifyBanner';
+import { GoogleSignInButton } from './GoogleSignInButton';
 import { LoginForm } from './LoginForm';
 
 const text = zhTW.auth.login;
@@ -49,15 +50,33 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCredentialsInvalid, setIsCredentialsInvalid] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
   // 從驗證碼、重設密碼頁導回來時帶的提示（AC-AUTH-12、13），或刪除帳號後的刪除日期（AC-ACC-03）
   const [toast, setToast] = useState<LoginNotice | undefined>(
-    () => readLoginNotice(location.state) ?? peekPendingLoginNotice(),
+    () =>
+      readLoginNotice(location.state) ??
+      peekPendingLoginNotice() ??
+      (searchParams.get(GOOGLE_FAILED_PARAM) === GOOGLE_FAILED_VALUE
+        ? { message: text.googleFailed, tone: 'error' }
+        : undefined),
   );
   // 在 effect 清掉，開發模式重跑初始化時仍讀得到
   useEffect(() => clearPendingLoginNotice(), []);
+  // Google 登入失敗或取消時後端導回這裡並帶 ?google=failed（FR-AUTH-19、AC-AUTH-26）：提示已在上面放進 toast，這裡把參數拿掉
+  useEffect(() => {
+    if (searchParams.get(GOOGLE_FAILED_PARAM) !== GOOGLE_FAILED_VALUE) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete(GOOGLE_FAILED_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, setSearchParams]);
   const dismissToast = useCallback(() => setToast(undefined), []);
   // 登入時回應信箱未驗證的信箱；有值時顯示提示條與重寄
   const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
@@ -119,19 +138,12 @@ export function LoginPage() {
           </Link>
         }
       />
-      {/* 設計稿 03_Login：其他登入方式。Google 登入是後續（FR-AUTH-12），按下只提示即將開放 */}
+      {/* 設計稿 03_Login：其他登入方式。Google 登入由後端處理（FR-AUTH-12） */}
       <div className="flex w-full flex-col items-center gap-3">
         <p className="flex w-full items-center gap-3 text-small font-bold before:h-0.5 before:flex-1 before:bg-primary after:h-0.5 after:flex-1 after:bg-primary">
           {text.otherMethods}
         </p>
-        <button
-          type="button"
-          aria-label={text.google}
-          onClick={() => setToast({ message: text.googleComingSoon, tone: 'error' })}
-          className="focus-ring press-bounce flex h-12 w-full max-w-68 cursor-pointer items-center justify-center rounded-full bg-surface shadow-chip enabled:hover:shadow-hover"
-        >
-          <img src={googleLogo} alt="" className="size-5" />
-        </button>
+        <GoogleSignInButton label={text.google} />
       </div>
       <p className="text-body">
         {text.noAccount}

@@ -170,11 +170,17 @@ site_url = "http://localhost:5173"
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 # 驗證信連結回到送出註冊的前端（111-resend-auth-email）：正式站、測試站、本機，以及過渡期的 vercel 網址
+# Google 登入授權完成後回到 <網站>/api/v1/auth/google/callback（#253），所以每個網站另加 /** 萬用字元；
+# vercel 預覽網址是 daemon-run-git-<分支>-<hash>-boolenbooms-projects.vercel.app
 additional_redirect_urls = [
   "http://localhost:5173",
+  "http://localhost:5173/**",
   "https://daemon-run.app",
+  "https://daemon-run.app/**",
   "https://beta.daemon-run.app",
+  "https://beta.daemon-run.app/**",
   "https://daemon-run.vercel.app",
+  "https://*-boolenbooms-projects.vercel.app/**",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600

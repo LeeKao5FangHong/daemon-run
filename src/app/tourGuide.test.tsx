@@ -31,7 +31,10 @@ import { HistoryShell } from './HistoryShell';
 
 // 首頁的守門元件直接引用 hooks/useAuth，所以模擬這個檔案
 vi.mock('@/features/user/hooks/useAuth', () => ({
-  useAuth: () => ({ user: { id: 'u1', hasProfile: true }, status: 'signedIn' }),
+  useAuth: () => ({
+    user: { id: 'u1', hasProfile: true, hasPassword: true, googleLinked: false },
+    status: 'signedIn',
+  }),
 }));
 
 const { tour } = zhTW;

@@ -212,6 +212,32 @@ Supabase Auth 依 IP 限制登入、註冊等次數。登入都由 `api` 函式�
 
 沒有設定 `AUTH_SECRET_KEY` 時，API 照常運作，只是不轉送 IP。
 
+### Google 登入
+
+Google 登入由 `api` 函式處理（`/api/v1/auth/google/start`、`/callback`），前端拿不到 token。流程：瀏覽器 → Google 授權 → Supabase 的 `/auth/v1/callback` → 我們網站的 `/api/v1/auth/google/callback` → 寫入登入 Cookie。每個 Supabase 專案要各設一次：
+
+1. **Google Cloud Console**（專案 `daemon-run`）：**APIs & Services → Credentials** 建立 OAuth client（Web application）。**Authorized redirect URIs** 填 `https://<project ref>.supabase.co/auth/v1/callback`；dev、驗證、正式專案各填一個，可以共用同一個 client。
+2. **OAuth consent screen**：User type 選 External。發布前是「測試中」，只有加進 **Test users** 的 Google 帳號能登入；正式上線前要按 **Publish app**。
+3. **Supabase 後台 → Authentication → Sign In / Providers → Google**：開啟，填入 Client ID 與 Client Secret。**Skip nonce checks** 與 **Allow users without an email** 保持關閉。Client Secret 只貼在這裡，不放進 git、PR 或對話。
+4. **轉址網址**：`additional_redirect_urls` 已寫在 `config.toml`（含 `/**` 萬用字元），由 workflow 推送，不要只在後台手動加，下次推送會被蓋掉。新增網站時改 `config.toml`。
+5. **`APP_URL`**：不是必要。後端只信任 `APP_URL`、`localhost`、`daemon-run.app`、`*.daemon-run.app` 與 `*-boolenbooms-projects.vercel.app` 這幾個網站來源；新增其他網址要改 `services/googleAuth.ts` 的 `isTrustedFrontendOrigin`。
+
+`config.toml` 沒有宣告 `[auth.external.google]`，`config diff` 會把 Google 設定列為 `remote_only`，推送不會動它。
+
+#### 在本機測試
+
+`supabase start` 的本機 Auth 沒有 Google 憑證，不能完整測。要連 dev 專案測，用 `supabase functions serve api --env-file <檔案>`，檔案裡放 dev 專案的網址、anon key 與 service_role key。`--env-file` 不接受 `SUPABASE_` 開頭的名稱，函式又會自動帶入本機 Auth 的 secret key，所以要在本機暫時改 `deps.ts` 讀別的名稱並略過 `SUPABASE_SECRET_KEYS`（只改在自己電腦，不要提交）。用 Chrome 測：Safari 不收 `localhost` 的 Secure Cookie。
+
+#### 常見問題
+
+| 現象                                                    | 原因                                                                                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 登入後回到登入頁並顯示「Google 登入失敗」               | 看 `api` 函式的 log：`google code exchange rejected <狀態碼>` 後面有 Supabase 的說明 |
+| `Invalid API key ... owned by another Supabase project` | 函式帶的是別的專案的金鑰（例如本機 Auth 的 secret key）                              |
+| 授權畫面出現「redirect_uri_mismatch」                   | Google Console 的 Authorized redirect URIs 沒填這個專案的 `/auth/v1/callback`        |
+| 授權畫面出現「存取權遭拒」                              | 同意畫面還在測試中，這個 Google 帳號不在 Test users                                  |
+| 授權後停在 Supabase 的錯誤頁                            | 網站網址不在 `additional_redirect_urls`（要含 `/**`）                                |
+
 ## 前端怎麼呼叫 API
 
 前端只呼叫同源的 `/api/v1/...`，透過 `src/lib/apiClient.ts`（見 `docs/conventions/react-patterns.md`「API 與資料取得」）。
