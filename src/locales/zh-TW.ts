@@ -1472,7 +1472,8 @@ export const zhTW = {
       title: '帳號設定',
       email: '信箱',
       google: 'Google',
-      notConnected: '未連接',
+      connected: '已連接',
+      notConnected: '尚未連接',
       changePassword: '修改密碼',
       editPassword: '編輯密碼',
       enterCurrentPassword: '輸入目前密碼',
@@ -1588,7 +1589,6 @@ export const zhTW = {
       // FR-AUTH-19、AC-AUTH-26：取消或失敗都用同一句，不說明原因
       googleFailed: 'Google 登入失敗，請再試一次',
       // 帳號設定的 Google 連接按鈕還沒接上（之後改成顯示連接狀態，FR-AUTH-12）
-      googleComingSoon: 'Google 登入即將開放',
     },
     // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
     forgotPassword: {

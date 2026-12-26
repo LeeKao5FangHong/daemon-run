@@ -29,12 +29,17 @@ const isWrongPassword = (error: unknown) =>
 
 type DeleteStep = 'closed' | 'explain' | 'password';
 
-// 帳號設定：信箱只能看；Google 登入是後續（FR-AUTH-12），先顯示未連接，按下只提示即將開放。
+// 帳號設定：信箱只能看；Google 只顯示連接狀態，MVP 不在這裡手動連接或解除（暫定）。
+// 用 Google 建立且沒設過密碼的帳號沒有密碼可改，不顯示修改密碼（FR-ACC-11）。
 // 修改密碼、刪除帳號（FR-ACC-01、02）沒有設計稿，版面與文字暫定
 export function AccountSettings() {
   // 顯示登入中的帳號；沒有登入狀態時（測試）用個人資料的信箱
   const { profile } = useProfile();
-  const email = useContext(AuthContext)?.user?.email ?? profile?.email ?? '';
+  const user = useContext(AuthContext)?.user;
+  const email = user?.email ?? profile?.email ?? '';
+  // 沒有登入狀態時（測試）當作一般的信箱密碼帳號
+  const hasPassword = user?.hasPassword ?? true;
+  const isGoogleLinked = user?.googleLinked ?? false;
   const [message, setMessage] = useState<string>();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const dismiss = useCallback(() => setMessage(undefined), []);
@@ -51,18 +56,14 @@ export function AccountSettings() {
             disabled
             className="max-w-none"
           />
-          <div className="flex min-h-12 items-center gap-8">
-            <button
-              type="button"
-              onClick={() => setMessage(zhTW.auth.login.googleComingSoon)}
-              className="focus-ring press-bounce flex h-12 cursor-pointer items-center gap-2 rounded-full border-2 border-primary bg-surface px-5 text-body font-bold hover:shadow-hover"
-            >
-              <img src={googleLogo} alt="" className="size-5" />
-              {text.google}
-            </button>
-            <span className="text-small text-muted">{text.notConnected}</span>
+          <div className="flex min-h-12 items-center gap-3">
+            <img src={googleLogo} alt="" className="size-5" />
+            <span className="text-body font-bold">{text.google}</span>
+            <span className="text-small text-muted">
+              {isGoogleLinked ? text.connected : text.notConnected}
+            </span>
           </div>
-          <PasswordSection onError={setMessage} />
+          {hasPassword && <PasswordSection onError={setMessage} />}
           <DeleteSection />
           <Button
             variant="white"

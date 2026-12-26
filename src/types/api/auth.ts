@@ -17,6 +17,12 @@ export const currentUserSchema = z.object({
   email: z.string(),
   emailVerified: z.boolean(),
   hasProfile: z.boolean().describe('false 時要先完成建立角色（FR-AUTH-13）'),
+  hasPassword: z
+    .boolean()
+    .describe(
+      'false 時是只用 Google 登入的帳號：不顯示修改密碼，刪除帳號改用 Google 重新確認（FR-ACC-11）',
+    ),
+  googleLinked: z.boolean().describe('帳號設定顯示 Google 已連接（FR-AUTH-17）'),
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 

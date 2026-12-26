@@ -21,6 +21,8 @@ const USER: CurrentUser = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 const PROFILE: Profile = {
@@ -239,4 +241,31 @@ it('沒按筆之前不能改密碼；改好後自動鎖回去', async () => {
   await waitFor(() => expect(screen.getByLabelText('密碼')).toBeDisabled());
   expect(screen.queryByLabelText('新密碼')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '編輯密碼' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('AC-ACC-15 用 Google 建立且沒設過密碼的帳號：沒有「修改密碼」，Google 顯示「已連接」', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({
+    ...USER,
+    hasPassword: false,
+    googleLinked: true,
+  });
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  renderWithGuard();
+  await openAccount(user);
+
+  expect(await screen.findByText('已連接')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '編輯密碼' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: '修改密碼' })).not.toBeInTheDocument();
+});
+
+it('FR-ACC-11 信箱密碼帳號沒連過 Google：有「修改密碼」，Google 顯示「尚未連接」', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  renderWithGuard();
+  await openAccount(user);
+
+  expect(await screen.findByText('尚未連接')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '編輯密碼' })).toBeInTheDocument();
 });

@@ -21,15 +21,32 @@ export interface SignedIn {
   session: Session;
 }
 
-export function toCurrentUser(
+/** 帳號有沒有密碼、有沒有連 Google；查不到帳號時兩者皆無（auth_sign_in_methods 不回傳列） */
+async function signInMethods(
+  deps: ApiDeps,
+  userId: string,
+): Promise<{ hasPassword: boolean; googleLinked: boolean }> {
+  const { data, error } = await deps.admin.rpc('auth_sign_in_methods', { p_user_id: userId });
+  if (error) throw error;
+  const row = (data as { has_password: boolean; google_linked: boolean }[] | null)?.[0];
+  return { hasPassword: row?.has_password ?? false, googleLinked: row?.google_linked ?? false };
+}
+
+/** 回給前端的目前使用者：帳號資料加上有沒有建立角色、有沒有密碼、有沒有連 Google */
+export async function currentUserOf(
+  deps: ApiDeps,
   user: Pick<User, 'id' | 'email' | 'email_confirmed_at'>,
-  profileExists: boolean,
-): CurrentUser {
+): Promise<CurrentUser> {
+  const [profileExists, methods] = await Promise.all([
+    hasProfile(deps.admin, user.id),
+    signInMethods(deps, user.id),
+  ]);
   return {
     id: user.id,
     email: user.email ?? '',
     emailVerified: Boolean(user.email_confirmed_at),
     hasProfile: profileExists,
+    ...methods,
   };
 }
 
@@ -92,7 +109,7 @@ export async function verifyEmail(deps: ApiDeps, tokenHash: string): Promise<Sig
   if (error?.status === 429) throw new EndpointError('rate_limited');
   if (error || !data.user || !data.session) throw new EndpointError('verification_link_invalid');
   return {
-    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    user: await currentUserOf(deps, data.user),
     session: data.session,
   };
 }
@@ -130,7 +147,7 @@ export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): P
   });
   if (clearError) throw clearError;
   return {
-    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    user: await currentUserOf(deps, data.user),
     session: data.session,
   };
 }

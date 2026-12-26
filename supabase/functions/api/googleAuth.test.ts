@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app.ts';
 import type { ApiDeps } from './deps.ts';
+import { currentUserOf } from './services/auth.ts';
 import {
   codeChallengeOf,
   isTrustedFrontendOrigin,
@@ -31,6 +32,10 @@ function fakeAdmin({ hasProfile = false }: FakeOptions = {}) {
     }),
     rpc: async (name: string, args: unknown) => {
       if (name === 'register_login_device') calls.registerDevice(args);
+      // 用 Google 建立的帳號：沒有密碼、已連接 Google（FR-ACC-11）
+      if (name === 'auth_sign_in_methods') {
+        return { data: [{ has_password: false, google_linked: true }], error: null };
+      }
       return { data: false, error: null };
     },
     auth: {
@@ -257,5 +262,27 @@ describe('Google 登入的小工具', () => {
     );
     expect(nicknameFromGoogle({ email: 'player@gmail.com', user_metadata: {} })).toBe('player');
     expect(nicknameFromGoogle({ email: undefined, user_metadata: {} })).toBe('玩家');
+  });
+});
+
+describe('currentUserOf', () => {
+  it('AC-ACC-15 回傳帳號有沒有密碼、有沒有連 Google', async () => {
+    const { admin } = fakeAdmin({ hasProfile: true });
+    const deps = { admin } as unknown as ApiDeps;
+
+    const user = await currentUserOf(deps, {
+      id: 'u1',
+      email: 'ming@example.com',
+      email_confirmed_at: '2026-12-26T00:00:00Z',
+    });
+
+    expect(user).toEqual({
+      id: 'u1',
+      email: 'ming@example.com',
+      emailVerified: true,
+      hasProfile: true,
+      hasPassword: false,
+      googleLinked: true,
+    });
   });
 });

@@ -6,8 +6,7 @@ import type { Session, User } from '@supabase/supabase-js';
 
 import { charCount, MAX_NICKNAME_LENGTH } from '../../../../src/types/api/common.ts';
 import { authRequestHeaders, type ApiDeps } from '../deps.ts';
-import { hasProfile } from './account.ts';
-import { toCurrentUser, type SignedIn } from './auth.ts';
+import { currentUserOf, type SignedIn } from './auth.ts';
 
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
@@ -134,7 +133,7 @@ export async function finishGoogleSignIn(
   }
   await ensureNickname(deps, user);
   return {
-    user: toCurrentUser(user, await hasProfile(deps.admin, user.id)),
+    user: await currentUserOf(deps, user),
     session,
   };
 }

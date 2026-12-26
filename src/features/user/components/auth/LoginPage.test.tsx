@@ -23,6 +23,8 @@ const USER = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 beforeEach(() => {
@@ -116,7 +118,12 @@ it('依設計稿提供「忘記密碼？」與「立即註冊」連結', async (
 });
 
 it('FR-AUTH-13 未建立角色的帳號登入後進入建立角色', async () => {
-  vi.spyOn(authService, 'login').mockResolvedValue({ ...USER, hasProfile: false });
+  vi.spyOn(authService, 'login').mockResolvedValue({
+    ...USER,
+    hasProfile: false,
+    hasPassword: true,
+    googleLinked: false,
+  });
   renderLogin({ pathname: '/login', state: { from: { pathname: '/history' } } });
 
   await submit(USER.email, 'abcd1234');

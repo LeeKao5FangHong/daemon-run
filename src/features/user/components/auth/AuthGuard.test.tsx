@@ -13,6 +13,8 @@ const USER = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 afterEach(() => {
@@ -75,7 +77,12 @@ it('已登入時開啟登入頁會回到首頁', async () => {
 });
 
 it('FR-AUTH-13 已登入但未建立角色時導向建立角色', async () => {
-  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({ ...USER, hasProfile: false });
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({
+    ...USER,
+    hasProfile: false,
+    hasPassword: true,
+    googleLinked: false,
+  });
   renderAt('/history');
 
   expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
@@ -83,7 +90,12 @@ it('FR-AUTH-13 已登入但未建立角色時導向建立角色', async () => {
 });
 
 it('未建立角色時開啟登入頁也導向建立角色', async () => {
-  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({ ...USER, hasProfile: false });
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({
+    ...USER,
+    hasProfile: false,
+    hasPassword: true,
+    googleLinked: false,
+  });
   renderAt('/login');
 
   expect(await screen.findByText('建立角色頁')).toBeInTheDocument();
