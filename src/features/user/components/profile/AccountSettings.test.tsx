@@ -47,7 +47,7 @@ const PROFILE: Profile = {
 };
 
 vi.mock('../../googleSignIn', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../googleSignIn')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   startGoogleReauthForDeletion: vi.fn(),
 }));
 
