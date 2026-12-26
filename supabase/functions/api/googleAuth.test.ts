@@ -265,6 +265,74 @@ describe('Google 登入的小工具', () => {
   });
 });
 
+describe('Google 重新確認身分（FR-ACC-11）', () => {
+  const reauthCookie = (access: string) => ({
+    Cookie: `${cookieHeader.Cookie}; dr_oauth_p=delete; dr_access=${access}`,
+  });
+  // 只有內容的 token；sub 是登入中的使用者
+  const accessOf = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
+
+  it('start 帶 reauth=delete 時記下目的', async () => {
+    const { app } = appWith();
+    const response = await app.request('/api/v1/auth/google/start?reauth=delete', {
+      headers: { Referer: `${ORIGIN}/profile` },
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.getSetCookie().join('\n')).toMatch(/dr_oauth_p=delete/);
+  });
+
+  it('AC-ACC-16 同一個帳號確認成功：換新登入 Cookie，回設定頁，不發新裝置通知', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => tokenResponse()),
+    );
+    const { app, calls } = appWith();
+
+    const response = await app.request(`${CALLBACK}?code=abc`, {
+      headers: reauthCookie(accessOf('u1')),
+    });
+
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/profile?reauth=delete`);
+    expect(response.headers.getSetCookie().join('\n')).toContain('dr_access=access-1');
+    expect(calls.registerDevice).not.toHaveBeenCalled();
+    expect(calls.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('AC-ACC-16 Google 帳號和登入中的帳號不同：失敗，不換登入', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => tokenResponse()),
+    );
+    const { app } = appWith();
+
+    const response = await app.request(`${CALLBACK}?code=abc`, {
+      headers: reauthCookie(accessOf('someone-else')),
+    });
+
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/profile?reauth=failed`);
+    expect(response.headers.getSetCookie().join('\n')).not.toContain('dr_access=');
+  });
+
+  it('AC-ACC-16 沒有登入中的帳號，或使用者取消：失敗', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => tokenResponse()),
+    );
+    const { app } = appWith();
+
+    const noSession = await app.request(`${CALLBACK}?code=abc`, {
+      headers: { Cookie: `${cookieHeader.Cookie}; dr_oauth_p=delete` },
+    });
+    const cancelled = await app.request(`${CALLBACK}?error=access_denied`, {
+      headers: reauthCookie(accessOf('u1')),
+    });
+
+    expect(noSession.headers.get('Location')).toBe(`${ORIGIN}/profile?reauth=failed`);
+    expect(cancelled.headers.get('Location')).toBe(`${ORIGIN}/profile?reauth=failed`);
+  });
+});
+
 describe('currentUserOf', () => {
   it('AC-ACC-15 回傳帳號有沒有密碼、有沒有連 Google', async () => {
     const { admin } = fakeAdmin({ hasProfile: true });

@@ -15,6 +15,7 @@ import type {
 import { verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
 import { toEpochMsOrNull } from './convert.ts';
+import { hasRecentGoogleAuth } from './googleReauth.ts';
 import { resolveGoals, type GoalChangeRows } from './goals.ts';
 import { localDateOf } from '../../_shared/time.ts';
 
@@ -99,6 +100,17 @@ export async function hasProfile(admin: SupabaseClient, userId: string): Promise
   const { data, error } = await admin.from('profiles').select('id').eq('id', userId).maybeSingle();
   if (error) throw error;
   return data !== null;
+}
+
+/** 帳號有沒有密碼、有沒有連 Google；查不到帳號時兩者皆無（auth_sign_in_methods 不回傳列） */
+export async function signInMethods(
+  deps: Pick<ApiDeps, 'admin'>,
+  userId: string,
+): Promise<{ hasPassword: boolean; googleLinked: boolean }> {
+  const { data, error } = await deps.admin.rpc('auth_sign_in_methods', { p_user_id: userId });
+  if (error) throw error;
+  const row = (data as { has_password: boolean; google_linked: boolean }[] | null)?.[0];
+  return { hasPassword: row?.has_password ?? false, googleLinked: row?.google_linked ?? false };
 }
 
 /**
@@ -192,10 +204,16 @@ export async function updateProfile(
 export async function requestAccountDeletion(
   deps: ApiDeps,
   session: SessionInfo,
-  password: string,
+  password: string | undefined,
 ): Promise<RequestDeletionResponse> {
-  if (!(await verifyPassword(deps, session.email, password))) {
-    throw new EndpointError('invalid_password');
+  const { hasPassword } = await signInMethods(deps, session.userId);
+  if (hasPassword) {
+    if (!password || !(await verifyPassword(deps, session.email, password))) {
+      throw new EndpointError('invalid_password');
+    }
+  } else if (!hasRecentGoogleAuth(session.accessToken)) {
+    // 沒有密碼的帳號：5 分鐘內剛用 Google 登入確認過才能刪除（FR-ACC-11）
+    throw new EndpointError('reauth_required');
   }
 
   const requestedAt = Date.now();

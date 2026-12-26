@@ -13,23 +13,12 @@ import type {
 } from '../../../../src/types/api/auth.ts';
 import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
-import { hasProfile } from './account.ts';
+import { hasProfile, signInMethods } from './account.ts';
 import { deviceLabelOf } from './devices.ts';
 
 export interface SignedIn {
   user: CurrentUser;
   session: Session;
-}
-
-/** 帳號有沒有密碼、有沒有連 Google；查不到帳號時兩者皆無（auth_sign_in_methods 不回傳列） */
-async function signInMethods(
-  deps: ApiDeps,
-  userId: string,
-): Promise<{ hasPassword: boolean; googleLinked: boolean }> {
-  const { data, error } = await deps.admin.rpc('auth_sign_in_methods', { p_user_id: userId });
-  if (error) throw error;
-  const row = (data as { has_password: boolean; google_linked: boolean }[] | null)?.[0];
-  return { hasPassword: row?.has_password ?? false, googleLinked: row?.google_linked ?? false };
 }
 
 /** 回給前端的目前使用者：帳號資料加上有沒有建立角色、有沒有密碼、有沒有連 Google */

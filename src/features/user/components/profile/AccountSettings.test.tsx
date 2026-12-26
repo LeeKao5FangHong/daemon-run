@@ -9,10 +9,12 @@ import { AuthGuard } from '@/features/user';
 import { LoginPage } from '@/features/user/components/auth/LoginPage';
 import { authService, type CurrentUser } from '@/lib/auth';
 import { ApiError } from '@/lib/apiError';
+import { dismissToast, getToast } from '@/lib/toastStore';
 import type { Profile } from '@/types/api/account';
 
 import { accountApi } from '../../accountApi';
 import { userApi } from '../../api';
+import { startGoogleReauthForDeletion } from '../../googleSignIn';
 
 import { SettingsSections } from './SettingsSections';
 
@@ -44,8 +46,14 @@ const PROFILE: Profile = {
   deletionRequestedAt: null,
 };
 
+vi.mock('../../googleSignIn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../googleSignIn')>()),
+  startGoogleReauthForDeletion: vi.fn(),
+}));
+
 afterEach(() => {
   vi.restoreAllMocks();
+  dismissToast();
 });
 
 function LoginStub() {
@@ -72,7 +80,7 @@ function renderPage() {
 }
 
 // 真的 Providers（含登入失效就登出的處理）、AuthGuard 與登入頁
-function renderWithGuard() {
+function renderWithGuard(initialPath = '/profile') {
   const router = createMemoryRouter(
     [
       { path: '/', element: <p>首頁</p> },
@@ -85,7 +93,7 @@ function renderWithGuard() {
         children: [{ path: '/login', element: <LoginPage /> }],
       },
     ],
-    { initialEntries: ['/profile'] },
+    { initialEntries: [initialPath] },
   );
   render(
     <Providers>
@@ -268,4 +276,72 @@ it('FR-ACC-11 信箱密碼帳號沒連過 Google：有「修改密碼」，Googl
 
   expect(await screen.findByText('尚未連接')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '編輯密碼' })).toBeInTheDocument();
+});
+
+const GOOGLE_ONLY_USER: CurrentUser = { ...USER, hasPassword: false, googleLinked: true };
+
+it('AC-ACC-16 沒有密碼的帳號按刪除帳號：不問密碼，改請用 Google 確認', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(GOOGLE_ONLY_USER);
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  const request = vi.spyOn(accountApi, 'requestDeletion');
+  renderWithGuard();
+  await openAccount(user);
+
+  await user.click(await screen.findByRole('button', { name: '刪除帳號' }, { timeout: 3000 }));
+  await user.click(screen.getByRole('button', { name: '繼續' }));
+
+  expect(await screen.findByRole('dialog', { name: '請用 Google 確認' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: '請輸入密碼' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '用 Google 確認' }));
+
+  expect(startGoogleReauthForDeletion).toHaveBeenCalledOnce();
+  // 還沒回來確認前不會申請刪除
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('AC-ACC-16 Google 確認成功回到設定頁：自動申請刪除、登出並顯示刪除日期', async () => {
+  let isSignedIn = true;
+  vi.spyOn(authService, 'getCurrentUser').mockImplementation(() =>
+    Promise.resolve(isSignedIn ? GOOGLE_ONLY_USER : null),
+  );
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  const request = vi.spyOn(accountApi, 'requestDeletion').mockImplementation(() => {
+    isSignedIn = false;
+    return Promise.resolve({
+      deletionRequestedAt: Date.parse('2026-12-11T16:30:00Z'),
+      deletionScheduledAt: Date.parse('2027-01-10T16:30:00Z'),
+    });
+  });
+
+  const router = renderWithGuard('/profile?reauth=delete');
+
+  expect(await screen.findByText('帳號將於 1 月 11 日刪除')).toBeInTheDocument();
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith(undefined);
+  expect(router.state.location.pathname).toBe('/login');
+});
+
+it('AC-ACC-16 Google 確認取消或失敗：帳號不變，顯示提示', async () => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(GOOGLE_ONLY_USER);
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  const request = vi.spyOn(accountApi, 'requestDeletion');
+
+  const router = renderWithGuard('/profile?reauth=failed');
+
+  await waitFor(() => expect(getToast()).toBe('Google 確認失敗，帳號沒有變更，請再試一次'));
+  expect(request).not.toHaveBeenCalled();
+  expect(router.state.location.pathname).toBe('/profile');
+  expect(router.state.location.search).toBe('');
+});
+
+it('AC-ACC-16 回來時後端說已超過 5 分鐘：帳號不變，顯示提示', async () => {
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(GOOGLE_ONLY_USER);
+  vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
+  vi.spyOn(accountApi, 'requestDeletion').mockRejectedValue(new ApiError(403, 'reauth_required'));
+
+  const router = renderWithGuard('/profile?reauth=delete');
+
+  await waitFor(() => expect(getToast()).toBe('Google 確認失敗，帳號沒有變更，請再試一次'));
+  expect(router.state.location.pathname).toBe('/profile');
 });

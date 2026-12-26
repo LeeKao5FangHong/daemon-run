@@ -8,3 +8,15 @@ export const GOOGLE_FAILED_VALUE = 'failed';
 export function startGoogleSignIn(): void {
   window.location.assign(GOOGLE_SIGN_IN_PATH);
 }
+
+/**
+ * 沒有密碼的帳號做敏感操作前，重新用 Google 登入確認（FR-ACC-11）。
+ * 後端確認是同一個帳號後回到設定頁並帶 ?reauth=delete（成功，接著申請刪除）或 ?reauth=failed（取消或失敗）
+ */
+export const REAUTH_PARAM = 'reauth';
+export const REAUTH_DELETE_VALUE = 'delete';
+export const REAUTH_FAILED_VALUE = 'failed';
+
+export function startGoogleReauthForDeletion(): void {
+  window.location.assign(`${GOOGLE_SIGN_IN_PATH}?${REAUTH_PARAM}=${REAUTH_DELETE_VALUE}`);
+}

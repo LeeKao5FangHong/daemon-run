@@ -16,18 +16,30 @@ import {
   isTrustedFrontendOrigin,
   newCodeVerifier,
 } from '../services/googleAuth.ts';
-import { readDeviceCookie, requestDeps, setDeviceCookie, setSessionCookies } from '../session.ts';
+import { subjectOf } from '../services/googleReauth.ts';
+import {
+  ACCESS_COOKIE,
+  readDeviceCookie,
+  requestDeps,
+  setDeviceCookie,
+  setSessionCookies,
+} from '../session.ts';
 
 const tags = ['登入'];
 
 const VERIFIER_COOKIE = 'dr_oauth_v';
 const ORIGIN_COOKIE = 'dr_oauth_o';
+// 重新確認身分（FR-ACC-11）：發起時記下目的，回呼時不當成一般登入
+const PURPOSE_COOKIE = 'dr_oauth_p';
 const OAUTH_COOKIE_MAX_AGE_SEC = 10 * 60;
 const COOKIE_PATH = '/api';
 const CALLBACK_PATH = '/api/v1/auth/google/callback';
 const LOGIN_FAILED_PATH = '/login?google=failed';
 const HOME_PATH = '/';
 const REGISTER_PROFILE_PATH = '/register/profile';
+// 重新確認後回到設定頁：reauth=delete 接著申請刪除帳號，reauth=failed 顯示失敗提示
+const REAUTH_DONE_PATH = '/profile?reauth=delete';
+const REAUTH_FAILED_PATH = '/profile?reauth=failed';
 
 const oauthCookie = {
   path: COOKIE_PATH,
@@ -53,7 +65,7 @@ function frontendOriginOf(c: Context, deps: ApiDeps): string | undefined {
 }
 
 function clearOauthCookies(c: Context): void {
-  for (const name of [VERIFIER_COOKIE, ORIGIN_COOKIE]) {
+  for (const name of [VERIFIER_COOKIE, ORIGIN_COOKIE, PURPOSE_COOKIE]) {
     deleteCookie(c, name, { path: COOKIE_PATH, secure: true });
   }
 }
@@ -69,6 +81,14 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
       summary: '開始 Google 登入或註冊',
       description:
         '瀏覽器整頁導向這個網址。後端產生 PKCE 驗證值存進 10 分鐘的 HttpOnly Cookie，再導向 Google 授權（FR-AUTH-12）。Google 登入與註冊走同一個流程。',
+      request: {
+        query: z.object({
+          reauth: z
+            .enum(['delete'])
+            .optional()
+            .describe('已登入且沒有密碼的帳號，申請刪除帳號前重新確認身分（FR-ACC-11）'),
+        }),
+      },
       responses: {
         302: { description: '導向 Google 授權畫面' },
         ...errorResponses('invalid_request'),
@@ -80,6 +100,8 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
       const verifier = newCodeVerifier();
       setCookie(c, VERIFIER_COOKIE, verifier, oauthCookie);
       setCookie(c, ORIGIN_COOKIE, origin, oauthCookie);
+      const { reauth } = c.req.valid('query');
+      if (reauth) setCookie(c, PURPOSE_COOKIE, reauth, oauthCookie);
       return c.redirect(
         googleAuthorizeUrl(deps, `${origin}${CALLBACK_PATH}`, await codeChallengeOf(verifier)),
         302,
@@ -107,6 +129,7 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
     async (c) => {
       const verifier = getCookie(c, VERIFIER_COOKIE);
       const cookieOrigin = getCookie(c, ORIGIN_COOKIE);
+      const isReauth = getCookie(c, PURPOSE_COOKIE) === 'delete';
       clearOauthCookies(c);
       const origin =
         cookieOrigin && isTrustedFrontendOrigin(cookieOrigin, deps.appUrl)
@@ -114,7 +137,8 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
           : frontendOriginOf(c, deps);
       // 連回哪個網站都不知道時沒地方可導
       if (!origin) throw new EndpointError('invalid_request');
-      const failed = () => c.redirect(`${origin}${LOGIN_FAILED_PATH}`, 302);
+      const failed = () =>
+        c.redirect(`${origin}${isReauth ? REAUTH_FAILED_PATH : LOGIN_FAILED_PATH}`, 302);
 
       const { code, error } = c.req.valid('query');
       if (error || !code || !verifier) {
@@ -132,6 +156,14 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
         return null;
       });
       if (!session) return failed();
+
+      if (isReauth) {
+        // 重新確認身分：必須和登入中的是同一個帳號，不換人登入、不發新裝置通知（FR-ACC-11）
+        const currentUserId = subjectOf(getCookie(c, ACCESS_COOKIE) ?? '');
+        if (!currentUserId || session.user.id !== currentUserId) return failed();
+        setSessionCookies(c, session);
+        return c.redirect(`${origin}${REAUTH_DONE_PATH}`, 302);
+      }
 
       const signedIn = await finishGoogleSignIn(requestScoped, session).catch((cause) => {
         console.error('google sign-in finish failed', cause);

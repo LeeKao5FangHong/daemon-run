@@ -7,7 +7,7 @@ import { SectionTitle } from '@/components/SectionTitle';
 import { TextField } from '@/components/TextField';
 import { Toast } from '@/components/Toast';
 import { AuthContext } from '@/features/user/authContext';
-import { setPendingLoginNotice } from '@/features/user/authRoutes';
+import { startGoogleReauthForDeletion } from '@/features/user/googleSignIn';
 import { useAccount } from '@/features/user/hooks/useAccount';
 import { useProfile } from '@/features/user/hooks/useProfile';
 import { useUnits } from '@/features/user/hooks/useUnits';
@@ -17,9 +17,10 @@ import { zhTW } from '@/locales/zh-TW';
 import type { ChangePasswordRequest } from '@/types/api/auth';
 
 import { ChangePasswordForm } from '../account/ChangePasswordForm';
+import { ConfirmGoogleDialog } from '../account/ConfirmGoogleDialog';
 import { ConfirmPasswordDialog } from '../account/ConfirmPasswordDialog';
 import { DeleteAccountDialog } from '../account/DeleteAccountDialog';
-import { toMonthDay } from '../account/deletionDate';
+import { showDeletionScheduledNotice } from '../account/deletionDate';
 import { LogoutDialog } from '../auth/LogoutDialog';
 
 const text = zhTW.user.account;
@@ -27,7 +28,7 @@ const text = zhTW.user.account;
 const isWrongPassword = (error: unknown) =>
   error instanceof ApiError && error.code === 'invalid_password';
 
-type DeleteStep = 'closed' | 'explain' | 'password';
+type DeleteStep = 'closed' | 'explain' | 'password' | 'google';
 
 // 帳號設定：信箱只能看；Google 只顯示連接狀態，MVP 不在這裡手動連接或解除（暫定）。
 // 用 Google 建立且沒設過密碼的帳號沒有密碼可改，不顯示修改密碼（FR-ACC-11）。
@@ -64,7 +65,7 @@ export function AccountSettings() {
             </span>
           </div>
           {hasPassword && <PasswordSection onError={setMessage} />}
-          <DeleteSection />
+          <DeleteSection hasPassword={hasPassword} />
           <Button
             variant="white"
             className="justify-self-center text-error! @xl:col-span-2"
@@ -123,8 +124,8 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
   );
 }
 
-// 刪除帳號：先說明待刪除期，再輸入密碼（FR-ACC-02）
-function DeleteSection() {
+// 刪除帳號：先說明待刪除期，再輸入密碼（FR-ACC-02）；沒有密碼的帳號改用 Google 重新確認（FR-ACC-11）
+function DeleteSection({ hasPassword }: { hasPassword: boolean }) {
   const headingId = useId();
   const { timezone } = useUnits();
   const { requestDeletion } = useAccount();
@@ -142,10 +143,7 @@ function DeleteSection() {
       // 已自動登出，AuthGuard 會導向登入頁；登入頁上方顯示刪除日期（AC-ACC-03）。
       // 不自己換頁：登出狀態還沒傳到 AuthGuard 前進登入頁，會被當成已登入導回首頁
       onSuccess: ({ deletionScheduledAt }) =>
-        setPendingLoginNotice({
-          message: text.deletionScheduled(...toMonthDay(deletionScheduledAt, timezone)),
-          tone: 'success',
-        }),
+        showDeletionScheduledNotice(deletionScheduledAt, timezone),
       onError: (deleteError) =>
         setError(isWrongPassword(deleteError) ? text.wrongPassword : text.actionFailed),
     });
@@ -165,7 +163,7 @@ function DeleteSection() {
       </Button>
       <DeleteAccountDialog
         isOpen={step === 'explain'}
-        onContinue={() => setStep('password')}
+        onContinue={() => setStep(hasPassword ? 'password' : 'google')}
         onClose={close}
       />
       <ConfirmPasswordDialog
@@ -175,6 +173,11 @@ function DeleteSection() {
         onClose={close}
         isSubmitting={requestDeletion.isPending}
         error={error}
+      />
+      <ConfirmGoogleDialog
+        isOpen={step === 'google'}
+        onConfirm={startGoogleReauthForDeletion}
+        onClose={close}
       />
     </section>
   );
