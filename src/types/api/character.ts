@@ -10,7 +10,7 @@ const itemIdSchema = z
   .regex(/^[a-z][a-z0-9-]*$/)
   .max(40);
 
-export const accessoryCategorySchema = z.enum(['face', 'hat', 'accessory']);
+export const accessoryCategorySchema = z.enum(['face', 'hat', 'accessory', 'sock', 'special']);
 export type AccessoryCategory = z.infer<typeof accessoryCategorySchema>;
 
 /** 目標款的免費獲得條件（coins.md「目標款條件的定義」）；第一階段只顯示條件，不判斷進度 */
@@ -25,6 +25,9 @@ export const unlockMetricSchema = z.enum([
   'goal_streak_days',
   'badge_count',
   'week_streak',
+  'coin_earned_total',
+  'event_activity_count',
+  'event_goal_met_count',
 ]);
 export type UnlockMetric = z.infer<typeof unlockMetricSchema>;
 
@@ -41,6 +44,9 @@ const lookFieldsSchema = z.object({
   faceId: itemIdSchema.nullable().describe('面飾類；null 是不佩戴'),
   hatId: itemIdSchema.nullable().describe('帽子類；null 是不佩戴'),
   accessoryId: itemIdSchema.nullable().describe('配件類；null 是不佩戴'),
+  // 舊版後端還沒有這個欄位時當成不佩戴，前端先上線也不會讀取失敗
+  sockId: itemIdSchema.nullable().default(null).describe('襪子類；null 是不佩戴'),
+  specialId: itemIdSchema.nullable().default(null).describe('特殊類；null 是不佩戴'),
 });
 
 export const saveLookRequestSchema = lookFieldsSchema;
@@ -76,8 +82,22 @@ export const accessoryEntrySchema = z.object({
   id: itemIdSchema,
   name: z.string(),
   category: accessoryCategorySchema,
-  acquire: z.enum(['basic', 'goal']).describe('basic：基本款；goal：目標款（也能用荷包蛋購買）'),
+  acquire: z
+    .enum(['basic', 'goal', 'event'])
+    .describe('basic：基本款；goal：目標款（也能用荷包蛋購買）；event：活動款（只在活動期間取得）'),
   price: z.number().int().describe('荷包蛋價格'),
+  eventStart: localDateSchema
+    .nullable()
+    .default(null)
+    .describe('活動款的活動第一天（含）；其他類型為 null'),
+  eventEnd: localDateSchema
+    .nullable()
+    .default(null)
+    .describe('活動款的活動最後一天（含）；其他類型為 null'),
+  isEventActive: z
+    .boolean()
+    .default(false)
+    .describe('活動款目前（依使用者時區）在活動期間內，商店顯示「期間限定」；其他類型為 false'),
   unlockRule: unlockRuleSchema.nullable(),
   progress: z
     .number()

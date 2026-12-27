@@ -1,7 +1,7 @@
 // 資料模型照 docs/specs/07-character/README.md 與 coins.md。時間一律是 epoch 毫秒
 import type { UnlockMetric as ApiUnlockMetric } from '@/types/api/character';
 
-export type AccessoryCategory = 'face' | 'hat' | 'accessory';
+export type AccessoryCategory = 'face' | 'hat' | 'accessory' | 'sock' | 'special';
 
 // 目標款免費獲得的條件（coins.md「條件的定義」）：metric 對應 zh-TW 的條件文字，threshold 是門檻
 export type UnlockMetric = ApiUnlockMetric;
@@ -14,14 +14,20 @@ export type CharacterLook = {
   faceId: string | null;
   hatId: string | null;
   accessoryId: string | null;
+  sockId: string | null;
+  specialId: string | null;
   updatedAt: number;
 };
 
 // 儲存造型的內容（不含 updatedAt）
-export type SaveLookInput = Pick<CharacterLook, 'colorId' | 'faceId' | 'hatId' | 'accessoryId'>;
+export type SaveLookInput = Pick<
+  CharacterLook,
+  'colorId' | 'faceId' | 'hatId' | 'accessoryId' | 'sockId' | 'specialId'
+>;
 
-// 基本款只能購買；目標款可以達成條件免費獲得，也能用荷包蛋購買（FR-COIN-10）
-export type AcquireMode = 'basic' | 'goal';
+// 基本款只能購買；目標款可以達成條件免費獲得，也能用荷包蛋購買（FR-COIN-10）；
+// 活動款只在活動期間內購買或免費獲得，拿到後永久保留（coins.md「活動款」）
+export type AcquireMode = 'basic' | 'goal' | 'event';
 export type Currency = 'coin' | 'gem';
 
 // 顏色（CharacterColor），加上本人的擁有狀態（UserColor）。彩虹的 hex 是 RAINBOW_COLOR。
@@ -46,7 +52,12 @@ export type AccessoryEntry = {
   category: AccessoryCategory;
   acquire: AcquireMode;
   price: number;
-  // 目標款的免費獲得條件；基本款是 null
+  // 活動款的活動期間（YYYY-MM-DD，兩天都含）；其他類型是 null
+  eventStart: string | null;
+  eventEnd: string | null;
+  // 活動款目前在活動期間內：商店顯示「期間限定」；其他類型是 false
+  isEventActive: boolean;
+  // 目標款與活動款的免費獲得條件；基本款是 null
   unlockRule: UnlockRule | null;
   // 目標款條件的目前數值（顯示「12 / 15」）；沒有條件或讀不到時為 null
   progress: number | null;
