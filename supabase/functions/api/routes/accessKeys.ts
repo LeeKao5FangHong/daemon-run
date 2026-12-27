@@ -82,7 +82,8 @@ export function registerAccessKeyRoutes(deps: ApiDeps) {
       path: '/me/access-keys/{id}',
       tags,
       summary: '撤銷個人存取金鑰',
-      description: '立即失效，無法復原。不是本人的金鑰回傳 not_found。',
+      description:
+        '立即失效，無法復原。不是本人的金鑰回傳 not_found。撤銷後會寄通知信並新增一則 App 內安全通知（只有金鑰名稱、時間與裝置）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { params: idParamSchema },
@@ -92,7 +93,7 @@ export function registerAccessKeyRoutes(deps: ApiDeps) {
       },
     }),
     async (c) => {
-      await revokeAccessKey(c.get('session').db, c.req.valid('param').id);
+      await revokeAccessKey(requestDeps(deps, c), c.get('session'), c.req.valid('param').id);
       return c.body(null, 204);
     },
   );

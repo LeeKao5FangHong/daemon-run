@@ -112,6 +112,40 @@ describe('accountSecurityContent', () => {
     expect(JSON.stringify(content)).not.toContain('drk_');
   });
 
+  it('撤銷個人存取金鑰：只有名稱、時間與裝置，提醒不是本人就重設密碼', () => {
+    const content = accountSecurityContent('access_key_revoked', {
+      at: AT,
+      timeZone: TZ,
+      nickname: '小明',
+      deviceLabel: 'macOS・Chrome',
+      keyName: '筆電 MCP',
+    });
+    expect(content.box.lines).toEqual([
+      '名稱：筆電 MCP',
+      '時間：2026/12/20（日）15:30',
+      '裝置：macOS・Chrome',
+    ]);
+    expect(content.warning.text).toContain('重設密碼');
+    expect(content.action.path).toBe('/forgot-password');
+    expect(content.inApp.body).toContain('筆電 MCP');
+    expect(content.inApp.link).toBe('/profile');
+    expect(JSON.stringify(content)).not.toContain('drk_');
+  });
+
+  it('金鑰即將到期：寫明名稱與到期日，提醒重新建立', () => {
+    const content = accountSecurityContent('access_key_expiring', {
+      at: AT,
+      timeZone: TZ,
+      keyName: '筆電 MCP',
+      keyExpiresAt: AT + 3 * 24 * 60 * 60 * 1000,
+    });
+    expect(content.inApp.title).toBe('個人存取金鑰即將到期');
+    expect(content.inApp.body).toContain('筆電 MCP');
+    expect(content.inApp.body).toContain('2026/12/23');
+    expect(content.inApp.body).toContain('重新建立');
+    expect(content.inApp.link).toBe('/profile');
+  });
+
   it('不過期的金鑰期限寫「不過期」', () => {
     const content = accountSecurityContent('access_key_created', {
       at: AT,

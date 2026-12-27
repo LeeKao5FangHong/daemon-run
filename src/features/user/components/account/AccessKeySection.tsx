@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/Checkbox';
 import { Dialog } from '@/components/Dialog';
 import { FieldError } from '@/components/FieldError';
 import { AlertIcon } from '@/components/icons/AlertIcon';
+import { CopyIcon } from '@/components/icons/CopyIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
@@ -182,13 +183,14 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           options={EXPIRY_OPTIONS}
           value={expiry}
           onChange={setExpiry}
+          className="max-w-none"
         />
         {expiry === 'never' && (
           <p role="alert" className="text-small font-bold text-error">
             {text.neverExpiresWarning}
           </p>
         )}
-        <Button type="submit" size="dialog" className="self-center">
+        <Button type="submit" size="dialog" className="self-start">
           {text.create}
         </Button>
       </form>
@@ -202,44 +204,59 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           {keys.map((key) => {
             const isExpired = key.expiresAt !== null && key.expiresAt <= now;
             return (
-              <li key={key.id} className="flex flex-col gap-2 rounded-input border border-line p-3">
-                <div className="flex items-center justify-between gap-3">
+              <li key={key.id} className="relative rounded-input border border-line p-3">
+                {/* 撤銷鈕在卡片右側垂直置中；內容右邊留出按鈕的位置 */}
+                <div className="flex flex-col gap-2 pr-24 @xl:pr-36">
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate font-bold">{key.name}</span>
                     <span className="font-mono text-small text-muted">{key.prefix}…</span>
                     <span className="text-small text-muted">
                       {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
                     </span>
-                    <span className="text-small text-muted">
-                      {text.createdAt(formatDate(key.createdAt))}
-                      {' · '}
-                      {key.expiresAt === null
-                        ? text.neverExpires
-                        : isExpired
-                          ? text.expired
-                          : text.expiresAt(formatDate(key.expiresAt))}
-                      {' · '}
-                      {key.lastUsedAt === null
-                        ? text.neverUsed
-                        : text.lastUsedAt(formatDate(key.lastUsedAt))}
-                    </span>
+                    {/* 手機版三項各一行；電腦版維持同一行，用「·」隔開 */}
+                    <div className="flex flex-col text-small text-muted @xl:block">
+                      <span>{text.createdAt(formatDate(key.createdAt))}</span>
+                      <span aria-hidden="true" className="hidden @xl:inline">
+                        {' · '}
+                      </span>
+                      <span>
+                        {key.expiresAt === null
+                          ? text.neverExpires
+                          : isExpired
+                            ? text.expired
+                            : text.expiresAt(formatDate(key.expiresAt))}
+                      </span>
+                      <span aria-hidden="true" className="hidden @xl:inline">
+                        {' · '}
+                      </span>
+                      <span>
+                        {key.lastUsedAt === null
+                          ? text.neverUsed
+                          : text.lastUsedAt(formatDate(key.lastUsedAt))}
+                      </span>
+                    </div>
                   </div>
-                  <Button
-                    variant="danger"
-                    size="pill"
-                    aria-label={text.revokeLabel(key.name)}
-                    onClick={() => setToRevoke(key)}
-                  >
-                    {text.revoke}
-                  </Button>
+                  <AccessKeyLogs
+                    keyId={key.id}
+                    keyName={key.name}
+                    formatDateTime={formatDateTime}
+                  />
                 </div>
-                <AccessKeyLogs keyId={key.id} keyName={key.name} formatDateTime={formatDateTime} />
+                <Button
+                  variant="danger"
+                  size="pill"
+                  className="absolute top-1/2 right-3 w-20! -translate-y-1/2 @xl:w-31!"
+                  aria-label={text.revokeLabel(key.name)}
+                  onClick={() => setToRevoke(key)}
+                >
+                  {text.revoke}
+                </Button>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="text-small text-muted">{text.empty}</p>
+        <p className="text-center text-small text-muted">{text.empty}</p>
       )}
 
       <ConfirmPasswordDialog
@@ -354,6 +371,7 @@ function CreatedKeyDialog({
   onClose: () => void;
   onCopyFailed: () => void;
 }) {
+  const inputId = useId();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(keyValue ?? '');
@@ -370,24 +388,42 @@ function CreatedKeyDialog({
       title={text.createdTitle}
       description={
         <div className="flex flex-col gap-3 text-left">
-          <p className="text-center">{text.createdDescription}</p>
-          <label className="flex flex-col gap-1 text-small font-bold">
-            {text.keyLabel}
-            <input
-              readOnly
-              value={keyValue ?? ''}
-              onFocus={(event) => event.currentTarget.select()}
-              className="focus-ring rounded-input border-2 border-primary bg-surface p-2 font-mono text-small font-normal"
-            />
-          </label>
+          <div className="-mx-4 flex justify-center text-caption font-bold text-muted">
+            <div className="flex flex-col gap-1">
+              {text.createdDescription.split('\n').map((line) => (
+                <p key={line} className="flex items-start gap-1 text-left">
+                  <AlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  {line}
+                </p>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1 text-small font-bold">
+            <label htmlFor={inputId}>{text.keyLabel}</label>
+            {/* 複製鈕放在輸入欄位最右邊 */}
+            <div className="relative">
+              <input
+                id={inputId}
+                readOnly
+                value={keyValue ?? ''}
+                onFocus={(event) => event.currentTarget.select()}
+                className="focus-ring w-full rounded-input border-2 border-primary bg-surface p-2 pr-11 font-mono text-small font-normal"
+              />
+              <button
+                type="button"
+                aria-label={text.copy}
+                onClick={() => void copy()}
+                className="focus-ring press-bounce absolute top-1/2 right-1 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-primary"
+              >
+                <CopyIcon aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </div>
         </div>
       }
       widthClass="w-95"
       onClose={onClose}
     >
-      <Button size="dialog" variant="white" onClick={copy}>
-        {text.copy}
-      </Button>
       <Button size="dialog" onClick={onClose}>
         {text.done}
       </Button>

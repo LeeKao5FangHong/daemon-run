@@ -78,6 +78,11 @@ it('建立：先輸入密碼，預設 90 天，成功後顯示一次明文，關
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByDisplayValue('drk_secret-plaintext')).toBeInTheDocument();
 
+  // 複製鈕在輸入欄位裡，視窗底下只剩「我已存好」
+  expect(within(dialog).getAllByRole('button', { name: '複製' })).toHaveLength(1);
+  await user.click(within(dialog).getByRole('button', { name: '複製' }));
+  expect(await navigator.clipboard.readText()).toBe('drk_secret-plaintext');
+
   await user.click(within(dialog).getByRole('button', { name: '我已存好' }));
   expect(screen.queryByDisplayValue('drk_secret-plaintext')).not.toBeInTheDocument();
 });
