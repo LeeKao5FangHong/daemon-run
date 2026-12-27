@@ -31,7 +31,7 @@
 
 新增 `public.gem_orders`，欄位照 README.md 的 GemOrder：`id uuid`、`user_id`、`gems`（check in 30, 50, 100, 150, 300）、`amount_twd`（check = gems）、`provider`（check = `'ecpay'`）、`provider_order_id text unique not null`（check `^[A-Za-z0-9]{1,20}$`）、`provider_trade_no text unique`、`status`（pending／paid／failed／canceled／refunded，預設 pending）、`payment_type text`、`payment_info jsonb`、`expires_at timestamptz`、`created_at`、`paid_at`。`payment_info`、`expires_at` 本 change 不寫入，保留給 #232。
 
-`provider_order_id` 格式：`DR` + UTC 時間 `yyMMddHHmmss`（12 碼）+ 6 碼大寫英數隨機碼，共 20 碼。由 `create_gem_order` 在資料庫內產生，撞到 unique 時重新產生，最多 3 次（實作時改在資料庫產生，api 函式不必處理重試）。
+`provider_order_id` 格式：`DR` + UTC 時間 `yyMMddHHmmss`（12 碼）+ 6 碼大寫十六進位隨機碼（取自 UUID），共 20 碼。由 `create_gem_order` 在資料庫內產生，撞到 unique 時重新產生，最多 3 次（實作時改在資料庫產生，api 函式不必處理重試）。
 
 替代方案：直接把 UUID 去掉連字號（32 碼）送綠界 → 超過 20 碼，不可行；用流水號 → 需要額外 sequence，且容易被猜到下單量。
 
@@ -141,7 +141,7 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 
 新增 Hook `useGemOrder(orderId)`（元件表沒有，理由：返回後要輪詢訂單狀態，與 `useWallet` 分開才能獨立控制重查間隔），用 TanStack Query 的 `refetchInterval`，狀態變 paid 時 invalidate `characterKeys.wallet`。
 
-`ShopPage` 恢復兩個分頁：分頁由網址 `tab` 參數決定（預設 outfit），`WalletBar` 傳入 `onAddGems` 切到 gem 分頁。`ShopGemTab` 讀 `order`、`result` 顯示結果訊息（`role="status"`；失敗類用 `role="alert"`），使用者關閉訊息或切換分頁時移除網址上的 `order`、`result`。`GEM_PACKS` 與 `GemPack` 改為五種方案；`GemPackCard` 的圖依方案大小對應。
+`ShopPage` 恢復兩個分頁：分頁由網址 `tab` 參數決定（預設 outfit），`WalletBar` 傳入 `onAddGems` 切到 gem 分頁。`ShopGemTab` 讀 `order`、`result` 以彈窗顯示結果（見「返回商店的網址與結果區分」）；入帳後等重新取得的餘額回來才顯示購買完成，之前維持處理中，避免顯示舊餘額。按確定或切換分頁時移除網址上的 `order`、`result`。`GEM_PACKS` 與 `GemPack` 改為五種方案；`GemPackCard` 的圖依方案大小對應。
 
 ## Implementation Contract
 

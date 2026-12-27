@@ -713,6 +713,33 @@ describe('購買鹹酥雞的付款結果', () => {
     });
   });
 
+  it('AC-SHOP-18：入帳後等新的餘額取得才改為購買完成，不先顯示舊餘額', async () => {
+    withOrder('pending', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.processing.title);
+
+    // 入帳後重新取得餘額的請求先卡住
+    let releaseWallet = () => {};
+    vi.spyOn(shopApi, 'getWallet').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseWallet = () => resolve({ coinBalance: 1280, gemBalance: 42 });
+        }),
+    );
+    const getOrder = vi.spyOn(shopApi, 'getGemOrder');
+    withOrder('paid', 42);
+    await waitFor(
+      async () => expect((await getOrder.mock.results.at(-1)?.value)?.status).toBe('paid'),
+      { timeout: 3000 },
+    );
+
+    expect(dialog).not.toHaveTextContent(result.done.description(30, 12));
+    expect(dialog).toHaveTextContent(result.processing.title);
+    releaseWallet();
+    await waitFor(() => expect(dialog).toHaveTextContent(result.done.description(30, 42)));
+  });
+
   it('AC-SHOP-12 canceled payment does not credit gems：按上一頁回來彈窗說明未完成付款，鹹酥雞仍為 12', async () => {
     withOrder('pending', 12);
     sessionStorage.setItem('gemOrder:pending', ORDER_ID);

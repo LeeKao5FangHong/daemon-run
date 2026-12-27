@@ -528,3 +528,25 @@ describe('POST /payments/ecpay/notify', () => {
     expect((await orderOf(failed.id)).status).toBe('failed');
   });
 });
+
+// 付款流程結束後綠界把瀏覽器帶回這裡（OrderResultURL）：只轉址，入帳只看付款結果通知（FR-SHOP-08）
+describe('POST /payments/ecpay/return', () => {
+  it('帶著付款成功的結果回來也只轉回商店，訂單仍是待付款、不入帳', async () => {
+    const user = await newUser(12);
+    const order = await createOrder(user, 30);
+
+    const response = await stageApp.request('/api/v1/payments/ecpay/return', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(await notification(order)).toString(),
+    });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('Location')).toBe(
+      `https://app.example.com/shop?tab=gem&order=${order.id}&result=done`,
+    );
+    expect((await orderOf(order.id)).status).toBe('pending');
+    expect(await gemsOf(user)).toBe(12);
+    expect(await gemLedgerOf(user)).toEqual([]);
+  });
+});

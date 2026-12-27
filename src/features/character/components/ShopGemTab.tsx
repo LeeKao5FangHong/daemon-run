@@ -121,11 +121,14 @@ function PaymentResultDialog({ returned, onClose }: { returned: Returned; onClos
   const wallet = useWallet();
   const result = text.result;
   const status = order.data?.status;
+  // 入帳後會重新取得餘額；取得之前快取的是舊餘額，先維持處理中，不顯示錯的數字
+  const isWalletFresh =
+    wallet.data !== undefined && !wallet.isFetching && wallet.dataUpdatedAt >= order.dataUpdatedAt;
 
   let view: ResultView | undefined;
   if (returned.via === 'back' || (returned.via === 'left' && status === 'pending')) {
     view = { tone: 'warning', ...result.notCompleted };
-  } else if (status === 'paid' && order.data && wallet.data) {
+  } else if (status === 'paid' && order.data && wallet.data && isWalletFresh) {
     view = {
       tone: 'success',
       title: result.done.title,
@@ -133,7 +136,10 @@ function PaymentResultDialog({ returned, onClose }: { returned: Returned; onClos
     };
   } else if (status === 'failed') {
     view = { tone: 'error', ...result.failed };
-  } else if (returned.via === 'done' && (status === 'pending' || order.isError)) {
+  } else if (
+    (returned.via === 'done' && (status === 'pending' || order.isError)) ||
+    status === 'paid'
+  ) {
     // 通知還沒到不算失敗（AC-SHOP-18）；查詢失敗也先當作處理中
     view = {
       tone: 'pending',
