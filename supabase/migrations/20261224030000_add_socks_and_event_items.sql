@@ -33,7 +33,8 @@ alter table public.accessories
   add constraint accessories_acquire_check
     check (acquire in ('basic', 'goal', 'event')),
   -- 基本款沒有條件、目標款一定有條件、活動款的免費條件可以不設（coins.md「活動款」）
-  add constraint accessories_unlock_rule_check
+  -- 不能叫 accessories_unlock_rule_check：那是 create_character_system 中 unlock_rule 欄位（jsonb 型別）檢查自動產生的名稱，上面沒有刪掉它
+  add constraint accessories_acquire_unlock_rule_check
     check (
       (acquire = 'basic' and unlock_rule is null)
       or (acquire = 'goal' and unlock_rule is not null)
