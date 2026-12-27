@@ -198,6 +198,13 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 - 取消：綠界付款頁沒有「返回商店」按鈕，與原本的 design 不同（已改上面「返回商店的網址與結果區分」）。按瀏覽器上一頁回到商店，畫面正常、確認視窗沒有卡住，50 個的訂單維持 pending、未入帳。
 - 通知重送：每筆已付款訂單在 `wallet_ledger` 都只有一筆；資料庫測試另涵蓋同一通知送兩次。
 
+### 本機實測結果（tasks 4.4～4.6，2026-12-27，同上環境）
+
+- 付款成功：回到商店跳出「購買完成」彈窗；訂單 paid、`wallet_ledger` 一筆；通知中心多一則「購買鹹酥雞完成／已購買 30 個鹹酥雞，目前共 90 個」，連結 `/shop?tab=gem`、通道 `in_app`。
+- 付款失敗：一筆訂單由綠界回報失敗，彈窗顯示付款失敗；訂單 failed、未入帳；通知中心多一則「鹹酥雞付款失敗」。
+- 按上一頁取消：跳出「未完成付款」彈窗；訂單維持 pending、未入帳、沒有通知。
+- quick tunnel 網址失效後要重開 tunnel，並更新 `APP_URL`、`ECPAY_CALLBACK_BASE_URL` 再重啟函式（serve 偵測到檔案變更的自動重載不會重讀 env 檔）；在舊網址期間建立的訂單會一直是 pending，因為綠界的通知送不到。
+
 ## Migration Plan
 
 1. 新增 migration（`gem_orders` 與兩個函式）。
