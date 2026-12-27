@@ -458,6 +458,8 @@ describe('展示設定與別人看到的內容（FR-FRND-08..18、NFR-FRND-01）
       faceId: null,
       hatId: null,
       accessoryId: null,
+      sockId: null,
+      specialId: null,
     });
     expect(empty.outfitCount).toBe(0);
 
@@ -476,6 +478,8 @@ describe('展示設定與別人看到的內容（FR-FRND-08..18、NFR-FRND-01）
         faceId: 'sunglasses',
         hatId: 'cap',
         accessoryId: null,
+        sockId: null,
+        specialId: null,
       });
       expect(card.outfitCount).toBe(2);
 
