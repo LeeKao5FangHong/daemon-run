@@ -675,6 +675,8 @@ describe('商店', () => {
   });
 });
 
+const resultDialog = () => screen.findByRole('dialog');
+
 describe('購買鹹酥雞的付款結果', () => {
   const ORDER_ID = '11111111-1111-4111-8111-111111111111';
   const result = shop.gem.result;
@@ -688,7 +690,6 @@ describe('購買鹹酥雞的付款結果', () => {
   });
   const withOrder = (status: 'pending' | 'paid' | 'failed', gemBalance: number) =>
     resetSampleCharacter({ wallet: { coinBalance: 1280, gemBalance }, gemOrders: [order(status)] });
-  const resultDialog = () => screen.findByRole('dialog');
 
   it('AC-SHOP-11 completed payment credits gems：返回後彈窗顯示購買完成與 42 個', async () => {
     withOrder('paid', 42);
@@ -720,7 +721,7 @@ describe('購買鹹酥雞的付款結果', () => {
     expect(dialog).toHaveTextContent(result.processing.title);
 
     // 入帳後重新取得餘額的請求先卡住
-    let releaseWallet = () => {};
+    let releaseWallet: (() => void) | undefined;
     vi.spyOn(shopApi, 'getWallet').mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -736,7 +737,7 @@ describe('購買鹹酥雞的付款結果', () => {
 
     expect(dialog).not.toHaveTextContent(result.done.description(30, 12));
     expect(dialog).toHaveTextContent(result.processing.title);
-    releaseWallet();
+    releaseWallet?.();
     await waitFor(() => expect(dialog).toHaveTextContent(result.done.description(30, 42)));
   });
 
