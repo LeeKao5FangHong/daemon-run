@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
+import type { AccessKeyScope } from '../../../src/types/api/accessKeys.ts';
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
 import { allowAccessKeyRequest } from './services/accessKeyRateLimit.ts';
@@ -130,21 +131,22 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const READ_METHODS = new Set(['GET', 'HEAD']);
 
 /**
- * 個人存取金鑰可讀的路徑（白名單，預設拒絕，之後新增的端點不會自動開放）：運動紀錄、趨勢、標籤。
+ * 個人存取金鑰可讀的路徑（白名單，預設拒絕，之後新增的端點不會自動開放），依金鑰的範圍分組（#250）：
+ * records 運動紀錄、trends 趨勢、tags 標籤。
  * 不開放：個人資料與信箱（/me、/auth）、通知、好友與邀請碼、荷包蛋與角色、已刪除的紀錄、徽章。
  * 目前沒有任何端點回傳 GPS 座標（紀錄詳情只有 hasTrack），activities.test.ts 守住這點。
  */
-const ACCESS_KEY_READABLE_PATHS: readonly RegExp[] = [
-  /^\/activities$/,
-  /^\/activities\/max-distance$/,
-  /^\/activities\/[0-9a-f-]{36}$/i,
-  /^\/trends\/(summary|weekly-kcal|personal-records)$/,
-  /^\/tags$/,
-];
+const ACCESS_KEY_SCOPE_PATHS: Record<AccessKeyScope, readonly RegExp[]> = {
+  records: [/^\/activities$/, /^\/activities\/max-distance$/, /^\/activities\/[0-9a-f-]{36}$/i],
+  trends: [/^\/trends\/(summary|weekly-kcal|personal-records)$/],
+  tags: [/^\/tags$/],
+};
 
-function isAccessKeyReadable(path: string): boolean {
+function isAccessKeyReadable(path: string, scopes: readonly AccessKeyScope[]): boolean {
   const relative = path.replace(/^\/api\/v1/, '').replace(/\/+$/, '');
-  return ACCESS_KEY_READABLE_PATHS.some((pattern) => pattern.test(relative));
+  return scopes.some((scope) =>
+    ACCESS_KEY_SCOPE_PATHS[scope].some((pattern) => pattern.test(relative)),
+  );
 }
 
 /**
@@ -169,8 +171,8 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
       const owner = await findAccessKeyOwner(deps.admin, bearer);
       if (!owner) throw new EndpointError('unauthorized');
       if (!allowAccessKeyRequest(owner.keyId)) throw new EndpointError('rate_limited');
-      // 金鑰只能讀、只能讀白名單內的路徑（#247），在查任何資料之前就擋下
-      if (!READ_METHODS.has(c.req.method) || !isAccessKeyReadable(c.req.path)) {
+      // 金鑰只能讀、只能讀白名單內且在範圍內的路徑（#247、#250），在查任何資料之前就擋下
+      if (!READ_METHODS.has(c.req.method) || !isAccessKeyReadable(c.req.path, owner.scopes)) {
         throw new EndpointError('access_key_forbidden');
       }
       const identity = await accessKeyIdentity(deps, owner);

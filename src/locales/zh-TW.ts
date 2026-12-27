@@ -1513,6 +1513,15 @@ export const zhTW = {
       namePlaceholder: '例如：筆電的 MCP',
       nameRequired: '請輸入金鑰名稱',
       nameTooLong: (max: number) => `名稱最多 ${max} 字`,
+      scopes: '可讀取的範圍',
+      scopeOptions: {
+        records: '運動紀錄（列表、詳情、最長距離）',
+        trends: '趨勢統計',
+        tags: '標籤',
+      },
+      scopeLabels: { records: '運動紀錄', trends: '趨勢統計', tags: '標籤' },
+      scopesRequired: '至少要選一項範圍',
+      scopesOf: (labels: string) => `範圍：${labels}`,
       expiry: '有效期限',
       expiryOptions: {
         '1': '1 天',
