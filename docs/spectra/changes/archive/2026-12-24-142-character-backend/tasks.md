@@ -36,5 +36,7 @@
 - [x] 5.1 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run test` 通過；本機 `npm run test:db` 通過（d512ab5：lint 0 錯誤、format、typecheck 通過；test 1438/1440，失敗的元件展示頁與 AC-TRD-02 是逾時，dev 上同樣時好時壞，與本 PR 無關；本機 Docker `test:db -- character coins` 29/29）
 - [x] 5.2 本機截圖：衣櫃、商店、購買確認（含餘額不足）、結果畫面的荷包蛋；手機與電腦、淺色與深色
 - [x] 5.3 #188 合併後：`internal.coin_daily_goal` 改讀 `daily_goal_changes`，補 AC-COIN-39 的測試 [after: #188]
-  - 2026-12-23 在 #188 合併 dev 時完成：新增 `20261223060000_coin_daily_goal_from_changes.sql`；`supabase/tests/coins.test.ts` 補 AC-COIN-39，`newUser` 把第一次設定的生效日往前移 30 天（紀錄多補在前幾天），AC-COIN-38 改用今天的紀錄。`test:db` 尚未執行
-- [ ] 5.4 合併後部署到 dev 專案，用兩台裝置確認造型同步（AC-CHAR-09）；同時跑 `npm run test:db -- character coins`
+  - 2026-12-23 在 #188 合併 dev 時完成：新增 `20261223060000_coin_daily_goal_from_changes.sql`；`supabase/tests/coins.test.ts` 補 AC-COIN-39，`newUser` 把第一次設定的生效日往前移 30 天（紀錄多補在前幾天），AC-COIN-38 改用今天的紀錄。`test:db` 尚未執行（2026-12-24 已在 dev 專案執行並通過，見 5.4）
+- [x] 5.4 合併後部署到 dev 專案，用兩台裝置確認造型同步（AC-CHAR-09）；同時跑 `npm run test:db -- character coins`
+  - 2026-12-23：#200 合併後由 `deploy-dev.yml` 自動部署（套用 `20261223030000_create_character_system.sql`、部署 api），同日在 dev 專案跑 `test:db -- character coins` 31/31 通過
+  - 2026-12-24：在 dev（df0378a，含 #188）跑完整的 `npm run test:db`，character、coins（含 AC-COIN-39）都通過；唯一失敗的是 `apiGateway.test.ts` 的登入 Cookie 數量，與本 change 無關，在 40-email-notifications 的封存 PR 修正。在 beta 網站用兩台裝置確認造型同步：首頁與運動中畫面的吉祥物都戴著棒球帽
