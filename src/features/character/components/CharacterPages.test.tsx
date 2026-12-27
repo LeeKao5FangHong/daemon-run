@@ -753,6 +753,17 @@ describe('購買鹹酥雞的付款結果', () => {
     expect(sessionStorage.getItem('gemOrder:pending')).toBeNull();
   });
 
+  it('AC-SHOP-12：按上一頁回來只查一次訂單，不重複查詢', async () => {
+    withOrder('pending', 12);
+    sessionStorage.setItem('gemOrder:pending', ORDER_ID);
+    const getOrder = vi.spyOn(shopApi, 'getGemOrder');
+    renderAt('/shop?tab=gem');
+
+    expect(await resultDialog()).toHaveTextContent(result.notCompleted.title);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(getOrder).toHaveBeenCalledTimes(1);
+  });
+
   it('FR-SHOP-08：從綠界的返回商店（result=back）回來也說明未完成付款', async () => {
     withOrder('pending', 12);
     renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=back`);

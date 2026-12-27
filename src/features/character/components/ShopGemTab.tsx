@@ -117,7 +117,9 @@ type ResultView = {
 
 // 付款結果彈窗：購買完成、處理中（入帳後同一個彈窗換成購買完成）、付款失敗、未完成付款
 function PaymentResultDialog({ returned, onClose }: { returned: Returned; onClose: () => void }) {
-  const order = useGemOrder(returned.via === 'back' ? undefined : returned.orderId);
+  const order = useGemOrder(returned.via === 'back' ? undefined : returned.orderId, {
+    shouldPoll: returned.via === 'done',
+  });
   const wallet = useWallet();
   const result = text.result;
   const status = order.data?.status;

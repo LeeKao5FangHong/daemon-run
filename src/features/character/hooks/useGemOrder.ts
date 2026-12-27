@@ -8,15 +8,18 @@ import { characterKeys } from '../queryKeys';
 const POLL_MS = 1000;
 const MAX_POLLS = 30;
 
-// 回到商店後的訂單狀態（FR-SHOP-08、NFR-SHOP-05）；入帳後重新取得餘額
-export function useGemOrder(orderId: string | undefined) {
+// 回到商店後的訂單狀態（FR-SHOP-08、NFR-SHOP-05）；入帳後重新取得餘額。
+// shouldPoll：只有經綠界正常返回（result=done）時才等通知，按上一頁回來的查一次就好
+export function useGemOrder(orderId: string | undefined, { shouldPoll = true } = {}) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: characterKeys.gemOrder(orderId ?? ''),
     queryFn: () => shopApi.getGemOrder(orderId ?? ''),
     enabled: orderId !== undefined,
     refetchInterval: ({ state }) =>
-      state.data?.status === 'pending' && state.dataUpdateCount < MAX_POLLS ? POLL_MS : false,
+      shouldPoll && state.data?.status === 'pending' && state.dataUpdateCount < MAX_POLLS
+        ? POLL_MS
+        : false,
   });
 
   const status = query.data?.status;
@@ -26,5 +29,8 @@ export function useGemOrder(orderId: string | undefined) {
 
   // 結果物件沒有更新次數，從快取的狀態讀；每次更新都會重新渲染，所以值是新的
   const updates = queryClient.getQueryState(characterKeys.gemOrder(orderId ?? ''))?.dataUpdateCount;
-  return { ...query, isPollingStopped: status === 'pending' && (updates ?? 0) >= MAX_POLLS };
+  return {
+    ...query,
+    isPollingStopped: shouldPoll && status === 'pending' && (updates ?? 0) >= MAX_POLLS,
+  };
 }
