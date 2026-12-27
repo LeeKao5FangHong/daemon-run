@@ -27,5 +27,5 @@
 
 ## 5. 整合確認
 
-- [ ] 5.1 [after: 4.4, 4.6] Credit gems only from a confirmed payment 的雲端確認：在雲端開發專案設定綠界測試環境的 `ECPAY_*`（由使用者設定，不設 `ECPAY_CALLBACK_BASE_URL`）後，手動走一次信用卡付款成功（餘額 +30、流水 +30）與一次在綠界頁按上一頁取消（餘額不變、彈窗顯示未完成付款），並確認通知中心有購買完成的通知。驗證方式：把操作與結果記在 PR 說明
+- [ ] 5.1 [after: 4.4, 4.6] Credit gems only from a confirmed payment 的雲端確認：dev 專案只放已合併的變更，改在驗證用專案（verify，`qsccqyhvgoxvnzhtsonk`）推送這個分支的 migration 並部署 `api`，由使用者在 verify 設定綠界測試環境的 `ECPAY_*` 與 `APP_URL`（本機前端 `http://localhost:5173`；不設 `ECPAY_CALLBACK_BASE_URL`），前端以 `npm run dev -- --mode verify` 開啟後，手動走一次信用卡付款成功（餘額 +30、流水 +30）與一次在綠界頁按上一頁取消（餘額不變、彈窗顯示未完成付款），並確認通知中心有購買完成的通知。驗證方式：把操作與結果記在 PR 說明
 - [ ] 5.2 [after: 5.1] 完成前檢查：`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test`、`npm run test:db` 全部通過；確認日誌沒有記錄付款資料（NFR-COM-03）、HashKey 與 HashIV 只來自環境變數（NFR-SHOP-04）、訂單時間不在畫面顯示所以不涉及時區換算（NFR-COM-10）；PR 說明寫明 `cloudflared` 的用途與注意事項（只在本機測試時用、網址公開、測完關閉）。驗證方式：指令輸出、`git grep` HashKey 結果與 PR 說明
