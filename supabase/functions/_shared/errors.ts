@@ -33,7 +33,7 @@ export const endpointErrorStatus = {
   item_not_owned: 403,
   already_owned: 409,
   insufficient_coins: 409,
-  // 沒有密碼的帳號做敏感操作前，要先在 5 分鐘內重新用 Google 登入確認（FR-ACC-11）
+  // 沒有密碼的帳號做敏感操作前，要先在 5 分鐘內重新用 Google 登入確認（FR-ACC-14）
   reauth_required: 403,
 } as const;
 

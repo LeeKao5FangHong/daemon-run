@@ -16,7 +16,7 @@ import { showDeletionScheduledNotice } from './deletionDate';
 const text = zhTW.user.account;
 
 // 沒有密碼的帳號用 Google 確認完後，後端導回設定頁並帶 ?reauth=。
-// delete：確認成功，自動申請刪除帳號（AC-ACC-16）；failed：取消或失敗，帳號不變，只顯示提示。
+// delete：確認成功，自動申請刪除帳號（AC-ACC-25）；failed：取消或失敗，帳號不變，只顯示提示。
 // 放在設定頁最外層，帳號設定區塊收合時也會處理；不畫任何東西
 export function GoogleReauthHandler() {
   const [searchParams, setSearchParams] = useSearchParams();

@@ -251,7 +251,7 @@ it('沒按筆之前不能改密碼；改好後自動鎖回去', async () => {
   expect(screen.getByRole('button', { name: '編輯密碼' })).toHaveAttribute('aria-pressed', 'false');
 });
 
-it('AC-ACC-15 用 Google 建立且沒設過密碼的帳號：沒有「修改密碼」，Google 顯示「已連接」', async () => {
+it('AC-ACC-24 用 Google 建立且沒設過密碼的帳號：沒有「修改密碼」，Google 顯示「已連接」', async () => {
   const user = userEvent.setup();
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({
     ...USER,
@@ -267,7 +267,7 @@ it('AC-ACC-15 用 Google 建立且沒設過密碼的帳號：沒有「修改密�
   expect(screen.queryByRole('region', { name: '修改密碼' })).not.toBeInTheDocument();
 });
 
-it('FR-ACC-11 信箱密碼帳號沒連過 Google：有「修改密碼」，Google 顯示「尚未連接」', async () => {
+it('FR-ACC-14 信箱密碼帳號沒連過 Google：有「修改密碼」，Google 顯示「尚未連接」', async () => {
   const user = userEvent.setup();
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
@@ -280,7 +280,7 @@ it('FR-ACC-11 信箱密碼帳號沒連過 Google：有「修改密碼」，Googl
 
 const GOOGLE_ONLY_USER: CurrentUser = { ...USER, hasPassword: false, googleLinked: true };
 
-it('AC-ACC-16 沒有密碼的帳號按刪除帳號：不問密碼，改請用 Google 確認', async () => {
+it('AC-ACC-25 沒有密碼的帳號按刪除帳號：不問密碼，改請用 Google 確認', async () => {
   const user = userEvent.setup();
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(GOOGLE_ONLY_USER);
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
@@ -300,7 +300,7 @@ it('AC-ACC-16 沒有密碼的帳號按刪除帳號：不問密碼，改請用 Go
   expect(request).not.toHaveBeenCalled();
 });
 
-it('AC-ACC-16 Google 確認成功回到設定頁：自動申請刪除、登出並顯示刪除日期', async () => {
+it('AC-ACC-25 Google 確認成功回到設定頁：自動申請刪除、登出並顯示刪除日期', async () => {
   let isSignedIn = true;
   vi.spyOn(authService, 'getCurrentUser').mockImplementation(() =>
     Promise.resolve(isSignedIn ? GOOGLE_ONLY_USER : null),
@@ -322,7 +322,7 @@ it('AC-ACC-16 Google 確認成功回到設定頁：自動申請刪除、登出�
   expect(router.state.location.pathname).toBe('/login');
 });
 
-it('AC-ACC-16 Google 確認取消或失敗：帳號不變，顯示提示', async () => {
+it('AC-ACC-25 Google 確認取消或失敗：帳號不變，顯示提示', async () => {
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(GOOGLE_ONLY_USER);
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
   const request = vi.spyOn(accountApi, 'requestDeletion');
@@ -335,7 +335,7 @@ it('AC-ACC-16 Google 確認取消或失敗：帳號不變，顯示提示', async
   expect(router.state.location.search).toBe('');
 });
 
-it('AC-ACC-16 回來時後端說已超過 5 分鐘：帳號不變，顯示提示', async () => {
+it('AC-ACC-25 回來時後端說已超過 5 分鐘：帳號不變，顯示提示', async () => {
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(GOOGLE_ONLY_USER);
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(PROFILE);
   vi.spyOn(accountApi, 'requestDeletion').mockRejectedValue(new ApiError(403, 'reauth_required'));

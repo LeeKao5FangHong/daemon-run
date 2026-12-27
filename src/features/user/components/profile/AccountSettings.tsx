@@ -31,7 +31,7 @@ const isWrongPassword = (error: unknown) =>
 type DeleteStep = 'closed' | 'explain' | 'password' | 'google';
 
 // 帳號設定：信箱只能看；Google 只顯示連接狀態，MVP 不在這裡手動連接或解除（暫定）。
-// 用 Google 建立且沒設過密碼的帳號沒有密碼可改，不顯示修改密碼（FR-ACC-11）。
+// 用 Google 建立且沒設過密碼的帳號沒有密碼可改，不顯示修改密碼（FR-ACC-14）。
 // 修改密碼、刪除帳號（FR-ACC-01、02）沒有設計稿，版面與文字暫定
 export function AccountSettings() {
   // 顯示登入中的帳號；沒有登入狀態時（測試）用個人資料的信箱
@@ -124,7 +124,7 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
   );
 }
 
-// 刪除帳號：先說明待刪除期，再輸入密碼（FR-ACC-02）；沒有密碼的帳號改用 Google 重新確認（FR-ACC-11）
+// 刪除帳號：先說明待刪除期，再輸入密碼（FR-ACC-02）；沒有密碼的帳號改用 Google 重新確認（FR-ACC-14）
 function DeleteSection({ hasPassword }: { hasPassword: boolean }) {
   const headingId = useId();
   const { timezone } = useUnits();

@@ -1,4 +1,4 @@
-// 沒有密碼的帳號做敏感操作前，重新用 Google 登入確認（FR-ACC-11、AC-ACC-16；暫定 5 分鐘內有效）。
+// 沒有密碼的帳號做敏感操作前，重新用 Google 登入確認（FR-ACC-14、AC-ACC-25；暫定 5 分鐘內有效）。
 // 證明來自 Supabase 簽發的 access token 裡的 amr 欄位：每種登入方式都記一筆 { method, timestamp }，
 // 用 Google 登入是 method "oauth"。token 本身已由 requireSession 向 Supabase Auth 驗證過，這裡只讀內容。
 export const REAUTH_WINDOW_MS = 5 * 60 * 1000;

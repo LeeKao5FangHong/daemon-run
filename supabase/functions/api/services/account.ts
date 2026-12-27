@@ -212,7 +212,7 @@ export async function requestAccountDeletion(
       throw new EndpointError('invalid_password');
     }
   } else if (!hasRecentGoogleAuth(session.accessToken)) {
-    // 沒有密碼的帳號：5 分鐘內剛用 Google 登入確認過才能刪除（FR-ACC-11）
+    // 沒有密碼的帳號：5 分鐘內剛用 Google 登入確認過才能刪除（FR-ACC-14）
     throw new EndpointError('reauth_required');
   }
 

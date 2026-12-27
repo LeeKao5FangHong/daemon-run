@@ -12,7 +12,7 @@ export type AccountApi = {
   changePassword(input: ChangePasswordRequest): Promise<void>;
   /**
    * 進入 30 天待刪除期並登出所有裝置；密碼錯誤時丟出 invalid_password（FR-ACC-02）。
-   * 沒有密碼的帳號不傳密碼，後端看 5 分鐘內是否重新用 Google 確認過，沒有時丟出 reauth_required（FR-ACC-11）
+   * 沒有密碼的帳號不傳密碼，後端看 5 分鐘內是否重新用 Google 確認過，沒有時丟出 reauth_required（FR-ACC-14）
    */
   requestDeletion(password?: string): Promise<RequestDeletionResponse>;
   /** 待刪除期間取消刪除（FR-ACC-03） */

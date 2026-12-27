@@ -32,7 +32,7 @@ function fakeAdmin({ hasProfile = false }: FakeOptions = {}) {
     }),
     rpc: async (name: string, args: unknown) => {
       if (name === 'register_login_device') calls.registerDevice(args);
-      // 用 Google 建立的帳號：沒有密碼、已連接 Google（FR-ACC-11）
+      // 用 Google 建立的帳號：沒有密碼、已連接 Google（FR-ACC-14）
       if (name === 'auth_sign_in_methods') {
         return { data: [{ has_password: false, google_linked: true }], error: null };
       }
@@ -265,7 +265,7 @@ describe('Google 登入的小工具', () => {
   });
 });
 
-describe('Google 重新確認身分（FR-ACC-11）', () => {
+describe('Google 重新確認身分（FR-ACC-14）', () => {
   const reauthCookie = (access: string) => ({
     Cookie: `${cookieHeader.Cookie}; dr_oauth_p=delete; dr_access=${access}`,
   });
@@ -282,7 +282,7 @@ describe('Google 重新確認身分（FR-ACC-11）', () => {
     expect(response.headers.getSetCookie().join('\n')).toMatch(/dr_oauth_p=delete/);
   });
 
-  it('AC-ACC-16 同一個帳號確認成功：換新登入 Cookie，回設定頁，不發新裝置通知', async () => {
+  it('AC-ACC-25 同一個帳號確認成功：換新登入 Cookie，回設定頁，不發新裝置通知', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => tokenResponse()),
@@ -299,7 +299,7 @@ describe('Google 重新確認身分（FR-ACC-11）', () => {
     expect(calls.updateUser).not.toHaveBeenCalled();
   });
 
-  it('AC-ACC-16 Google 帳號和登入中的帳號不同：失敗，不換登入', async () => {
+  it('AC-ACC-25 Google 帳號和登入中的帳號不同：失敗，不換登入', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => tokenResponse()),
@@ -314,7 +314,7 @@ describe('Google 重新確認身分（FR-ACC-11）', () => {
     expect(response.headers.getSetCookie().join('\n')).not.toContain('dr_access=');
   });
 
-  it('AC-ACC-16 沒有登入中的帳號，或使用者取消：失敗', async () => {
+  it('AC-ACC-25 沒有登入中的帳號，或使用者取消：失敗', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => tokenResponse()),
@@ -334,7 +334,7 @@ describe('Google 重新確認身分（FR-ACC-11）', () => {
 });
 
 describe('currentUserOf', () => {
-  it('AC-ACC-15 回傳帳號有沒有密碼、有沒有連 Google', async () => {
+  it('AC-ACC-24 回傳帳號有沒有密碼、有沒有連 Google', async () => {
     const { admin } = fakeAdmin({ hasProfile: true });
     const deps = { admin } as unknown as ApiDeps;
 

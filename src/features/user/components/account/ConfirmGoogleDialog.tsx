@@ -12,7 +12,7 @@ type ConfirmGoogleDialogProps = {
 
 const text = zhTW.user.account;
 
-// 沒有密碼的帳號在敏感操作前重新用 Google 確認，取代輸入密碼（FR-ACC-11）
+// 沒有密碼的帳號在敏感操作前重新用 Google 確認，取代輸入密碼（FR-ACC-14）
 export function ConfirmGoogleDialog({ isOpen, onConfirm, onClose }: ConfirmGoogleDialogProps) {
   return (
     <Dialog

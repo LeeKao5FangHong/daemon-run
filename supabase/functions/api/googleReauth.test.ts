@@ -1,4 +1,4 @@
-// 不連網路的測試：沒有密碼的帳號用 Google 重新確認（FR-ACC-11、AC-ACC-16）
+// 不連網路的測試：沒有密碼的帳號用 Google 重新確認（FR-ACC-14、AC-ACC-25）
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -28,7 +28,7 @@ export function fakeToken(payload: Record<string, unknown>): string {
 }
 
 describe('hasRecentGoogleAuth', () => {
-  it('AC-ACC-16 5 分鐘內用 Google 登入過：通過', () => {
+  it('AC-ACC-25 5 分鐘內用 Google 登入過：通過', () => {
     const token = fakeToken({ amr: [{ method: 'oauth', timestamp: sec(NOW - 60_000) }] });
 
     expect(hasRecentGoogleAuth(token, NOW)).toBe(true);
@@ -99,7 +99,7 @@ function sessionWith(accessToken: string): SessionInfo {
 }
 
 describe('requestAccountDeletion（沒有密碼的帳號）', () => {
-  it('AC-ACC-16 剛用 Google 確認過：進入待刪除期並登出所有裝置', async () => {
+  it('AC-ACC-25 剛用 Google 確認過：進入待刪除期並登出所有裝置', async () => {
     const { deps, signOut, update } = fakeDeps(false);
     const token = fakeToken({ amr: [{ method: 'oauth', timestamp: sec(Date.now()) }] });
 
@@ -110,7 +110,7 @@ describe('requestAccountDeletion（沒有密碼的帳號）', () => {
     expect(result.deletionScheduledAt - result.deletionRequestedAt).toBe(30 * 24 * 3_600_000);
   });
 
-  it('AC-ACC-16 沒有重新確認：回 reauth_required，帳號不變', async () => {
+  it('AC-ACC-25 沒有重新確認：回 reauth_required，帳號不變', async () => {
     const { deps, signOut, update } = fakeDeps(false);
     const token = fakeToken({ amr: [{ method: 'oauth', timestamp: sec(Date.now() - 3_600_000) }] });
 

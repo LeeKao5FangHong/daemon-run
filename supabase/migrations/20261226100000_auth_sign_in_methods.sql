@@ -1,4 +1,4 @@
--- 帳號設定要知道這個帳號「有沒有設密碼」「有沒有連 Google」（FR-ACC-11、FR-AUTH-20）：
+-- 帳號設定要知道這個帳號「有沒有設密碼」「有沒有連 Google」（FR-ACC-14、FR-AUTH-20）：
 -- 用 Google 建立的帳號沒有密碼，要隱藏修改密碼、刪除帳號改用 Google 重新確認。
 -- 密碼只存在 auth.users.encrypted_password（API 不會回傳），所以用 security definer 函式讀。
 -- 沒有這個使用者時不回傳任何列，呼叫端當作兩者皆無。

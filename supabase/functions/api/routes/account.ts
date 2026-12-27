@@ -176,7 +176,7 @@ export function registerAccountRoutes(deps: ApiDeps) {
       tags,
       summary: '申請刪除帳號',
       description:
-        '有密碼的帳號要輸入密碼；沒有密碼的帳號要在 5 分鐘內重新用 Google 登入確認，否則回 reauth_required（FR-ACC-11）。進入 30 天待刪除期並登出所有裝置（FR-ACC-02）。',
+        '有密碼的帳號要輸入密碼；沒有密碼的帳號要在 5 分鐘內重新用 Google 登入確認，否則回 reauth_required（FR-ACC-14）。進入 30 天待刪除期並登出所有裝置（FR-ACC-02）。',
       security: signedIn,
       middleware: [auth] as const,
       request: { body: jsonBody(requestDeletionRequestSchema) },

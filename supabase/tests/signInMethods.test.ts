@@ -1,4 +1,4 @@
-// 帳號有沒有密碼、有沒有連 Google（FR-ACC-11、FR-AUTH-20；migration auth_sign_in_methods）
+// 帳號有沒有密碼、有沒有連 Google（FR-ACC-14、FR-AUTH-20；migration auth_sign_in_methods）
 import { randomUUID } from 'node:crypto';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,14 +19,14 @@ async function methodsOf(userId: string) {
 }
 
 describe('auth_sign_in_methods', () => {
-  it('FR-ACC-11 用信箱與密碼建立的帳號：有密碼、沒連 Google', async () => {
+  it('FR-ACC-14 用信箱與密碼建立的帳號：有密碼、沒連 Google', async () => {
     const user = await createTestUser();
     cleanups.push(user.cleanup);
 
     expect(await methodsOf(user.id)).toEqual([{ has_password: true, google_linked: false }]);
   });
 
-  it('FR-ACC-11 沒有設過密碼的帳號：沒有密碼', async () => {
+  it('FR-ACC-14 沒有設過密碼的帳號：沒有密碼', async () => {
     const created = await admin.auth.admin.createUser({
       email: `test-${randomUUID()}@example.com`,
       email_confirm: true,

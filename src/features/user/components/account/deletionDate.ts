@@ -8,7 +8,7 @@ export function toMonthDay(epochMs: number, timeZone: string): [month: number, d
   return [month, day];
 }
 
-// 申請刪除成功後已自動登出：到登入頁上方顯示刪除日期（AC-ACC-03、AC-ACC-16）
+// 申請刪除成功後已自動登出：到登入頁上方顯示刪除日期（AC-ACC-03、AC-ACC-25）
 export function showDeletionScheduledNotice(deletionScheduledAt: number, timeZone: string): void {
   setPendingLoginNotice({
     message: zhTW.user.account.deletionScheduled(...toMonthDay(deletionScheduledAt, timeZone)),

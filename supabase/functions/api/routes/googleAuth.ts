@@ -29,7 +29,7 @@ const tags = ['登入'];
 
 const VERIFIER_COOKIE = 'dr_oauth_v';
 const ORIGIN_COOKIE = 'dr_oauth_o';
-// 重新確認身分（FR-ACC-11）：發起時記下目的，回呼時不當成一般登入
+// 重新確認身分（FR-ACC-14）：發起時記下目的，回呼時不當成一般登入
 const PURPOSE_COOKIE = 'dr_oauth_p';
 const OAUTH_COOKIE_MAX_AGE_SEC = 10 * 60;
 const COOKIE_PATH = '/api';
@@ -86,7 +86,7 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
           reauth: z
             .enum(['delete'])
             .optional()
-            .describe('已登入且沒有密碼的帳號，申請刪除帳號前重新確認身分（FR-ACC-11）'),
+            .describe('已登入且沒有密碼的帳號，申請刪除帳號前重新確認身分（FR-ACC-14）'),
         }),
       },
       responses: {
@@ -158,7 +158,7 @@ export function registerGoogleAuthRoutes(deps: ApiDeps) {
       if (!session) return failed();
 
       if (isReauth) {
-        // 重新確認身分：必須和登入中的是同一個帳號，不換人登入、不發新裝置通知（FR-ACC-11）
+        // 重新確認身分：必須和登入中的是同一個帳號，不換人登入、不發新裝置通知（FR-ACC-14）
         const currentUserId = subjectOf(getCookie(c, ACCESS_COOKIE) ?? '');
         if (!currentUserId || session.user.id !== currentUserId) return failed();
         setSessionCookies(c, session);
