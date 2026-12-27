@@ -33,6 +33,8 @@ export const endpointErrorStatus = {
   item_not_owned: 403,
   already_owned: 409,
   insufficient_coins: 409,
+  // 鹹酥雞兌換荷包蛋（#266）：鹹酥雞不足
+  insufficient_gems: 409,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;
