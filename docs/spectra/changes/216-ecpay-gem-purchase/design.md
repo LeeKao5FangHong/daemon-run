@@ -205,6 +205,14 @@ schema 放在 `src/types/api/character.ts`，與前端共用。`errors.ts` 新�
 - 按上一頁取消：跳出「未完成付款」彈窗；訂單維持 pending、未入帳、沒有通知。
 - quick tunnel 網址失效後要重開 tunnel，並更新 `APP_URL`、`ECPAY_CALLBACK_BASE_URL` 再重啟函式（serve 偵測到檔案變更的自動重載不會重讀 env 檔）；在舊網址期間建立的訂單會一直是 pending，因為綠界的通知送不到。
 
+### 雲端實測結果（task 5.1，2026-12-27，驗證用專案 verify、綠界測試環境）
+
+- 設定：verify 推送 `20261224030000`（#263 修正後的版本）與這個 change 的兩個 migration，部署 `api`；secrets 設 `ECPAY_*` 與 `APP_URL=http://localhost:5173`，不設 `ECPAY_CALLBACK_BASE_URL`；前端 `npm run dev -- --mode verify`。
+- 付款成功：綠界的付款結果通知直接送到 verify 函式（`POST /payments/ecpay/notify` 200），瀏覽器經 `/payments/ecpay/return` 303 回到商店，跳出「購買完成」彈窗、餘額增加，通知中心有購買完成的通知。
+- 按上一頁取消：回到商店跳出「未完成付款」彈窗；之後只有查詢訂單，沒有付款結果通知。
+- 第一次付款在綠界頁顯示 `10200073 CheckMacValue Error`：verify 的 `ECPAY_HASH_KEY`／`ECPAY_HASH_IV` 設錯，重新設定後正常。設定後要重新建立訂單，舊訂單的檢查碼是用舊值算的。
+- `APP_URL` 用 `http://localhost` 時綠界照常接受（返回網址由瀏覽器開啟）。
+
 ## Migration Plan
 
 1. 新增 migration（`gem_orders` 與兩個函式）。
