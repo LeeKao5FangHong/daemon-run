@@ -33,7 +33,14 @@ const visuals: NotificationVisuals = {
   friendAvatar: () => <i data-testid="avatar" />,
   badgeImage: (url) => <img alt="" src={url} />,
 };
-const look = { colorId: 'default', faceId: null, hatId: null, accessoryId: null };
+const look = {
+  colorId: 'default',
+  faceId: null,
+  hatId: null,
+  accessoryId: null,
+  sockId: null,
+  specialId: null,
+};
 
 describe('通知左側圖示', () => {
   it('破個人紀錄是獎杯、每週摘要是報紙、運動提醒是啞鈴', () => {

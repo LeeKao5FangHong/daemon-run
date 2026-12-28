@@ -23,7 +23,14 @@ function inferredIcon({ type, title, body }: Notification): Notification['icon']
   if (title === '密碼已變更') return { kind: 'password' };
   return null;
 }
-const DEFAULT_LOOK = { colorId: 'default', faceId: null, hatId: null, accessoryId: null };
+const DEFAULT_LOOK = {
+  colorId: 'default',
+  faceId: null,
+  hatId: null,
+  accessoryId: null,
+  sockId: null,
+  specialId: null,
+};
 
 // 通知左側的圖示：後端給的 icon 資料優先（好友頭像、徽章圖、裝置種類、密碼變更），
 // 沒有時依通知類型顯示預設圖示。圖示只是輔助，意思由標題與內文表達（NFR-COM-06）

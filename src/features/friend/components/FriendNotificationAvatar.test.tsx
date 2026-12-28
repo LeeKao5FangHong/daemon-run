@@ -14,7 +14,14 @@ vi.mock('./FriendAvatar', () => ({
   ),
 }));
 
-const snapshot = { colorId: 'default', faceId: null, hatId: null, accessoryId: null };
+const snapshot = {
+  colorId: 'default',
+  faceId: null,
+  hatId: null,
+  accessoryId: null,
+  sockId: null,
+  specialId: null,
+};
 const worn = { ...snapshot, colorId: 'blue' };
 
 async function setup(friends: Friend[]) {
