@@ -100,6 +100,7 @@ describe('saveLook', () => {
       p_hat_id: 'cap',
       p_accessory_id: 'scarf',
       p_sock_id: 'red-stripe-socks',
+      p_special_id: null,
     });
   });
 
