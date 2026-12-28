@@ -1035,6 +1035,8 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
       activityId: 'sample-1',
       kcal: 258,
       brokenRecords: ['longestDistance', 'fastest5kRun'],
+      // 打破之前的舊數值：距離 3200 公尺、5 公里 1500 秒
+      previousRecords: { longestDistance: 3200, fastest5kRun: 1500 },
       badges: [],
       coins: NO_COINS,
     });
@@ -1051,6 +1053,9 @@ describe('建立紀錄頁：最短時長與計時帶入', () => {
     expect(screen.getByText(zhTW.trends.recordNames.distance)).toBeInTheDocument();
     expect(screen.getByText(zhTW.trends.recordNames.fastest5k)).toBeInTheDocument();
     expect(screen.queryByText(zhTW.trends.recordNames.duration)).not.toBeInTheDocument();
+    // 每一列中間是舊數值
+    expect(screen.getByText('3.20 km')).toBeInTheDocument();
+    expect(screen.getByText('25:00')).toBeInTheDocument();
   });
 
   it('AC-TRD-08 計時帶入後建立：沒有打破紀錄（例如第一筆）時結算頁不顯示破紀錄', async () => {

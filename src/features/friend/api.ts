@@ -1,10 +1,13 @@
 import type {
   BlockedUser,
   Friend,
+  FriendRequest,
   IncomingNudge,
   Invite,
   NudgeResult,
   ProfileDisplay,
+  SendRequestResult,
+  UidLookup,
 } from '@/types/api/friends';
 import type { ActivityType } from '@/types/enums';
 
@@ -22,6 +25,19 @@ export type FriendApi = {
   closeInvite(): Promise<void>;
   // 輸入對方的碼，直接成為好友（FR-FRND-02）；失敗原因見 FriendError
   redeemInvite(code: string): Promise<Friend>;
+  // 我的好友 UID（每人固定一組）
+  getUid(): Promise<string>;
+  // 重新產生 UID，舊的立刻失效
+  // 輸入或掃到 UID 後先預覽對方（暱稱、造型、目前的關係），還不會送出邀請；失敗原因見 FriendError
+  lookupUid(uid: string): Promise<UidLookup>;
+  // 送出好友邀請，對方同意後才成為好友；對方已先邀請我時直接成為好友（friends）
+  sendRequest(uid: string): Promise<SendRequestResult>;
+  // 收到的好友邀請
+  listRequests(): Promise<FriendRequest[]>;
+  // 同意：成為雙向好友
+  acceptRequest(requestId: string): Promise<Friend>;
+  // 婉拒：不通知對方
+  declineRequest(requestId: string): Promise<void>;
   removeFriend(friendId: string): Promise<void>;
   // 加入黑名單，同時移除好友（FR-FRND-13）
   blockFriend(friendId: string): Promise<void>;

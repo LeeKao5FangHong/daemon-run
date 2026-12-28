@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   findBrokenRecords,
+  isStreakRecordBroken,
+  previousValuesOf,
   type PersonalRecords,
   type RecordCandidate,
 } from './personalRecords.ts';
@@ -57,5 +59,33 @@ describe('findBrokenRecords', () => {
     expect(findBrokenRecords(before, run(4000, 600))).toEqual([]);
     // 健走不列入
     expect(findBrokenRecords(before, walk({ distanceM: 10_000, movingSec: 3000 }))).toEqual([]);
+  });
+});
+
+describe('isStreakRecordBroken', () => {
+  const streak = (longestStreakWeeks: number): PersonalRecords => ({ ...NONE, longestStreakWeeks });
+
+  it('最長持續週數變長才算破紀錄', () => {
+    expect(isStreakRecordBroken(streak(3), streak(4))).toBe(true);
+  });
+
+  it('沒有變長、或原本還沒有持續週數（第一次）都不算', () => {
+    expect(isStreakRecordBroken(streak(3), streak(3))).toBe(false);
+    expect(isStreakRecordBroken(streak(0), streak(1))).toBe(false);
+  });
+});
+
+describe('previousValuesOf', () => {
+  it('只列出打破的那幾項，數值是打破之前的紀錄', () => {
+    const before: PersonalRecords = {
+      ...NONE,
+      longestDistance: record(3200),
+      largestAscent: record(40),
+      longestStreakWeeks: 3,
+    };
+    expect(previousValuesOf(before, ['longestDistance', 'longestStreak'])).toEqual({
+      longestDistance: 3200,
+      longestStreak: 3,
+    });
   });
 });

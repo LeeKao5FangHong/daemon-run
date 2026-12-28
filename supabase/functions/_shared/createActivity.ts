@@ -13,7 +13,13 @@ import { evaluateBadges, type BadgeGrant } from './badges.ts';
 import { grantActivityCoins } from './coins.ts';
 import type { TrackPoints } from './compute.ts';
 import { notifyBrokenRecords } from './personalRecordNotification.ts';
-import { findBrokenRecords, getPersonalRecordsFor, type BrokenRecord } from './personalRecords.ts';
+import {
+  findBrokenRecords,
+  getPersonalRecordsFor,
+  isStreakRecordBroken,
+  previousValuesOf,
+  type BrokenRecord,
+} from './personalRecords.ts';
 import { recomputeAffectedDays } from './recompute.ts';
 
 export interface CreatedActivity {
@@ -22,6 +28,8 @@ export interface CreatedActivity {
   kcal: number;
   /** 這筆打破的個人紀錄（FR-TRD-05） */
   brokenRecords: BrokenRecord[];
+  /** 打破的那幾項在這筆之前的舊數值 */
+  previousRecords: Partial<Record<BrokenRecord, number>>;
   badges: BadgeGrant[];
   coins: CoinReward;
 }
@@ -74,12 +82,16 @@ export async function saveNewActivity(
 
   const own = results.find((result) => result.activityId === activity.id)!;
   const brokenRecords = findBrokenRecords(recordsBefore, activity);
+  if (isStreakRecordBroken(recordsBefore, await getPersonalRecordsFor(admin, userId))) {
+    brokenRecords.push('longestStreak');
+  }
   await notifyBrokenRecords(admin, userId, activity.id, brokenRecords);
   return {
     activityId: activity.id,
     version: saved.versions[activity.id],
     kcal: own.computation.kcal,
     brokenRecords,
+    previousRecords: previousValuesOf(recordsBefore, brokenRecords),
     badges: await evaluateBadges(admin, userId, activity.id),
     coins: await grantActivityCoins(admin, userId, activity.id),
   };

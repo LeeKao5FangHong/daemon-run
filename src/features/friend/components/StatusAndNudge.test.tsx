@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetSampleCharacter } from '@/features/character/api.sample';
@@ -10,7 +11,7 @@ import { NUDGE_TOAST_MS, type IncomingNudge } from '@/types/api/friends';
 
 import { friendApi } from '../api';
 import { resetFriendSample, setFriendSampleOwner } from '../api.sample';
-import { MyStatusSection } from './MyStatusSection';
+import { MyStatusDialog } from './MyStatusSection';
 import { NudgeToastStack } from './NudgeToast';
 
 const text = zhTW.friend;
@@ -25,7 +26,9 @@ function renderStatus() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MyStatusSection />
+      <MemoryRouter>
+        <MyStatusDialog onClose={() => {}} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -47,15 +50,12 @@ describe('我的個人狀態（FR-FRND-15..18）', () => {
   async function openEditor() {
     const user = userEvent.setup();
     renderStatus();
-    await user.click(screen.getByRole('button', { name: new RegExp(text.status.title) }));
-    await user.click(await screen.findByRole('button', { name: text.status.edit }));
+    await screen.findByRole('list', { name: text.status.itemsLabel });
     return user;
   }
 
   it('AC-FRND-19 自己也能看到別人看到的樣子，隱藏的項目標示未顯示', async () => {
-    const user = userEvent.setup();
     renderStatus();
-    await user.click(screen.getByRole('button', { name: new RegExp(text.status.title) }));
     expect(await screen.findByRole('list', { name: text.status.itemsLabel })).toBeInTheDocument();
   });
 

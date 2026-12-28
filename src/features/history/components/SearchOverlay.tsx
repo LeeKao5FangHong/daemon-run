@@ -9,6 +9,8 @@ import { zhTW } from '@/locales/zh-TW';
 
 import { useTags } from '../hooks/useTags';
 import { addRecentSearch, readRecentSearches, writeRecentSearches } from '../recentSearches';
+import { buildSearchDraft, parseSearchDraft } from '../searchTags';
+import { SearchTagChip } from './SearchTagChip';
 import { TagSections } from './TagSections';
 
 type SearchOverlayProps = {
@@ -17,6 +19,8 @@ type SearchOverlayProps = {
   draft: string;
   onDraftChange: (draft: string) => void;
   onSearch: (keyword: string) => void;
+  // 把輸入的字全部刪光時：不用按 Enter，直接取消目前套用中的搜尋（畫面不關）
+  onCleared?: () => void;
   onClose: () => void;
 };
 
@@ -36,6 +40,7 @@ export function SearchOverlay({
   draft,
   onDraftChange,
   onSearch,
+  onCleared,
   onClose,
 }: SearchOverlayProps) {
   const copy = zhTW.history.searchOverlay;
@@ -54,10 +59,43 @@ export function SearchOverlay({
   const tags = useTags().data ?? [];
 
   const text = draft.trim();
-  const word = text.replace(/^#/, '').toLowerCase();
-  // 以 # 開頭代表要找標籤：只列標籤，還不存在時可直接建立
-  const isTagSearch = text.startsWith('#');
-  const canCreate = isTagSearch && word !== '' && !tags.some((tag) => tag.name === text.slice(1));
+  // 已完成的標籤在搜尋欄裡是一顆顆標籤，輸入框只放正在輸入的字
+  const { tags: chips, rest } = parseSearchDraft(draft);
+  // 標籤後面接的是一般關鍵字（#跑步 河濱）：不再當成標籤，列出「搜尋」而不是標籤清單
+  const isKeywordAfterTags =
+    chips.length > 0 && rest.trim() !== '' && !rest.trimStart().startsWith('#');
+  // 以 # 開頭代表要找標籤：只列標籤，可以接著輸入多個（#跑步 #河濱）；
+  // 列表與「建立」針對正在輸入的最後一個標籤，空白之後就是下一個
+  const isTagSearch = text.startsWith('#') && !isKeywordAfterTags;
+  const typing = isKeywordAfterTags
+    ? rest.trim()
+    : isTagSearch
+      ? draft.endsWith(' ')
+        ? ''
+        : (text.split(/\s+/).pop() ?? '').replace(/^#/, '')
+      : text;
+  const word = typing.toLowerCase();
+  const canCreate = isTagSearch && word !== '' && !tags.some((tag) => tag.name === typing);
+
+  // 點標籤是加進搜尋欄，不是立刻搜尋：可以再點別的標籤，按 Enter 才一起搜尋
+  function pickTag(name: string) {
+    // 留下前面完整的標籤，只換掉正在輸入的那個；後面已經輸入的關鍵字保留
+    const next = chips.includes(name) ? chips : [...chips, name];
+    onDraftChange(buildSearchDraft(next, isKeywordAfterTags ? rest.trimStart() : ''));
+    inputRef.current?.focus();
+  }
+
+  function changeDraft(value: string) {
+    onDraftChange(value);
+    if (value.trim() === '') onCleared?.();
+  }
+
+  const fieldRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 標籤變多時一律捲到最後，看得到正在輸入的地方
+    const field = fieldRef.current;
+    if (field) field.scrollLeft = field.scrollWidth;
+  }, [draft]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -151,7 +189,8 @@ export function SearchOverlay({
             ref={backRef}
             type="button"
             aria-label={zhTW.nav.back}
-            onClick={() => leave(onClose)}
+            // 輸入完沒按 Enter 就按返回：直接用搜尋列現有的文字查詢；搜尋列是空的才單純離開
+            onClick={() => (draft.trim() ? search(draft) : leave(onClose))}
             className="focus-ring press-bounce -ml-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full"
           >
             <BackIcon />
@@ -163,22 +202,49 @@ export function SearchOverlay({
               className="absolute top-0 left-0 flex h-11 w-full items-center gap-2 rounded-full border-2 border-primary bg-surface pr-2 pl-3.5 shadow-chip"
             >
               <SearchIcon />
-              <input
-                ref={inputRef}
-                type="search"
-                enterKeyHint="search"
-                aria-label={zhTW.history.search}
-                placeholder={zhTW.history.searchPlaceholder}
-                value={draft}
-                onChange={(event) => onDraftChange(event.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
-              />
+              {/* 標籤與輸入框排成一列，放不下時往左捲 */}
+              <div
+                ref={fieldRef}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {chips.map((name) => (
+                  <SearchTagChip
+                    key={name}
+                    name={name}
+                    onRemove={() =>
+                      changeDraft(
+                        buildSearchDraft(
+                          chips.filter((other) => other !== name),
+                          rest,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <input
+                  ref={inputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  aria-label={zhTW.history.search}
+                  placeholder={chips.length === 0 ? zhTW.history.searchPlaceholder : undefined}
+                  value={rest}
+                  onChange={(event) => changeDraft(buildSearchDraft(chips, event.target.value))}
+                  onKeyDown={(event) => {
+                    // 輸入框是空的再按 Backspace：移掉最後一顆標籤
+                    if (event.key === 'Backspace' && rest === '' && chips.length > 0) {
+                      event.preventDefault();
+                      changeDraft(buildSearchDraft(chips.slice(0, -1), ''));
+                    }
+                  }}
+                  className="min-w-16 flex-1 bg-transparent text-body text-input-text placeholder:text-muted/70 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+                />
+              </div>
               {draft && (
                 <button
                   type="button"
                   aria-label={copy.clearInput}
                   onClick={() => {
-                    onDraftChange('');
+                    changeDraft('');
                     inputRef.current?.focus();
                   }}
                   className="focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary/30 text-surface"
@@ -193,10 +259,9 @@ export function SearchOverlay({
           <TagSections
             tags={tags}
             word={word}
-            createName={canCreate ? text.slice(1) : null}
-            // 以 # 開頭代表只找標籤
-            onPick={(tag) => search(`#${tag.name}`)}
-            onCreated={() => {}}
+            createName={canCreate ? typing : null}
+            onPick={(tag) => pickTag(tag.name)}
+            onCreated={(tag) => pickTag(tag.name)}
             sectionClass="mt-6"
           />
 
@@ -205,11 +270,11 @@ export function SearchOverlay({
               <h2 className={LABEL_CLASS}>{copy.byKeyword}</h2>
               <button
                 type="button"
-                onClick={() => search(text.replace(/^#/, ''))}
+                onClick={() => search(chips.length > 0 ? text : text.replace(/^#/, ''))}
                 className={`${ROW_CLASS} w-full`}
               >
                 <SearchIcon className="size-5" />
-                {copy.searchFor(text.replace(/^#/, ''))}
+                {copy.searchFor(chips.length > 0 ? text : text.replace(/^#/, ''))}
               </button>
             </section>
           )}

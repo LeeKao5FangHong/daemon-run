@@ -54,6 +54,13 @@ const recordValueSchema = z
   .nullable()
   .describe('沒有符合的紀錄時為 null');
 
+export const typedRecordsSchema = z.object({
+  longestDistance: recordValueSchema.describe('公尺'),
+  longestDuration: recordValueSchema.describe('秒'),
+  largestAscent: recordValueSchema.describe('公尺'),
+  fastest5kRun: recordValueSchema.describe('5 公里所需秒數；只有跑步有'),
+});
+
 export const personalRecordsResponseSchema = z.object({
   longestDistance: recordValueSchema.describe('公尺'),
   longestDuration: recordValueSchema.describe('秒'),
@@ -61,5 +68,10 @@ export const personalRecordsResponseSchema = z.object({
   fastest5kRun: recordValueSchema.describe('5 公里所需秒數'),
   currentStreakWeeks: z.number().int(),
   longestStreakWeeks: z.number().int(),
+  // 只算某一種運動的持續週數（暫定）；資料庫還沒套用新版函式時沒有，選單一類型就沿用全部類型的週數
+  currentStreakWeeksByType: z.partialRecord(activityTypeSchema, z.number().int()).optional(),
+  longestStreakWeeksByType: z.partialRecord(activityTypeSchema, z.number().int()).optional(),
+  // 只算某一種運動的個人紀錄（暫定）；資料庫還沒套用新版函式時沒有，選單一類型時各項顯示「—」
+  recordsByType: z.partialRecord(activityTypeSchema, typedRecordsSchema).optional(),
 });
 export type PersonalRecordsResponse = z.infer<typeof personalRecordsResponseSchema>;

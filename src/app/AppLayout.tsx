@@ -30,6 +30,10 @@ import {
   useProfile,
 } from '@/features/user';
 import { NotificationSettingsContext } from '@/components/settingsActions';
+import { NotificationVisualsContext } from '@/components/notificationVisuals';
+import { BadgeNotificationImage } from '@/features/badge';
+import { FriendNotificationAvatar } from '@/features/friend';
+import type { FriendLook } from '@/types/api/friends';
 import { CharacterDialog } from '@/features/character';
 import { FriendDialog } from '@/features/friend';
 import { HomePage } from './home/HomePage';
@@ -105,6 +109,15 @@ const TITLES: Record<string, string> = {
 
 // 這些頁面自己決定音樂：商店、角色、衣櫃是商店音樂，計時頁是運動音樂
 const hasOwnMusic = (pathname: string) => /^\/(shop|character|workout\/live)(\/|$)/.test(pathname);
+
+const notificationVisuals = {
+  friendAvatar: (friendId: string | undefined, look: FriendLook, body?: string) => (
+    <FriendNotificationAvatar friendId={friendId} look={look} body={body} className="size-10" />
+  ),
+  badgeImage: (iconUrl: string | undefined, body?: string) => (
+    <BadgeNotificationImage iconUrl={iconUrl} body={body} className="size-10 object-contain" />
+  ),
+};
 
 export function AppLayout() {
   const { pathname, search } = useLocation();
@@ -286,33 +299,35 @@ export function AppLayout() {
       >
         {/* 通知頁的設定鈕：電腦版開視窗，手機版進設定頁 */}
         <RecentlyDeletedHintContext value={isTouring ? null : deletedHint}>
-          <NotificationSettingsContext
-            value={() => {
-              if (isDesktop) setSettings('notify');
-              else void navigate('/profile?section=notify');
-            }}
-          >
-            {pathname === '/' || isOverlayRoute ? (
-              // 首頁固定由這裡繪製（開關角色視窗時位置不變），背景動畫才不會因重新掛載而重播
-              <>
-                <AuthGuard require="signedIn">
-                  <HomePage />
-                </AuthGuard>
-                {isCharacterRoute && (
-                  <CharacterDialog onClose={() => void navigate('/')}>
-                    <Outlet />
-                  </CharacterDialog>
-                )}
-                {isFriendRoute && (
-                  <FriendDialog onClose={() => void navigate('/')}>
-                    <Outlet />
-                  </FriendDialog>
-                )}
-              </>
-            ) : (
-              <Outlet />
-            )}
-          </NotificationSettingsContext>
+          <NotificationVisualsContext value={notificationVisuals}>
+            <NotificationSettingsContext
+              value={() => {
+                if (isDesktop) setSettings('notify');
+                else void navigate('/profile?section=notify');
+              }}
+            >
+              {pathname === '/' || isOverlayRoute ? (
+                // 首頁固定由這裡繪製（開關角色視窗時位置不變），背景動畫才不會因重新掛載而重播
+                <>
+                  <AuthGuard require="signedIn">
+                    <HomePage />
+                  </AuthGuard>
+                  {isCharacterRoute && (
+                    <CharacterDialog onClose={() => void navigate('/')}>
+                      <Outlet />
+                    </CharacterDialog>
+                  )}
+                  {isFriendRoute && (
+                    <FriendDialog onClose={() => void navigate('/')}>
+                      <Outlet />
+                    </FriendDialog>
+                  )}
+                </>
+              ) : (
+                <Outlet />
+              )}
+            </NotificationSettingsContext>
+          </NotificationVisualsContext>
         </RecentlyDeletedHintContext>
         {settings && (
           <SettingsDialog

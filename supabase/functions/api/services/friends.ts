@@ -7,9 +7,13 @@ import type {
   BlockedUser,
   Friend,
   IncomingNudge,
+  FriendRequest,
+  FriendUidResponse,
   Invite,
   NudgeResult,
   ProfileDisplay,
+  SendRequestResult,
+  UidLookup,
 } from '../../../../src/types/api/friends.ts';
 import type { MyStatsResponse } from '../../../../src/types/api/friends.ts';
 
@@ -62,6 +66,58 @@ export async function redeemInvite(db: SupabaseClient, code: string): Promise<Fr
   );
   if (result.ok) return result.friend;
   throw new EndpointError(REDEEM_FAILURE_CODE[result.reason] ?? 'invite_invalid');
+}
+
+type UidFailure = { ok: false; reason: string };
+
+/** UID 檢查失敗的原因（同輸入邀請碼）；對方封鎖了我、UID 不存在都是 invalid，不洩漏原因 */
+function failureOf(result: UidFailure): EndpointError {
+  return new EndpointError(REDEEM_FAILURE_CODE[result.reason] ?? 'invite_invalid');
+}
+
+export async function getFriendUid(db: SupabaseClient): Promise<FriendUidResponse> {
+  return { uid: await call<string>(db, 'friend_uid_get') };
+}
+
+/** 輸入或掃到 UID 後先預覽對方（還沒送出邀請） */
+export async function lookupFriendUid(db: SupabaseClient, uid: string): Promise<UidLookup> {
+  const result = await call<({ ok: true } & UidLookup) | UidFailure>(db, 'friend_uid_lookup', {
+    p_uid: uid,
+  });
+  if (!result.ok) throw failureOf(result);
+  return { preview: result.preview, relation: result.relation };
+}
+
+/** 送出好友邀請；對方已經邀請過我時直接成為好友 */
+export async function sendFriendRequest(
+  db: SupabaseClient,
+  uid: string,
+): Promise<{ result: SendRequestResult }> {
+  const result = await call<{ ok: true; result: SendRequestResult } | UidFailure>(
+    db,
+    'friend_request_send',
+    { p_uid: uid },
+  );
+  if (!result.ok) throw failureOf(result);
+  return { result: result.result };
+}
+
+export async function listFriendRequests(db: SupabaseClient): Promise<{ items: FriendRequest[] }> {
+  return { items: await call<FriendRequest[]>(db, 'friend_request_list') };
+}
+
+export async function acceptFriendRequest(db: SupabaseClient, id: string): Promise<Friend> {
+  const result = await call<{ ok: true; friend: Friend } | UidFailure>(
+    db,
+    'friend_request_accept',
+    { p_request_id: id },
+  );
+  if (!result.ok) throw failureOf(result);
+  return result.friend;
+}
+
+export async function declineFriendRequest(db: SupabaseClient, id: string): Promise<void> {
+  await call(db, 'friend_request_decline', { p_request_id: id });
 }
 
 export async function removeFriend(db: SupabaseClient, friendId: string): Promise<void> {

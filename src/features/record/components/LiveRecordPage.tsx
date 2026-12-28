@@ -16,7 +16,7 @@ import { showToast } from '@/lib/toastStore';
 import { isGpsOff as isGpsDisabled } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
-import { brokenRecordSchema } from '@/types/api/activities';
+import { brokenRecordSchema, previousRecordsSchema } from '@/types/api/activities';
 import { coinRewardSchema } from '@/types/api/character';
 import { activityTypeSchema, type EndReason } from '@/types/enums';
 
@@ -321,6 +321,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           .filter((badge) => badge.action === 'grant')
           .map((badge) => badge.badgeId),
         brokenRecords: created.brokenRecords,
+        previousRecords: created.previousRecords,
         coins: created.coins,
       });
     } catch (error) {
@@ -418,7 +419,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
 
   // 倒數時不顯示角色、返回與選單
   const isGate = !isStarted && step === 'countdown';
-  const textTone = isNight ? 'text-surface' : 'text-primary';
+  // 晚上時段的背景是夜空，字用白色；早上、傍晚是淺色天空，深色模式下也用深藍字
+  const textTone = isNight ? 'text-white' : 'text-ink';
 
   return (
     <div
@@ -496,7 +498,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
       )}
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
-          className={`mx-auto flex min-h-full w-full max-w-100 flex-col items-center px-6 pt-20 pb-12 transition-colors duration-1000 ${isNight ? 'text-surface' : 'text-primary'}`}
+          className={`mx-auto flex min-h-full w-full max-w-100 flex-col items-center px-6 pt-20 pb-12 transition-colors duration-1000 ${isNight ? 'text-white' : 'text-ink'}`}
         >
           {isStarted && (
             <div className="flex w-full animate-fade-in flex-col items-center">
@@ -548,7 +550,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
       {!isStarted && step === 'ready' && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-6">
           <div
-            className={`pointer-events-auto relative w-full max-w-88 ${isNight ? 'text-surface' : ''}`}
+            className={`pointer-events-auto relative w-full max-w-88 ${isNight ? 'text-white' : 'night:text-ink'}`}
           >
             <h1 className="absolute inset-x-0 bottom-full mb-8 text-center text-[2.75rem] leading-[1.4] font-black whitespace-pre-line">
               {zhTW.workout.ready}
@@ -625,6 +627,7 @@ const outcomeSchema = z.object({
     kcal: z.number().nullable().optional(),
     earnedBadgeIds: z.array(z.string()).optional(),
     brokenRecords: z.array(brokenRecordSchema).optional(),
+    previousRecords: previousRecordsSchema.optional(),
     coins: coinRewardSchema.optional(),
   }),
 });

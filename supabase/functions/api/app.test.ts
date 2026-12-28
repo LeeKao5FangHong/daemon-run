@@ -85,6 +85,10 @@ function jobsApp() {
         calls.push('weekly');
         return { created: 1, emailLimited: 0 };
       },
+      runWorkoutReminders: async () => {
+        calls.push('workout');
+        return { created: 0 };
+      },
       runAccessKeyExpiryReminders: async () => {
         calls.push('access-key-expiry');
         return { created: 1 };
@@ -95,7 +99,7 @@ function jobsApp() {
 }
 
 describe('internal jobs', () => {
-  it.each(['dispatch-emails', 'weekly-summaries', 'access-key-expiry'])(
+  it.each(['dispatch-emails', 'weekly-summaries', 'workout-reminders', 'access-key-expiry'])(
     '%s without the right jobs secret is rejected and runs nothing',
     async (job) => {
       const { app: jobs, calls } = jobsApp();
@@ -148,6 +152,7 @@ describe('internal jobs', () => {
           calls.push('weekly');
           return { created: 1, emailLimited: 0 };
         },
+        runWorkoutReminders: async () => ({ created: 0 }),
         runAccessKeyExpiryReminders: async () => ({ created: 0 }),
       },
     });
