@@ -41,7 +41,14 @@ describe('httpFriendApi', () => {
     expect(await httpFriendApi.getUid()).toBe('123456789');
     expect(call(fetchMock)).toMatchObject({ url: '/api/v1/friends/uid', method: 'GET' });
 
-    const look = { colorId: 'sky', faceId: null, hatId: null, accessoryId: null };
+    const look = {
+      colorId: 'sky',
+      faceId: null,
+      hatId: null,
+      accessoryId: null,
+      sockId: null,
+      specialId: null,
+    };
     fetchMock = respond(200, { preview: { name: '小明', look }, relation: 'none' });
     expect(await httpFriendApi.lookupUid('123456789')).toEqual({
       preview: { name: '小明', look },
