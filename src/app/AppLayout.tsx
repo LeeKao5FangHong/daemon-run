@@ -56,13 +56,13 @@ const devItems = () => (import.meta.env.DEV ? [{ ...COMPONENTS_ITEM, menuLast: t
 // 側邊選單（Penpot 65）；上方導覽列仍用 NAV_ITEMS
 const DRAWER_ITEMS = [
   { to: '/', label: zhTW.nav.home, icon: <HomeIcon /> },
-  { to: '/character', label: zhTW.menu.character, icon: <CharacterIcon /> },
   { to: '/history', label: zhTW.nav.history, icon: <NotebookIcon /> },
   { to: '/trends', label: zhTW.nav.trends, icon: <ChartIcon /> },
   { to: '/mood-calendar', label: zhTW.menu.mood, icon: <CalendarIcon /> },
   { to: '/badges', label: zhTW.home.links.badges, icon: <BadgeIcon />, hasDividerAfter: true },
-  { to: '/shop', label: zhTW.menu.shop, icon: <ShopBagIcon /> },
+  { to: '/character', label: zhTW.menu.character, icon: <CharacterIcon /> },
   { to: '/friends', label: zhTW.menu.friends, icon: <UserIcon /> },
+  { to: '/shop', label: zhTW.menu.shop, icon: <ShopBagIcon />, hasDividerAfter: true },
   { to: '/notifications', label: zhTW.nav.notifications, icon: <BellIcon /> },
   { to: '/profile', label: zhTW.menu.settings, icon: <SettingsIcon /> },
 ];

@@ -25,8 +25,13 @@ type MascotMotionProps = {
 export function MascotMotion({ type, state, className = '', isStill = false }: MascotMotionProps) {
   const [phase, setPhase] = useState(0.12);
   // 側面姿勢沒有自己的配件圖，直接套正面站姿的穿戴圖
-  const { colorHex, face, hat, accessory } = useMascotLook();
-  const art = { face: face?.art.stand, hat: hat?.art.stand, accessory: accessory?.art.stand };
+  const { colorHex, face, hat, accessory, special } = useMascotLook();
+  const art = {
+    face: face?.art.stand,
+    hat: hat?.art.stand,
+    accessory: accessory?.art.stand,
+    special: special?.art.stand,
+  };
   const scope = useId().replace(/[^\w-]/g, '');
 
   useEffect(() => {

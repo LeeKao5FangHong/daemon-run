@@ -57,7 +57,7 @@ describe('api gateway', () => {
     });
 
     const cookies = response.headers.getSetCookie();
-    // dr_access、dr_refresh，加上登入時寫的裝置識別 dr_device（#40）
+    // 登入的兩個 Cookie，加上新裝置通知用來辨識瀏覽器的 dr_device（#40）
     expect(cookies.map((cookie) => cookie.split('=')[0]).toSorted()).toEqual([
       'dr_access',
       'dr_device',

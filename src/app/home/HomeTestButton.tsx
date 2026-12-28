@@ -6,7 +6,7 @@ import { Dialog } from '@/components/Dialog';
 import { GiftIcon } from '@/components/icons/GiftIcon';
 import { badgeApi, badgeKeys, resetNewBadges, useTestBadgeGrant } from '@/features/badge';
 import { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from '@/features/character';
-import { useTestGoals } from '@/features/user';
+import { showAddToHomeBanner, useTestGoals } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
@@ -54,7 +54,6 @@ export function HomeTestButton({
         isOpen={isOpen}
         title={copy.title}
         closeLabel={copy.close}
-        description={copy.description}
         isStacked
         onClose={() => setIsOpen(false)}
       >
@@ -75,6 +74,14 @@ export function HomeTestButton({
           }}
         >
           {copy.tour}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            showAddToHomeBanner();
+          }}
+        >
+          {copy.addToHome}
         </Button>
         <Button
           onClick={() => {
