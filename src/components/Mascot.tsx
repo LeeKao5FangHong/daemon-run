@@ -40,6 +40,8 @@ const SIZE_CLASS: Record<MascotPose, string> = {
 // 帽子、配件對齊頭的圓（站姿身體圓心 → 頭像圓心）；面飾對齊兩隻眼睛
 const AVATAR_HEAD = 'translate(163.5 158.5) scale(2.91) translate(-50.47 -50.42)';
 const AVATAR_EYES = 'translate(163.5 121.5) rotate(-2.5) scale(3.17) translate(-36.39 -34.64)';
+// 頭像專用圖（運動眼鏡）不旋轉：只對齊位置與大小
+const AVATAR_EYES_LEVEL = 'translate(163.5 121.5) scale(3.17) translate(-36.39 -34.64)';
 
 // 正臉置中後會蓋到眼睛的花，再往右上移（站姿素材座標）
 const AVATAR_NUDGE: Record<string, string> = {
@@ -58,10 +60,11 @@ function avatarMarkup(raw: string, look: MascotLook) {
   const draw = (side: 'front' | 'back') =>
     layers
       .map(({ part, transform }) => {
-        const art = part?.art.stand?.[side];
-        return art
-          ? `<g transform="${transform}${AVATAR_NUDGE[part?.id ?? ''] ?? ''}">${art}</g>`
-          : '';
+        // 有頭像專用的圖就用它，否則借站姿的圖
+        const art = (part?.art.avatar ?? part?.art.stand)?.[side];
+        // 頭像專用的面飾不跟著眼睛轉
+        const place = part?.art.avatar && transform === AVATAR_EYES ? AVATAR_EYES_LEVEL : transform;
+        return art ? `<g transform="${place}${AVATAR_NUDGE[part?.id ?? ''] ?? ''}">${art}</g>` : '';
       })
       .join('');
 
