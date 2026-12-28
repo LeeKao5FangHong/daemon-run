@@ -4,11 +4,14 @@ import type { MascotArt, MascotPart } from '@/components/mascotLook';
 // wear-<key>.svg 是正面站姿穿戴圖，wear-<key>-back.svg 是身體後面的部分，item-<key>.svg 是單品圖，
 // motion-<key>.svg 是運動畫面用的圖（臉部飾品：單品圖的向量放到穿戴位置；用圖片嵌入會對齊像素而抖動）。
 // 用 glob 載入，缺檔的配件在該姿勢就不顯示（FR-CHAR-10），不會出現破圖
-const raw = import.meta.glob<string>('@/assets/accessories/{wear,motion,avatar}-*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+const raw = import.meta.glob<string>(
+  '@/assets/accessories/{wear,motion,avatar,sock,sockride}-*.svg',
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
 const items = import.meta.glob<string>('@/assets/accessories/item-*.svg', {
   query: '?url',
   import: 'default',
@@ -47,8 +50,12 @@ export function accessoryPart(id: string): MascotPart {
     ...(motion ? { motion: inner(motion) } : {}),
   };
   if (id === 'medal') art.ride = `<g transform="${MEDAL_RIDE_SHIFT}">${art.front}</g>`;
+  const legSock = wearFiles.get(`sock-${id}`);
+  const legSockRide = wearFiles.get(`sockride-${id}`);
   return {
     id,
     art: { stand: art, ...(avatar ? { avatar: { front: inner(avatar) } } : {}) },
+    ...(legSock ? { legSock: inner(legSock) } : {}),
+    ...(legSockRide ? { legSockRide: inner(legSockRide) } : {}),
   };
 }

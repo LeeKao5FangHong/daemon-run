@@ -12,6 +12,8 @@ export { MyCharacterPage } from './components/MyCharacterPage';
 export { ShopPage } from './components/ShopPage';
 export { WardrobePage } from './components/WardrobePage';
 export { useNewOutfits } from './newOutfitStore';
+// 元件展示頁要直接穿上指定配件看動畫
+export { accessoryPart } from './accessoryArt';
 export { useMascotLookOf } from './hooks/useMascotLookOf';
 export { WornItems } from './components/WornItems';
 export { CharacterStage } from './components/CharacterStage';
