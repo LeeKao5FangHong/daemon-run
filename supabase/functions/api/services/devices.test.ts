@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import type { ApiDeps } from '../deps.ts';
-import { deviceLabelOf, deviceTokenOrNew, newDeviceToken, recordSignInDevice } from './devices.ts';
+import {
+  deviceKindOf,
+  deviceLabelOf,
+  deviceTokenOrNew,
+  newDeviceToken,
+  recordSignInDevice,
+} from './devices.ts';
 
 vi.mock('../../_shared/accountSecurity.ts', () => ({ notifyAccountSecurity: vi.fn() }));
 
@@ -82,6 +88,7 @@ describe('recordSignInDevice', () => {
       email: 'a@example.com',
       kind: 'new_device',
       deviceLabel: 'Windows・Chrome',
+      deviceKind: 'desktop',
     });
   });
 
@@ -113,5 +120,16 @@ describe('recordSignInDevice', () => {
     ).resolves.toBeUndefined();
     expect(notifyAccountSecurity).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe('deviceKindOf', () => {
+  it('手機與平板是 mobile，其他與認不出來的是 desktop', () => {
+    expect(
+      deviceKindOf('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1'),
+    ).toBe('mobile');
+    expect(deviceKindOf('Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile')).toBe('mobile');
+    expect(deviceKindOf('Mozilla/5.0 (Windows NT 10.0) Chrome/120.0')).toBe('desktop');
+    expect(deviceKindOf(undefined)).toBe('desktop');
   });
 });

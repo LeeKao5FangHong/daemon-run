@@ -11,6 +11,8 @@ import {
   useNewBadges,
 } from '@/features/badge/newBadgeStore';
 import { badgeApi } from '@/features/badge';
+import { friendApi } from '@/features/friend/api';
+import { subscribeSimulatedNudge } from '@/features/friend/simulatedNudge';
 import { shopApi } from '@/features/character/api';
 import type { CoinGrant } from '@/features/character/types';
 import { resetSampleCharacter } from '@/features/character/api.sample';
@@ -18,6 +20,7 @@ import { activityApi, activityKeys } from '@/features/history';
 import type { ActivitySummary } from '@/features/history/types';
 import { userApi, type Profile } from '@/features/user/api';
 import { ToastHost } from '@/components/ToastHost';
+import { ApiError } from '@/lib/apiError';
 import { zhTW } from '@/locales/zh-TW';
 
 import { HomePage } from './HomePage';
@@ -105,6 +108,7 @@ function GrantedProbe() {
 }
 
 const dailyCard = () => screen.getByText(copy.dailyTitle).closest('section') as HTMLElement;
+const weekCard = () => screen.getByRole('link', { name: new RegExp(copy.weekTitle) });
 
 const href = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
 
@@ -202,6 +206,21 @@ describe('首頁（#68）', () => {
     expect(await screen.findByText(zhTW.home.testDialog.backendBadgesFailed)).toBeInTheDocument();
   });
 
+  it('按「測試」選「獲得 100 荷包蛋」，呼叫後端並提示；失敗時提示失敗', async () => {
+    const grant = vi.spyOn(shopApi, 'grantTestCoins');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.coins }));
+    expect(await screen.findByText(zhTW.home.testDialog.coinsGranted)).toBeInTheDocument();
+    expect(grant).toHaveBeenCalledTimes(1);
+
+    grant.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.coins }));
+    expect(await screen.findByText(zhTW.home.testDialog.testFailed)).toBeInTheDocument();
+  });
+
   it('按「測試」選「獲得服裝」，向後端要一件並提示名稱；都已擁有時提示', async () => {
     const grant = vi
       .spyOn(shopApi, 'grantTestOutfit')
@@ -210,9 +229,13 @@ describe('首頁（#68）', () => {
     renderPage(true);
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.outfit }));
-    expect(
-      await screen.findByText(zhTW.home.testDialog.outfitGranted('棒球帽')),
-    ).toBeInTheDocument();
+    // 播獲得動畫：先是「獲得新服裝！」，再顯示名稱
+    expect(await screen.findByText(zhTW.home.testDialog.outfitIntro)).toBeInTheDocument();
+    expect(await screen.findByText('棒球帽', undefined, { timeout: 4000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: zhTW.badge.earnedOverlay.close }));
+    await waitFor(() =>
+      expect(screen.queryByText(zhTW.home.testDialog.outfitIntro)).not.toBeInTheDocument(),
+    );
 
     grant.mockResolvedValueOnce(null);
     fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
@@ -258,6 +281,32 @@ describe('首頁（#68）', () => {
     fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.applyGoals }));
     expect(await screen.findByText(zhTW.home.testDialog.goalsApplied)).toBeInTheDocument();
     expect(applyGoals).toHaveBeenCalledTimes(1);
+  });
+
+  it('按「測試」選「模擬被催促」，通知提示小窗（小窗本身掛在全站，不在這個頁面）', async () => {
+    const received: unknown[] = [];
+    const unsubscribe = subscribeSimulatedNudge((nudge) => received.push(nudge));
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.simulateNudge }));
+    await waitFor(() => expect(received).toHaveLength(1));
+    unsubscribe();
+  });
+
+  it('按「測試」選「重置催促次數」，呼叫後端並提示；失敗時提示失敗', async () => {
+    const reset = vi.spyOn(friendApi, 'resetTestNudges');
+    mockData();
+    renderPage(true);
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.resetNudges }));
+    expect(await screen.findByText(zhTW.home.testDialog.nudgesReset)).toBeInTheDocument();
+    expect(reset).toHaveBeenCalledTimes(1);
+
+    reset.mockRejectedValueOnce(new Error('not_found'));
+    fireEvent.click(await screen.findByRole('button', { name: zhTW.badge.testEarned }));
+    fireEvent.click(screen.getByRole('button', { name: zhTW.home.testDialog.resetNudges }));
+    expect(await screen.findByText(zhTW.home.testDialog.testFailed)).toBeInTheDocument();
   });
 
   it('電腦版按「設定」在首頁開視窗，內容同設定頁，可以關掉', async () => {
@@ -360,7 +409,6 @@ describe('首頁（#68）', () => {
     renderPage();
     expect(await screen.findByText('21 / 30 分鐘')).toBeInTheDocument();
     expect(screen.getByText('71%')).toBeInTheDocument();
-    expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-03 今天兩筆各 20 分鐘：顯示「已達成 / 30 分鐘」與 100%', async () => {
@@ -441,35 +489,6 @@ describe('首頁（#68）', () => {
     expect(screen.getByText(copy.weekDone)).toBeInTheDocument();
   });
 
-  it('本週達成每週目標時發荷包蛋，同一週只發一次', async () => {
-    resetSampleCharacter();
-    mockData({ weeklyGoalCount: 1 });
-    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
-    const first = renderPage();
-    await vi.waitFor(() => expect(claim).toHaveBeenCalledWith(mondayOf(today())));
-    await expect(claim.mock.results[0]?.value).resolves.toMatchObject({ isGranted: true });
-    first.unmount();
-
-    renderPage();
-    await vi.waitFor(() => expect(claim.mock.calls.length).toBeGreaterThan(1));
-    await expect(claim.mock.results.at(-1)?.value).resolves.toMatchObject({ isGranted: false });
-  });
-
-  it('本週達標也不標示「已領取」：規格沒有每週獎勵（coins.md 只有運動獎勵與目標獎勵）', async () => {
-    resetSampleCharacter();
-    mockData({ weeklyGoalCount: 1 });
-    const weekCard = () => screen.getByRole('link', { name: new RegExp(copy.weekTitle) });
-    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
-    renderPage();
-    expect(await screen.findByText('1 / 1 天')).toBeInTheDocument();
-    // 等每週獎勵的流程跑完再看
-    await waitFor(() => expect(claim).toHaveBeenCalled());
-    await act(() => Promise.resolve());
-
-    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
-    expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
-  });
-
   it('已領取每日運動獎勵：剛領到與之前就領過，卡片都標示「已領取」；沒達標不標示', async () => {
     resetSampleCharacter();
     mockData({}, [record(today(), { movingSec: 40 * 60 })]);
@@ -541,6 +560,55 @@ describe('首頁（#68）', () => {
     expect(within(dailyCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
   });
 
+  // 本週卡片的「已領取」也看後端：每週目標獎勵列在這週週一的發放紀錄（FR-COIN-28）
+  it('本週達成每週目標、後端發了這週的每週目標獎勵：本週卡片標示「已領取」，已完成與天數照舊', async () => {
+    const grants = backendGrants([{ type: 'weekly_goal', amount: 10 }]);
+    mockData({ weeklyGoalCount: 1 });
+    renderPage();
+    expect(await screen.findByText('1 / 1 天')).toBeInTheDocument();
+
+    expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
+    expect(grants).toHaveBeenCalledWith(mondayOf(today()));
+    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
+  });
+
+  it('本週達成每週目標、但後端沒有這週的每週目標獎勵（例如都是上線前的紀錄）時不標示「已領取」', async () => {
+    const grants = backendGrants([{ type: 'activity', amount: 10 }]);
+    mockData({ weeklyGoalCount: 1 });
+    renderPage();
+    expect(await screen.findByText('1 / 1 天')).toBeInTheDocument();
+    await waitFor(() => expect(grants).toHaveBeenCalledWith(mondayOf(today())));
+    await act(() => Promise.resolve());
+
+    expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  it('本週還沒達成每週目標時不查這週的發放紀錄，也不標示「已領取」', async () => {
+    const grants = backendGrants([{ type: 'weekly_goal', amount: 10 }]);
+    mockData({ weeklyGoalCount: 3 });
+    renderPage();
+    expect(await screen.findByText('1 / 3 天')).toBeInTheDocument();
+    await act(() => Promise.resolve());
+
+    expect(grants).not.toHaveBeenCalled();
+    expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+  });
+
+  // 只是附帶的標示：失敗時不標示，首頁照常顯示、不跳錯誤畫面（同今日運動目標；NFR-COM-08 的錯誤畫面給主要內容）
+  it('查這週的發放紀錄失敗時不標示「已領取」，也不顯示錯誤', async () => {
+    const grants = vi
+      .spyOn(shopApi, 'getCoinGrants')
+      .mockRejectedValue(new ApiError(500, 'unknown'));
+    mockData({ weeklyGoalCount: 1 });
+    renderPage();
+    expect(await screen.findByText('1 / 1 天')).toBeInTheDocument();
+    await waitFor(() => expect(grants).toHaveBeenCalledWith(mondayOf(today())));
+    await act(() => Promise.resolve());
+
+    expect(within(weekCard()).queryByText(copy.rewardClaimed)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('達成每日運動目標跳出「每日任務完成！」，一個按鈕收下，同一天只跳一次', async () => {
     resetSampleCharacter();
     mockData({}, [record(today(), { movingSec: 40 * 60 })]);
@@ -568,24 +636,15 @@ describe('首頁（#68）', () => {
     expect(screen.queryByRole('dialog', { name: dailyRewardTitle })).not.toBeInTheDocument();
   });
 
-  it('沒設定每日目標、今天還沒運動時，今日卡片顯示鼓勵文字代替 0 分鐘', async () => {
+  it('沒設定每日目標、今天還沒運動時，今日卡片顯示 0 分鐘，鼓勵文字只在招呼語下面', async () => {
     mockData({ dailyGoalMinutes: null }, []);
     renderPage();
     const card = (await screen.findByRole('heading', { name: copy.dailyTitleUnset })).closest(
       'section',
     )!;
-    expect(within(card).getByText(copy.empty)).toBeInTheDocument();
-    expect(within(card).queryByText(`0 ${copy.unit}`)).not.toBeInTheDocument();
-    // 鼓勵文字只出現一次
+    expect(within(card).getByText(`0 ${copy.unit}`)).toBeInTheDocument();
+    expect(within(card).queryByText(copy.empty)).not.toBeInTheDocument();
     expect(screen.getAllByText(copy.empty)).toHaveLength(1);
-  });
-
-  it('本週還沒達成每週目標時不發獎勵', async () => {
-    mockData({ weeklyGoalCount: 3 });
-    const claim = vi.spyOn(shopApi, 'claimWeeklyReward');
-    renderPage();
-    expect(await screen.findByText('1 / 3 天')).toBeInTheDocument();
-    expect(claim).not.toHaveBeenCalled();
   });
 
   it('心情「普通」的達成日顯示普通', async () => {

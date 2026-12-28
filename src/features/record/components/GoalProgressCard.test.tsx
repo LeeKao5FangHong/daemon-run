@@ -88,6 +88,15 @@ describe('完成冒險的運動目標達成進度', () => {
     expect(line).toHaveTextContent(/^今日目標已達成！$/);
   });
 
+  it('這次之前今天就已達標（目標獎勵早已領過）：不顯示這張卡片', async () => {
+    profileWith(30);
+    savedToday([{ startedAt: START - 3_600_000, minutes: 35 }]);
+    renderCard(20 * 60);
+
+    await vi.waitFor(() => expect(activityApi.getActivities).toHaveBeenCalled());
+    expect(screen.queryByText(copy.goalProgressTitle)).not.toBeInTheDocument();
+  });
+
   it('沒設定每日目標時不顯示這張卡片', async () => {
     profileWith(null);
     savedToday([]);

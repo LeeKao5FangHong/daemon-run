@@ -20,6 +20,7 @@ export const RECORD_LABELS: Record<BrokenRecord, string> = {
   longestDuration: '最長時間',
   largestAscent: '最大爬升',
   fastest5kRun: '最快 5 公里（跑步）',
+  longestStreak: '最長持續週數',
 };
 
 /** 運動時間，例如 2 小時 30 分、45 分 */

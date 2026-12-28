@@ -132,6 +132,28 @@ export function toListQuery({
   } satisfies { [K in keyof ActivityListQuery]?: unknown };
 }
 
+// 沒有任何標籤符合時用的標籤 id：不會有紀錄掛在上面，結果為空
+const NO_TAG_ID = '00000000-0000-4000-8000-000000000000';
+
+/**
+ * 搜尋開頭是「#標籤」時（可接多個，後面還可以接一般關鍵字，例如「#跑步 #河濱 公園」），
+ * 在這裡把標籤換成標籤 id（符合任一個）再查，關鍵字照舊。
+ * 不交給後端認字：還沒更新的後端會把整串當成一個標籤名稱，查不到任何紀錄。
+ */
+async function withMultiTagSearch(params: GetActivitiesParams): Promise<GetActivitiesParams> {
+  const words = params.keyword.trim().split(/\s+/);
+  const tagWords: string[] = [];
+  while (words.length > 0 && words[0]!.length > 1 && words[0]!.startsWith('#')) {
+    tagWords.push(words.shift()!);
+  }
+  // 沒有標籤，或只有單一標籤（交給後端照舊處理）
+  if (tagWords.length === 0 || (tagWords.length === 1 && words.length === 0)) return params;
+  const names = new Set(tagWords.map((word) => word.slice(1).toLowerCase()));
+  const { items } = await apiClient.get('/tags', { schema: tagListResponseSchema });
+  const ids = items.filter((tag) => names.has(tag.name.toLowerCase())).map((tag) => tag.id);
+  return { ...params, keyword: words.join(' '), tagIds: ids.length > 0 ? ids : [NO_TAG_ID] };
+}
+
 function elapsedSecOf({ startedAt, endedAt }: NewActivity) {
   return Math.round((endedAt - startedAt) / 1000);
 }
@@ -151,15 +173,16 @@ async function importGpx(input: NewActivity, file: File) {
   if (input.mood) form.set('mood', input.mood);
   const tagIds = await resolveTagIds(input.tagNames);
   if (tagIds.length > 0) form.set('tagIds', tagIds.join(','));
-  const { activityId, kcal, brokenRecords, badges, coins } = await apiClient.post(
+  const { activityId, kcal, brokenRecords, previousRecords, badges, coins } = await apiClient.post(
     '/activities/import-gpx',
     { body: form, schema: createdActivityResponseSchema },
   );
-  return { activityId, kcal, brokenRecords, badges, coins };
+  return { activityId, kcal, brokenRecords, previousRecords, badges, coins };
 }
 
 export const httpActivityApi: ActivityApi = {
-  async getActivities(params) {
+  async getActivities(input) {
+    const params = await withMultiTagSearch(input);
     const query = toListQuery(params);
     if (params.deleted) {
       const page = await apiClient.get('/activities/deleted', {
@@ -201,11 +224,9 @@ export const httpActivityApi: ActivityApi = {
       mood: input.mood,
       tagIds: await resolveTagIds(input.tagNames),
     };
-    const { activityId, kcal, brokenRecords, badges, coins } = await apiClient.post(
-      '/activities/manual',
-      { body, schema: createdActivityResponseSchema },
-    );
-    return { activityId, kcal, brokenRecords, badges, coins };
+    const { activityId, kcal, brokenRecords, previousRecords, badges, coins } =
+      await apiClient.post('/activities/manual', { body, schema: createdActivityResponseSchema });
+    return { activityId, kcal, brokenRecords, previousRecords, badges, coins };
   },
 
   // GPS 與匯入紀錄的時間、時長、距離、爬升由軌跡計算，送出會被拒絕（FR-EDIT-02），所以只有手動紀錄送

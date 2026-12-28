@@ -41,6 +41,7 @@ describe('notifyAccountSecurity', () => {
       type: 'account_security',
       title: '密碼已變更',
       body: expect.stringContaining('2026/12/20（日）02:30'),
+      payload: { icon: { kind: 'password' } },
     });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -49,6 +50,19 @@ describe('notifyAccountSecurity', () => {
       tag: 'account_security.password_changed',
     });
     expect(sent[0]?.html).toContain('https://app.example.com/forgot-password');
+  });
+
+  it('新裝置登入的通知帶裝置種類當圖示，沒給時當作電腦', async () => {
+    const run = async (deviceKind?: 'desktop' | 'mobile') => {
+      vi.mocked(createNotification).mockClear();
+      await notifyAccountSecurity(
+        { admin: fakeAdmin(null), email: { send: async () => undefined } },
+        { userId: 'user-1', email: 'a@example.com', kind: 'new_device', deviceKind, at: AT },
+      );
+      return vi.mocked(createNotification).mock.calls[0]?.[1].payload;
+    };
+    expect(await run('mobile')).toEqual({ icon: { kind: 'device', device: 'mobile' } });
+    expect(await run()).toEqual({ icon: { kind: 'device', device: 'desktop' } });
   });
 
   it('沒有個人資料時用台北時間', async () => {

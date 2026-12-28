@@ -1,6 +1,8 @@
 // #142 荷包蛋的運動獎勵：新增紀錄的端點、grant_activity_coins 與某一天的發放紀錄 GET /wallet/grants
 // （07-character/coins.md FR-COIN-01..05、22、23，NFR-COIN-01、02）。每個情境用自己的帳號，餘額從 0 開始。
 // 目標獎勵用當天生效中的每日目標（internal.coin_daily_goal 讀 daily_goal_changes，FR-COIN-23）。
+// #236 每週目標獎勵（FR-COIN-28、29）：判斷紀錄所在的那一週。test:db 用真正的時鐘，所以那一週的日期
+// 以台北的今天推算（236-weekly-goal-reward design.md「測試以台北的今天推算那一週」）。
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { callApi } from './helpers/api.ts';
@@ -10,7 +12,7 @@ import {
   setActivityState,
   updateActivity,
 } from './helpers/endpoint.ts';
-import { addDays, insertProfile, taipeiToday } from './helpers/fixtures.ts';
+import { addDays, insertProfile, insertRecord, mondayOf, taipeiToday } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
 const admin = createAdminClient();
@@ -26,11 +28,35 @@ afterAll(async () => {
   await Promise.all(users.map((user) => user.cleanup()));
 });
 
-/** 新帳號；dailyGoal 是每日目標分鐘數，null 為未設定 */
+/**
+ * AC-COIN-01..49 的情境用的帳號；dailyGoal 是每日目標分鐘數，null 為未設定。
+ * 這些 AC 的前提包含「紀錄所在的那一週已經獲得每週目標獎勵」（coins.md），所以先為本週與上週
+ * 各插入一筆每週目標獎勵的發放紀錄（最近 7 天的紀錄都在這兩週）。只插入發放紀錄、不動餘額，
+ * 預期的荷包蛋數量不變。
+ */
 async function newUser(dailyGoal: number | null) {
+  const user = await newAccount(dailyGoal);
+  const monday = mondayOf(taipeiToday());
+  const { error } = await admin.from('coin_grants').insert(
+    [monday, addDays(monday, -7)].map((localDate) => ({
+      user_id: user.id,
+      local_date: localDate,
+      type: 'weekly_goal',
+      amount: 10,
+    })),
+  );
+  if (error) throw error;
+  return user;
+}
+
+/**
+ * 還沒獲得任何每週目標獎勵的新帳號；dailyGoal 是每日目標分鐘數，null 為未設定，
+ * weeklyGoal 是很久以前就生效的每週目標天數
+ */
+async function newAccount(dailyGoal: number | null, weeklyGoal = 1) {
   const user = await createTestUser();
   users.push(user);
-  await insertProfile(user.id);
+  await insertProfile(user.id, weeklyGoal);
   await setDailyGoal(user, dailyGoal);
   if (dailyGoal !== null) {
     // 第一次設定從今天生效；紀錄多半補在前幾天，所以把生效日往前移，當作已經生效一段時間
@@ -77,6 +103,70 @@ async function addRecord(
 
 const coinsOf = async (user: TestUser) =>
   (await callApi<{ coinBalance: number }>('GET /wallet', { user })).body.coinBalance;
+
+/** 某一天（每週目標獎勵是那一週的週一）的發放紀錄，經過 GET /wallet/grants */
+const grantsOn = async (user: TestUser, date: string) =>
+  (
+    await callApi<{ items: { type: string; amount: number }[] }>(
+      `GET /wallet/grants?date=${date}`,
+      { user },
+    )
+  ).body.items;
+
+/** 本人所有每週目標獎勵的發放紀錄 */
+async function weeklyGrantsOf(user: TestUser) {
+  const { data, error } = await admin
+    .from('coin_grants')
+    .select('id, local_date, amount, activity_id')
+    .eq('user_id', user.id)
+    .eq('type', 'weekly_goal');
+  if (error) throw error;
+  return data;
+}
+
+/** localDate 是台北的今天的幾天前（addRecord 的 daysAgo） */
+const daysAgoOf = (localDate: string) =>
+  (Date.parse(taipeiToday()) - Date.parse(localDate)) / 86_400_000;
+
+/** from 到 to（含）的每一天 */
+function datesFrom(from: string, to: string): string[] {
+  const dates: string[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
+  return dates;
+}
+
+/**
+ * 同一週裡最近的 n 天（由早到晚），都在最近 7 天內、不晚於今天。本週到今天為止的天數夠時用本週；
+ * 不夠時（台北時間週一、週二）改用上週，這時上週至少還有 5 天在最近 7 天內
+ */
+function daysOfOneWeek(n: number): string[] {
+  const today = taipeiToday();
+  const monday = mondayOf(today);
+  const thisWeek = datesFrom(monday, today);
+  const days = thisWeek.length >= n ? thisWeek : datesFrom(addDays(today, -6), addDays(monday, -1));
+  return days.slice(-n);
+}
+
+async function updateActivityRow(activityId: string, changes: Record<string, unknown>) {
+  const { error } = await admin.from('activities').update(changes).eq('id', activityId);
+  if (error) throw error;
+}
+
+/**
+ * 之前就有的一筆 30 分鐘紀錄：直接寫入、不經過新增紀錄的端點，所以不發荷包蛋，等於「還沒獲得」。
+ * 新增時間是現在；isCreatedThatDay 時改成那一天新增（日期已超過最近 7 天，情境又要它當天就新增時）
+ */
+async function priorRecord(
+  user: TestUser,
+  localDate: string,
+  { startOffsetMin = 0, isCreatedThatDay = false } = {},
+) {
+  const activityId = await insertRecord(user.id, { localDate, startOffsetMin });
+  if (isCreatedThatDay) {
+    await updateActivityRow(activityId, { created_at: `${localDate}T12:00:00+08:00` });
+  }
+  return activityId;
+}
 
 describe('運動獎勵與目標獎勵', () => {
   it('AC-COIN-01 今天第一筆 10 分鐘的紀錄得到運動獎勵 10 個', async () => {
@@ -132,13 +222,9 @@ describe('運動獎勵與目標獎勵', () => {
 
 // 首頁的「已領取」看這支：今天的目標獎勵發了沒（門檻比首頁的「已達成」高，FR-COIN-06）
 describe('某一天的發放紀錄（GET /wallet/grants）', () => {
+  // newUser 事先插入的每週目標獎勵會隨今天是星期幾落在比較的那一天（週一），所以排除
   const grantsOf = async (user: TestUser, date: string) =>
-    (
-      await callApi<{ items: { type: string; amount: number }[] }>(
-        `GET /wallet/grants?date=${date}`,
-        { user },
-      )
-    ).body.items;
+    (await grantsOn(user, date)).filter((grant) => grant.type !== 'weekly_goal');
 
   it('FR-COIN-01、02 目標 10 分鐘：運動 15 分鐘只有運動獎勵，再運動 10 分鐘（合計 25）才有目標獎勵', async () => {
     const user = await newUser(10);
@@ -180,7 +266,8 @@ describe('補登期限（FR-COIN-04）', () => {
   });
 
   it('FR-COIN-04 明天的紀錄不給荷包蛋，也不會先領走明天的獎勵', async () => {
-    const user = await newUser(5);
+    // 不事先插入每週目標獎勵：每週目標獎勵也不能先領走
+    const user = await newAccount(5);
 
     const tomorrow = await addRecord(user, { minutes: 30, daysAgo: -1 });
 
@@ -297,10 +384,12 @@ describe('不重複發放（NFR-COIN-01）', () => {
     ]);
 
     expect(await coinsOf(user)).toBe(15);
+    // 排除 newUser 事先插入的每週目標獎勵
     const { data: grants, error } = await admin
       .from('coin_grants')
       .select('type, amount')
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .neq('type', 'weekly_goal');
     expect(error).toBeNull();
     expect(grants?.map((grant) => grant.type).toSorted()).toEqual(['activity', 'daily_goal']);
     const { data: ledger } = await admin
@@ -309,6 +398,218 @@ describe('不重複發放（NFR-COIN-01）', () => {
       .eq('user_id', user.id);
     expect(ledger).toHaveLength(2);
     expect(ledger?.every((row) => row.reason === 'earn')).toBe(true);
+  });
+});
+
+// AC 裡「今天是週四」這類日期改用 daysOfOneWeek 推算；之前的紀錄用 priorRecord 直接寫入，
+// 觸發判斷的紀錄一律走新增紀錄的端點
+describe('每週目標獎勵（FR-COIN-28、29）', () => {
+  it('AC-COIN-50 每週目標 3 天，本週第 3 天有運動：運動獎勵 10 加每週目標獎勵 10', async () => {
+    const user = await newAccount(null, 3);
+    const [first, second, third] = daysOfOneWeek(3);
+    await priorRecord(user, first);
+    await priorRecord(user, second);
+
+    const created = await addRecord(user, { minutes: 30, daysAgo: daysAgoOf(third) });
+
+    expect(created.coins).toEqual({
+      items: [
+        { type: 'activity', amount: 10 },
+        { type: 'weekly_goal', amount: 10 },
+      ],
+      isTooOld: false,
+    });
+    expect(await coinsOf(user)).toBe(20);
+    // 每週目標獎勵列在那一週的週一
+    expect(await grantsOn(user, mondayOf(third))).toEqual([{ type: 'weekly_goal', amount: 10 }]);
+  });
+
+  it('AC-COIN-51 每週目標 2 天，今天再新增一筆：同一天只算一天，荷包蛋不變', async () => {
+    const user = await newAccount(null, 2);
+    const first = await addRecord(user, { minutes: 30, daysAgo: 0 });
+    expect(first.coins.items).toEqual([{ type: 'activity', amount: 10 }]);
+
+    const second = await addRecord(user, { minutes: 30, daysAgo: 0, hour: 12, type: 'run' });
+
+    expect(second.coins.items).toEqual([]);
+    expect(await coinsOf(user)).toBe(10);
+    expect(await weeklyGrantsOf(user)).toEqual([]);
+  });
+
+  it('AC-COIN-52 每日目標 5 分鐘、每週目標預設 1 天，今天健走 15 分鐘：運動獎勵 10、目標獎勵 5、每週目標獎勵 10，共 25 個', async () => {
+    const user = await newAccount(5);
+
+    const created = await addRecord(user, { minutes: 15, daysAgo: 0 });
+
+    expect(created.coins.items).toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'daily_goal', amount: 5 },
+      { type: 'weekly_goal', amount: 10 },
+    ]);
+    expect(await coinsOf(user)).toBe(25);
+    // 發放紀錄存本週一、記下觸發的紀錄；流水在同一個交易寫入，是三筆裡的最後一筆
+    const grants = await weeklyGrantsOf(user);
+    expect(grants).toEqual([
+      {
+        id: expect.any(String),
+        local_date: mondayOf(taipeiToday()),
+        amount: 10,
+        activity_id: created.activityId,
+      },
+    ]);
+    const { data: ledger, error } = await admin
+      .from('wallet_ledger')
+      .select('currency, delta, reason, balance_after')
+      .eq('user_id', user.id)
+      .eq('ref_id', grants[0].id);
+    if (error) throw error;
+    expect(ledger).toEqual([{ currency: 'coin', delta: 10, reason: 'earn', balance_after: 25 }]);
+  });
+
+  it('FR-COIN-29 隱藏、刪除與記錄中的紀錄不算有運動的天數', async () => {
+    const user = await newAccount(null, 2);
+    const [earlier, later] = daysOfOneWeek(2);
+    const hidden = await priorRecord(user, earlier);
+    const deleted = await priorRecord(user, earlier, { startOffsetMin: 60 });
+    const recording = await priorRecord(user, earlier, { startOffsetMin: 120 });
+    await updateActivityRow(hidden, { hidden: true });
+    await updateActivityRow(deleted, { deleted_at: new Date().toISOString() });
+    await updateActivityRow(recording, { status: 'recording' });
+
+    // earlier 那天的三筆都不算，本週只有 later 這一天
+    const created = await addRecord(user, { minutes: 30, daysAgo: daysAgoOf(later) });
+
+    expect(created.coins.items).toEqual([{ type: 'activity', amount: 10 }]);
+    expect(await weeklyGrantsOf(user)).toEqual([]);
+  });
+
+  it('AC-COIN-53 每週目標 3 天改為 2 天：本週仍以 3 天判斷，只得到運動獎勵；新的目標從下週一生效', async () => {
+    const user = await newAccount(null, 3);
+    const [earlier, later] = daysOfOneWeek(2);
+    await priorRecord(user, earlier);
+
+    const { error } = await admin
+      .from('profiles')
+      .update({ weekly_goal_count: 2 })
+      .eq('id', user.id);
+    if (error) throw error;
+    const created = await addRecord(user, { minutes: 30, daysAgo: daysAgoOf(later) });
+
+    expect(created.coins.items).toEqual([{ type: 'activity', amount: 10 }]);
+    expect(await coinsOf(user)).toBe(10);
+    // 之前改過，這次的修改從下週一生效（FR-PROF-07）
+    const { data, error: changesError } = await admin
+      .from('weekly_goal_changes')
+      .select('weekly_goal_count, effective_week_start')
+      .eq('user_id', user.id)
+      .order('effective_week_start');
+    if (changesError) throw changesError;
+    expect(data.at(-1)).toEqual({
+      weekly_goal_count: 2,
+      effective_week_start: addDays(mondayOf(taipeiToday()), 7),
+    });
+  });
+
+  it('AC-COIN-54 每週目標 2 天、已獲得每週目標獎勵：刪除紀錄後荷包蛋不變，再新增也不再發', async () => {
+    const user = await newAccount(null, 2);
+    const [first, second, third] = daysOfOneWeek(3);
+    await priorRecord(user, first);
+    const rewarded = await addRecord(user, { minutes: 30, daysAgo: daysAgoOf(second) });
+    expect(rewarded.coins.items).toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'weekly_goal', amount: 10 },
+    ]);
+
+    const deleted = await callEndpoint(setActivityState, user, {
+      activityId: rewarded.activityId,
+      version: rewarded.version,
+      action: 'delete',
+    });
+    expect(deleted.status).toBe(200);
+    expect(await coinsOf(user)).toBe(20);
+
+    const created = await addRecord(user, { minutes: 30, daysAgo: daysAgoOf(third) });
+
+    expect(created.coins.items).toEqual([{ type: 'activity', amount: 10 }]);
+    expect(await coinsOf(user)).toBe(30);
+    expect(await weeklyGrantsOf(user)).toHaveLength(1);
+  });
+
+  // 台北時間週日時，整個上週都超過 7 天，「補登 7 天內的上週紀錄」不可能發生，所以這兩個情境跳過。
+  // 其他天上週日一定在最近 7 天內；上週一一定超過 7 天
+  const isTaipeiSunday = new Date(`${taipeiToday()}T00:00:00Z`).getUTCDay() === 0;
+
+  it.skipIf(isTaipeiSunday)(
+    'AC-COIN-55 每週目標 2 天，補登 7 天內的上週紀錄讓上週達成：發上週的每週目標獎勵',
+    async () => {
+      const user = await newAccount(null, 2);
+      const lastMonday = addDays(mondayOf(taipeiToday()), -7);
+      // 上週二有一筆當天新增的紀錄
+      await priorRecord(user, addDays(lastMonday, 1), { isCreatedThatDay: true });
+
+      const created = await addRecord(user, {
+        minutes: 30,
+        daysAgo: daysAgoOf(addDays(lastMonday, 6)),
+      });
+
+      expect(created.coins.items).toEqual([
+        { type: 'activity', amount: 10 },
+        { type: 'weekly_goal', amount: 10 },
+      ]);
+      expect(await coinsOf(user)).toBe(20);
+      expect(await weeklyGrantsOf(user)).toEqual([
+        expect.objectContaining({ local_date: lastMonday, amount: 10 }),
+      ]);
+    },
+  );
+
+  it.skipIf(isTaipeiSunday)(
+    'AC-COIN-56 每週目標 3 天，超過 7 天才補登的紀錄不算有運動的天數',
+    async () => {
+      const user = await newAccount(null, 3);
+      const lastMonday = addDays(mondayOf(taipeiToday()), -7);
+      // 上週五有一筆當天新增的紀錄；今天才補登上週一的紀錄，超過 7 天，沒有荷包蛋
+      await priorRecord(user, addDays(lastMonday, 4), { isCreatedThatDay: true });
+      const tooOld = await addRecord(user, { minutes: 30, daysAgo: daysAgoOf(lastMonday) });
+      expect(tooOld.coins).toEqual({ items: [], isTooOld: true });
+
+      const created = await addRecord(user, {
+        minutes: 30,
+        daysAgo: daysAgoOf(addDays(lastMonday, 6)),
+      });
+
+      // 上週一那筆不算，上週只有 2 天
+      expect(created.coins.items).toEqual([{ type: 'activity', amount: 10 }]);
+      expect(await coinsOf(user)).toBe(10);
+      expect(await weeklyGrantsOf(user)).toEqual([]);
+    },
+  );
+
+  it('AC-COIN-57 每週目標 2 天，同時新增兩天的紀錄：每週目標獎勵只發一次', async () => {
+    const user = await newAccount(null, 2);
+    const [first, second, third] = daysOfOneWeek(3);
+    await priorRecord(user, first);
+
+    await Promise.all([
+      addRecord(user, { minutes: 30, daysAgo: daysAgoOf(second) }),
+      addRecord(user, { minutes: 30, daysAgo: daysAgoOf(third) }),
+    ]);
+
+    expect(await coinsOf(user)).toBe(30);
+    expect(await weeklyGrantsOf(user)).toEqual([
+      expect.objectContaining({ local_date: mondayOf(third), amount: 10 }),
+    ]);
+    // 兩天的運動獎勵與每週目標獎勵，各一筆流水
+    const { data: ledger, error } = await admin
+      .from('wallet_ledger')
+      .select('delta, reason')
+      .eq('user_id', user.id);
+    if (error) throw error;
+    expect(ledger).toEqual([
+      { delta: 10, reason: 'earn' },
+      { delta: 10, reason: 'earn' },
+      { delta: 10, reason: 'earn' },
+    ]);
   });
 });
 

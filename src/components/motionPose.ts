@@ -28,14 +28,136 @@ function knee(hip: Point, ankle: Point, length: number): Point {
   };
 }
 
-// 一條腿：深藍外框加內色，末端往左伸出腳掌。給 length 時中間彎膝蓋（騎車），否則是直腿
-function leg(hip: Point, ankle: Point, fill: string, length?: number): string {
+// 襪子單品圖（原點在腳掌中心、襪管朝上）縮到襪管外寬等於腿的外寬（19），
+// 單品圖襪管外寬 = 117.83 + 外框 14.58
+const SOCK_SCALE = 19 / (117.83 + 14.58);
+
+// 襪子頂端（單品圖座標，含外框）離腳掌中心的距離；單品圖自己有襪口那條頂線，頂端以上已切掉
+const SOCK_TUBE_HEIGHT = 144;
+// 底色只塗到襪口頂線的中心（頂線自己比它再高半條線寬）
+const SOCK_BASE_HEIGHT = 136;
+// 襪口與條紋所在的一段（離腳掌中心的距離，單品圖座標），襪子再短也要留著
+const SOCK_BAND_TOP = 144;
+const SOCK_BAND_BOTTOM = 80;
+// 襪腳（不轉）從腳踝上方 SOCK_FOOT_TOP 開始；襪管（會轉）畫到腳踝上方 SOCK_FOOT_OVERLAP 為止，中間重疊一段免得轉動時露縫
+const SOCK_FOOT_TOP = 40;
+const SOCK_FOOT_OVERLAP = 20;
+
+// 把襪子的單品圖綁在腿的最後一段（小腿）：腳掌中心放在腳踝，襪管朝向髖或膝蓋，
+// 隨腿一起擺動。from 是最後一段的起點；襪子不超過 from（騎車時不超過膝蓋）。
+// 襪子的顏色與花紋只畫在腿的內色範圍（legPath 描 14 寬）裡，所以腳掌的形狀、大小、擺動跟沒穿襪子時完全一樣。
+// 遠側的腿比身體暗一點，襪子也跟著暗
+function sockOnLeg(
+  from: Point,
+  ankle: Point,
+  legPath: string,
+  markup: string,
+  isFar: boolean,
+): string {
+  const dx = from.x - ankle.x;
+  const dy = from.y - ankle.y;
+  // 襪管原本朝上 (0, -1)，轉到朝向 (dx, dy)
+  const angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
+  const origin = `translate(${fix(ankle.x)} ${fix(ankle.y)})`;
+  const scale = `scale(${fix(SOCK_SCALE * 1000) / 1000})`;
+  const length = Math.min(Math.hypot(dx, dy) / SOCK_SCALE, SOCK_TUBE_HEIGHT);
+  const id = `acc-legcut-${isFar ? 'far' : 'near'}`;
+  const clip = (name: string, top: number, bottom: number) =>
+    `<clipPath id="${id}-${name}"><rect x="-130" y="${fix(top)}" width="260" height="${fix(bottom - top)}"/></clipPath>`;
+  const piece = (name: string, top: number, bottom: number, shift = 0) =>
+    clip(name, top, bottom) +
+    `<g transform="translate(0 ${fix(shift)})"><g clip-path="url(#${id}-${name})">${markup}</g></g>`;
+  // 小腿比襪管長：直接切掉多的頂端。比襪管短（騎車）：襪口／條紋那一段（離腳掌 SOCK_BAND_TOP～SOCK_BAND_BOTTOM）
+  // 不能被切掉，所以拿掉襪管中間一段，把這一段接到腳掌上方
+  const band = SOCK_BAND_TOP - SOCK_BAND_BOTTOM;
+  const squeezed = length < SOCK_BAND_TOP;
+  // 襪管跟著小腿轉；腳掌跟沒穿襪子時一樣永遠朝左、不跟著轉，所以另外一塊不轉的襪腳蓋在腳踝（兩塊在腳踝上方重疊一小段）
+  const tube = squeezed
+    ? piece('tube', -(length - band), -SOCK_FOOT_OVERLAP) +
+      piece('band', -SOCK_BAND_TOP, -SOCK_BAND_BOTTOM, SOCK_BAND_TOP - length)
+    : piece('tube', -length, -SOCK_FOOT_OVERLAP);
+  const foot = piece('foot', -SOCK_FOOT_TOP, 130);
+  // 先畫襪腳、再畫襪管：上半部（襪管）的圖層在下半部（襪腳）之上
+  const body =
+    `<g transform="${origin} ${scale}">${foot}</g>` +
+    `<g transform="${origin} rotate(${fix(angle)}) ${scale}">${tube}</g>`;
+  // 先用襪子的底色把腿的內色範圍整段塗滿（腳掌形狀與沒穿襪子時一樣），單品圖的花紋再蓋上去
+  const baseLength = Math.min(length, SOCK_BASE_HEIGHT);
+  const reach = (baseLength * SOCK_SCALE) / (Math.hypot(dx, dy) || 1);
+  const top = { x: ankle.x + dx * reach, y: ankle.y + dy * reach };
+  const base = markup.match(/fill="(#[0-9a-fA-F]{3,6})"/)?.[1] ?? '#fff';
+  const baseStroke = (d: string, cap: string) =>
+    `<path d="${d}" fill="none" stroke="${base}" stroke-width="14" stroke-linecap="${cap}"/>`;
+  const under =
+    baseStroke(`M${fix(top.x)} ${fix(top.y)}L${fix(ankle.x)} ${fix(ankle.y)}`, 'butt') +
+    baseStroke(`M${fix(ankle.x)} ${fix(ankle.y)}h-7`, 'round');
+  const mask = `acc-legmask-${isFar ? 'far' : 'near'}`;
+  return (
+    `<mask id="${mask}" maskUnits="userSpaceOnUse" x="-100" y="-100" width="400" height="400">` +
+    `<path d="${legPath}" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></mask>` +
+    `<g${isFar ? ' style="filter:brightness(0.93)"' : ''}><g mask="url(#${mask})">${under}${body}</g></g>`
+  );
+}
+
+// 騎車時的襪子：整隻襪子單品圖（原點在腳掌中心、襪管朝上、含自己的腳與外框）綁在腿的最後一段，
+// 襪管朝向膝蓋，隨腿一起轉動。小腿比襪管短時，拿掉襪管中間一段，把襪口與條紋那一段接到腳掌上方
+const WHOLE_SOCK_TUBE_HEIGHT = 144;
+const WHOLE_SOCK_BAND_BOTTOM = 80;
+// 穿整隻襪子時腿的線條比腳踝提早結束的距離，讓腿的圓頭藏在襪子裡
+const WHOLE_SOCK_LEG_INSET = 9;
+
+function wholeSockOnLeg(from: Point, ankle: Point, markup: string, isFar: boolean): string {
+  const dx = from.x - ankle.x;
+  const dy = from.y - ankle.y;
+  const angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
+  const place = `translate(${fix(ankle.x)} ${fix(ankle.y)}) rotate(${fix(angle)}) scale(${fix(SOCK_SCALE * 1000) / 1000})`;
+  const length = Math.min(Math.hypot(dx, dy) / SOCK_SCALE, WHOLE_SOCK_TUBE_HEIGHT);
+  const id = `acc-ridecut-${isFar ? 'far' : 'near'}`;
+  const clip = (name: string, top: number, bottom: number) =>
+    `<clipPath id="${id}-${name}"><rect x="-130" y="${fix(top)}" width="260" height="${fix(bottom - top)}"/></clipPath>`;
+  const band = WHOLE_SOCK_TUBE_HEIGHT - WHOLE_SOCK_BAND_BOTTOM;
+  const body =
+    length < WHOLE_SOCK_TUBE_HEIGHT
+      ? clip('low', -(length - band), 130) +
+        `<g clip-path="url(#${id}-low)">${markup}</g>` +
+        clip('band', -WHOLE_SOCK_TUBE_HEIGHT, -WHOLE_SOCK_BAND_BOTTOM) +
+        `<g transform="translate(0 ${fix(WHOLE_SOCK_TUBE_HEIGHT - length)})"><g clip-path="url(#${id}-band)">${markup}</g></g>`
+      : clip('low', -length, 130) + `<g clip-path="url(#${id}-low)">${markup}</g>`;
+  return `<g transform="${place}"${isFar ? ' style="filter:brightness(0.93)"' : ''}>${body}</g>`;
+}
+
+// 一條腿：深藍外框加內色，末端往左伸出腳掌。給 length 時中間彎膝蓋（騎車），否則是直腿。
+// 有襪子時，腿照舊畫，最後一段的內色再換上襪子的顏色與花紋
+function leg(
+  hip: Point,
+  ankle: Point,
+  fill: string,
+  length?: number,
+  sock?: { markup: string; isFar: boolean; whole?: boolean },
+): string {
   const joint = length === undefined ? undefined : knee(hip, ankle, length);
   const bendTo = joint ? `L${fix(joint.x)} ${fix(joint.y)}` : '';
-  const d = `M${fix(hip.x)} ${fix(hip.y)}${bendTo}L${fix(ankle.x)} ${fix(ankle.y)}h-7`;
+  // 整隻襪子（騎車）自己有腳掌：腿只畫到腳踝上方一點，免得腿的圓頭從襪子底下露出來
+  const from = joint ?? hip;
+  const gap = Math.hypot(from.x - ankle.x, from.y - ankle.y) || 1;
+  const tip = sock?.whole
+    ? {
+        x: ankle.x + ((from.x - ankle.x) / gap) * WHOLE_SOCK_LEG_INSET,
+        y: ankle.y + ((from.y - ankle.y) / gap) * WHOLE_SOCK_LEG_INSET,
+      }
+    : ankle;
+  const d = `M${fix(hip.x)} ${fix(hip.y)}${bendTo}L${fix(tip.x)} ${fix(tip.y)}${sock?.whole ? '' : 'h-7'}`;
   const stroke = (color: string, width: number) =>
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return stroke(LINE, 19) + stroke(fill, 14);
+  return (
+    stroke(LINE, 19) +
+    stroke(fill, 14) +
+    (sock
+      ? sock.whole
+        ? wholeSockOnLeg(from, ankle, sock.markup, sock.isFar)
+        : sockOnLeg(from, ankle, d, sock.markup, sock.isFar)
+      : '')
+  );
 }
 
 // 首頁吉祥物（mascot-home.svg「首頁吉祥物」）的臉，擺正後靠左：瞳孔看左，嘴巴對齊兩眼中間
@@ -50,7 +172,17 @@ function pantingFace(open: number): string {
 }
 
 // 身上的配件：直接用正面站姿的穿戴圖，不另外畫側面角度
-export type MotionArt = { face?: MascotArt; hat?: MascotArt; accessory?: MascotArt };
+export type MotionArt = {
+  face?: MascotArt;
+  hat?: MascotArt;
+  accessory?: MascotArt;
+  // 特殊類（紅鼻子）跟著臉走
+  special?: MascotArt;
+  // 襪子單品圖（單隻，原點在腳掌中心）綁在腿上，不是疊在身體上
+  sock?: string;
+  // 騎車用的整隻襪子單品圖（含自己的腳與外框），整隻綁在腿上跟著轉
+  sockRide?: string;
+};
 
 // 站姿素材的身體圓心與這裡身體圓（r=39）相對站姿身體（r≈44）的比例
 const STAND_BODY = { x: 50.47, y: 50.42 };
@@ -72,6 +204,7 @@ function body(
     [art.face, onFace],
     [art.hat, onBody],
     [art.accessory, onBody],
+    [art.special, onFace],
   ] as const;
 
   return (
@@ -83,6 +216,12 @@ function body(
     `</g>`
   );
 }
+
+const sockOf = (art: MotionArt, isFar: boolean) =>
+  art.sock ? { markup: art.sock, isFar } : undefined;
+// 騎車：整隻襪子圖綁在腿上
+const rideSockOf = (art: MotionArt, isFar: boolean) =>
+  art.sockRide ? { markup: art.sockRide, isFar, whole: true } : undefined;
 
 function wheel(x: number, angle: number): string {
   const spokes = [0, 60, 120]
@@ -152,17 +291,17 @@ function stillPose(
       wheel(24, 0) +
       wheel(98, 0) +
       crank(pedal) +
-      leg(hip, pedal, far, 15) +
+      leg(hip, pedal, far, 15, rideSockOf(art, true)) +
       bikeFrame() +
       body(68, y, color, face, art) +
-      leg(hip, { x: 56, y: 113 }, color) +
+      leg(hip, { x: 56, y: 113 }, color, undefined, rideSockOf(art, false)) +
       (isPanting ? breath(phase, 68, y) : '')
     );
   }
 
   return (
-    leg({ x: 50, y: 88 }, { x: 47, y: 113 }, far) +
-    leg({ x: 64, y: 88 }, { x: 67, y: 113 }, color) +
+    leg({ x: 50, y: 88 }, { x: 47, y: 113 }, far, undefined, sockOf(art, true)) +
+    leg({ x: 64, y: 88 }, { x: 67, y: 113 }, color, undefined, sockOf(art, false)) +
     body(56, y, color, face, art) +
     (isPanting ? breath(phase, 56, y) : '')
   );
@@ -212,11 +351,11 @@ function motionLayers(
       wheel(24, -phase * 360) +
       wheel(98, -phase * 360) +
       crank(pedal(Math.PI)) +
-      leg(hip, pedal(Math.PI), far, 15) +
+      leg(hip, pedal(Math.PI), far, 15, rideSockOf(art, true)) +
       bikeFrame() +
       crank(pedal(0)) +
       body(68, 47 + Math.sin(turn * 2), color, FACE, art) +
-      leg(hip, pedal(0), color, 15)
+      leg(hip, pedal(0), color, 15, rideSockOf(art, false))
     );
   }
 
@@ -229,8 +368,8 @@ function motionLayers(
     y: 113 - lift * Math.max(0, Math.sin(turn + offset)),
   });
   return (
-    leg({ x: hip.x - 6, y: hip.y }, foot(Math.PI), far) +
-    leg({ x: hip.x + 6, y: hip.y }, foot(0), color) +
+    leg({ x: hip.x - 6, y: hip.y }, foot(Math.PI), far, undefined, sockOf(art, true)) +
+    leg({ x: hip.x + 6, y: hip.y }, foot(0), color, undefined, sockOf(art, false)) +
     (state === 'tired'
       ? body(56, 54 + rise, color, pantingFace((1 - Math.sin(turn)) / 2), art) +
         // 淺藍色的氣，米色底上才看得到

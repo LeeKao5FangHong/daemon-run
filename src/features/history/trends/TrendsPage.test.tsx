@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
 
+import { activityApi } from '../api';
 import { trendsApi } from './api';
 import { TrendsPage } from './TrendsPage';
 
@@ -172,6 +173,53 @@ describe('趨勢頁', () => {
     }
   });
 
+  it('選單一運動類型時，個人紀錄只列該類型的數字；後端沒提供時顯示「—」', async () => {
+    const records = await trendsApi.getPersonalRecords();
+    vi.mocked(trendsApi.getPersonalRecords).mockResolvedValue({
+      ...records,
+      recordsByType: {
+        run: {
+          longestDistance: { activityId: 'r', value: 8000 },
+          longestDuration: { activityId: 'r', value: 3000 },
+          largestAscent: null,
+          fastest5kRun: null,
+        },
+      },
+    });
+    renderPage();
+    const list = await section(text.records);
+
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.run }));
+    expect(await list.findByText('8.00 km')).toBeInTheDocument();
+    expect(list.getByText(text.duration(3000))).toBeInTheDocument();
+
+    // 跑步沒有持續週數資料：最長持續週數的數據是「—」
+    expect(
+      within(list.getByText(text.recordNames.streak).closest('div')!).getByText('—'),
+    ).toBeInTheDocument();
+
+    // 騎車沒有分類型的資料：不用全部類型的紀錄充數
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.ride }));
+    expect(list.queryByText('8.00 km')).not.toBeInTheDocument();
+    expect(list.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('選單一運動類型時，持續週數改顯示該類型的週數（沒有該類型的資料時沿用全部）', async () => {
+    const records = await trendsApi.getPersonalRecords();
+    vi.mocked(trendsApi.getPersonalRecords).mockResolvedValue({
+      ...records,
+      currentStreakWeeks: 4,
+      currentStreakWeeksByType: { run: 2 },
+    });
+    renderPage();
+    await section(text.records);
+    const streaks = await screen.findAllByRole('region', { name: text.streak });
+    expect(within(streaks[0]).getByText(text.weeks(4))).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.run }));
+    expect(within(streaks[0]).getByText(text.weeks(2))).toBeInTheDocument();
+  });
+
   it('AC-TRD-01 本期較少或相同時標出減少與持平', async () => {
     vi.mocked(trendsApi.getSummary).mockResolvedValue({
       current: totals(480, 2),
@@ -203,18 +251,56 @@ describe('趨勢頁', () => {
   });
 
   it('切換運動類型後只顯示該類型的距離與熱量', async () => {
+    // 選單一類型時，期間內該類型的紀錄在前端加總：本期 2 筆（同一天）、上期 1 筆
+    vi.spyOn(activityApi, 'getActivities').mockImplementation(async ({ fromDay }) => {
+      const isCurrent = fromDay === Date.parse('2026-12-07T00:00:00+08:00');
+      return {
+        items: (isCurrent
+          ? [
+              { id: 'a', kcal: 100, movingSec: 1800, localDate: '2026-12-08' },
+              { id: 'b', kcal: 50.5, movingSec: 900, localDate: '2026-12-08' },
+            ]
+          : [{ id: 'c', kcal: 90, movingSec: 1800, localDate: '2026-11-30' }]) as never,
+        nextCursor: null,
+      };
+    });
     renderPage();
     const chart = await section(text.weeklyKcal);
     expect(screen.getByText(text.metrics.kcal)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.run }));
 
-    expect(screen.queryByText(text.metrics.kcal)).not.toBeInTheDocument();
+    // 消耗熱量、運動時間、次數、天數的卡片仍在，數字是跑步的
+    expect(await screen.findByText(text.metrics.kcal)).toBeInTheDocument();
+    expect(screen.getByText(text.metrics.time)).toBeInTheDocument();
+    expect(screen.getByText(text.metrics.count)).toBeInTheDocument();
+    expect(screen.getByText(text.metrics.days)).toBeInTheDocument();
+    // 本期 150.5 大卡（四捨五入 151）、0.8 小時、2 次、1 天
+    expect(await screen.findByText('151')).toBeInTheDocument();
     expect(screen.getByText(text.countLine(3))).toBeInTheDocument();
     expect(screen.getByText(text.distanceOf(zhTW.activityType.run))).toBeInTheDocument();
     expect(screen.queryByText(text.distanceOf(zhTW.activityType.walk))).not.toBeInTheDocument();
     expect(chart.getByText(text.weekTotal(240))).toBeInTheDocument();
     expect(chart.queryByText(new RegExp(`^${zhTW.activityType.walk} `))).not.toBeInTheDocument();
+  });
+
+  it('最快 5 公里只在「全部」與「跑步」時列出，騎車與健走不顯示', async () => {
+    renderPage();
+    const list = await section(text.records);
+    expect(list.getByText(text.recordNames.fastest5k)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.run }));
+    expect(list.getByText(text.recordNames.fastest5k)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.ride }));
+    expect(list.queryByText(text.recordNames.fastest5k)).not.toBeInTheDocument();
+    // 沒有騎車的持續週數資料：最長持續週數列出，但數據是「—」
+    expect(
+      within(list.getByText(text.recordNames.streak).closest('div')!).getByText('—'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: zhTW.activityType.walk }));
+    expect(list.queryByText(text.recordNames.fastest5k)).not.toBeInTheDocument();
   });
 
   it('載入中顯示載入狀態', async () => {

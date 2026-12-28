@@ -91,6 +91,7 @@ status: draft
 | NFR-COM-09 | 載入速度              | 本頁以 NFR-HIST-01 為準 |
 | NFR-COM-10 | 時區與單位顯示        |                         |
 | NFR-COM-11 | 繁體中文介面          |                         |
+| NFR-COM-13 | API 頻率限制            |                     |
 
 ## 驗收條件（AC）
 

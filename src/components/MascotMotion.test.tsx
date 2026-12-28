@@ -71,4 +71,65 @@ describe('MascotMotion', () => {
       expect(html.indexOf('part-neck')).toBeGreaterThan(html.indexOf('part-front'));
     },
   );
+  it.each(
+    (['walk', 'run', 'ride'] as const).flatMap((type) =>
+      (['move', 'rest', 'pant'] as const).map((state) => [type, state] as const),
+    ),
+  )('%s %s：穿著襪子時兩條腿各綁一隻襪子單品圖，沒穿就沒有', (type, state) => {
+    const worn = {
+      ...DEFAULT_MASCOT_LOOK,
+      sock: {
+        id: 'red-stripe-socks',
+        art: {},
+        legSock: '<g id="leg-sock"/>',
+        legSockRide: '<g id="leg-sock"/>',
+      },
+    };
+    const { unmount } = render(
+      <MascotLookContext value={worn}>
+        <MascotMotion type={type} state={state} />
+      </MascotLookContext>,
+    );
+    // 健走、跑步每隻襪子畫兩份（轉動的襪管、不轉的襪腳）或三份（小腿比襪管短時襪口另外接上去）；
+    // 騎車是整隻襪子綁在腿上，一份或兩份
+    const drawn = markup().match(/id="leg-sock"/g)?.length ?? 0;
+    expect(drawn).toBeGreaterThanOrEqual(3);
+    expect(drawn).toBeLessThanOrEqual(6);
+    unmount();
+
+    render(<MascotMotion type={type} state={state} />);
+    expect(markup()).not.toContain('leg-sock');
+  });
+
+  it('襪子跟著腿擺動：兩條腿的襪子角度隨時間改變', () => {
+    const worn = {
+      ...DEFAULT_MASCOT_LOOK,
+      sock: {
+        id: 'red-stripe-socks',
+        art: {},
+        legSock: '<g id="leg-sock"/>',
+        legSockRide: '<g id="leg-sock"/>',
+      },
+    };
+    render(
+      <MascotLookContext value={worn}>
+        <MascotMotion type="run" state="move" />
+      </MascotLookContext>,
+    );
+    const placements = () => markup().match(/<g transform="translate[^"]*rotate[^"]*"/g);
+    const before = placements();
+    advance(150);
+    expect(placements()).not.toEqual(before);
+  });
+
+  it('沒有襪子單品圖的襪子（缺圖）在運動畫面不畫（FR-CHAR-10）', () => {
+    const look = { ...DEFAULT_MASCOT_LOOK, sock: { id: 'unknown-socks', art: {} } };
+    render(
+      <MascotLookContext value={look}>
+        <MascotMotion type="walk" state="move" />
+      </MascotLookContext>,
+    );
+    // 腿照舊畫自己的腳掌（每條腿外框與內色各一筆），沒有襪子
+    expect(markup().match(/h-7/g)).toHaveLength(4);
+  });
 });

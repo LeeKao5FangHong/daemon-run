@@ -25,8 +25,37 @@ export const test = base.extend<{ testUser: TestUser }>({
 
 export { expect };
 
+/**
+ * 首頁、運動紀錄、目標設定的逐步導覽與「加入主畫面」提示會蓋住畫面（src/lib/tourStore.ts）。
+ * 不是要測導覽的測試，在打開 App 前先標成看過
+ */
+export async function skipGuides(page: Page, userId: string) {
+  await page.addInitScript((id) => {
+    localStorage.setItem(`daemon-run:tour:v1:${id}`, JSON.stringify(['home', 'history', 'goal']));
+    localStorage.setItem('addToHomeBannerDismissed', '1');
+  }, userId);
+}
+
+/**
+ * 登入憑證是 Secure Cookie（supabase/functions/api/session.ts）。Chromium 把 http://localhost 當成安全來源會收下，
+ * Playwright 的 WebKit 不會，登入後就像沒登入。只在 WebKit、只對設定 Cookie 的 /api/v1/auth 回應拿掉 Secure，
+ * 正式環境不受影響。不攔其他 API：每個被攔的請求都要繞到測試程式，快轉時大量輪詢會拖慢到逾時
+ */
+async function allowSecureCookieOnLocalhost(page: Page) {
+  if (page.context().browser()?.browserType().name() !== 'webkit') return;
+  await page.context().route('**/api/v1/auth/**', async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    // 多個 Set-Cookie 以換行相連（Playwright 的格式）
+    if (headers['set-cookie'])
+      headers['set-cookie'] = headers['set-cookie'].replace(/;\s*secure/gi, '');
+    await route.fulfill({ response, headers });
+  });
+}
+
 /** 從登入頁以信箱與密碼登入，等到離開登入頁 */
 export async function login(page: Page, user: Pick<TestUser, 'email' | 'password'>) {
+  await allowSecureCookieOnLocalhost(page);
   await page.goto('/login');
   await page.getByLabel('信箱').fill(user.email);
   await page.getByLabel('密碼', { exact: true }).fill(user.password);

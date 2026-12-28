@@ -35,16 +35,23 @@ export type MascotArt = {
 
 export type MascotPart = {
   id: string;
+  // 側面行進姿勢（走、跑、騎）用的單隻襪子：直接取自襪子的單品圖，原點在腳掌中心，
+  // MascotMotion 把它綁在每條腿上跟著動；沒給就不畫（FR-CHAR-10）
+  legSock?: string;
+  // 騎車時的襪子：整隻襪子單品圖（含自己的腳與外框），綁在腿上跟著轉
+  legSockRide?: string;
   // 鍵是姿勢；沒有的姿勢不顯示這件配件，也不借用別的姿勢的圖（FR-CHAR-10）
   art: Partial<Record<MascotPose, MascotArt>>;
 };
 
-// 已解析的造型：顏色加三類各自穿的配件（沒有就是不佩戴）
+// 已解析的造型：顏色加四類各自穿的配件（沒有就是不佩戴）
 export type MascotLook = {
   colorHex: string;
   face?: MascotPart;
   hat?: MascotPart;
   accessory?: MascotPart;
+  sock?: MascotPart;
+  special?: MascotPart;
 };
 
 export const DEFAULT_MASCOT_LOOK: MascotLook = { colorHex: DEFAULT_MASCOT_COLOR };

@@ -425,6 +425,63 @@ describe('httpActivityApi 列表與標籤', () => {
     expect(queryOf(calls[0])).toEqual({ types: 'run' });
   });
 
+  it('搜尋「#標籤 #標籤」：先查標籤清單，換成標籤 id（符合任一個）送出，不送關鍵字', async () => {
+    const calls = serve({
+      'GET /tags': {
+        body: {
+          items: [
+            { id: TAG_MORNING, name: '河濱公園' },
+            { id: '33333333-3333-4333-8333-333333333333', name: '通勤' },
+            { id: '44444444-4444-4444-8444-444444444444', name: '跑步' },
+          ],
+        },
+      },
+      'GET /activities': { body: { items: [], nextCursor: null } },
+    });
+
+    await api.getActivities({ ...LIST_PARAMS, keyword: '#河濱公園  #通勤' });
+
+    const list = calls.find((call) => call.url.startsWith('/api/v1/activities'))!;
+    expect(queryOf(list)).toEqual({
+      tagIds: `${TAG_MORNING},33333333-3333-4333-8333-333333333333`,
+    });
+  });
+
+  it('搜尋「#標籤 關鍵字」：標籤換成 id，後面的關鍵字照樣送出', async () => {
+    const calls = serve({
+      'GET /tags': { body: { items: [{ id: TAG_MORNING, name: '河濱公園' }] } },
+      'GET /activities': { body: { items: [], nextCursor: null } },
+    });
+
+    await api.getActivities({ ...LIST_PARAMS, keyword: '#河濱公園 晨跑 加速' });
+
+    const list = calls.find((call) => call.url.startsWith('/api/v1/activities'))!;
+    expect(queryOf(list)).toEqual({ tagIds: TAG_MORNING, keyword: '晨跑 加速' });
+  });
+
+  it('搜尋兩個標籤但都沒有這個名稱：送出不會符合任何紀錄的標籤 id', async () => {
+    const calls = serve({
+      'GET /tags': { body: { items: [{ id: TAG_MORNING, name: '河濱公園' }] } },
+      'GET /activities': { body: { items: [], nextCursor: null } },
+    });
+
+    await api.getActivities({ ...LIST_PARAMS, keyword: '#甲 #乙' });
+
+    const list = calls.find((call) => call.url.startsWith('/api/v1/activities'))!;
+    expect(queryOf(list)).toEqual({ tagIds: '00000000-0000-4000-8000-000000000000' });
+  });
+
+  it('只有一個標籤或一般關鍵字：照原樣送出，不查標籤清單', async () => {
+    const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
+
+    await api.getActivities({ ...LIST_PARAMS, keyword: '#河濱公園' });
+    await api.getActivities({ ...LIST_PARAMS, keyword: '晨跑 河濱' });
+
+    expect(queryOf(calls[0])).toEqual({ keyword: '#河濱公園' });
+    expect(queryOf(calls[1])).toEqual({ keyword: '晨跑 河濱' });
+    expect(calls.some((call) => call.url === '/api/v1/tags')).toBe(false);
+  });
+
   it('AC-HIST-09 多選類型以逗號送出 types', async () => {
     const calls = serve({ 'GET /activities': { body: { items: [], nextCursor: null } } });
 
