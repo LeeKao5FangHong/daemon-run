@@ -5,6 +5,8 @@ export { FriendsPage } from './components/FriendsPage';
 export { AddFriendPage } from './components/AddFriendPage';
 export { BlockListPage } from './components/BlockListPage';
 export { NudgeToastHost } from './components/NudgeToastHost';
+export { simulateNudge } from './simulatedNudge';
+export { useResetTestNudges } from './hooks/useResetTestNudges';
 export { simulateIncomingNudge } from './api.sample';
 export { FriendDialog } from './components/FriendDialog';
 export { HomeFriendButton, HomeFriendTile } from './components/HomeFriendButton';

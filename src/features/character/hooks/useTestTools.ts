@@ -48,3 +48,12 @@ export function useResetDailyReward() {
     await queryClient.invalidateQueries({ queryKey: ['character'] });
   };
 }
+
+// 開發用（首頁「測試」鈕）：直接加 100 荷包蛋
+export function useGrantTestCoins() {
+  const queryClient = useQueryClient();
+  return async () => {
+    await shopApi.grantTestCoins();
+    await queryClient.invalidateQueries({ queryKey: ['character'] });
+  };
+}

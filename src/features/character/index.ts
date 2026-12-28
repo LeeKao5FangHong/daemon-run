@@ -20,4 +20,9 @@ export { CharacterStage } from './components/CharacterStage';
 export { useDailyGoalRewarded } from './hooks/useDailyGoalRewarded';
 export { useWeeklyGoalRewarded } from './hooks/useWeeklyGoalRewarded';
 export { DailyRewardDialog } from './components/DailyRewardDialog';
-export { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from './hooks/useTestTools';
+export {
+  useClearTestOwned,
+  useGrantTestCoins,
+  useGrantTestOutfit,
+  useResetDailyReward,
+} from './hooks/useTestTools';
