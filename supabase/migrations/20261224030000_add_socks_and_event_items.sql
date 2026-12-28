@@ -33,7 +33,7 @@ alter table public.accessories
   add constraint accessories_acquire_check
     check (acquire in ('basic', 'goal', 'event')),
   -- 基本款沒有條件、目標款一定有條件、活動款的免費條件可以不設（coins.md「活動款」）
-  add constraint accessories_unlock_rule_check
+  add constraint accessories_acquire_unlock_rule_check
     check (
       (acquire = 'basic' and unlock_rule is null)
       or (acquire = 'goal' and unlock_rule is not null)
