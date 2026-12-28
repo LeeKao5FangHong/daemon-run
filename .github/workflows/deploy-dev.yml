@@ -1,5 +1,5 @@
 # 合併進 dev 後自動更新 dev 專案：issue #72。手動補救步驟見 supabase/README.md「更新雲端專案」。
-# 需要的 repository secrets：SUPABASE_ACCESS_TOKEN；config.toml 用到 env(RESEND_API_KEY) 後還要 RESEND_API_KEY。
+# 需要的 repository secrets：SUPABASE_ACCESS_TOKEN；config.toml 用到 env(RESEND_API_KEY)、env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET) 後還要同名的 secret。
 name: Deploy dev
 
 on:
@@ -40,6 +40,7 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,14 +82,16 @@ jobs:
         id: config
         run: node .github/scripts/check-config-diff.mjs "$PROJECT_REF" . ${{ steps.baseline.outputs.dir }}
 
-      # SMTP 密碼寫成 env(RESEND_API_KEY)；沒有這個值時 config push 會把雲端的寄信密碼清空，config diff 也看不出來
-      - name: Check RESEND_API_KEY
+      # config.toml 的密碼寫成 env(...)；沒有這個值時 config push 會把雲端的密碼清空，config diff 也看不出來
+      - name: Check config secrets
         if: steps.config.outputs.push == 'true'
         run: |
-          if grep -q 'env(RESEND_API_KEY)' supabase/config.toml && [ -z "$RESEND_API_KEY" ]; then
-            echo "::error::config.toml 用到 env(RESEND_API_KEY)，但沒有設定這個 secret；推送會清空寄信密碼"
-            exit 1
-          fi
+          for name in RESEND_API_KEY SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET; do
+            if grep -q "env($name)" supabase/config.toml && [ -z "${!name}" ]; then
+              echo "::error::config.toml 用到 env($name)，但沒有設定這個 secret；推送會清空雲端的密碼"
+              exit 1
+            fi
+          done
 
       - name: Migrations to apply
         run: npx supabase db push --remote="$PROJECT_REF" --dry-run --yes

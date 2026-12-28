@@ -5,6 +5,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createEmailSender, type EmailSender } from '../_shared/email/sender.ts';
 import { dispatchPendingEmails, supabaseEmailQueue } from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
+import {
+  runAccessKeyExpiryReminders,
+  supabaseAccessKeyExpiryStore,
+} from '../_shared/accessKeyExpiry.ts';
 import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
 import { runWorkoutReminders } from '../_shared/workoutReminder.ts';
 
@@ -53,6 +57,8 @@ export interface JobsConfig {
   dispatchEmails?: () => Promise<{ sent: number; failed: number }>;
   runWeeklySummaries(): Promise<{ created: number; emailLimited: number }>;
   runWorkoutReminders(): Promise<{ created: number }>;
+  /** 個人存取金鑰到期前 3 天的 App 內提醒（#252） */
+  runAccessKeyExpiryReminders(): Promise<{ created: number }>;
 }
 
 /**
@@ -77,6 +83,8 @@ export function createJobs(
       : {}),
     runWeeklySummaries: () => runWeeklySummaries(supabaseWeeklySummaryStore(admin), Date.now()),
     runWorkoutReminders: () => runWorkoutReminders(admin, Date.now()),
+    runAccessKeyExpiryReminders: () =>
+      runAccessKeyExpiryReminders(supabaseAccessKeyExpiryStore(admin), Date.now()),
   };
 }
 

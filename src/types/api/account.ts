@@ -8,7 +8,7 @@ import {
   notificationTypeSchema,
   unitSystemSchema,
 } from '../enums.ts';
-import { epochMsSchema, localDateSchema } from './common.ts';
+import { epochMsSchema, localDateSchema, nicknameSchema } from './common.ts';
 
 /** FR-AUTH-05、AC-PROF-03：體重 20–200 kg */
 export const weightKgSchema = z.number().min(20).max(200).describe('體重（kg），20–200');
@@ -64,7 +64,7 @@ export type Profile = z.infer<typeof profileSchema>;
 
 export const updateProfileRequestSchema = z
   .object({
-    nickname: z.string().trim().min(1),
+    nickname: nicknameSchema,
     weightKg: weightKgSchema,
     gender: genderSchema,
     heightCm: heightCmSchema,

@@ -84,7 +84,9 @@ dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration�
 
 所以 workflow 推送 Auth 設定前會檢查：`config diff` 的每一項差異，如果雲端的值和**上一次成功部署的** `config.toml` 也不一樣，代表有人在 workflow 以外改過雲端，workflow 停下來、什麼都不推。只有這次合併改到的設定項目才會推送。沒有成功部署過的紀錄時，任何差異都會停。
 
-### 寄信金鑰
+### 寄信金鑰與 Google 登入密鑰
+
+`[remotes.dev.auth.external.google]` 的密鑰同理寫成 `env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)`，推送時要有這個值；`push-config.mjs` 與 workflow 都會在缺值時停止。本機 `supabase start` 不會讀 `[remotes.dev]`，不需要這個值。
 
 `config.toml` 的 SMTP 密碼寫成 `env(RESEND_API_KEY)` 時，`config push` 要有這個值，否則會把雲端的寄信密碼清空，而且 `config diff` 看不出密碼的差異（API 會遮蔽憑證）。workflow 在 `config.toml` 用到它、卻沒有設定 secret 時會停下來。
 
@@ -92,10 +94,11 @@ dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration�
 
 在 **Settings → Secrets and variables → Actions → Repository secrets** 設定，不進版控、不貼在 issue 或 PR：
 
-| Secret                  | 內容                                                | 什麼時候需要                                |
-| ----------------------- | --------------------------------------------------- | ------------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN` | Supabase 帳號的 access token（能管理 dev 專案）     | 一開始                                      |
-| `RESEND_API_KEY`        | Resend 的 API key（`re_` 開頭），與雲端寄信用同一把 | `config.toml` 用到 `env(RESEND_API_KEY)` 前 |
+| Secret                                 | 內容                                                              | 什麼時候需要                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`                | Supabase 帳號的 access token（能管理 dev 專案）                   | 一開始                                                                                                  |
+| `RESEND_API_KEY`                       | Resend 的 API key（`re_` 開頭），與雲端寄信用同一把               | `config.toml` 用到 `env(RESEND_API_KEY)` 前                                                             |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` | Google Cloud 的 OAuth 用戶端密鑰，與 dev 專案 Google 登入用同一把 | `config.toml` 用到 `env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)` 前（缺了 workflow 會停止，不會清空密鑰） |
 
 ### workflow 失敗時
 
@@ -183,10 +186,11 @@ node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 
 每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261223090000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
 
-| 排程                           | 時間       | 呼叫                                          |
-| ------------------------------ | ---------- | --------------------------------------------- |
-| `dispatch-notification-emails` | 每 5 分鐘  | `POST /api/v1/internal/jobs/dispatch-emails`  |
-| `create-weekly-summaries`      | 每小時整點 | `POST /api/v1/internal/jobs/weekly-summaries` |
+| 排程                           | 時間              | 呼叫                                           |
+| ------------------------------ | ----------------- | ---------------------------------------------- |
+| `dispatch-notification-emails` | 每 5 分鐘         | `POST /api/v1/internal/jobs/dispatch-emails`   |
+| `create-weekly-summaries`      | 每小時整點        | `POST /api/v1/internal/jobs/weekly-summaries`  |
+| `remind-access-key-expiry`     | 每天 01:00（UTC） | `POST /api/v1/internal/jobs/access-key-expiry` |
 
 內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
 
