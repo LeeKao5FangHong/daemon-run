@@ -37,6 +37,9 @@ export const errorCodeSchema = z.enum([
   'insufficient_coins',
   // 鹹酥雞兌換荷包蛋：鹹酥雞不足（07-character/coins.md FR-COIN-09）
   'insufficient_gems',
+  // 個人存取金鑰（#247）：金鑰只能讀；數量達上限
+  'access_key_forbidden',
+  'access_key_limit_reached',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

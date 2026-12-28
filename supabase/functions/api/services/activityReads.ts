@@ -226,14 +226,20 @@ export async function listDeletedActivities(
   };
 }
 
-/** 最長距離（FR-HIST-14）：本人未刪除（含已隱藏）紀錄的最大距離，沒有時為 0 */
-export async function getMaxDistance(db: SupabaseClient): Promise<MaxDistanceResponse> {
-  const { data, error } = await db
+/** 最長距離（FR-HIST-14）：本人未刪除（含已隱藏；excludeHidden 時不含）紀錄的最大距離，沒有時為 0 */
+export async function getMaxDistance(
+  db: SupabaseClient,
+  { excludeHidden = false }: { excludeHidden?: boolean } = {},
+): Promise<MaxDistanceResponse> {
+  let query = db
     .from('activities')
     .select('distance_m')
     .is('deleted_at', null)
     .neq('status', 'recording')
-    .not('distance_m', 'is', null)
+    .not('distance_m', 'is', null);
+  // 個人存取金鑰不讀已隱藏的紀錄
+  if (excludeHidden) query = query.eq('hidden', false);
+  const { data, error } = await query
     .order('distance_m', { ascending: false })
     .limit(1)
     .returns<{ distance_m: number }[]>();
@@ -280,17 +286,20 @@ interface TagLinkRow {
   tag: { id: string; name: string } | null;
 }
 
-/** 詳情：紀錄、標籤、目前快照（熱量明細）、區段、編修紀錄。查不到（含他人、已刪除）回傳 not_found */
+/** 詳情：紀錄、標籤、目前快照（熱量明細）、區段、編修紀錄。查不到（含他人、已刪除；excludeHidden 時含已隱藏）回傳 not_found */
 export async function getActivityDetail(
   db: SupabaseClient,
   id: string,
+  { excludeHidden = false }: { excludeHidden?: boolean } = {},
 ): Promise<ActivityDetailResponse> {
-  const { data: row, error } = await db
+  let query = db
     .from('activities')
     .select(`${ACTIVITY_COLUMNS}, timezone, descent_m, max_speed_mps, current_snapshot_id`)
     .eq('id', id)
-    .is('deleted_at', null)
-    .maybeSingle<DetailRow>();
+    .is('deleted_at', null);
+  // 個人存取金鑰不讀已隱藏的紀錄，視同不存在
+  if (excludeHidden) query = query.eq('hidden', false);
+  const { data: row, error } = await query.maybeSingle<DetailRow>();
   if (error) throw error;
   if (!row) throw new EndpointError('not_found');
 
