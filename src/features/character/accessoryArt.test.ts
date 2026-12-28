@@ -37,6 +37,33 @@ describe('accessoryPart', () => {
       expect(pose('run')).not.toContain('translate(-24 -8)');
     }
   });
+  it.each(['red-stripe-socks', 'christmas-socks'])(
+    'AC-CHAR-09：襪子 %s 在運動畫面用襪子單品圖綁在腿上（側面沒有穿戴圖）',
+    (id) => {
+      const part = accessoryPart(id);
+      expect(part.legSock).toContain('<path');
+      expect(part.legSock).not.toContain('class=');
+      // 原點在腳掌中心：單品圖整個往左上平移
+      expect(part.legSock).toMatch(/translate\(-\d/);
+      const pose = motionPose('walk', 0, 'move', undefined, { sock: part.legSock });
+      expect(pose).toContain(part.legSock!);
+    },
+  );
+
+  it.each(['red-stripe-socks', 'christmas-socks'])(
+    '襪子 %s 騎車時用整隻襪子單品圖（含外框），健走跑步用不含外框的襪子圖',
+    (id) => {
+      const part = accessoryPart(id);
+      expect(part.legSockRide).toContain('#0b4a89');
+      expect(part.legSockRide).not.toContain('class=');
+      expect(part.legSock).not.toEqual(part.legSockRide);
+    },
+  );
+
+  it('其他配件沒有腿上的襪子圖', () => {
+    expect(accessoryPart('cap').legSock).toBeUndefined();
+  });
+
   it('穿戴圖只有配件本身：沒有夾帶吉祥物的身體（#D4F4B0）與眼睛，否則換顏色時會被蓋住', () => {
     expect(Object.keys(wearFiles).length).toBeGreaterThan(20);
     for (const [path, svg] of Object.entries(wearFiles)) {
@@ -46,19 +73,26 @@ describe('accessoryPart', () => {
     }
   });
 
-  it.each([
-    'fried-egg',
-    'rubber-duck',
-    'santa-hat',
-    'swirl-glasses',
-    'reindeer-antlers',
-    'red-nose',
-  ])('%s 的穿戴圖只有單品圖的內容（不拆前後層、沒有 class 樣式）', (id) => {
-    const art = accessoryPart(id).art.stand;
-    expect(art?.front).toContain('<');
-    expect(art?.back).toBeUndefined();
-    expect(art?.front).not.toContain('class=');
+  it.each(['fried-egg', 'rubber-duck', 'santa-hat', 'swirl-glasses', 'red-nose'])(
+    '%s 的穿戴圖只有單品圖的內容（不拆前後層、沒有 class 樣式）',
+    (id) => {
+      const art = accessoryPart(id).art.stand;
+      expect(art?.front).toContain('<');
+      expect(art?.back).toBeUndefined();
+      expect(art?.front).not.toContain('class=');
+    },
+  );
+  it('馴鹿角：左邊那支在角色頭後面（後層），右邊那支在前面', () => {
+    const art = accessoryPart('reindeer-antlers').art.stand;
+    expect(art?.back).toContain('<path');
+    expect(art?.front).toContain('<path');
+    expect(art?.back).not.toBe(art?.front);
+    expect(art?.back).not.toContain('class=');
+    // 後層只有左邊的角（x 在 0–200），前層只有右邊的角（x 在 400 以上）
+    expect(art?.back).not.toContain('cx="409.49"');
+    expect(art?.front).toContain('cx="409.49"');
   });
+
   it.each(['sport-glasses', 'earmuffs'])(
     '%s 的頭像用專用的圖（新單品圖），站姿與運動畫面的穿戴圖不變',
     (id) => {

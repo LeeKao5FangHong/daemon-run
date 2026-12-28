@@ -1226,6 +1226,13 @@ export const zhTW = {
       activity: '活動類型與數值',
       icon: '圖示',
       badgeEarned: '徽章獲得動畫',
+      mascotMotion: '角色運動動畫（襪子）',
+    },
+    mascotMotion: {
+      state: '狀態',
+      states: { move: '運動中', rest: '休息', pant: '暫停喘氣' },
+      sock: { none: '不穿襪子', 'red-stripe-socks': '白底紅條紋襪', 'christmas-socks': '聖誕襪' },
+      activity: { walk: '健走', run: '跑步', ride: '騎車' },
     },
     badgeEarned: { one: '播放獲得動畫（1 個徽章）', two: '播放獲得動畫（2 個徽章依序）' },
     button: {
