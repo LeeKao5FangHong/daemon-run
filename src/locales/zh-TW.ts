@@ -53,7 +53,6 @@ export const zhTW = {
     // 暫時的「測試」鈕：選要測哪一種獲得
     testDialog: {
       title: '測試',
-      description: '此次測試包含\n播放動畫並獲得徽章',
       close: '關閉',
       badge: '獲得徽章',
       tour: '導覽測試',
@@ -62,6 +61,7 @@ export const zhTW = {
       clearBadges: '清除瀏覽器徽章資料',
       badgesCleared: '已清除瀏覽器裡測試取得的徽章，可以重新測試獲得徽章',
       outfit: '獲得服裝',
+      addToHome: '顯示加到主畫面提示',
       outfitGranted: (name: string) => `已獲得「${name}」`,
       outfitNone: '所有服裝都已擁有',
       clear: '清除所有已擁有物品',
@@ -117,7 +117,16 @@ export const zhTW = {
       title: '角色衣櫃',
       previewLabel: '造型預覽',
       tabsLabel: '造型分類',
-      tabs: { color: '顏色', face: '面飾', hat: '帽子', accessory: '配件' },
+      prevTabs: '上一頁分類',
+      nextTabs: '下一頁分類',
+      tabs: {
+        color: '顏色',
+        face: '面飾',
+        hat: '帽子',
+        accessory: '配件',
+        sock: '襪子',
+        special: '特殊',
+      },
       reset: '重置',
       save: '儲存',
       saving: '儲存中',
@@ -153,6 +162,9 @@ export const zhTW = {
       goal_streak_days: (n: number) => `連續 ${n} 天達成每日目標`,
       badge_count: (n: number) => `集滿 ${n} 枚徽章`,
       week_streak: (n: number) => `連續運動 ${n} 週`,
+      coin_earned_total: (n: number) => `累計獲得荷包蛋 ${n} 個`,
+      event_activity_count: (n: number) => `活動期間運動 ${n} 次`,
+      event_goal_met_count: (n: number) => `活動期間達成每日目標 ${n} 次`,
       condition: (text: string) => `${text}免費獲得`,
     },
     // 解鎖型配件與特殊顏色解鎖時的提示（FR-CHAR-13，由後端判斷；暫定）
@@ -326,7 +338,6 @@ export const zhTW = {
     },
   },
   shop: {
-    weeklyReward: (amount: number) => `本週達標！獲得 ${amount} 荷包蛋`,
     dailyReward: {
       title: '每日任務完成！',
       // 荷包蛋插圖放在數量前：「已獲得 [蛋] 5 荷包蛋！」
@@ -363,14 +374,24 @@ export const zhTW = {
     searchPlaceholder: '搜尋商品名稱',
     clearSearch: '清除搜尋',
     filterLabel: '類別篩選',
+    prevFilters: '上一頁類別',
+    nextFilters: '下一頁類別',
     hideOwned: '隱藏已擁有',
     ownershipLabel: '擁有狀態篩選',
     ownership: { all: '全部', unowned: '未擁有' },
-    filters: { color: '顏色', face: '面飾', hat: '帽子', accessory: '配件' },
+    filters: {
+      color: '顏色',
+      face: '面飾',
+      hat: '帽子',
+      accessory: '配件',
+      sock: '襪子',
+      special: '特殊',
+    },
     empty: '這個類別目前沒有商品',
     card: {
       owned: '已擁有',
       viewCondition: '查看條件',
+      or: 'or',
       buy: '購買',
     },
     confirm: {
@@ -378,6 +399,8 @@ export const zhTW = {
       title: '確認購買？',
       buy: '購買',
       price: '價格',
+      // 條件與荷包蛋價格中間的分隔字
+      or: 'or',
       balanceAfter: '購買後餘額',
       confirm: '確認購買',
       buying: '購買中',
@@ -962,7 +985,7 @@ export const zhTW = {
     coins: {
       title: '荷包蛋',
       earned: (n: number) => `獲得 ${n} 個荷包蛋`,
-      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵' },
+      reasons: { activity: '運動獎勵', daily_goal: '目標獎勵', weekly_goal: '每週目標獎勵' },
       tooOld: '超過 7 天的紀錄不會獲得荷包蛋',
     },
     // 完成冒險畫面的「運動目標達成進度」卡片：今日累積（含這次）對每日目標
@@ -1507,7 +1530,7 @@ export const zhTW = {
     // 個人存取金鑰（#247）；規格沒有，文字與版面暫定
     accessKeys: {
       title: '個人存取金鑰',
-      hint: '給 MCP 等工具用來唯讀查詢你的紀錄，不能新增、修改或刪除。',
+      hint: '給 MCP 等工具用來唯讀查詢你的紀錄，不能新增、修改或刪除。已隱藏的紀錄不會被讀取。',
       hintWarning: '金鑰只會在建立時顯示一次，請妥善保管。',
       name: '金鑰名稱',
       namePlaceholder: '例如：筆電的 MCP',

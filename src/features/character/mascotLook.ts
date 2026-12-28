@@ -19,5 +19,7 @@ export function toMascotLook(
     face: part(look.faceId),
     hat: part(look.hatId),
     accessory: part(look.accessoryId),
+    sock: part(look.sockId),
+    special: part(look.specialId),
   };
 }

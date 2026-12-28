@@ -793,6 +793,138 @@ describe('以金鑰呼叫', () => {
   });
 });
 
+// 已隱藏的紀錄：金鑰一律讀不到（#247）。user 端的資料庫換成一個記錄查詢的假物件
+const HIDDEN_ACTIVITY_ID = '22222222-2222-4222-8222-222222222222';
+
+function activitiesDb() {
+  const rpcArgs: Record<string, unknown>[] = [];
+  const hiddenFilters: unknown[] = [];
+  const hiddenRow = {
+    id: HIDDEN_ACTIVITY_ID,
+    version: 1,
+    type: 'run',
+    source: 'manual',
+    started_at: '2026-12-01T00:00:00Z',
+    ended_at: null,
+    local_date: '2026-12-01',
+    elapsed_sec: 60,
+    moving_sec: 60,
+    distance_m: 100,
+    ascent_m: null,
+    avg_speed_mps: null,
+    kcal: 10,
+    has_track: false,
+    hidden: true,
+    edited_at: null,
+    note: null,
+    title: 'hidden',
+    mood: null,
+    timezone: 'Asia/Taipei',
+    descent_m: null,
+    max_speed_mps: null,
+    current_snapshot_id: null,
+  };
+  function builder(table: string) {
+    let excludeHidden = false;
+    const self: Record<string, unknown> = {
+      select: () => self,
+      is: () => self,
+      neq: () => self,
+      not: () => self,
+      limit: () => self,
+      order: () => self,
+      returns: () => self,
+      eq: (column: string, value: unknown) => {
+        if (table === 'activities' && column === 'hidden') {
+          hiddenFilters.push(value);
+          excludeHidden = value === false;
+        }
+        return self;
+      },
+      maybeSingle: async () => ({ data: excludeHidden ? null : hiddenRow, error: null }),
+      // oxlint-disable-next-line unicorn/no-thenable -- 模擬 Supabase 查詢物件：可 await
+      then: (resolve: (value: unknown) => unknown) =>
+        // 最長距離的查詢：只有隱藏的那筆時，排除隱藏後沒有資料
+        resolve({
+          data: table === 'activities' && !excludeHidden ? [{ distance_m: 100 }] : [],
+          error: null,
+        }),
+    };
+    return self;
+  }
+  return {
+    db: {
+      from: builder,
+      rpc: async (name: string, args: Record<string, unknown>) => {
+        if (name === 'list_activities') rpcArgs.push(args);
+        return { data: [], error: null };
+      },
+    },
+    rpcArgs,
+    hiddenFilters,
+  };
+}
+
+describe('金鑰讀不到已隱藏的紀錄', () => {
+  it('列表帶 includeHidden=true 不報錯，但一律不含已隱藏', async () => {
+    const { body } = await createKey();
+    const fake = activitiesDb();
+    mocks.userDb = fake.db;
+
+    const response = await app.request('/api/v1/activities?includeHidden=true', withKey(body.key));
+
+    expect(response.status).toBe(200);
+    expect(fake.rpcArgs).toHaveLength(1);
+    expect(fake.rpcArgs[0]?.p_include_hidden).toBe(false);
+  });
+
+  it('單筆詳情：已隱藏的紀錄回傳 not_found', async () => {
+    const { body } = await createKey();
+    const fake = activitiesDb();
+    mocks.userDb = fake.db;
+
+    const response = await app.request(
+      `/api/v1/activities/${HIDDEN_ACTIVITY_ID}`,
+      withKey(body.key),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: { code: 'not_found' } });
+    expect(fake.hiddenFilters).toEqual([false]);
+  });
+
+  it('最長距離：金鑰不含已隱藏的紀錄，一般登入的使用者照舊含', async () => {
+    const { body } = await createKey();
+    const fake = activitiesDb();
+    mocks.userDb = fake.db;
+
+    const asKey = await app.request('/api/v1/activities/max-distance', withKey(body.key));
+    expect(asKey.status).toBe(200);
+    expect(await asKey.json()).toEqual({ maxDistanceM: 0 });
+    expect(fake.hiddenFilters).toEqual([false]);
+
+    const asSignedIn = await app.request('/api/v1/activities/max-distance', { headers: asUser });
+    expect(asSignedIn.status).toBe(200);
+    expect(await asSignedIn.json()).toEqual({ maxDistanceM: 100 });
+    expect(fake.hiddenFilters).toEqual([false]);
+  });
+
+  it('一般登入的使用者不受影響：includeHidden=true 照常包含，單筆讀得到隱藏的紀錄', async () => {
+    const fake = activitiesDb();
+    mocks.userDb = fake.db;
+
+    const list = await app.request('/api/v1/activities?includeHidden=true', { headers: asUser });
+    const detail = await app.request(`/api/v1/activities/${HIDDEN_ACTIVITY_ID}`, {
+      headers: asUser,
+    });
+
+    expect(list.status).toBe(200);
+    expect(fake.rpcArgs[0]?.p_include_hidden).toBe(true);
+    expect(detail.status).toBe(200);
+    expect(fake.hiddenFilters).toEqual([]);
+  });
+});
+
 describe('DELETE /me/access-keys/{id}', () => {
   it('撤銷別人的金鑰回傳 not_found（RLS 看不到）', async () => {
     rows.push({

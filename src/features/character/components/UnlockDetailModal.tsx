@@ -72,6 +72,11 @@ export function UnlockDetailModal({
               </dd>
             </>
           )}
+          {unlockRule && price !== null && (
+            <dt className="mb-3 text-center text-small font-bold text-muted">
+              {zhTW.shop.confirm.or}
+            </dt>
+          )}
           {price !== null && (
             <>
               <dt className="text-small font-bold text-primary/50">{zhTW.shop.confirm.price}</dt>

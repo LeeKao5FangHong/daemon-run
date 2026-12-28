@@ -51,13 +51,19 @@ function ItemThumb({
 }
 
 // 每張卡片都是同樣四格、固定高度：圖、名稱、價格或狀態、「查看條件」（沒有也留位置），各卡片才會對齊。
-// 高度合計剛好是格子的 9.5rem（內距 16 + 圖 56 + 間距 12 + 名稱 20 + 價格 20 + 按鈕 28），每格都不能被壓縮
+// 高度合計剛好是格子的 10.625rem（內距上 8 下 0 + 圖 56 + 間距 16 + 名稱 20 + 分隔線 2 + 間距各 4 + 價格 20 + or 16 + 按鈕 28），每格都不能被壓縮
 const nameRow = 'h-5 w-full shrink-0 truncate text-center text-small leading-5 font-bold';
+// 名稱下方的分隔線：上下各隔 4px（卡片內元素的間距）
+const divider = (
+  <span aria-hidden="true" className="h-0.5 w-full shrink-0 rounded-full bg-primary/15" />
+);
 const infoRow = 'flex h-5 shrink-0 items-center justify-center gap-1';
 const actionRow = <span aria-hidden="true" className="h-7 shrink-0" />;
+// 價格與「查看條件」中間的「or」；沒有條件的卡片留空位，各卡片才會對齊
+const orRow = 'flex h-4 shrink-0 items-center justify-center text-caption leading-4 text-muted';
 
 const frame =
-  'relative flex w-full flex-col items-center gap-1 rounded-card border-2 bg-surface p-2 shadow-card';
+  'relative flex w-full flex-col items-center gap-1 rounded-card border-2 bg-surface px-2 pt-2 pb-0 shadow-card';
 
 // 單一商品（FR-SHOP-03）：可購買（荷包蛋價格，目標款另標示免費獲得的條件）、已擁有兩種狀態。
 // 未擁有的跟角色衣櫃一樣：圖半透明、右上角小鎖頭，不遮住商品。狀態都有文字，不只靠顏色（NFR-COM-06）
@@ -68,7 +74,9 @@ export function ShopItemCard({ item, onBuy }: ShopItemCardProps) {
       <div aria-disabled="true" className={`${frame} cursor-not-allowed border-line`}>
         <ItemThumb item={item} />
         <p className={nameRow}>{item.name}</p>
+        {divider}
         <span aria-hidden="true" className={infoRow} />
+        <span aria-hidden="true" className={orRow} />
         {actionRow}
         <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-card bg-disabled/75">
           <span className="flex items-center gap-1 rounded-full border-2 border-primary bg-surface px-3 py-1 text-small font-bold">
@@ -96,14 +104,18 @@ function BuyCard({ item, onBuy }: ShopItemCardProps) {
         onClick={() => onBuy(item)}
         className="focus-ring absolute inset-0 cursor-pointer rounded-card"
       />
-      <span className="pointer-events-none flex flex-col items-center gap-1">
+      <span className="pointer-events-none flex w-full flex-col items-center gap-1">
         <ItemThumb item={item} isFaded />
         <span className={nameRow}>{item.name}</span>
+        {divider}
         <span className={`${infoRow} text-small`}>
           {item.price !== null && <CoinAmount amount={item.price} />}
         </span>
       </span>
       <LockIcon className="pointer-events-none absolute top-2 right-2 size-4" />
+      <span aria-hidden={!item.unlockRule} className={orRow}>
+        {item.unlockRule ? text.or : ''}
+      </span>
       {item.unlockRule ? (
         <button
           type="button"
