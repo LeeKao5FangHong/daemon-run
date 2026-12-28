@@ -35,6 +35,9 @@ export const endpointErrorStatus = {
   insufficient_coins: 409,
   // 鹹酥雞付款（#216）：綠界設定缺少，暫時不能建立訂單
   payment_unavailable: 503,
+  // 個人存取金鑰（#247）：金鑰只能讀；數量達上限
+  access_key_forbidden: 403,
+  access_key_limit_reached: 409,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;

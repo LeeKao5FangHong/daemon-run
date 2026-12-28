@@ -38,7 +38,8 @@ export function MoodCalendar({ onOpenDay, onClose }: MoodCalendarProps) {
   const dayCount = new Date(Date.UTC(month.year, month.month, 0)).getUTCDate();
   const days = Array.from({ length: dayCount }, (_, i) => dayAt(month.year, month.month, i + 1));
   const offset = weekdayOf(days[0]!);
-  const cells = Math.ceil((offset + dayCount) / 7) * 7;
+  // 固定 6 列 × 7 欄 = 42 格，每個月的高度一樣，視窗頂部位置才不會跳動
+  const cells = 6 * 7;
   const latest = toParts(today);
   const isLatestMonth = month.year === latest.year && month.month === latest.month;
   const { data, isError, refetch } = useMonthActivities(days[0]!, days.at(-1)!);
@@ -101,7 +102,8 @@ export function MoodCalendar({ onOpenDay, onClose }: MoodCalendarProps) {
       <div className="m-2 grid grid-cols-7 gap-px bg-line">
         {Array.from({ length: cells }, (_, index) => {
           const day = days[index - offset];
-          if (day === undefined) return <div key={index} className="bg-surface" />;
+          if (day === undefined)
+            return <div key={index} className="min-h-15 bg-surface lg:min-h-20" />;
           // 列表由新到舊，同一天有多筆時取最後那一次
           const activity = data?.find((item) => startOfDay(item.startedAt) === day);
           return (

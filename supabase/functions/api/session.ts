@@ -3,8 +3,12 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
+import type { AccessKeyScope } from '../../../src/types/api/accessKeys.ts';
 import { EndpointError } from '../_shared/errors.ts';
 import { createAuthClient, createUserClient, type ApiDeps } from './deps.ts';
+import { allowAccessKeyRequest } from './services/accessKeyRateLimit.ts';
+import { recordAccessKeyCall } from './services/accessKeyLogs.ts';
+import { accessKeyIdentity, findAccessKeyOwner, isAccessKey } from './services/accessKeys.ts';
 import { touchLastSeen } from './services/friends.ts';
 
 export const ACCESS_COOKIE = 'dr_access';
@@ -24,6 +28,8 @@ export interface SessionInfo {
   accessToken: string;
   /** 以使用者 token 建立、受 RLS 限制的 client */
   db: SupabaseClient;
+  /** 用個人存取金鑰驗證（#247）：只能呼叫讀取端點，不能管理金鑰 */
+  viaAccessKey?: boolean;
 }
 
 export interface ApiEnv {
@@ -122,6 +128,27 @@ function bearerToken(c: Context): string | undefined {
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** 個人存取金鑰可用的方法 */
+const READ_METHODS = new Set(['GET', 'HEAD']);
+
+/**
+ * 個人存取金鑰可讀的路徑（白名單，預設拒絕，之後新增的端點不會自動開放），依金鑰的範圍分組（#250）：
+ * records 運動紀錄、trends 趨勢、tags 標籤。
+ * 不開放：個人資料與信箱（/me、/auth）、通知、好友與邀請碼、荷包蛋與角色、已刪除的紀錄、徽章。
+ * 目前沒有任何端點回傳 GPS 座標（紀錄詳情只有 hasTrack），activities.test.ts 守住這點。
+ */
+const ACCESS_KEY_SCOPE_PATHS: Record<AccessKeyScope, readonly RegExp[]> = {
+  records: [/^\/activities$/, /^\/activities\/max-distance$/, /^\/activities\/[0-9a-f-]{36}$/i],
+  trends: [/^\/trends\/(summary|weekly-kcal|personal-records)$/],
+  tags: [/^\/tags$/],
+};
+
+function isAccessKeyReadable(path: string, scopes: readonly AccessKeyScope[]): boolean {
+  const relative = path.replace(/^\/api\/v1/, '').replace(/\/+$/, '');
+  return scopes.some((scope) =>
+    ACCESS_KEY_SCOPE_PATHS[scope].some((pattern) => pattern.test(relative)),
+  );
+}
 
 /**
  * 綠界的付款結果通知與付款完成返回（#216）：由綠界伺服器或瀏覽器跨站送表單，帶不了這個標頭。
@@ -151,6 +178,47 @@ export const csrfGuard: MiddlewareHandler = async (c, next) => {
 export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     const bearer = bearerToken(c);
+
+    if (bearer && isAccessKey(bearer)) {
+      const owner = await findAccessKeyOwner(deps.admin, bearer);
+      if (!owner) throw new EndpointError('unauthorized');
+      // 找得到金鑰之後的每個結果都記一筆（#251）；找不到的金鑰沒有地方可記
+      const log = (status: number) =>
+        recordAccessKeyCall(deps.admin, {
+          keyId: owner.keyId,
+          userId: owner.userId,
+          method: c.req.method,
+          path: c.req.path,
+          status,
+          clientIp: clientIpOf(c),
+        });
+      if (!allowAccessKeyRequest(owner.keyId)) {
+        log(429);
+        throw new EndpointError('rate_limited');
+      }
+      // 金鑰只能讀、只能讀白名單內且在範圍內的路徑（#247、#250），在查任何資料之前就擋下
+      if (!READ_METHODS.has(c.req.method) || !isAccessKeyReadable(c.req.path, owner.scopes)) {
+        log(403);
+        throw new EndpointError('access_key_forbidden');
+      }
+      const identity = await accessKeyIdentity(deps, owner);
+      if (!identity) {
+        log(401);
+        throw new EndpointError('unauthorized');
+      }
+      c.set('session', {
+        userId: owner.userId,
+        email: identity.email,
+        emailVerified: identity.emailVerified,
+        accessToken: identity.accessToken,
+        db: createUserClient(deps, identity.accessToken),
+        viaAccessKey: true,
+      });
+      await next();
+      log(c.res.status);
+      return;
+    }
+
     const token = bearer ?? getCookie(c, ACCESS_COOKIE);
 
     if (token) {
@@ -192,5 +260,16 @@ export function requireSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
 
     if (!bearer) clearSessionCookies(c);
     throw new EndpointError('unauthorized');
+  };
+}
+
+/** 只給本人登入使用的路由（例如金鑰管理）：個人存取金鑰不能用，避免金鑰建立或撤銷金鑰（#247） */
+export function requireUserSession(deps: ApiDeps): MiddlewareHandler<ApiEnv> {
+  const inner = requireSession(deps);
+  return async (c, next) => {
+    // 金鑰請求直接拒絕，不必先驗證
+    const bearer = bearerToken(c);
+    if (bearer && isAccessKey(bearer)) throw new EndpointError('access_key_forbidden');
+    return inner(c, next);
   };
 }
