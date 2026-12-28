@@ -139,11 +139,19 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
       <div className="row-start-1 flex flex-col justify-end gap-4 pt-18 pb-4 lg:col-start-1 lg:p-0">
         {/* -mb-4 抵掉群組間距，讓角色的腳貼著下方卡片 */}
         <div className="-mb-4 flex items-end justify-between gap-3">
-          <div className="min-w-0 pb-4 lg:pb-16.5">
+          <div className="relative min-w-0 pb-4 lg:pb-16.5">
             <h2 className="text-title leading-[calc(1em+4px)] tracking-[2px] whitespace-pre-line wrap-break-word max-lg:relative max-lg:-top-11.25 max-lg:left-[18px] lg:text-h1 lg:leading-[calc(1em+4px)]">
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
+            {/* 本週還沒有紀錄時接在招呼語下面（FR-HOME-01）。手機版不佔版面（招呼語維持原位置），貼在招呼語正下方並在逗號換行 */}
+            {activities.length === 0 && (
+              <p className="text-body text-ink/70 max-lg:absolute max-lg:top-full max-lg:left-[18px] max-lg:mt-[-3.3rem] max-lg:w-[calc(100%+4rem)] lg:mt-4">
+                {copy.empty.slice(0, copy.empty.indexOf('，') + 1)}
+                <br className="lg:hidden" />
+                {copy.empty.slice(copy.empty.indexOf('，') + 1)}
+              </p>
+            )}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>

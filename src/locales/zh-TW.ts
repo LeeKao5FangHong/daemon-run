@@ -90,6 +90,7 @@ export const zhTW = {
     weekDone: '已完成',
     achieved: '已達成',
     mood: { happy: '開心', neutral: '普通', sad: '難過' },
+    empty: '還沒有運動紀錄，從今天開始吧！',
     shortcuts: '功能捷徑',
     links: {
       records: '運動紀錄',
