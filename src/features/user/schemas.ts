@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { zhTW } from '@/locales/zh-TW';
+import { charCount, MAX_NICKNAME_LENGTH } from '@/types/api/common';
 import { activityTypeSchema, unitSystemSchema } from '@/types/enums';
 import { genderSchema as genderValuesSchema } from '@/types/enums';
 
@@ -21,6 +22,13 @@ export const DAILY_GOAL_MAX = 60;
 export const DAILY_GOAL_STEP = 5;
 export const DAILY_GOAL_PRESETS = [15, 30, 45, 60] as const;
 
+// 暱稱：不可為空、最多 20 字（暫定，與 API 的 nicknameSchema 相同上限）
+const nicknameField = z
+  .string()
+  .trim()
+  .min(1, messages.nicknameRequired)
+  .refine((value) => charCount(value) <= MAX_NICKNAME_LENGTH, messages.nicknameTooLong);
+
 export const genderSchema = z.enum(genderValuesSchema.options, { error: messages.genderRequired });
 
 // 空白或非數字（NaN）也顯示範圍提示
@@ -28,7 +36,7 @@ const rangeNumber = (min: number, max: number, message: string) =>
   z.number({ error: message }).min(min, message).max(max, message);
 
 export const profileFormSchema = z.object({
-  nickname: z.string().trim().min(1, messages.nicknameRequired),
+  nickname: nicknameField,
   gender: genderSchema,
   heightCm: rangeNumber(HEIGHT_CM_MIN, HEIGHT_CM_MAX, messages.heightRange),
   weightKg: rangeNumber(WEIGHT_KG_MIN, WEIGHT_KG_MAX, messages.weightRange),
@@ -75,7 +83,7 @@ export function checkPasswordRules(password: string, confirmPassword: string): P
 
 export const registerAccountSchema = z
   .object({
-    nickname: z.string().trim().min(1, messages.nicknameRequired),
+    nickname: nicknameField,
     email: z.email(authMessages.emailInvalid),
     password: passwordSchema,
     confirmPassword: z.string(),

@@ -70,7 +70,7 @@ export function EndDialogs({ step, onClose, onSettle, onAskGiveUp, onGiveUp }: E
         title={copy.shortTitle}
         description={muted(copy.shortText)}
         icon={
-          <Badge className="border-error bg-error-soft text-error">
+          <Badge className="border-error bg-error-soft text-error night:border-white night:bg-error night:text-white">
             <TimeIcon className="size-8" />
           </Badge>
         }
@@ -94,7 +94,7 @@ export function EndDialogs({ step, onClose, onSettle, onAskGiveUp, onGiveUp }: E
         title={copy.giveUpTitle}
         description={muted(copy.giveUpText)}
         icon={
-          <Badge className="border-error bg-error-soft text-error">
+          <Badge className="border-error bg-error-soft text-error night:border-white night:bg-error night:text-white">
             <TrashIcon className="size-8" />
           </Badge>
         }

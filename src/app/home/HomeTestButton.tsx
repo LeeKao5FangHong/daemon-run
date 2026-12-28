@@ -20,7 +20,7 @@ import {
   useResetDailyReward,
 } from '@/features/character';
 import { simulateNudge, useResetTestNudges } from '@/features/friend';
-import { useTestGoals } from '@/features/user';
+import { showAddToHomeBanner, useTestGoals } from '@/features/user';
 import { clearSeenGuides } from '@/lib/entryGuideStore';
 import { showToast } from '@/lib/toastStore';
 import { clearSeenTours, setTour } from '@/lib/tourStore';
@@ -103,6 +103,14 @@ export function HomeTestButton({
           }}
         >
           {copy.coins}
+        </Button>
+        <Button
+          onClick={() => {
+            setIsOpen(false);
+            showAddToHomeBanner();
+          }}
+        >
+          {copy.addToHome}
         </Button>
         <Button
           onClick={() => {

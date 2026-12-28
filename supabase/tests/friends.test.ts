@@ -458,6 +458,8 @@ describe('展示設定與別人看到的內容（FR-FRND-08..18、NFR-FRND-01）
       faceId: null,
       hatId: null,
       accessoryId: null,
+      sockId: null,
+      specialId: null,
     });
     expect(empty.outfitCount).toBe(0);
 
@@ -476,6 +478,8 @@ describe('展示設定與別人看到的內容（FR-FRND-08..18、NFR-FRND-01）
         faceId: 'sunglasses',
         hatId: 'cap',
         accessoryId: null,
+        sockId: null,
+        specialId: null,
       });
       expect(card.outfitCount).toBe(2);
 
@@ -509,7 +513,7 @@ describe('催運動（FR-FRND-19..21）', () => {
       .select('type, body, channels')
       .eq('user_id', bob.id);
     expect(notifications.data).toEqual([
-      { type: 'friend_nudge', body: '小愛提醒你去運動！', channels: ['in_app'] },
+      { type: 'friend_nudge', body: '小愛 提醒你去運動！', channels: ['in_app'] },
     ]);
 
     const taken = await callApi<{ items: { fromName: string; fromRemark: string | null }[] }>(

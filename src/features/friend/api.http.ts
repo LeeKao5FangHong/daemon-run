@@ -3,13 +3,17 @@ import { apiClient } from '@/lib/apiClient';
 import {
   blockedListResponseSchema,
   friendListResponseSchema,
+  friendRequestListResponseSchema,
   friendSchema,
+  friendUidResponseSchema,
   incomingNudgesResponseSchema,
   inviteResponseSchema,
   inviteSchema,
   myStatsSchema,
   nudgeResponseSchema,
   profileDisplaySchema,
+  sendRequestResponseSchema,
+  uidLookupResponseSchema,
 } from '@/types/api/friends';
 
 import type { FriendApi } from './api';
@@ -72,6 +76,33 @@ export const httpFriendApi: FriendApi = {
     withFriendErrors(() =>
       apiClient.post('/friends/redeem', { body: { code }, schema: friendSchema }),
     ),
+  async getUid() {
+    const { uid } = await apiClient.get('/friends/uid', { schema: friendUidResponseSchema });
+    return uid;
+  },
+  lookupUid: (uid) =>
+    withFriendErrors(() =>
+      apiClient.post('/friends/uid/lookup', { body: { uid }, schema: uidLookupResponseSchema }),
+    ),
+  async sendRequest(uid) {
+    const { result } = await withFriendErrors(() =>
+      apiClient.post('/friends/requests', { body: { uid }, schema: sendRequestResponseSchema }),
+    );
+    return result;
+  },
+  async listRequests() {
+    const { items } = await apiClient.get('/friends/requests', {
+      schema: friendRequestListResponseSchema,
+    });
+    return items;
+  },
+  acceptRequest: (requestId) =>
+    withFriendErrors(() =>
+      apiClient.post(`/friends/requests/${enc(requestId)}/accept`, { schema: friendSchema }),
+    ),
+  async declineRequest(requestId) {
+    await withFriendErrors(() => apiClient.delete(`/friends/requests/${enc(requestId)}`));
+  },
   async removeFriend(friendId) {
     await withFriendErrors(() => apiClient.delete(`/friends/${enc(friendId)}`));
   },

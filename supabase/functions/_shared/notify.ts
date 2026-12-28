@@ -26,6 +26,9 @@ export const DEFAULT_TYPE_PREFS: Partial<Record<NotificationType, TypePref>> = {
   weekly_summary: { enabled: true, channels: ['in_app'] },
   account_security: { enabled: true, channels: ['in_app', 'email'] },
   friend_nudge: { enabled: true, channels: ['in_app'] },
+  friend_request: { enabled: true, channels: ['in_app'] },
+  // 運動提醒預設關閉，使用者要自己開啟並設定星期與時間
+  workout_reminder: { enabled: false, channels: ['in_app'] },
 };
 
 /** 有信件樣板的類型；其他類型即使設定裡有信箱，也只建立 App 內通知（否則寄件佇列寄不出去） */
@@ -73,7 +76,8 @@ export async function createNotification(
   if (channels.length === 0) return null;
 
   const now = Date.now();
-  if (type !== 'account_security') {
+  // 運動提醒一天可以設定多個時間，不受「同類型 24 小時一則」限制，重複由 dedupeKey 擋
+  if (type !== 'account_security' && type !== 'workout_reminder') {
     // shortcut: 先查再寫，同時呼叫可能各寫一則；真的發生時改成資料庫函式加鎖
     const recent = await admin
       .from('notifications')
@@ -87,7 +91,7 @@ export async function createNotification(
 
   // 勿擾時段只延後每週摘要；個人紀錄與徽章是剛運動完觸發的，立即顯示
   let scheduledAt: number | null = null;
-  if (type === 'weekly_summary') {
+  if (type === 'weekly_summary' || type === 'workout_reminder') {
     const quiet = prefs.data
       ? { quietStart: prefs.data.quiet_start, quietEnd: prefs.data.quiet_end }
       : DEFAULT_QUIET_HOURS;

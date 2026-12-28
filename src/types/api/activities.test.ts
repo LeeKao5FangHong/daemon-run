@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
+  activityDetailResponseSchema,
   activityListQuerySchema,
+  activityListResponseSchema,
   batchActivitiesRequestSchema,
   defaultActivityTitle,
   parseMoodsParam,
   parseTypesParam,
+  createGpsActivityRequestSchema,
+  createManualActivityRequestSchema,
+  noteSchema,
+  updateActivityRequestSchema,
 } from './activities';
 
 // 台北時區（UTC+8）的當地時間換成 epoch 毫秒
@@ -84,4 +91,39 @@ describe('batchActivitiesRequestSchema（FR-EDIT-10）', () => {
       expect(batchActivitiesRequestSchema.safeParse(body).success).toBe(false);
     },
   );
+});
+
+describe('備註上限（#215，暫定 500 字）', () => {
+  it.each([
+    ['剛好 500 字', '字'.repeat(500), true],
+    ['501 字', '字'.repeat(501), false],
+    ['500 個 emoji 以 500 字計', '😀'.repeat(500), true],
+    ['501 個 emoji', '😀'.repeat(501), false],
+    ['空字串', '', true],
+  ])('rejects a note over 500 characters and accepts exactly 500：%s', (_, note, ok) => {
+    expect(noteSchema.safeParse(note).success).toBe(ok);
+  });
+
+  it('is applied to manual create, GPS create and edit requests, with null and omitted still allowed', () => {
+    const long = '字'.repeat(501);
+    expect(createManualActivityRequestSchema.shape.note.safeParse(long).success).toBe(false);
+    expect(createManualActivityRequestSchema.shape.note.safeParse(null).success).toBe(true);
+    expect(createManualActivityRequestSchema.shape.note.safeParse(undefined).success).toBe(true);
+    expect(createGpsActivityRequestSchema.shape.note.safeParse(long).success).toBe(false);
+    expect(updateActivityRequestSchema.shape.changes.shape.note.safeParse(long).success).toBe(
+      false,
+    );
+    expect(updateActivityRequestSchema.shape.changes.shape.note.safeParse(null).success).toBe(true);
+  });
+});
+
+describe('個人存取金鑰可讀的回應不含 GPS 座標（#247）', () => {
+  // 金鑰可讀紀錄列表與詳情；兩者只有 hasTrack，沒有座標欄位。新增座標欄位時這裡會失敗，需先決定金鑰是否可見
+  it.each([
+    ['紀錄列表', activityListResponseSchema],
+    ['紀錄詳情', activityDetailResponseSchema],
+  ])('%s', (_name, schema) => {
+    const json = JSON.stringify(z.toJSONSchema(schema));
+    expect(json).not.toMatch(/"(lat|lon|latitude|longitude|track|coordinates)"/i);
+  });
 });

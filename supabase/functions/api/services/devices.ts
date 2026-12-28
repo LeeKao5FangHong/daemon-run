@@ -57,6 +57,11 @@ export function deviceLabelOf(userAgent: string | undefined): string {
   return [system, browser].filter(Boolean).join('・');
 }
 
+/** 手機（iPhone、iPad、Android）或電腦；認不出來時當作電腦 */
+export function deviceKindOf(userAgent: string | undefined): 'desktop' | 'mobile' {
+  return userAgent && /iPhone|iPod|iPad|Android/.test(userAgent) ? 'mobile' : 'desktop';
+}
+
 export interface SignInDevice {
   userId: string;
   email: string;
@@ -89,6 +94,12 @@ export async function recordSignInDevice(
     return;
   }
   if (isNew && notifyIfNew) {
-    await notifyAccountSecurity(deps, { userId, email, kind: 'new_device', deviceLabel: label });
+    await notifyAccountSecurity(deps, {
+      userId,
+      email,
+      kind: 'new_device',
+      deviceLabel: label,
+      deviceKind: deviceKindOf(deps.userAgent),
+    });
   }
 }

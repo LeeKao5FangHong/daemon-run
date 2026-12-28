@@ -67,10 +67,7 @@ export const httpShopApi: ShopApi = {
   // 鹹酥雞儲值與兌換還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
   buyGems: () => Promise.reject(new Error('not_available')),
   exchangeGems: () => Promise.reject(new Error('not_available')),
-  // 規格沒有每週獎勵（coins.md 只有運動獎勵與目標獎勵）：不發放，避免顯示「獲得荷包蛋」但餘額沒有變
-  // （範例版的示範只在測試裡）
-  claimWeeklyReward: async () => ({ wallet: await httpShopApi.getWallet(), isGranted: false }),
-  // 首頁的每日達標獎勵視窗（#187）也沒有後端：達成每日目標的荷包蛋由新增紀錄時發放（目標獎勵 +5，
+  // 首頁的每日達標獎勵視窗（#187）沒有後端：達成每日目標的荷包蛋由新增紀錄時發放（目標獎勵 +5，
   // FR-COIN-02、03），顯示在結算頁，這裡不再另外發，視窗不會跳出。首頁的「已領取」看 getCoinGrants
   claimDailyReward: async () => ({ wallet: await httpShopApi.getWallet(), isGranted: false }),
 

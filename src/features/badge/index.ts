@@ -10,3 +10,4 @@ export type { Badge, BadgeCategory, BadgeUnit, GetBadgesParams } from './types';
 export { ConfettiRain } from './components/BadgeConfetti';
 export { BadgeIcon } from './components/BadgeIcon';
 export { grantBadges, resetNewBadges } from './newBadgeStore';
+export { BadgeNotificationImage } from './components/BadgeNotificationImage';

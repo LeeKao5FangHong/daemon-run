@@ -14,7 +14,7 @@ import { preloadSfx } from '@/lib/sfxPlayer';
 import { floorToMinute } from '@/lib/taipeiTime';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
-import { brokenRecordSchema } from '@/types/api/activities';
+import { brokenRecordSchema, previousRecordsSchema } from '@/types/api/activities';
 import { coinRewardSchema } from '@/types/api/character';
 import { activityTypeSchema } from '@/types/enums';
 
@@ -37,7 +37,8 @@ function toInitial(state: unknown) {
     type: activityType,
     startedAt,
     endedAt: gps ? floorToMinute(gps.endedAt) : startedAt + floorToMinute(durationSec * 1000),
-    measured: gps && { ...gps, durationSec },
+    // 上傳的是暫存的原始開始時間；表單的開始時間已捨去到整分鐘，結算頁要用原始的才對得上已存的紀錄
+    measured: gps && { ...gps, durationSec, startedAt: parsed.data.startedAt },
   };
 }
 
@@ -55,6 +56,7 @@ const createdSchema = z.object({
   createdId: z.string(),
   badgeIds: z.array(z.string()).optional(),
   brokenRecords: z.array(brokenRecordSchema).optional(),
+  previousRecords: previousRecordsSchema.optional(),
   coins: coinRewardSchema.optional(),
 });
 
@@ -69,6 +71,7 @@ const gpsResultSchema = z.object({
     kcal: z.number().nullable(),
     earnedBadgeIds: z.array(z.string()),
     brokenRecords: z.array(brokenRecordSchema).optional(),
+    previousRecords: previousRecordsSchema.optional(),
     coins: coinRewardSchema.optional(),
   }),
 });
@@ -86,6 +89,7 @@ export function CreateRecordPage() {
       id={created.createdId}
       badgeIds={created.badgeIds}
       brokenRecords={created.brokenRecords}
+      previousRecords={created.previousRecords}
       coins={created.coins}
     />
   ) : (
@@ -155,7 +159,14 @@ function CreateRecordForm() {
             errorCode={create.error instanceof ApiError ? create.error.code : undefined}
             onSubmit={(activity) =>
               create.mutate(activity, {
-                onSuccess: ({ activityId, kcal, badges, brokenRecords, coins }) => {
+                onSuccess: ({
+                  activityId,
+                  kcal,
+                  badges,
+                  brokenRecords,
+                  previousRecords,
+                  coins,
+                }) => {
                   // 沒有結算頁（從紀錄列表新增、匯入）：荷包蛋接在建立成功的提示後面（FR-COIN-07）
                   const coinText = initial ? null : coinRewardToast(coins);
                   showToast(coinText ? `${zhTW.toast.created}，${coinText}` : zhTW.toast.created);
@@ -169,17 +180,18 @@ function CreateRecordForm() {
                       ? {
                           gpsResult: {
                             activityType: initial.type,
-                            startedAt: activity.startedAt,
+                            startedAt: measured.startedAt,
                             endedAt: measured.endedAt,
                             durationSec: measured.durationSec,
                             distanceM: measured.distanceM,
                             kcal,
                             earnedBadgeIds: badgeIds,
                             brokenRecords,
+                            previousRecords,
                             coins,
                           },
                         }
-                      : { createdId: activityId, badgeIds, brokenRecords, coins },
+                      : { createdId: activityId, badgeIds, brokenRecords, previousRecords, coins },
                   });
                 },
                 onError: (error) => {

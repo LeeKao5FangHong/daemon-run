@@ -170,11 +170,16 @@ site_url = "http://localhost:5173"
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 # 驗證信連結回到送出註冊的前端（111-resend-auth-email）：正式站、測試站、本機，以及過渡期的 vercel 網址
+# Google 登入授權完成後回到 <網站>/api/v1/auth/google/callback（#253），所以另加 /** 萬用字元；
+# vercel 預覽網址是 daemon-run-git-<分支>-<hash>-boolenbooms-projects.vercel.app
 additional_redirect_urls = [
   "http://localhost:5173",
+  "http://localhost:5173/**",
   "https://daemon-run.app",
   "https://beta.daemon-run.app",
+  "https://beta.daemon-run.app/**",
   "https://daemon-run.vercel.app",
+  "https://*-boolenbooms-projects.vercel.app/**",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
@@ -468,6 +473,14 @@ user = "resend"
 pass = "env(RESEND_API_KEY)"
 admin_email = "noreply@daemon-run.app"
 sender_name = "daemon run"
+
+# Google 登入（#253）：dev 專案已在雲端開啟，這裡補進 config.toml，推送才不會把它關掉。
+# client_id 是公開值；secret 只放環境變數 SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET（GitHub secret 或 .env.cloud.local）。
+# 只設在 dev：本機 supabase start 沒有這個金鑰，開啟會啟動失敗。
+[remotes.dev.auth.external.google]
+enabled = true
+client_id = "12202053298-vd6b00lln1gb8bql08lc7avb63orakdc.apps.googleusercontent.com"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 
 # 驗證用專案（npm run dev -- --mode verify、test:db -- --mode verify）
 [remotes.verify]
