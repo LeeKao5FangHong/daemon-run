@@ -25,3 +25,13 @@ export function useAccessKeys() {
 
   return { keys: query.data, isLoading: query.isPending, error: query.error, create, revoke };
 }
+
+// 一把金鑰最近的呼叫（#251）；展開時才讀
+export function useAccessKeyLogs(id: string, enabled: boolean) {
+  const query = useQuery({
+    queryKey: userKeys.accessKeyLogs(id),
+    queryFn: () => accessKeysApi.listLogs(id),
+    enabled,
+  });
+  return { logs: query.data, isLoading: query.isPending && enabled, error: query.error };
+}

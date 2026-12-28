@@ -23,6 +23,9 @@ export const ACCESS_KEY_SCOPES = ['records', 'trends', 'tags'] as const;
 export type AccessKeyScope = (typeof ACCESS_KEY_SCOPES)[number];
 export const accessKeyScopeSchema = z.enum(ACCESS_KEY_SCOPES);
 
+/** 每把金鑰保留的最近呼叫筆數（#251，暫定） */
+export const MAX_ACCESS_KEY_LOGS = 100;
+
 export const accessKeyNameSchema = z
   .string()
   .trim()
@@ -65,3 +68,20 @@ export const createAccessKeyResponseSchema = z.object({
   item: accessKeySchema,
 });
 export type CreateAccessKeyResponse = z.infer<typeof createAccessKeyResponseSchema>;
+
+export const accessKeyLogSchema = z.object({
+  at: epochMsSchema,
+  method: z.string(),
+  path: z.string().describe('請求路徑，不含查詢參數'),
+  status: z.number().int().describe('回應的 HTTP 狀態碼：200 成功、403 被擋、429 太頻繁等'),
+  ipHint: z
+    .string()
+    .nullable()
+    .describe('遮蔽後的來源（IPv4 最後一段與 IPv6 後半段不留），只用來辨認是不是自己的網路'),
+});
+export type AccessKeyLog = z.infer<typeof accessKeyLogSchema>;
+
+export const accessKeyLogListResponseSchema = z.object({
+  items: z.array(accessKeyLogSchema).describe('最近的呼叫，最新的在前，最多 100 筆'),
+});
+export type AccessKeyLogListResponse = z.infer<typeof accessKeyLogListResponseSchema>;

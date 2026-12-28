@@ -5,10 +5,11 @@ import { Checkbox } from '@/components/Checkbox';
 import { Dialog } from '@/components/Dialog';
 import { FieldError } from '@/components/FieldError';
 import { AlertIcon } from '@/components/icons/AlertIcon';
+import { CopyIcon } from '@/components/icons/CopyIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
-import { useAccessKeys } from '@/features/user/hooks/useAccessKeys';
+import { useAccessKeyLogs, useAccessKeys } from '@/features/user/hooks/useAccessKeys';
 import { useUnits } from '@/features/user/hooks/useUnits';
 import { ApiError } from '@/lib/apiError';
 import { showToast } from '@/lib/toastStore';
@@ -21,6 +22,7 @@ import {
   MAX_ACCESS_KEY_NAME_LENGTH,
   type AccessKey,
   type AccessKeyExpiryDays,
+  type AccessKeyLog,
   type AccessKeyScope,
 } from '@/types/api/accessKeys';
 import { charCount } from '@/types/api/common';
@@ -61,6 +63,13 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
 
   const formatDate = (epochMs: number) =>
     new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeZone: timezone }).format(epochMs);
+
+  const formatDateTime = (epochMs: number) =>
+    new Intl.DateTimeFormat('zh-TW', {
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      timeZone: timezone,
+    }).format(epochMs);
 
   // 先檢查名稱，再要求輸入密碼；長期金鑰不會隨登出失效，建立前重新確認是本人
   const submit = () => {
@@ -174,13 +183,14 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           options={EXPIRY_OPTIONS}
           value={expiry}
           onChange={setExpiry}
+          className="max-w-none"
         />
         {expiry === 'never' && (
           <p role="alert" className="text-small font-bold text-error">
             {text.neverExpiresWarning}
           </p>
         )}
-        <Button type="submit" size="dialog" className="self-center">
+        <Button type="submit" size="dialog" className="self-start">
           {text.create}
         </Button>
       </form>
@@ -194,33 +204,48 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           {keys.map((key) => {
             const isExpired = key.expiresAt !== null && key.expiresAt <= now;
             return (
-              <li
-                key={key.id}
-                className="flex items-center justify-between gap-3 rounded-input border border-line p-3"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate font-bold">{key.name}</span>
-                  <span className="font-mono text-small text-muted">{key.prefix}…</span>
-                  <span className="text-small text-muted">
-                    {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
-                  </span>
-                  <span className="text-small text-muted">
-                    {text.createdAt(formatDate(key.createdAt))}
-                    {' · '}
-                    {key.expiresAt === null
-                      ? text.neverExpires
-                      : isExpired
-                        ? text.expired
-                        : text.expiresAt(formatDate(key.expiresAt))}
-                    {' · '}
-                    {key.lastUsedAt === null
-                      ? text.neverUsed
-                      : text.lastUsedAt(formatDate(key.lastUsedAt))}
-                  </span>
+              <li key={key.id} className="relative rounded-input border border-line p-3">
+                {/* 撤銷鈕在卡片右側垂直置中；內容右邊留出按鈕的位置 */}
+                <div className="flex flex-col gap-2 pr-24 @xl:pr-36">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="truncate font-bold">{key.name}</span>
+                    <span className="font-mono text-small text-muted">{key.prefix}…</span>
+                    <span className="text-small text-muted">
+                      {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
+                    </span>
+                    {/* 手機版三項各一行；電腦版維持同一行，用「·」隔開 */}
+                    <div className="flex flex-col text-small text-muted @xl:block">
+                      <span>{text.createdAt(formatDate(key.createdAt))}</span>
+                      <span aria-hidden="true" className="hidden @xl:inline">
+                        {' · '}
+                      </span>
+                      <span>
+                        {key.expiresAt === null
+                          ? text.neverExpires
+                          : isExpired
+                            ? text.expired
+                            : text.expiresAt(formatDate(key.expiresAt))}
+                      </span>
+                      <span aria-hidden="true" className="hidden @xl:inline">
+                        {' · '}
+                      </span>
+                      <span>
+                        {key.lastUsedAt === null
+                          ? text.neverUsed
+                          : text.lastUsedAt(formatDate(key.lastUsedAt))}
+                      </span>
+                    </div>
+                  </div>
+                  <AccessKeyLogs
+                    keyId={key.id}
+                    keyName={key.name}
+                    formatDateTime={formatDateTime}
+                  />
                 </div>
                 <Button
                   variant="danger"
                   size="pill"
+                  className="absolute top-1/2 right-3 w-20! -translate-y-1/2 @xl:w-31!"
                   aria-label={text.revokeLabel(key.name)}
                   onClick={() => setToRevoke(key)}
                 >
@@ -231,7 +256,7 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           })}
         </ul>
       ) : (
-        <p className="text-small text-muted">{text.empty}</p>
+        <p className="text-center text-small text-muted">{text.empty}</p>
       )}
 
       <ConfirmPasswordDialog
@@ -265,6 +290,77 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
   );
 }
 
+const resultLabel = (status: number) =>
+  status >= 200 && status < 300
+    ? text.logResult.ok
+    : status === 401
+      ? text.logResult.unauthorized
+      : status === 403
+        ? text.logResult.forbidden
+        : status === 429
+          ? text.logResult.rateLimited
+          : text.logResult.failed;
+
+// 一把金鑰最近的呼叫（#251）：展開才讀；只有時間、方法與路徑、結果與遮蔽後的來源
+function AccessKeyLogs({
+  keyId,
+  keyName,
+  formatDateTime,
+}: {
+  keyId: string;
+  keyName: string;
+  formatDateTime: (epochMs: number) => string;
+}) {
+  const panelId = useId();
+  const [isOpen, setIsOpen] = useState(false);
+  const { logs, isLoading, error } = useAccessKeyLogs(keyId, isOpen);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        aria-label={text.logsToggleLabel(keyName)}
+        onClick={() => setIsOpen((open) => !open)}
+        className="focus-ring self-start text-small font-bold text-primary underline"
+      >
+        {isOpen ? text.logsHide : text.logsShow}
+      </button>
+      <div id={panelId} hidden={!isOpen}>
+        {isOpen &&
+          (isLoading ? null : error ? (
+            <p role="alert" className="text-small text-error">
+              {text.logsFailed}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-small text-muted">{text.logsHint}</p>
+              {logs && logs.length > 0 ? (
+                <ul className="flex flex-col gap-1 text-small">
+                  {logs.map((log: AccessKeyLog, index) => (
+                    <li key={`${log.at}-${index}`} className="flex flex-col @xl:flex-row @xl:gap-2">
+                      <span className="text-muted">{formatDateTime(log.at)}</span>
+                      <span className="font-mono break-all">
+                        {log.method} {log.path}
+                      </span>
+                      <span className={log.status >= 400 ? 'font-bold text-error' : ''}>
+                        {resultLabel(log.status)}（{log.status}）
+                      </span>
+                      {log.ipHint && <span className="font-mono text-muted">{log.ipHint}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-small text-muted">{text.logsEmpty}</p>
+              )}
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 // 金鑰明文只在這裡出現，元件卸載就沒了
 function CreatedKeyDialog({
   keyValue,
@@ -275,6 +371,7 @@ function CreatedKeyDialog({
   onClose: () => void;
   onCopyFailed: () => void;
 }) {
+  const inputId = useId();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(keyValue ?? '');
@@ -291,24 +388,42 @@ function CreatedKeyDialog({
       title={text.createdTitle}
       description={
         <div className="flex flex-col gap-3 text-left">
-          <p className="text-center">{text.createdDescription}</p>
-          <label className="flex flex-col gap-1 text-small font-bold">
-            {text.keyLabel}
-            <input
-              readOnly
-              value={keyValue ?? ''}
-              onFocus={(event) => event.currentTarget.select()}
-              className="focus-ring rounded-input border-2 border-primary bg-surface p-2 font-mono text-small font-normal"
-            />
-          </label>
+          <div className="-mx-4 flex justify-center text-caption font-bold text-muted">
+            <div className="flex flex-col gap-1">
+              {text.createdDescription.split('\n').map((line) => (
+                <p key={line} className="flex items-start gap-1 text-left">
+                  <AlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  {line}
+                </p>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1 text-small font-bold">
+            <label htmlFor={inputId}>{text.keyLabel}</label>
+            {/* 複製鈕放在輸入欄位最右邊 */}
+            <div className="relative">
+              <input
+                id={inputId}
+                readOnly
+                value={keyValue ?? ''}
+                onFocus={(event) => event.currentTarget.select()}
+                className="focus-ring w-full rounded-input border-2 border-primary bg-surface p-2 pr-11 font-mono text-small font-normal"
+              />
+              <button
+                type="button"
+                aria-label={text.copy}
+                onClick={() => void copy()}
+                className="focus-ring press-bounce absolute top-1/2 right-1 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-primary"
+              >
+                <CopyIcon aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </div>
         </div>
       }
       widthClass="w-95"
       onClose={onClose}
     >
-      <Button size="dialog" variant="white" onClick={copy}>
-        {text.copy}
-      </Button>
       <Button size="dialog" onClick={onClose}>
         {text.done}
       </Button>

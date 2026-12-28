@@ -36,5 +36,9 @@ export function registerJobRoutes(deps: ApiDeps) {
     c.json(await deps.jobs!.runWeeklySummaries(), 200),
   );
 
+  router.post('/internal/jobs/access-key-expiry', async (c) =>
+    c.json(await deps.jobs!.runAccessKeyExpiryReminders(), 200),
+  );
+
   return router;
 }

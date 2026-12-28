@@ -39,6 +39,7 @@ const designRoutes = [
   'post /activities/{id}/{action}',
   'get /me/access-keys',
   'post /me/access-keys',
+  'get /me/access-keys/{id}/logs',
   'delete /me/access-keys/{id}',
   'get /tags',
   'post /tags',

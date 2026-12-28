@@ -10,4 +10,5 @@ export const userKeys = {
   all: ['user'] as const,
   profile: () => ['user', 'profile'] as const,
   accessKeys: () => ['user', 'accessKeys'] as const,
+  accessKeyLogs: (id: string) => ['user', 'accessKeys', 'logs', id] as const,
 };
