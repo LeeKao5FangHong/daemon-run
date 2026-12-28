@@ -362,7 +362,6 @@ describe('首頁（#68）', () => {
     renderPage();
     expect(await screen.findByText('21 / 30 分鐘')).toBeInTheDocument();
     expect(screen.getByText('71%')).toBeInTheDocument();
-    expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-03 今天兩筆各 20 分鐘：顯示「已達成 / 30 分鐘」與 100%', async () => {
@@ -590,15 +589,14 @@ describe('首頁（#68）', () => {
     expect(screen.queryByRole('dialog', { name: dailyRewardTitle })).not.toBeInTheDocument();
   });
 
-  it('沒設定每日目標、今天還沒運動時，今日卡片顯示鼓勵文字代替 0 分鐘', async () => {
+  it('沒設定每日目標、今天還沒運動時，今日卡片顯示 0 分鐘，鼓勵文字只在招呼語下面', async () => {
     mockData({ dailyGoalMinutes: null }, []);
     renderPage();
     const card = (await screen.findByRole('heading', { name: copy.dailyTitleUnset })).closest(
       'section',
     )!;
-    expect(within(card).getByText(copy.empty)).toBeInTheDocument();
-    expect(within(card).queryByText(`0 ${copy.unit}`)).not.toBeInTheDocument();
-    // 鼓勵文字只出現一次
+    expect(within(card).getByText(`0 ${copy.unit}`)).toBeInTheDocument();
+    expect(within(card).queryByText(copy.empty)).not.toBeInTheDocument();
     expect(screen.getAllByText(copy.empty)).toHaveLength(1);
   });
 
