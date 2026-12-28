@@ -427,6 +427,15 @@ export const zhTW = {
       placeholderNote: '付款服務尚未開通，目前購買不會收費，鹹酥雞會直接入帳（測試用）',
       confirm: { title: '確認購買？', confirm: '確認購買', cancel: '取消' },
       failed: '儲值失敗，請稍後再試',
+      // App 內購買（#241 PoC）：App 版在 App 商店付款，目前是測試商店
+      appStore: {
+        testNote: 'App 內購買目前是測試商店：不會真的付款，鹹酥雞會直接入帳（測試用）',
+        // 付款完成但送後端入帳失敗（斷線等），憑證留在手機
+        creditPending: '付款已完成，但還沒入帳。下次打開商店會自動補入帳',
+        unavailable: '這個版本目前不能購買鹹酥雞',
+        recovered: (gems: number) => `之前的購買已補入帳：${gems} 個鹹酥雞`,
+        productsFailed: '商品載入失敗，請稍後再試',
+      },
     },
     loadFailedTitle: '商店載入失敗',
   },

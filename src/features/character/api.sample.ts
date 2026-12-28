@@ -11,6 +11,7 @@ import type {
   Wallet,
 } from './types';
 import { DAILY_REWARD_COINS, EGGS_PER_GEM } from './types';
+import { APP_STORE_PRODUCTS } from '@/types/api/character';
 
 // 範例資料：只給測試用（src/test/setup.ts 預設把 characterApi、shopApi 換成這裡），存在記憶體。
 // 目錄照 coins.md「道具取得方式與價格」，與 migration 20261223030000_create_character_system.sql 相同
@@ -478,6 +479,24 @@ export const sampleShopApi: ShopApi = {
   resetTodayCoinGrants() {
     state = { ...state, requestIds: state.requestIds.filter((id) => !id.startsWith('daily:')) };
     return Promise.resolve();
+  },
+
+  // App 內購買：範例版只接受測試商店，憑證去重的做法同後端
+  redeemAppStorePurchase({ store, productId, purchaseToken }) {
+    const gems = (APP_STORE_PRODUCTS as Record<string, number>)[productId];
+    if (store !== 'test' || gems === undefined) {
+      return Promise.reject(new CharacterError('not_found'));
+    }
+    const key = `app-store:${purchaseToken}`;
+    const isCredited = !state.requestIds.includes(key);
+    if (isCredited) {
+      state = {
+        ...state,
+        wallet: { ...state.wallet, gemBalance: state.wallet.gemBalance + gems },
+        requestIds: [...state.requestIds, key],
+      };
+    }
+    return Promise.resolve({ wallet: copy(state.wallet), gems, isCredited });
   },
 
   buyGems({ gems, requestId }) {

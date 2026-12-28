@@ -4,6 +4,7 @@ import { RAINBOW_COLOR } from '@/components/mascotLook';
 import { apiClient } from '@/lib/apiClient';
 import {
   accessoryListResponseSchema,
+  appStorePurchaseResponseSchema,
   characterLookSchema,
   coinGrantListResponseSchema,
   colorListResponseSchema,
@@ -63,6 +64,12 @@ export const httpShopApi: ShopApi = {
 
   purchaseItem: (input) =>
     apiClient.post('/shop/purchases', { body: input, schema: purchaseResponseSchema }),
+
+  redeemAppStorePurchase: (receipt) =>
+    apiClient.post('/shop/app-store-purchases', {
+      body: receipt,
+      schema: appStorePurchaseResponseSchema,
+    }),
 
   // 鹹酥雞儲值與兌換還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
   buyGems: () => Promise.reject(new Error('not_available')),

@@ -75,6 +75,8 @@ const designRoutes = [
   'get /wallet',
   'get /wallet/grants',
   'post /shop/purchases',
+  // App 內購買鹹酥雞（#241 PoC）
+  'post /shop/app-store-purchases',
   'get /openapi.json',
 ];
 

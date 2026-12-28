@@ -5,9 +5,11 @@ import single from '@/assets/popcorn-chicken/single.svg';
 
 const PICTURES = { single, pile, box, double };
 
+export type PopcornChickenVariant = keyof typeof PICTURES;
+
 type PopcornChickenProps = {
   // 單顆（儲值幣本身）、三顆、一桶、兩桶
-  variant?: keyof typeof PICTURES;
+  variant?: PopcornChickenVariant;
   // 給高度就好，寬度照圖的比例
   className?: string;
 };

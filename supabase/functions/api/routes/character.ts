@@ -1,8 +1,11 @@
-// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額與發放紀錄、購買（#142）。
+// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額與發放紀錄、購買（#142）；
+// App 內購買鹹酥雞（#241 PoC）。
 import { createRoute } from '@hono/zod-openapi';
 
 import {
   accessoryListResponseSchema,
+  appStorePurchaseRequestSchema,
+  appStorePurchaseResponseSchema,
   characterLookSchema,
   coinGrantListQuerySchema,
   coinGrantListResponseSchema,
@@ -23,6 +26,7 @@ import {
   purchaseItem,
   saveLook,
 } from '../services/character.ts';
+import { redeemAppStorePurchase } from '../services/appStore.ts';
 import { requireSession } from '../session.ts';
 
 const characterTags = ['角色'];
@@ -176,6 +180,43 @@ export function registerCharacterRoutes(deps: ApiDeps) {
     async (c) => {
       const { userId } = c.get('session');
       return c.json(await purchaseItem(deps.admin, userId, c.req.valid('json')), 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/shop/app-store-purchases',
+      tags: shopTags,
+      summary: 'App 內購買鹹酥雞：送出購買憑證並入帳',
+      description: [
+        'App 版的鹹酥雞在 App 商店付款（App 商店規定虛擬貨幣要用 App 內購買，不能用綠界），付款完成後 App 把購買憑證送來；後端驗證憑證、依商品代碼決定個數，購買紀錄、餘額與流水在同一個交易寫入（#241 PoC，規格待 #238 補）。',
+        '同一個商店的同一個憑證重送時回傳目前餘額與 isCredited false，不重複入帳；憑證已被別的帳號或別的商品用過回傳 conflict。不認得的商品代碼回傳 not_found。',
+        'store 為 test 的測試商店沒有真的付款，只在開了測試工具的環境可用，其他環境回傳 store_unavailable；憑證格式不對回傳 purchase_invalid。google_play、app_store 的驗證還沒串接，目前都回傳 store_unavailable。',
+      ].join('\n\n'),
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(appStorePurchaseRequestSchema) },
+      responses: {
+        200: jsonResponse(appStorePurchaseResponseSchema, '入帳後的餘額'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'not_found',
+          'store_unavailable',
+          'purchase_invalid',
+          'conflict',
+        ),
+      },
+    }),
+    async (c) => {
+      const { userId } = c.get('session');
+      return c.json(
+        await redeemAppStorePurchase(deps.admin, userId, c.req.valid('json'), {
+          isTestStoreEnabled: deps.testEndpoints === true,
+        }),
+        200,
+      );
     },
   );
 

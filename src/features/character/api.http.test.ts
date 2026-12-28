@@ -126,6 +126,41 @@ describe('httpShopApi', () => {
     expect(error).toMatchObject({ code: 'insufficient_coins', status: 409 });
   });
 
+  it('App 內購買鹹酥雞（#241 PoC）：POST 購買憑證，回傳入帳後的餘額', async () => {
+    const fetchMock = respond({
+      wallet: { coinBalance: 5, gemBalance: 42 },
+      gems: 30,
+      isCredited: true,
+    });
+    const receipt = {
+      store: 'test' as const,
+      productId: 'gems_30',
+      purchaseToken: `test_${REQUEST_ID}`,
+    };
+
+    const result = await httpShopApi.redeemAppStorePurchase(receipt);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/shop/app-store-purchases');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual(receipt);
+    expect(result).toEqual({
+      wallet: { coinBalance: 5, gemBalance: 42 },
+      gems: 30,
+      isCredited: true,
+    });
+  });
+
+  it('App 內購買鹹酥雞（#241 PoC）：後端不接受測試商店時丟出 store_unavailable', async () => {
+    respond({ error: { code: 'store_unavailable' } }, 422);
+
+    const error = await httpShopApi
+      .redeemAppStorePurchase({ store: 'test', productId: 'gems_30', purchaseToken: 'test_x' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 'store_unavailable', status: 422 });
+  });
+
   it('某一天的荷包蛋發放紀錄：帶日期查詢，回傳運動獎勵與目標獎勵', async () => {
     const fetchMock = respond({
       items: [

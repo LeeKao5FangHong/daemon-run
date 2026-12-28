@@ -32,6 +32,7 @@ App 用 Capacitor 把網頁版包成 iOS、Android App，畫面和網頁版是�
 | 加到主畫面提示        | 手機瀏覽器顯示                                  | 不顯示                                                                                             | `AddToHomeBanner.tsx`、`AddToHomePrompt.tsx`                           |
 | 狀態列（Android）     | 瀏覽器的 theme-color                            | 狀態列用天空最上緣的顏色，跟著白天、夜間背景切換；定位頁、計時頁跟著時段的天空（白天、黃昏、夜晚） | `lib/systemBars.ts`、`PeriodScenery.tsx`、`SystemBarColorsPlugin.java` |
 | 驗證信連結            | 瀏覽器自己帶 Origin                             | API 請求帶 `X-Client-Origin: <API 的網站>`，驗證信連結才會指向 App Links 的網域                    | `lib/apiClient.ts`、`supabase/functions/api/session.ts`                |
+| 購買鹹酥雞            | 綠界付款頁（#216）                              | App 商店的 App 內購買，目前是測試商店（見下方「App 內購買鹹酥雞」）                                | `features/character/appStore.ts`、`AppStoreGemTab.tsx`                 |
 
 Android 自己寫的原生 plugin 在 `android/app/src/main/java/app/daemonrun/`，在 `MainActivity` 登記；JS 端用 `registerPlugin` 呼叫，呼叫前用 `hasNativePlugin()` 確認（iOS 還沒有對應的實作）。
 
@@ -196,6 +197,28 @@ Universal Links（iOS）與 App Links（Android）要在 `https://beta.daemon-ru
 `assetlinks.json` 已經放在 `public/.well-known/`（開發版共用簽章的指紋）。beta 網域由 `dev` 分支部署，要另外開 PR 合併到 `dev` 才會生效；`apple-app-site-association` 等有 Team ID 再加。
 
 App 的 API 請求走原生 HTTP，沒有 Origin，也不能自訂（Capacitor 的 fetch 會先建瀏覽器的 `Request`，`Origin` 是禁止自訂的標頭，會被丟掉），所以改帶 `X-Client-Origin: <API 的網站>`，後端沒有 Origin 時讀它產生驗證信連結。在 App 註冊時，連結會指向 `https://beta.daemon-run.app/register/verified`，網域驗證通過後點連結就會開啟 App。後端這段改動要部署到雲端專案才生效。
+
+## App 內購買鹹酥雞
+
+Google Play 與 App Store 規定 App 裡賣的虛擬貨幣要用它們的 App 內購買，不能導向綠界，所以 App 版的「購買鹹酥雞」分頁另走 App 商店的流程（`AppStoreGemTab`），網頁版不變。規格還沒寫這段，要等 #238 決定（價格是否和網頁相同、商店抽成、退款）。
+
+1. 使用者在 App 商店付款，拿到購買憑證（Google Play 的 `purchaseToken`、App Store 的交易 id）。
+2. 憑證先存在手機（`localStorage` 的 `daemon-run:app-store-pending`），再送 `POST /api/v1/shop/app-store-purchases`。
+3. 後端驗證憑證、依商品代碼決定個數（`APP_STORE_PRODUCTS`，在 `src/types/api/character.ts`），在同一個交易寫購買紀錄（`app_store_purchases`）、加鹹酥雞、寫一筆流水；同一個憑證只入帳一次。
+4. 入帳後通知商店「已交付」，刪掉手機上的憑證。送後端失敗（斷線、App 被關掉）時憑證留著，下次打開商店自動補送。
+
+**目前只有測試商店**（`store: test`）：沿用之前「付款服務尚未開通，鹹酥雞直接入帳」的測試流程，畫面上的確認視窗就是付款，確認後產生 `test_<UUID>` 的憑證。後端只在開了測試工具的環境（`ENABLE_TEST_ENDPOINTS=true`）接受，正式環境回 `store_unavailable`，不會送出免費的鹹酥雞。
+
+要換成真的商店時，在 `appStore.ts` 新增一個 `AppStoreBilling` 實作，`currentAppStore()` 依平台回傳它，並在後端 `services/appStore.ts` 補上驗證：
+
+| 商店        | 需要準備                                                                                                            | 後端驗證                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Google Play | Play Console 開發者帳號、App 上傳到測試軌道、建立 `gems_30` 等消耗性商品、授權測試人員；服務帳號金鑰放後端環境變數  | Google Play Developer API `purchases.products` |
+| App Store   | Apple 開發者帳號、App Store Connect 建立同樣代碼的消耗性商品、沙盒測試帳號；App Store Server API 金鑰放後端環境變數 | App Store Server API                           |
+
+兩邊都要一個原生的購買套件（例如 `cordova-plugin-purchase`、RevenueCat），加入前先問過。
+
+本機測試：照上面「連本機後端」，函式要帶 `ENABLE_TEST_ENDPOINTS=true`，資料庫要有 `20261228090000_create_app_store_purchases.sql`。
 
 ## 技術驗證的實機測試（#241）
 

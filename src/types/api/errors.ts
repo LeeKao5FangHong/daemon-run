@@ -38,6 +38,9 @@ export const errorCodeSchema = z.enum([
   // 個人存取金鑰（#247）：金鑰只能讀；數量達上限
   'access_key_forbidden',
   'access_key_limit_reached',
+  // App 內購買鹹酥雞（#241 PoC）：這個 App 商店目前不能用；購買憑證驗證失敗
+  'store_unavailable',
+  'purchase_invalid',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

@@ -1,6 +1,8 @@
 import { httpCharacterApi, httpShopApi } from './api.http';
 import type {
   AccessoryEntry,
+  AppStorePurchaseResult,
+  AppStoreReceipt,
   BuyGemsInput,
   TestOutfit,
   BuyGemsResult,
@@ -34,6 +36,8 @@ export type ShopApi = {
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
   // 購買儲值幣：金流服務未定，目前是假付款（直接入帳）
   buyGems(input: BuyGemsInput): Promise<BuyGemsResult>;
+  // App 內購買鹹酥雞（#241 PoC）：送出 App 商店的購買憑證，後端驗證後入帳；同一個憑證重送不重複入帳
+  redeemAppStorePurchase(receipt: AppStoreReceipt): Promise<AppStorePurchaseResult>;
   // 鹹酥雞換荷包蛋；鹹酥雞不足時回錯誤
   exchangeGems(input: ExchangeGemsInput): Promise<ExchangeGemsResult>;
   // 每日達標獎勵：同一天（YYYY-MM-DD，台灣時間）只發一次

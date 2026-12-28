@@ -11,6 +11,9 @@ import { GemPackCard } from './GemPackCard';
 
 const text = zhTW.shop.gem;
 
+// 個數越多圖越豐盛
+const PICTURES = { 3: 'single', 5: 'pile', 15: 'box', 30: 'double' } as const;
+
 // 購買儲值幣（FR-SHOP-07、08）：固定四種方案。金流服務未定，目前直接入帳（暫定）
 export function ShopGemTab() {
   const buy = useBuyGems();
@@ -38,14 +41,12 @@ export function ShopGemTab() {
           <li key={pack.gems} className="flex">
             <GemPackCard
               gems={pack.gems}
-              amountTwd={pack.amountTwd}
+              priceLabel={text.priceTwd(pack.amountTwd)}
+              picture={PICTURES[pack.gems]}
               isPending={false}
-              onBuy={(gems) => {
+              onBuy={() => {
                 buy.reset();
-                setPending({
-                  pack: GEM_PACKS.find((item) => item.gems === gems) ?? pack,
-                  requestId: crypto.randomUUID(),
-                });
+                setPending({ pack, requestId: crypto.randomUUID() });
               }}
             />
           </li>

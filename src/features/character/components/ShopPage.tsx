@@ -6,6 +6,7 @@ import { DialogFrameContext } from '@/components/dialogFrame';
 import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { SceneryPageFrame } from '@/components/SceneryPageFrame';
+import { isNativeApp } from '@/lib/platform';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -18,6 +19,7 @@ import type { AccessoryEntry, ColorEntry } from '../types';
 import { ExchangeModal } from './ExchangeModal';
 import { TABLIST_CLASS, tabClass, TABPANEL_CLASS } from './folderTab';
 import { PurchaseConfirmModal } from './PurchaseConfirmModal';
+import { AppStoreGemTab } from './AppStoreGemTab';
 import { ShopGemTab } from './ShopGemTab';
 import { ShopOutfitTab } from './ShopOutfitTab';
 import { WalletBar } from './WalletBar';
@@ -176,6 +178,9 @@ export function ShopPage() {
         >
           {tab === 'outfit' ? (
             <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
+          ) : isNativeApp() ? (
+            // App 版不能導向綠界，改在 App 商店付款（#241 PoC）
+            <AppStoreGemTab />
           ) : (
             <ShopGemTab />
           )}

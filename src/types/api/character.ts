@@ -139,6 +139,48 @@ export const purchaseResponseSchema = z.object({
 });
 export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
 
+// ---------- App 內購買鹹酥雞（#241 PoC，規格待 #238 補） ----------
+
+/**
+ * App 商店的鹹酥雞商品：商品代碼 → 個數。方案照 shop.md 的 30、50、100、150、300 個。
+ * 後端依這張表決定入帳個數，不採用 App 送來的個數；之後在 Google Play Console、App Store Connect 建立同樣代碼的商品
+ */
+export const APP_STORE_PRODUCTS = {
+  gems_30: 30,
+  gems_50: 50,
+  gems_100: 100,
+  gems_150: 150,
+  gems_300: 300,
+} as const;
+export type AppStoreProductId = keyof typeof APP_STORE_PRODUCTS;
+
+export const appStoreSchema = z
+  .enum(['test', 'google_play', 'app_store'])
+  .describe('付款的 App 商店；test 是測試商店，只在開了測試工具的環境可用');
+export type AppStore = z.infer<typeof appStoreSchema>;
+
+export const appStorePurchaseRequestSchema = z.object({
+  store: appStoreSchema,
+  // 不用 enum：新版 App 加了商品時，舊後端回 not_found 而不是 invalid_request
+  productId: z
+    .string()
+    .regex(/^[a-z0-9_.]{1,64}$/)
+    .describe('商品代碼，例如 gems_30'),
+  purchaseToken: z
+    .string()
+    .min(1)
+    .max(4096)
+    .describe('App 商店給的購買憑證（Google Play 的 purchaseToken、App Store 的交易 id）'),
+});
+export type AppStorePurchaseRequest = z.infer<typeof appStorePurchaseRequestSchema>;
+
+export const appStorePurchaseResponseSchema = z.object({
+  wallet: walletSchema,
+  gems: z.number().int().describe('這筆購買的鹹酥雞個數'),
+  isCredited: z.boolean().describe('這次才入帳為 true；同一筆購買重送為 false（餘額不變）'),
+});
+export type AppStorePurchaseResponse = z.infer<typeof appStorePurchaseResponseSchema>;
+
 // ---------- 運動獎勵 ----------
 
 /** 一筆荷包蛋發放（CoinGrant）：運動獎勵、目標獎勵或每週目標獎勵與數量 */

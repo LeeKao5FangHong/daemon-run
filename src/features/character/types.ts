@@ -1,5 +1,5 @@
 // 資料模型照 docs/specs/07-character/README.md 與 coins.md。時間一律是 epoch 毫秒
-import type { UnlockMetric as ApiUnlockMetric } from '@/types/api/character';
+import type { AppStore, UnlockMetric as ApiUnlockMetric } from '@/types/api/character';
 
 export type AccessoryCategory = 'face' | 'hat' | 'accessory' | 'sock' | 'special';
 
@@ -96,6 +96,11 @@ export type TestOutfit = { kind: 'accessory' | 'color'; id: string; name: string
 
 export type BuyGemsInput = { gems: GemPack; requestId: string };
 export type BuyGemsResult = { wallet: Wallet };
+
+// App 內購買鹹酥雞（#241 PoC）：App 商店付款後拿到的購買憑證，送到後端驗證並入帳
+export type AppStoreReceipt = { store: AppStore; productId: string; purchaseToken: string };
+// isCredited：這次才入帳為 true；同一筆購買重送為 false
+export type AppStorePurchaseResult = { wallet: Wallet; gems: number; isCredited: boolean };
 
 export type ExchangeGemsInput = { gems: number; requestId: string };
 export type ExchangeGemsResult = { wallet: Wallet };
