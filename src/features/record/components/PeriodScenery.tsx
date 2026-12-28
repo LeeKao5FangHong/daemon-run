@@ -23,14 +23,13 @@ import walkDusk from '@/assets/scenery/ground-walk-afternoon.svg';
 import walkDay from '@/assets/scenery/ground-walk-morning.svg';
 import walkNight from '@/assets/scenery/ground-walk-night.svg';
 import { LandscapeScenery } from '@/components/LandscapeScenery';
-import { useDark } from '@/lib/theme';
 import type { ActivityType } from '@/types/activity';
 
 import type { DayPeriod } from '../dayPeriod';
 
 const THEMES = {
   day: {
-    sky: 'bg-sky-morning',
+    sky: 'bg-sky-day',
     mountain: mountainDay,
     bush: bushDay,
     grass: grassDay,
@@ -142,9 +141,7 @@ export function PeriodScenery({
   period: dayPeriod,
   ...props
 }: SceneryProps & { period: DayPeriod }) {
-  // 深色模式（系統設定）不分時段一律用夜晚版
-  const isDark = useDark();
-  const period: DayPeriod = isDark ? 'night' : dayPeriod;
+  const period = dayPeriod;
   const [layers, setLayers] = useState<DayPeriod[]>([period]);
   const container = useRef<HTMLDivElement>(null);
   usePreload();

@@ -54,6 +54,20 @@ describe('Mascot', () => {
     expect(svg.indexOf('part-front')).toBeGreaterThan(head);
   });
 
+  it('頭像專用的面飾（運動眼鏡）不旋轉；借站姿圖的面飾仍跟著眼睛微轉', () => {
+    const mark = '<g id="part-front"/>';
+    const own = mascotMarkup('avatar', {
+      colorHex: '#BFE3FC',
+      face: { id: 'x', art: { stand: { front: mark }, avatar: { front: mark } } },
+    });
+    const borrowed = mascotMarkup('avatar', {
+      colorHex: '#BFE3FC',
+      face: { id: 'y', art: { stand: { front: mark } } },
+    });
+    expect(own).not.toContain('rotate(-2.5)');
+    expect(borrowed).toContain('rotate(-2.5)');
+  });
+
   it('AC-CHAR-09：元件把造型寫在資料屬性上', () => {
     render(<Mascot look={{ ...DEFAULT_MASCOT_LOOK, colorHex: '#FFEFA3' }} />);
     expect(screen.getByTestId('mascot')).toHaveAttribute('data-color', '#FFEFA3');

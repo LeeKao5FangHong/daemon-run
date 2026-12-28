@@ -18,7 +18,8 @@ export interface PersonalRecords {
   longestStreakWeeks: number;
 }
 
-export type BrokenRecord = 'longestDistance' | 'longestDuration' | 'largestAscent' | 'fastest5kRun';
+export type BrokenRecord =
+  'longestDistance' | 'longestDuration' | 'largestAscent' | 'fastest5kRun' | 'longestStreak';
 
 export async function getPersonalRecordsFor(
   admin: SupabaseClient,
@@ -43,6 +44,27 @@ function beats(current: RecordValue | null, value: number | null, lowerIsBetter 
     value !== null &&
     (lowerIsBetter ? value < Number(current.value) : value > Number(current.value))
   );
+}
+
+/** 打破的那幾項在這筆之前的數值（原本沒有紀錄的不會被判成破紀錄，所以一定有值） */
+export function previousValuesOf(
+  before: PersonalRecords,
+  broken: BrokenRecord[],
+): Partial<Record<BrokenRecord, number>> {
+  const values: Partial<Record<BrokenRecord, number>> = {};
+  for (const record of broken) {
+    const value = record === 'longestStreak' ? before.longestStreakWeeks : before[record]?.value;
+    if (value !== undefined) values[record] = Number(value);
+  }
+  return values;
+}
+
+/**
+ * 最長持續週數是否因這筆新紀錄而創新高：只有原本已有持續週數、且儲存後更長才算；
+ * 連續週數要等紀錄寫入後才算得出來，所以要傳入儲存後的個人紀錄。
+ */
+export function isStreakRecordBroken(before: PersonalRecords, after: PersonalRecords): boolean {
+  return before.longestStreakWeeks > 0 && after.longestStreakWeeks > before.longestStreakWeeks;
 }
 
 /**

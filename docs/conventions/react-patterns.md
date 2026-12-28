@@ -188,7 +188,14 @@
 - **必須**：測試名稱和元件測試一樣以 AC 編號開頭。同一列 AC 已有元件測試時，E2E 只補 jsdom 測不到的部分。
 - **必須**：後端連共用 dev 專案，需要 `.env.test.local`（同 `npm run test:db`，見 `.env.test.example`）。測試帳號用 `e2e/helpers/auth.ts` 的 `testUser`（已建立角色資料），每個測試建立自己的帳號、結束時刪除，斷言只看自己帳號的資料。
 - **必須**：只在本機執行，不進 CI。改到 GPS 即時紀錄（定位來源、紀錄中畫面、暫停與結束判斷）的 PR，開 PR 前必須在本機跑過 `npm run test:e2e`，並在 PR 描述寫上結果。
-- **建議**：定位權限與瀏覽器定位 API 用 `walkRoute`（`e2e/helpers/geolocation.ts`，以 `setGeolocation` 逐點送出）；閒置、暫停、爬升、長時間等需要高度、速度或時間戳記的案例，用 App 內建的 GPX 重播加 `page.clock` 快轉（#82 完成後加入）。
+- **建議**：定位權限與瀏覽器定位 API 用 `walkRoute`（`e2e/helpers/geolocation.ts`，以 `setGeolocation` 逐點送出）；閒置、暫停、爬升、長時間等需要高度、速度或時間戳記的案例，用 App 內建的 GPX 重播加 `page.clock` 快轉（`e2e/helpers/replay.ts`：登入前 `installClock`，再 `startReplayWorkout`，用 `advance` 推進時間）。
+- **必須**：GPX 重播固定 1 倍速，不用網址的 `speed` 加速。計時器、訊號中斷、結果頁的時間用 `Date.now()`，閒置與移動時間用定位點的時間，只加速重播會讓兩者對不上；`page.clock` 讓兩者一起前進。
+- **必須**：快轉的測試加 `test.use({ reducedMotion: 'reduce' })`。快轉時 `requestAnimationFrame` 每模擬 1 秒觸發約 60 次，角色動畫會讓 WebKit 慢約 30 倍而逾時。
+- **必須**：`startReplayWorkout` 開始計時前會讓時間停住（照常前進的假時間帶小數，定位點時間跟著帶小數，後端只收整數）。停住後，點了要等一下的步驟（倒數、結束後換頁）用 `tickUntil`、`tickUntilUrl` 一小段一小段推進，不要一次推進固定秒數；紀錄結束後要打開其他頁面前先 `resumeClock`，否則載入畫面等不到計時器。
+- 只短暫出現的提示（Toast、上傳中橫幅）容易時有時無，優先斷言結果（後端資料、手機暫存）。
+- WebKit 不收 `http://localhost` 的 Secure Cookie，`login` 只在 WebKit 對 `/api/v1/auth` 的回應拿掉 Secure；新增會設定 Cookie 的端點時要一併加進去。
+- **建議**：測試用的 GPX 放在 `src/features/record/geo/replay/`，由 `e2e/scripts/make-replay-gpx.mjs` 產生；起點不在住家附近（NFR-COM-03）。
+- **建議**：不是要測導覽的測試，打開 App 前呼叫 `skipGuides`（`e2e/helpers/auth.ts`），避免逐步導覽蓋住畫面。角色與商店需要的荷包蛋、擁有物品用 `e2e/helpers/character.ts` 準備。
 - **建議**：查詢元素和元件測試一樣用 `getByRole`、`getByLabel`，不依賴 class 或 DOM 結構。
 - 測試預設跑兩個專案：Chromium（Pixel 7）與 WebKit（iPhone 14）。第一次執行前用 `npx playwright install chromium webkit` 安裝瀏覽器；只跑一個時加 `--project=chromium`。失敗時的追蹤檔用 `npx playwright show-report` 查看。
 

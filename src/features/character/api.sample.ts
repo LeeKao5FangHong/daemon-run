@@ -484,6 +484,11 @@ export const sampleShopApi: ShopApi = {
     return Promise.resolve();
   },
 
+  grantTestCoins() {
+    state = { ...state, wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + 100 } };
+    return Promise.resolve();
+  },
+
   // 範例版沒有綠界：建立待付款訂單，表單送到空白頁
   buyGems({ gems }) {
     const order: GemOrder = {

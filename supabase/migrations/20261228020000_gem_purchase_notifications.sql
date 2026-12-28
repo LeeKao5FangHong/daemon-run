@@ -4,7 +4,7 @@
 alter table public.notifications drop constraint notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in (
   'idle_check', 'auto_ended', 'workout_reminder', 'weekly_goal', 'weekly_summary',
-  'personal_record', 'ramp_up', 'badge_earned', 'account_security', 'friend_nudge', 'gem_purchase'
+  'personal_record', 'ramp_up', 'badge_earned', 'account_security', 'friend_nudge', 'friend_request', 'gem_purchase'
 ));
 
 create or replace function public.settle_gem_order(

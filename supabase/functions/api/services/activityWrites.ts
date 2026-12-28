@@ -264,6 +264,7 @@ async function findUploadedGpsActivity(
     version: data.version,
     kcal: Number(data.kcal),
     brokenRecords: [],
+    previousRecords: {},
     badges: [],
     coins: noCoinReward,
   };

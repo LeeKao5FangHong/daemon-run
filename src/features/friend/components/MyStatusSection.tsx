@@ -1,11 +1,7 @@
-import { useState } from 'react';
-
-import { CollapsibleCard } from '@/components/CollapsibleCard';
 import { ErrorState } from '@/components/ErrorState';
 import { DialogFrameContext } from '@/components/dialogFrame';
 import { PopupDialog } from '@/components/PopupDialog';
 import { SceneryPageFrame } from '@/components/SceneryPageFrame';
-import { PencilIcon } from '@/components/icons/PencilIcon';
 import { LoadingState } from '@/components/LoadingState';
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
@@ -104,7 +100,7 @@ function StatusContent({
   );
 }
 
-// 好友列表上自己的卡片用的編輯視窗：和設定頁同一份內容，儲存或取消後關閉
+// 好友列表上自己的卡片用的編輯視窗（FR-FRND-15）：儲存或取消後關閉
 export function MyStatusDialog({ onClose }: { onClose: () => void }) {
   // 和好友詳情、自己的詳情用同一個視窗與頁框，內容寬度相同，展示區的人物與地板位置才會一致
   return (
@@ -129,30 +125,5 @@ export function MyStatusDialog({ onClose }: { onClose: () => void }) {
         </SceneryPageFrame>
       </DialogFrameContext>
     </PopupDialog>
-  );
-}
-
-// 設定頁的「我的個人狀態」（FR-FRND-15）：顯示好友看到的樣子，右上角筆圖示進入編輯
-export function MyStatusSection() {
-  const [isEditing, setIsEditing] = useState(false);
-
-  return (
-    <CollapsibleCard
-      title={text.title}
-      isLazy
-      action={
-        <button
-          type="button"
-          aria-label={text.edit}
-          aria-pressed={isEditing}
-          onClick={() => setIsEditing(!isEditing)}
-          className={`focus-ring press-bounce flex size-11 cursor-pointer items-center justify-center rounded-full ${isEditing ? 'bg-primary text-surface' : ''}`}
-        >
-          <PencilIcon />
-        </button>
-      }
-    >
-      <StatusContent isEditing={isEditing} onDone={() => setIsEditing(false)} />
-    </CollapsibleCard>
   );
 }

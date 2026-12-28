@@ -1,11 +1,13 @@
 import { showToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
+import { uidLink } from './uidText';
+
 const text = zhTW.friend.add;
 
-// 分享邀請碼（FR-FRND-06）：優先用系統分享；瀏覽器不支援或無法分享時複製到剪貼簿並提示
-export async function shareInvite(code: string): Promise<'shared' | 'copied' | 'failed'> {
-  const message = text.shareText(code);
+// 分享我的 UID：優先用系統分享；瀏覽器不支援或無法分享時複製到剪貼簿並提示（FR-FRND-06）
+export async function shareUid(uid: string): Promise<'shared' | 'copied' | 'failed'> {
+  const message = text.shareText(uid, uidLink(uid));
   if (typeof navigator.share === 'function') {
     try {
       await navigator.share({ title: text.shareTitle, text: message });

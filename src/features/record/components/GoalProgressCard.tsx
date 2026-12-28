@@ -52,6 +52,8 @@ export function GoalProgressCard({ startedAt, durationSec, className }: GoalProg
     queryFn: () => loadOtherMinutes(startedAt),
   });
   if (!target || otherMinutes === undefined) return null;
+  // 這次之前今天就已達標：目標獎勵早已領過，不再顯示目標卡片；這次才達標則顯示 100%
+  if (Math.floor(otherMinutes) >= target) return null;
 
   // 無條件捨去，未達標時不會顯示成目標值
   const done = Math.floor(otherMinutes + durationSec / 60);
