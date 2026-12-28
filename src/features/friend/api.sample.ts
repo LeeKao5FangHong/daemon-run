@@ -32,6 +32,8 @@ const look = (colorId: string, hatId: string | null = null): FriendLook => ({
   faceId: null,
   hatId,
   accessoryId: null,
+  sockId: null,
+  specialId: null,
 });
 
 // 從今天往前 N 天的運動紀錄日期

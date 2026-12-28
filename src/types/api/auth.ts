@@ -2,6 +2,8 @@
 // 登入憑證只放在 HttpOnly Cookie，回應本文不含 token（NFR-AUTH-04）。
 import { z } from 'zod';
 
+import { nicknameSchema } from './common.ts';
+
 /** FR-AUTH-05：密碼至少 8 碼，且包含英文與數字 */
 export const passwordSchema = z
   .string()
@@ -20,7 +22,7 @@ export type CurrentUser = z.infer<typeof currentUserSchema>;
 
 /** 註冊第一步（FR-AUTH-01）：建立未驗證的帳號並寄驗證信 */
 export const signupRequestSchema = z.object({
-  nickname: z.string().trim().min(1),
+  nickname: nicknameSchema,
   email: z.email(),
   password: passwordSchema,
 });

@@ -48,7 +48,14 @@ describe('toFriend（NFR-FRND-01 後端過濾，隱藏的項目不外露）', ()
   const source: FriendSource = {
     id: '2f6a4b0e-6f0b-4a64-9a43-0c5b9f1d2a11',
     name: '小美',
-    look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null },
+    look: {
+      colorId: 'default',
+      faceId: null,
+      hatId: null,
+      accessoryId: null,
+      sockId: null,
+      specialId: null,
+    },
     activityType: 'run',
     period: 'day',
     items: [

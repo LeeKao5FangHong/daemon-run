@@ -76,6 +76,8 @@ export function WardrobePage() {
               faceId: tryOn.face ?? current.faceId,
               hatId: tryOn.hat ?? current.hatId,
               accessoryId: tryOn.accessory ?? current.accessoryId,
+              sockId: tryOn.sock ?? current.sockId,
+              specialId: tryOn.special ?? current.specialId,
             },
             colors.data,
             accessories.data,
@@ -93,7 +95,7 @@ export function WardrobePage() {
       return { ...previous, [key]: id };
     });
 
-  // 試穿中的物品，依分頁順序（顏色、面飾、帽子、配件）從左排到右
+  // 試穿中的物品，依分頁順序（顏色、面飾、帽子、配件、襪子）從左排到右
   const tryOnEntries = WARDROBE_TABS.flatMap((key): TryOnEntry[] => {
     const id = tryOn[key];
     if (!id) return [];
@@ -187,7 +189,7 @@ export function WardrobePage() {
           </CharacterStage>
         </section>
         {/* 分頁與面板要貼在一起（分頁往下蓋住面板上緣的距離是照這個間距算的） */}
-        <div className="mt-[15px] flex flex-col gap-5">
+        <div className="mt-2 flex flex-col gap-5">
           <WardrobeTabs
             newTabs={newTabs}
             tab={tab}
@@ -198,7 +200,8 @@ export function WardrobePage() {
             role="tabpanel"
             id={panelId}
             aria-labelledby={`wardrobe-tab-${tab}`}
-            className={`${TABPANEL_CLASS} pt-3! pb-2!`}
+            // 手機版分頁兩側有翻頁箭頭，沒貼到面板左右邊，所以面板上方的左右角要做圓角
+            className={`${TABPANEL_CLASS} pt-3! pb-2! max-lg:rounded-t-card!`}
           >
             {category ? (
               <AccessoryGrid
@@ -239,6 +242,7 @@ export function WardrobePage() {
       backFallback="/character"
       onBack={handleBack}
       isBottomFlush
+      isEvenCardPadding
       isWide
       // 底色同商店：米白底、分頁與內容框白色
       isCard

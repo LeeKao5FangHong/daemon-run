@@ -18,4 +18,7 @@
 ## 4. 收尾
 
 - [x] 4.1 文件：`supabase/README.md`「寄信」補上 Edge Function 的 `RESEND_API_KEY` secret 與本機不寄信的行為；PR 說明列出部署需要的設定。驗證：內容審閱
-- [ ] 4.2 驗收：`npm run lint`、`format:check`、`typecheck`、`build`、`test` 通過，`npm run test:db` 在驗證用專案通過；AC-NOTI-09..12、AC-ACC-03 各有測試對應。驗證：貼出各指令結果 [after: 3.2, 3.4, 4.1]
+- [x] 4.2 驗收：`npm run lint`、`format:check`、`typecheck`、`build`、`test` 通過，`npm run test:db` 在驗證用專案通過；AC-NOTI-09..12、AC-ACC-03 各有測試對應。驗證：貼出各指令結果 [after: 3.2, 3.4, 4.1]
+  - 2026-12-24 在 dev（df0378a）執行：`lint`（0 錯誤，只有既有的 warning）、`format:check`、`typecheck`、`build` 通過；`test` 1527/1530，失敗的 TrendsPage、router、元件展示頁是逾時，單獨重跑通過
+  - `test:db`：#185 已合併並部署到 dev 專案，所以改在 dev 專案執行。274/275，唯一失敗的是 `apiGateway.test.ts` 仍寫死登入只設 2 個 Cookie，沒算到 3.4 加的 `dr_device`（屬性相同）；封存 PR 改成比對三個 Cookie 名稱後重跑通過
+  - AC 對應：AC-NOTI-09..11 在 `services/devices.test.ts` 與 `supabase/tests/accountSecurity.test.ts`；AC-NOTI-12 在 `accountSecurity.test.ts`；AC-ACC-03 在 `accountSecurity.test.ts`、`accountDeletion.test.ts` 與 `AccountSettings.test.tsx`

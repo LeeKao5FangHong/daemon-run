@@ -2,7 +2,13 @@
 // 信件文字照 Penpot「#27 通知」27-04c1／c2／c3（D04c1／c2／c3）。App 內通知與通知信共用，
 // Edge Function 不載入前端的 src/locales，所以文字放在這裡。
 
-export type AccountSecurityKind = 'new_device' | 'password_changed' | 'deletion_requested';
+export type AccountSecurityKind =
+  | 'new_device'
+  | 'password_changed'
+  | 'deletion_requested'
+  | 'access_key_created'
+  | 'access_key_revoked'
+  | 'access_key_expiring';
 
 export interface AccountSecurityDetails {
   /** 事件發生的時間（epoch ms） */
@@ -15,6 +21,10 @@ export interface AccountSecurityDetails {
   deviceLabel?: string;
   /** deletion_requested：預定刪除的時間（epoch ms） */
   deletionScheduledAt?: number;
+  /** access_key_created、access_key_revoked、access_key_expiring：金鑰名稱（#247、#252） */
+  keyName?: string;
+  /** access_key_created、access_key_expiring：到期時間（epoch ms）；null 表示不過期 */
+  keyExpiresAt?: number | null;
 }
 
 export interface AccountSecurityContent {
@@ -80,7 +90,15 @@ const NOT_YOU = { title: '不是你本人？', text: '請立即重設密碼，�
 
 export function accountSecurityContent(
   kind: AccountSecurityKind,
-  { at, timeZone, nickname, deviceLabel, deletionScheduledAt }: AccountSecurityDetails,
+  {
+    at,
+    timeZone,
+    nickname,
+    deviceLabel,
+    deletionScheduledAt,
+    keyName,
+    keyExpiresAt,
+  }: AccountSecurityDetails,
 ): AccountSecurityContent {
   const greeting = nickname ? `嗨，${nickname}：` : '嗨：';
   const time = formatDateTime(at, timeZone);
@@ -118,6 +136,80 @@ export function accountSecurityContent(
           link: null,
         },
       };
+    case 'access_key_created': {
+      const expiry =
+        keyExpiresAt === null || keyExpiresAt === undefined
+          ? '不過期'
+          : formatDate(keyExpiresAt, timeZone);
+      const name = keyName ?? '未命名';
+      return {
+        subject: '你的 daemon run 帳號建立了新的個人存取金鑰',
+        preview: `${time} 建立了金鑰「${name}」。如果不是你，請立即撤銷並重設密碼。`,
+        heading: '你建立了新的個人存取金鑰',
+        intro: [
+          greeting,
+          '你的 daemon run 帳號剛剛建立了一把個人存取金鑰，可以唯讀查詢你的運動紀錄。',
+        ],
+        box: {
+          title: '金鑰資訊',
+          lines: [`名稱：${name}`, `有效期限：${expiry}`, `時間：${time}`, `裝置：${device}`],
+        },
+        reassurance: '如果是你本人建立，不需要做任何事。',
+        warning: {
+          title: '不是你本人？',
+          text: '請立即登入，到設定撤銷這把金鑰，並重設密碼。',
+        },
+        action: { label: '登入並撤銷金鑰', path: '/login', placement: 'afterWarning' },
+        inApp: {
+          title: '建立了個人存取金鑰',
+          body: `你在 ${time} 於 ${device} 建立了金鑰「${name}」（有效期限：${expiry}）。如果不是你，請立即撤銷。`,
+          link: '/profile',
+        },
+      };
+    }
+    case 'access_key_revoked': {
+      const name = keyName ?? '未命名';
+      return {
+        subject: '你的 daemon run 帳號撤銷了個人存取金鑰',
+        preview: `${time} 撤銷了金鑰「${name}」。如果不是你，請立即重設密碼。`,
+        heading: '你撤銷了個人存取金鑰',
+        intro: [
+          greeting,
+          '你的 daemon run 帳號剛剛撤銷了一把個人存取金鑰，使用它的工具已經無法再讀取資料。',
+        ],
+        box: { title: '金鑰資訊', lines: [`名稱：${name}`, `時間：${time}`, `裝置：${device}`] },
+        reassurance: '如果是你本人撤銷，不需要做任何事。',
+        warning: NOT_YOU,
+        action: { ...SECURITY_ACTION, placement: 'afterWarning' },
+        inApp: {
+          title: '撤銷了個人存取金鑰',
+          body: `你在 ${time} 於 ${device} 撤銷了金鑰「${name}」。如果不是你，請立即修改密碼。`,
+          link: '/profile',
+        },
+      };
+    }
+    case 'access_key_expiring': {
+      // 只發 App 內通知（#252），信件欄位是為了讓所有種類共用同一個型別，不會被寄出
+      const expiry =
+        keyExpiresAt === null || keyExpiresAt === undefined
+          ? '不過期'
+          : formatDate(keyExpiresAt, timeZone);
+      const name = keyName ?? '未命名';
+      return {
+        subject: `你的個人存取金鑰「${name}」即將到期`,
+        preview: `金鑰「${name}」將於 ${expiry} 到期。`,
+        heading: '你的個人存取金鑰即將到期',
+        intro: [greeting, `你的金鑰「${name}」將於 ${expiry} 到期。`],
+        box: { title: '金鑰資訊', lines: [`名稱：${name}`, `到期日：${expiry}`] },
+        warning: NOT_YOU,
+        action: { label: '登入並重新建立', path: '/login', placement: 'afterBox' },
+        inApp: {
+          title: '個人存取金鑰即將到期',
+          body: `金鑰「${name}」將於 ${expiry} 到期，之後使用它的工具會失效。需要的話請到設定重新建立。`,
+          link: '/profile',
+        },
+      };
+    }
     case 'deletion_requested': {
       const date = formatDate(deletionScheduledAt ?? at, timeZone);
       return {
