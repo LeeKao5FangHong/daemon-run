@@ -144,10 +144,6 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {/* 沒設定每日目標時，鼓勵文字改放在今日卡片裡 */}
-            {activities.length === 0 && !isGoalUnset && (
-              <p className="mt-4 text-body">{copy.empty}</p>
-            )}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
         </div>
@@ -187,11 +183,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
           {/* 有無目標兩種版面的下半部同高（16 + 數字 36.4 + 間距 8 + 進度條 12 px），卡片大小才不會跳動 */}
           <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
             {isGoalUnset ? (
-              // 沒設定目標：沒有進度條，今日時數靠右、字放大；今日還沒運動（0）時改顯示鼓勵文字
-              <p
-                className={`text-right font-bold ${done === 0 ? 'text-[1.25rem]' : 'text-[2.5rem] leading-none'}`}
-              >
-                {done === 0 ? copy.empty : `${done} ${copy.unit}`}
+              // 沒設定目標：沒有進度條，今日時數靠右、字放大
+              <p className="text-right text-[2.5rem] leading-none font-bold">
+                {`${done} ${copy.unit}`}
               </p>
             ) : (
               <>

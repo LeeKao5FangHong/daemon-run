@@ -350,11 +350,11 @@ describe('首頁（#68）', () => {
     expect(link.querySelector('circle')).toHaveAttribute('fill', 'none');
   });
 
-  it('AC-HOME-01 暱稱「小明」、本週還沒有紀錄：招呼語含暱稱並顯示鼓勵文字', async () => {
+  it('AC-HOME-01 暱稱「小明」、本週還沒有紀錄：招呼語含暱稱，不顯示鼓勵文字', async () => {
     mockData({ nickname: '小明' }, []);
     renderPage();
     expect(await screen.findByRole('heading', { name: /嗨，小明/ })).toBeInTheDocument();
-    expect(screen.getByText(copy.empty)).toBeInTheDocument();
+    expect(screen.queryByText(/還沒有運動紀錄/)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-02 每日目標 30 分鐘、今天 21 分 30 秒：顯示「21 / 30 分鐘」與 71%', async () => {
@@ -362,7 +362,6 @@ describe('首頁（#68）', () => {
     renderPage();
     expect(await screen.findByText('21 / 30 分鐘')).toBeInTheDocument();
     expect(screen.getByText('71%')).toBeInTheDocument();
-    expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-03 今天兩筆各 20 分鐘：顯示「已達成 / 30 分鐘」與 100%', async () => {
@@ -590,16 +589,14 @@ describe('首頁（#68）', () => {
     expect(screen.queryByRole('dialog', { name: dailyRewardTitle })).not.toBeInTheDocument();
   });
 
-  it('沒設定每日目標、今天還沒運動時，今日卡片顯示鼓勵文字代替 0 分鐘', async () => {
+  it('沒設定每日目標、今天還沒運動時，今日卡片顯示 0 分鐘，不顯示鼓勵文字', async () => {
     mockData({ dailyGoalMinutes: null }, []);
     renderPage();
     const card = (await screen.findByRole('heading', { name: copy.dailyTitleUnset })).closest(
       'section',
     )!;
-    expect(within(card).getByText(copy.empty)).toBeInTheDocument();
-    expect(within(card).queryByText(`0 ${copy.unit}`)).not.toBeInTheDocument();
-    // 鼓勵文字只出現一次
-    expect(screen.getAllByText(copy.empty)).toHaveLength(1);
+    expect(within(card).getByText(`0 ${copy.unit}`)).toBeInTheDocument();
+    expect(screen.queryByText(/還沒有運動紀錄/)).not.toBeInTheDocument();
   });
 
   it('心情「普通」的達成日顯示普通', async () => {
