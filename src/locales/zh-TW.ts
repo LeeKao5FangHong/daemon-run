@@ -402,6 +402,7 @@ export const zhTW = {
       // 兩段分開：畫面上各自接自己的圖示
       summary: (gems: number, eggs: number) =>
         [`將使用 ${gems} 個鹹酥雞`, `換 ${eggs} 個荷包蛋`] as const,
+      amount: '兌換數量',
       min: '最小數量',
       decrease: '減少',
       increase: '增加',
