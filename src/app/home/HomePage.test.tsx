@@ -487,7 +487,6 @@ describe('首頁（#68）', () => {
     expect(marks[0]).toHaveTextContent(copy.achieved);
     expect(marks[1]).toHaveTextContent(copy.mood.happy);
     expect(marks[2]).toHaveTextContent(/^$/);
-    expect(screen.queryByText(copy.weekDone)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-07 每週目標 1 天、週一到週三都有紀錄：「3 / 1 天」，3 格都是達成日', async () => {
@@ -504,7 +503,8 @@ describe('首頁（#68）', () => {
     ).getAllByRole('listitem');
     expect(marks).toHaveLength(3);
     for (const mark of marks) expect(mark).toHaveTextContent(copy.achieved);
-    expect(screen.getByText(copy.weekDone)).toBeInTheDocument();
+    // 達成每週目標也不顯示「已完成」標籤，只看天數與圈圈
+    expect(within(weekCard()).queryByText('已完成')).not.toBeInTheDocument();
   });
 
   it('已領取每日運動獎勵：剛領到與之前就領過，卡片都標示「已領取」；沒達標不標示', async () => {
@@ -579,7 +579,7 @@ describe('首頁（#68）', () => {
   });
 
   // 本週卡片的「已領取」也看後端：每週目標獎勵列在這週週一的發放紀錄（FR-COIN-28）
-  it('本週達成每週目標、後端發了這週的每週目標獎勵：本週卡片標示「已領取」，已完成與天數照舊', async () => {
+  it('本週達成每週目標、後端發了這週的每週目標獎勵：本週卡片標示「已領取」，天數照舊', async () => {
     const grants = backendGrants([{ type: 'weekly_goal', amount: 10 }]);
     mockData({ weeklyGoalCount: 1 });
     renderPage();
@@ -587,7 +587,7 @@ describe('首頁（#68）', () => {
 
     expect(await within(weekCard()).findByText(copy.rewardClaimed)).toBeInTheDocument();
     expect(grants).toHaveBeenCalledWith(mondayOf(today()));
-    expect(within(weekCard()).getByText(copy.weekDone)).toBeInTheDocument();
+    expect(within(weekCard()).queryByText('已完成')).not.toBeInTheDocument();
   });
 
   it('本週達成每週目標、但後端沒有這週的每週目標獎勵（例如都是上線前的紀錄）時不標示「已領取」', async () => {

@@ -261,7 +261,6 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
             )}
             <span className="ml-auto flex items-center gap-2">
-              {isWeekDone && <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>}
               {copy.weekCount(days.length, weeklyGoalCount)}
             </span>
           </span>

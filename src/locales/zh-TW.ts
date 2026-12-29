@@ -92,7 +92,6 @@ export const zhTW = {
     weekTitle: '本週運動進度',
     // 每週目標是天數（FR-HOME-05）
     weekCount: (done: number, goal: number) => `${done} / ${goal} 天`,
-    weekDone: '已完成',
     achieved: '已達成',
     mood: { happy: '開心', neutral: '普通', sad: '難過' },
     empty: '還沒有運動紀錄，從今天開始吧！',
