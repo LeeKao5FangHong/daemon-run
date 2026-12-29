@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import googleLogo from '@/assets/brand/google-g.svg';
 import { Toast } from '@/components/Toast';
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import {
   FORGOT_PASSWORD_PATH,
@@ -14,10 +15,12 @@ import {
   type LoginNotice,
 } from '@/features/user/authRoutes';
 import { useAuth } from '@/features/user/hooks/useAuth';
+import { useCaptchaToken } from '@/features/user/hooks/useCaptchaToken';
 import type { LoginFormValues } from '@/features/user/schemas';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
+import { captchaActions } from '@/types/api/auth';
 
 import { AuthLayout } from './AuthLayout';
 import { EmailVerifyBanner } from './EmailVerifyBanner';
@@ -39,6 +42,8 @@ function loginErrorMessage(error: unknown): {
     // 不區分信箱不存在或密碼錯誤（NFR-AUTH-02）
     if (error.code === 'invalid_credentials') return { credentials: true, toast: text.failedToast };
     if (error.code === 'account_locked') return { toast: text.locked };
+    // 機器人驗證沒通過（AC-AUTH-21）：不是帳密錯誤
+    if (error.code === 'captcha_failed') return { inline: zhTW.auth.errors.captchaFailed };
     if (error.code === 'network') return { inline: zhTW.state.errorDescription };
   }
   return { inline: text.unknownError };
@@ -62,12 +67,20 @@ export function LoginPage() {
   // 登入時回應信箱未驗證的信箱；有值時顯示提示條與重寄
   const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
   const [isResending, setIsResending] = useState(false);
+  // 登入與重寄驗證信各自驗證（action 不同，NFR-AUTH-07）
+  const loginCaptcha = useCaptchaToken();
+  const resendCaptcha = useCaptchaToken();
 
   async function handleResend() {
     if (!unverifiedEmail) return;
+    const captchaToken = resendCaptcha.consume();
+    if (!captchaToken) {
+      setToast({ message: zhTW.auth.errors.captchaFailed, tone: 'error' });
+      return;
+    }
     setIsResending(true);
     try {
-      await authService.resendSignup(unverifiedEmail);
+      await authService.resendSignup(unverifiedEmail, captchaToken);
       setToast({ message: zhTW.auth.emailVerify.resent, tone: 'success' });
     } catch (error) {
       setToast({ message: generalAuthErrorMessage(error), tone: 'error' });
@@ -77,12 +90,18 @@ export function LoginPage() {
   }
 
   async function handleSubmit(values: LoginFormValues) {
-    setIsSubmitting(true);
     setIsCredentialsInvalid(false);
-    setErrorMessage(undefined);
     setUnverifiedEmail(undefined);
+    const captchaToken = loginCaptcha.consume();
+    if (!captchaToken) {
+      // 還沒有驗證結果：不送出，請使用者重新驗證（AC-AUTH-21）
+      setErrorMessage(zhTW.auth.errors.captchaFailed);
+      return;
+    }
+    setIsSubmitting(true);
+    setErrorMessage(undefined);
     try {
-      const user = await login(values);
+      const user = await login({ ...values, captchaToken });
       void navigate(redirectPathAfterLogin(location.state, user), { replace: true });
     } catch (error) {
       // 信箱未驗證：提示到信箱驗證並可重寄（規格缺漏，design.md「第 5 組依 #70 的 API 串接」）
@@ -102,11 +121,18 @@ export function LoginPage() {
   return (
     <AuthLayout title={text.title} isCentered>
       {unverifiedEmail && (
-        <EmailVerifyBanner
-          message={zhTW.auth.emailVerify.notVerified}
-          onResend={() => void handleResend()}
-          isResending={isResending}
-        />
+        <>
+          <EmailVerifyBanner
+            message={zhTW.auth.emailVerify.notVerified}
+            onResend={() => void handleResend()}
+            isResending={isResending}
+          />
+          <TurnstileWidget
+            ref={resendCaptcha.widgetRef}
+            action={captchaActions.resendSignup}
+            onToken={resendCaptcha.onToken}
+          />
+        </>
       )}
       <LoginForm
         onSubmit={(values) => void handleSubmit(values)}
@@ -118,6 +144,11 @@ export function LoginPage() {
             {text.forgotPassword}
           </Link>
         }
+      />
+      <TurnstileWidget
+        ref={loginCaptcha.widgetRef}
+        action={captchaActions.login}
+        onToken={loginCaptcha.onToken}
       />
       {/* 設計稿 03_Login：其他登入方式。Google 登入是後續（FR-AUTH-12），按下只提示即將開放 */}
       <div className="flex w-full flex-col items-center gap-3">

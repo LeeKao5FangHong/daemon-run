@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
+import { TEST_CAPTCHA_TOKEN, turnstileDouble } from '@/test/turnstileDouble';
 
 import { ForgotPasswordPage } from './ForgotPasswordPage';
 
@@ -55,7 +56,7 @@ it.each([
   await user.click(screen.getByRole('button', { name: '發送驗證碼' }));
 
   expect(await screen.findByText('驗證碼頁')).toBeInTheDocument();
-  expect(forgot).toHaveBeenCalledWith(email);
+  expect(forgot).toHaveBeenCalledWith(email, TEST_CAPTCHA_TOKEN);
   expect(router.state.location.state).toEqual({ email });
 });
 
@@ -104,5 +105,46 @@ it('從設定新密碼頁返回時自動填好信箱，可以直接重新發送'
   await user.click(await screen.findByRole('button', { name: '發送驗證碼' }));
 
   expect(await screen.findByText('驗證碼頁')).toBeInTheDocument();
-  expect(forgot).toHaveBeenCalledWith('esther@mail.com');
+  expect(forgot).toHaveBeenCalledWith('esther@mail.com', TEST_CAPTCHA_TOKEN);
+});
+
+// NFR-AUTH-07：申請忘記密碼驗證碼要先通過機器人驗證（215-abuse-protection）
+it('AC-AUTH-21 a failed bot check asks the visitor to verify again：還沒有驗證結果時不送出', async () => {
+  const user = userEvent.setup();
+  turnstileDouble.mode = 'none';
+  const forgot = vi.spyOn(authService, 'forgotPassword').mockResolvedValue();
+  const router = renderForgot();
+
+  await user.type(screen.getByLabelText('信箱'), 'esther@mail.com');
+  await user.click(screen.getByRole('button', { name: '發送驗證碼' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('請重新完成驗證');
+  expect(forgot).not.toHaveBeenCalled();
+  expect(router.state.location.pathname).toBe('/forgot-password');
+  expect(turnstileDouble.resets).toContain('forgot_password');
+});
+
+it('AC-AUTH-21 a failed bot check asks the visitor to verify again：API 回 captcha_failed', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(authService, 'forgotPassword').mockRejectedValue(new ApiError(400, 'captcha_failed'));
+  const router = renderForgot();
+
+  await user.type(screen.getByLabelText('信箱'), 'esther@mail.com');
+  await user.click(screen.getByRole('button', { name: '發送驗證碼' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('請重新完成驗證');
+  expect(router.state.location.pathname).toBe('/forgot-password');
+  expect(turnstileDouble.resets).toContain('forgot_password');
+});
+
+it('AC-AUTH-22 a passed bot check keeps the existing flow', async () => {
+  const user = userEvent.setup();
+  const forgot = vi.spyOn(authService, 'forgotPassword').mockResolvedValue();
+  renderForgot();
+
+  await user.type(screen.getByLabelText('信箱'), 'esther@mail.com');
+  await user.click(screen.getByRole('button', { name: '發送驗證碼' }));
+
+  expect(await screen.findByText('驗證碼頁')).toBeInTheDocument();
+  expect(forgot).toHaveBeenCalledWith('esther@mail.com', TEST_CAPTCHA_TOKEN);
 });

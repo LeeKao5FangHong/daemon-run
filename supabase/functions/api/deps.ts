@@ -12,6 +12,8 @@ import {
 } from '../_shared/accessKeyExpiry.ts';
 import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
 import { runWorkoutReminders } from '../_shared/workoutReminder.ts';
+import { hostnamesOf, turnstileVerifier, type CaptchaVerifier } from './captcha.ts';
+import { DEFAULT_RATE_LIMITS, type RateLimits } from './rateLimit.ts';
 
 export interface ApiDeps {
   url: string;
@@ -28,6 +30,13 @@ export interface ApiDeps {
    * test:db 換成記錄呼叫的版本。
    */
   email: EmailSender;
+  /**
+   * 機器人驗證（NFR-AUTH-07）：正式環境以 TURNSTILE_SECRET_KEY 向 Cloudflare Turnstile 確認；
+   * test:db 換成不連外網的假實作。
+   */
+  captcha: CaptchaVerifier;
+  /** 登入後 API 每分鐘的上限（NFR-COM-13）；test:db 的共用 app 調高，避免其他測試被擋 */
+  rateLimits: RateLimits;
   /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕。綠界付款後也回到這裡 */
   appUrl?: string;
   /** 綠界全方位金流設定（ECPAY_*，#216）；缺少時不能建立鹹酥雞訂單 */
@@ -154,6 +163,11 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     admin,
     email,
     appUrl,
+    captcha: turnstileVerifier({
+      secret: env.get('TURNSTILE_SECRET_KEY'),
+      hostnames: hostnamesOf(env.get('TURNSTILE_HOSTNAMES')),
+    }),
+    rateLimits: DEFAULT_RATE_LIMITS,
     ecpay: ecpayConfigOf(env),
     secretKey: authSecretKey(env),
     testEndpoints: env.get('ENABLE_TEST_ENDPOINTS') === 'true',

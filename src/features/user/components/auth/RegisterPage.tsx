@@ -2,11 +2,14 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { Toast } from '@/components/Toast';
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { generalAuthErrorMessage } from '@/features/user/authErrors';
 import { LOGIN_PATH } from '@/features/user/authRoutes';
+import { useCaptchaToken } from '@/features/user/hooks/useCaptchaToken';
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
+import { captchaActions } from '@/types/api/auth';
 
 import { AuthLayout } from './AuthLayout';
 import { RegisterAccountForm } from './RegisterAccountForm';
@@ -30,12 +33,21 @@ export function RegisterPage() {
   const [isResending, setIsResending] = useState(false);
   const [toast, setToast] = useState<ToastState>();
   const dismissToast = useCallback(() => setToast(undefined), []);
+  // 註冊與重寄驗證信各自驗證（action 不同，NFR-AUTH-07）
+  const signupCaptcha = useCaptchaToken();
+  const resendCaptcha = useCaptchaToken();
 
   async function handleSubmit(values: { nickname: string; email: string; password: string }) {
-    setIsSubmitting(true);
     setIsEmailTaken(false);
+    const captchaToken = signupCaptcha.consume();
+    if (!captchaToken) {
+      // 還沒有驗證結果：不送出，請使用者重新驗證（AC-AUTH-21）
+      setToast({ message: text.errors.captchaFailed, tone: 'error' });
+      return;
+    }
+    setIsSubmitting(true);
     try {
-      await authService.signup(values);
+      await authService.signup({ ...values, captchaToken });
       setSentEmail(values.email);
       setLastValues({ nickname: values.nickname, email: values.email });
     } catch (error) {
@@ -51,9 +63,14 @@ export function RegisterPage() {
 
   async function handleResend() {
     if (!sentEmail) return;
+    const captchaToken = resendCaptcha.consume();
+    if (!captchaToken) {
+      setToast({ message: text.errors.captchaFailed, tone: 'error' });
+      return;
+    }
     setIsResending(true);
     try {
-      await authService.resendSignup(sentEmail);
+      await authService.resendSignup(sentEmail, captchaToken);
       setToast({ message: text.emailVerify.resent, tone: 'success' });
     } catch (error) {
       setToast({ message: generalAuthErrorMessage(error), tone: 'error' });
@@ -72,31 +89,45 @@ export function RegisterPage() {
       >
         <RegisterStepper currentStep={1} />
         {sentEmail ? (
-          <SignupSentNotice
-            onResend={() => void handleResend()}
-            isResending={isResending}
-            onBack={() => setSentEmail(undefined)}
-          />
+          <>
+            <SignupSentNotice
+              onResend={() => void handleResend()}
+              isResending={isResending}
+              onBack={() => setSentEmail(undefined)}
+            />
+            <TurnstileWidget
+              ref={resendCaptcha.widgetRef}
+              action={captchaActions.resendSignup}
+              onToken={resendCaptcha.onToken}
+            />
+          </>
         ) : (
-          <RegisterAccountForm
-            onSubmit={(values) => void handleSubmit(values)}
-            isSubmitting={isSubmitting}
-            initialValues={lastValues}
-            isEmailTaken={isEmailTaken}
-            onGoToLogin={() => void navigate(LOGIN_PATH)}
-            onChangeEmail={() => setIsEmailTaken(false)}
-            footer={
-              <p className="text-body whitespace-nowrap">
-                {text.register.haveAccount}
-                <Link
-                  to={LOGIN_PATH}
-                  className="focus-ring rounded-sm px-1 font-bold underline-offset-4 hover:underline"
-                >
-                  {text.login.submit}
-                </Link>
-              </p>
-            }
-          />
+          <>
+            <TurnstileWidget
+              ref={signupCaptcha.widgetRef}
+              action={captchaActions.signup}
+              onToken={signupCaptcha.onToken}
+            />
+            <RegisterAccountForm
+              onSubmit={(values) => void handleSubmit(values)}
+              isSubmitting={isSubmitting}
+              initialValues={lastValues}
+              isEmailTaken={isEmailTaken}
+              onGoToLogin={() => void navigate(LOGIN_PATH)}
+              onChangeEmail={() => setIsEmailTaken(false)}
+              footer={
+                <p className="text-body whitespace-nowrap">
+                  {text.register.haveAccount}
+                  <Link
+                    to={LOGIN_PATH}
+                    className="focus-ring rounded-sm px-1 font-bold underline-offset-4 hover:underline"
+                  >
+                    {text.login.submit}
+                  </Link>
+                </p>
+              }
+            />
+          </>
         )}
       </AuthLayout>
       {/* 放在版型外面，不佔版型裡的間距（矮螢幕少一段空隙） */}

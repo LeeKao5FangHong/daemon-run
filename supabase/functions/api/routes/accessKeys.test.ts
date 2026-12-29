@@ -222,6 +222,8 @@ function setup() {
       sendPasswordResetCode: async () => undefined,
     },
     email: logOnlySender,
+    captcha: { verify: async () => true },
+    rateLimits: { read: 1000, write: 1000, heavy: 1000 },
   } satisfies ApiDeps;
   // 使用者端的 client 受 RLS 限制：只看得到本人的金鑰
   mocks.userDb = fakeDatabase(rows, { rls: USER_ID });
