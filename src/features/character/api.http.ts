@@ -7,6 +7,7 @@ import {
   characterLookSchema,
   coinGrantListResponseSchema,
   colorListResponseSchema,
+  exchangeResponseSchema,
   purchaseResponseSchema,
   walletSchema,
   type CharacterLookResponse,
@@ -28,7 +29,7 @@ const toLook = ({ updatedAt, ...look }: CharacterLookResponse): CharacterLook =>
   updatedAt: updatedAt ?? 0,
 });
 
-// 接 /api/v1/character、/wallet、/shop（#142）。錯誤直接丟出 ApiError，畫面只分成功或失敗
+// 接 /api/v1/character、/wallet、/shop（#142、#266）。錯誤直接丟出 ApiError，畫面只分成功或失敗
 export const httpCharacterApi: CharacterApi = {
   getLook: async () =>
     toLook(await apiClient.get('/character/look', { schema: characterLookSchema })),
@@ -64,9 +65,11 @@ export const httpShopApi: ShopApi = {
   purchaseItem: (input) =>
     apiClient.post('/shop/purchases', { body: input, schema: purchaseResponseSchema }),
 
-  // 鹹酥雞儲值與兌換還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
+  // 鹹酥雞儲值還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
   buyGems: () => Promise.reject(new Error('not_available')),
-  exchangeGems: () => Promise.reject(new Error('not_available')),
+  // 鹹酥雞換荷包蛋（#266）：匯率、餘額與重送由後端判定（FR-COIN-09、NFR-COIN-03）
+  exchangeGems: (input) =>
+    apiClient.post('/shop/exchanges', { body: input, schema: exchangeResponseSchema }),
   // 首頁的每日達標獎勵視窗（#187）沒有後端：達成每日目標的荷包蛋由新增紀錄時發放（目標獎勵 +5，
   // FR-COIN-02、03），顯示在結算頁，這裡不再另外發，視窗不會跳出。首頁的「已領取」看 getCoinGrants
   claimDailyReward: async () => ({ wallet: await httpShopApi.getWallet(), isGranted: false }),

@@ -121,7 +121,7 @@ export type AccessoryListResponse = z.infer<typeof accessoryListResponseSchema>;
 
 export const walletSchema = z.object({
   coinBalance: z.number().int().describe('荷包蛋'),
-  gemBalance: z.number().int().describe('鹹酥雞（第一階段固定為 0）'),
+  gemBalance: z.number().int().describe('鹹酥雞'),
 });
 export type WalletResponse = z.infer<typeof walletSchema>;
 
@@ -138,6 +138,27 @@ export const purchaseResponseSchema = z.object({
   itemId: itemIdSchema,
 });
 export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
+
+// ---------- 鹹酥雞兌換（#266） ----------
+
+// PostgreSQL integer 的上限：超過時資料庫無法轉型；實際上限是鹹酥雞餘額，由後端判定
+const MAX_INTEGER = 2_147_483_647;
+
+export const exchangeRequestSchema = z.object({
+  gems: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INTEGER)
+    .describe('要兌換的鹹酥雞數量：1 個以上，不超過鹹酥雞餘額（FR-COIN-09）'),
+  requestId: uuidSchema.describe(
+    '兌換編號：同一個請求重送只兌換一次（NFR-COIN-03），也寫進兩筆流水的 refId',
+  ),
+});
+export type ExchangeRequest = z.infer<typeof exchangeRequestSchema>;
+
+export const exchangeResponseSchema = z.object({ wallet: walletSchema });
+export type ExchangeResponse = z.infer<typeof exchangeResponseSchema>;
 
 // ---------- 運動獎勵 ----------
 

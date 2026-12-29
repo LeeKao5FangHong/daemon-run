@@ -81,6 +81,7 @@ const designRoutes = [
   'get /wallet',
   'get /wallet/grants',
   'post /shop/purchases',
+  'post /shop/exchanges',
   'get /openapi.json',
 ];
 
