@@ -48,7 +48,7 @@ import {
   type AchievedDay,
   type HomeActivity,
 } from './progress';
-import { useHomeActivities } from './useHomeActivities';
+import { useHasAnyActivity, useHomeActivities } from './useHomeActivities';
 
 const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
@@ -94,6 +94,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
+  // 本週有紀錄就一定有紀錄；本週沒有時再問有沒有任何紀錄，讀到「沒有」才顯示鼓勵文字（讀取中不顯示，免得閃一下）
+  const hasAnyActivity = useHasAnyActivity(activities.length === 0);
+  const hasNoRecords = activities.length === 0 && hasAnyActivity.data === false;
   // 目標一律用目前生效的值；待生效的修改不影響首頁（FR-PROF-08）
   const { nickname, dailyGoalMinutes: goal, weeklyGoalCount } = profile;
   const isGoalUnset = goal === null;
@@ -144,8 +147,8 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {/* 本週還沒有紀錄時接在招呼語下面（FR-HOME-01）。手機版不佔版面（招呼語維持原位置），貼在招呼語正下方並在逗號換行 */}
-            {activities.length === 0 && (
+            {/* 完全沒有任何紀錄（不分日期與運動類型）時接在招呼語下面（FR-HOME-01）。手機版不佔版面（招呼語維持原位置），貼在招呼語正下方並在逗號換行 */}
+            {hasNoRecords && (
               <p className="text-body text-ink/70 max-lg:absolute max-lg:top-full max-lg:left-[18px] max-lg:mt-[-3.3rem] max-lg:w-[calc(100%+4rem)] lg:mt-4">
                 {copy.empty.slice(0, copy.empty.indexOf('，') + 1)}
                 <br className="lg:hidden" />

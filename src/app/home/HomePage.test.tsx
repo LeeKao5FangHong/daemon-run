@@ -401,7 +401,25 @@ describe('首頁（#68）', () => {
     mockData({ nickname: '小明' }, []);
     renderPage();
     expect(await screen.findByRole('heading', { name: /嗨，小明/ })).toBeInTheDocument();
-    expect(screen.getByText(copy.empty)).toBeInTheDocument();
+    // 完全沒有紀錄：要等「有沒有任何紀錄」的查詢回來才顯示
+    expect(await screen.findByText(copy.empty)).toBeInTheDocument();
+  });
+
+  it('本週沒有紀錄、但以前有紀錄（任何日期、任何運動類型）：不顯示鼓勵文字', async () => {
+    const getActivities = mockData({ nickname: '小明' }, []);
+    // 本週的查詢有日期下限，回空；沒有日期條件的「有沒有任何紀錄」查詢回一筆較早的
+    getActivities.mockImplementation((filters) =>
+      Promise.resolve({
+        items: filters.fromDay === null ? [record('2026-01-05', { type: 'cycling' })] : [],
+        nextCursor: null,
+      }),
+    );
+    renderPage();
+    expect(await screen.findByRole('heading', { name: /嗨，小明/ })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(getActivities.mock.calls.some(([filters]) => filters.fromDay === null)).toBe(true),
+    );
+    expect(screen.queryByText(copy.empty)).not.toBeInTheDocument();
   });
 
   it('AC-HOME-02 每日目標 30 分鐘、今天 21 分 30 秒：顯示「21 / 30 分鐘」與 71%', async () => {
@@ -644,7 +662,7 @@ describe('首頁（#68）', () => {
     )!;
     expect(within(card).getByText(`0 ${copy.unit}`)).toBeInTheDocument();
     expect(within(card).queryByText(copy.empty)).not.toBeInTheDocument();
-    expect(screen.getAllByText(copy.empty)).toHaveLength(1);
+    expect(await screen.findAllByText(copy.empty)).toHaveLength(1);
   });
 
   it('心情「普通」的達成日顯示普通', async () => {
