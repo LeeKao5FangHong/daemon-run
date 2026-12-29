@@ -93,6 +93,13 @@ export function NotificationSettingsContent() {
             enabledChannels={['email']}
             lockedNote={text.accountSecurityNote}
           />
+          {/* 付款結果是交易紀錄，不可關（FR-NOTI-12） */}
+          <NotificationTypeRow
+            {...text.types.gem_purchase}
+            channels={['in_app']}
+            enabledChannels={['in_app']}
+            lockedNote={text.gemPurchaseNote}
+          />
         </div>
         <QuietHoursPicker
           quietStart={prefs.quietStart}

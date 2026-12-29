@@ -70,6 +70,28 @@
 - verify 只有一個：重設前先確認上面多出來的 migration 都已合併或所屬 PR 已關閉；重設了別人還在用的 verify 時，到對方 PR 留言。
 - 本機 Supabase：`npx supabase start -x studio,logflare,vector,imgproxy,realtime,supavisor`，再 `npx supabase functions serve api`。第一次要下載數 GB 的 image；`supabase/.temp/rest-version` 等檔案指定的版本找不到 image 時，移走該檔案改用 CLI 內建版本。不用時 `npx supabase stop`。
 
+## 本機測試綠界付款
+
+綠界的付款結果通知只送到 80／443 port 的公開網址，`localhost` 收不到。本機測試時用 Cloudflare 的 quick tunnel（`cloudflared`，不需要帳號）把前端開發伺服器開成公開的 HTTPS 網址；綠界的通知經 Vite 的 `/api` 轉發到本機 Supabase 的 `api` 函式。
+
+```
+瀏覽器 / 綠界 → https://<隨機>.trycloudflare.com → cloudflared → Vite (5173) ─┬─ 前端
+                                                                            └─ /api → 本機 Supabase
+```
+
+1. 啟動本機 Supabase（上一節），並照上一節產生 `.env.localdb.local`。
+2. 前端：`npm run dev -- --mode localdb --host`。`vite.config.ts` 已允許 `.trycloudflare.com` 的請求。`--host` 讓 Docker 容器連得到（直接安裝 `cloudflared` 時不用加）；它也會讓同一個區網的電腦連得到，只在測試時用。
+3. 開 tunnel，兩種方式擇一，輸出中會印出 `https://<隨機>.trycloudflare.com`：
+   - 直接安裝：`winget install --id Cloudflare.cloudflared`，再執行 `cloudflared tunnel --url http://localhost:5173`
+   - Docker：`docker run -d --name ecpay-tunnel cloudflare/cloudflared:2026.12.2 tunnel --no-autoupdate --url http://host.docker.internal:5173`，網址用 `docker logs ecpay-tunnel` 查。容器裡的 `localhost` 是容器自己，所以改連 `host.docker.internal`
+4. 函式的環境變數：把 `supabase/functions/.env.local.example` 複製成 `supabase/functions/.env.local`，`APP_URL` 填 tunnel 網址、`ECPAY_CALLBACK_BASE_URL` 填 tunnel 網址加 `/api`；綠界的測試特店已預填。
+5. 函式：`npx supabase functions serve api --env-file supabase/functions/.env.local`。
+6. 從 tunnel 網址（不是 `localhost:5173`）開前端並登入，否則從綠界回來時是另一個網域，沒有登入 Cookie。
+
+- quick tunnel 每次啟動網址都不同：要改 `supabase/functions/.env.local` 的兩個網址並重啟函式。
+- tunnel 開著時，拿到網址的人都能連到你的開發伺服器：測完關掉（`docker rm -f ecpay-tunnel` 或在終端機按 Ctrl+C）。
+- 綠界測試後台 <https://vendor-stage.ecpay.com.tw>（帳號、密碼見範例檔註解）可查訂單、模擬付款（一般訂單查詢 → 全方位金流訂單）；測試信用卡 `4311-9522-2222-2222`，3D 驗證簡訊碼固定為 `1234`。
+
 ## 更新雲端專案
 
 PR 合併進 `dev` 後，GitHub Actions 的 **Deploy dev**（`.github/workflows/deploy-dev.yml`）自動把 dev 專案更新成和 `dev` 一致。不要從自己的工作資料夾手動推送。

@@ -178,3 +178,44 @@ describe('httpShopApi', () => {
     expect(error).toMatchObject({ code: 'insufficient_gems', status: 409 });
   });
 });
+
+describe('httpShopApi 鹹酥雞訂單（#216）', () => {
+  it('FR-SHOP-07 buyGems 以 POST /gem-orders 送出方案，回傳綠界付款表單', async () => {
+    const order = {
+      orderId: '11111111-1111-4111-8111-111111111111',
+      action: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5',
+      fields: { MerchantID: '3002607', CheckMacValue: 'ABC' },
+    };
+    const fetchMock = respond(order, 201);
+
+    await expect(httpShopApi.buyGems({ gems: 30 })).resolves.toEqual(order);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/gem-orders');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ gems: 30 });
+  });
+
+  it('綠界設定缺少時丟出 payment_unavailable', async () => {
+    respond({ error: { code: 'payment_unavailable' } }, 503);
+
+    await expect(httpShopApi.buyGems({ gems: 30 })).rejects.toMatchObject({
+      code: 'payment_unavailable',
+    });
+  });
+
+  it('getGemOrder 讀取訂單狀態', async () => {
+    const order = {
+      id: '11111111-1111-4111-8111-111111111111',
+      gems: 30,
+      amountTwd: 30,
+      status: 'paid',
+      createdAt: 1797825927480,
+      paidAt: 1797825987480,
+    };
+    const fetchMock = respond(order);
+
+    await expect(httpShopApi.getGemOrder(order.id)).resolves.toEqual(order);
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/v1/gem-orders/${order.id}`);
+  });
+});

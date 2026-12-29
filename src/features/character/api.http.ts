@@ -7,6 +7,8 @@ import {
   characterLookSchema,
   coinGrantListResponseSchema,
   colorListResponseSchema,
+  createGemOrderResponseSchema,
+  gemOrderSchema,
   exchangeResponseSchema,
   purchaseResponseSchema,
   walletSchema,
@@ -65,8 +67,11 @@ export const httpShopApi: ShopApi = {
   purchaseItem: (input) =>
     apiClient.post('/shop/purchases', { body: input, schema: purchaseResponseSchema }),
 
-  // 鹹酥雞儲值還沒有後端（FR-COIN-18），畫面上的入口已隱藏；萬一呼叫到就當成失敗
-  buyGems: () => Promise.reject(new Error('not_available')),
+  // 鹹酥雞：建立訂單並取得綠界付款表單；入帳由綠界的付款結果通知決定（#216）
+  buyGems: (input) =>
+    apiClient.post('/gem-orders', { body: input, schema: createGemOrderResponseSchema }),
+  getGemOrder: (id) => apiClient.get(`/gem-orders/${id}`, { schema: gemOrderSchema }),
+
   // 鹹酥雞換荷包蛋（#266）：匯率、餘額與重送由後端判定（FR-COIN-09、NFR-COIN-03）
   exchangeGems: (input) =>
     apiClient.post('/shop/exchanges', { body: input, schema: exchangeResponseSchema }),

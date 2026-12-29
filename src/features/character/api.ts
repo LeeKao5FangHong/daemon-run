@@ -7,6 +7,7 @@ import type {
   CoinGrant,
   ExchangeGemsInput,
   ExchangeGemsResult,
+  GemOrder,
   CharacterLook,
   ColorEntry,
   PurchaseItemInput,
@@ -32,8 +33,10 @@ export type ShopApi = {
   getCoinGrants(day: string): Promise<CoinGrant[]>;
   // 購買一件配件或一種特殊顏色；餘額不足、已擁有、不販售都回錯誤（價格與餘額由後端判定）
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
-  // 購買儲值幣：金流服務未定，目前是假付款（直接入帳）
+  // 購買鹹酥雞：建立待付款訂單，回傳導向綠界付款頁的表單（FR-SHOP-07）。入帳由綠界的付款結果通知決定
   buyGems(input: BuyGemsInput): Promise<BuyGemsResult>;
+  // 鹹酥雞訂單狀態：從綠界返回後判斷成功、處理中或失敗（FR-SHOP-08）；他人或不存在的回 not_found
+  getGemOrder(id: string): Promise<GemOrder>;
   // 鹹酥雞換荷包蛋；鹹酥雞不足時回錯誤
   exchangeGems(input: ExchangeGemsInput): Promise<ExchangeGemsResult>;
   // 每日達標獎勵：同一天（YYYY-MM-DD，台灣時間）只發一次

@@ -152,11 +152,22 @@ function isAccessKeyReadable(path: string, scopes: readonly AccessKeyScope[]): b
 }
 
 /**
+ * 綠界的付款結果通知與付款完成返回（#216）：由綠界伺服器或瀏覽器跨站送表單，帶不了這個標頭。
+ * 這兩個端點不用 Cookie 身分，改用檢查碼驗證，所以不受跨站請求影響。
+ */
+const CSRF_EXEMPT_PATHS = new Set([
+  '/api/v1/payments/ecpay/notify',
+  '/api/v1/payments/ecpay/return',
+]);
+
+/**
  * 會改變資料的請求要帶 X-Requested-With：其他網站的表單或 fetch 不能自訂這個標頭（不經 CORS 預檢就送不出），
  * 所以擋得下跨站請求。用 Bearer 的請求沒有 Cookie 可被冒用，不檢查。
  */
 export const csrfGuard: MiddlewareHandler = async (c, next) => {
-  if (SAFE_METHODS.has(c.req.method) || bearerToken(c)) return next();
+  if (SAFE_METHODS.has(c.req.method) || bearerToken(c) || CSRF_EXEMPT_PATHS.has(c.req.path)) {
+    return next();
+  }
   if (c.req.header(CSRF_HEADER) !== CSRF_VALUE) throw new EndpointError('csrf_rejected');
   return next();
 };
