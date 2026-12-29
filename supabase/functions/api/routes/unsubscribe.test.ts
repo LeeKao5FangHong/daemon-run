@@ -20,6 +20,8 @@ function appWith(result: string | null) {
       sendPasswordResetCode: async () => undefined,
     },
     email: logOnlySender,
+    captcha: { verify: async () => false },
+    rateLimits: { read: 1, write: 1, heavy: 1 },
   } satisfies ApiDeps;
   return { app: createApp(deps), rpc };
 }

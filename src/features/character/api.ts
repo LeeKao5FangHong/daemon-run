@@ -7,6 +7,7 @@ import type {
   CoinGrant,
   ExchangeGemsInput,
   ExchangeGemsResult,
+  GemOrder,
   CharacterLook,
   ColorEntry,
   PurchaseItemInput,
@@ -27,16 +28,17 @@ export type CharacterApi = {
 
 export type ShopApi = {
   getWallet(): Promise<Wallet>;
-  // 某一天（YYYY-MM-DD，台灣時間）本人得到的荷包蛋：運動獎勵、目標獎勵，以後端的發放紀錄為準
+  // 某一天（YYYY-MM-DD，台灣時間）本人得到的荷包蛋：運動獎勵、目標獎勵，以後端的發放紀錄為準。
+  // 每週目標獎勵列在那一週的週一
   getCoinGrants(day: string): Promise<CoinGrant[]>;
   // 購買一件配件或一種特殊顏色；餘額不足、已擁有、不販售都回錯誤（價格與餘額由後端判定）
   purchaseItem(input: PurchaseItemInput): Promise<PurchaseItemResult>;
-  // 購買儲值幣：金流服務未定，目前是假付款（直接入帳）
+  // 購買鹹酥雞：建立待付款訂單，回傳導向綠界付款頁的表單（FR-SHOP-07）。入帳由綠界的付款結果通知決定
   buyGems(input: BuyGemsInput): Promise<BuyGemsResult>;
+  // 鹹酥雞訂單狀態：從綠界返回後判斷成功、處理中或失敗（FR-SHOP-08）；他人或不存在的回 not_found
+  getGemOrder(id: string): Promise<GemOrder>;
   // 鹹酥雞換荷包蛋；鹹酥雞不足時回錯誤
   exchangeGems(input: ExchangeGemsInput): Promise<ExchangeGemsResult>;
-  // 每週達標獎勵：同一週（週起始日）只發一次
-  claimWeeklyReward(weekStart: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
   // 每日達標獎勵：同一天（YYYY-MM-DD，台灣時間）只發一次
   claimDailyReward(day: string): Promise<{ wallet: Wallet; isGranted: boolean }>;
   // 測試用（首頁「測試」鈕）：只有開了測試工具的環境（開發、驗證）有這幾支 API，正式環境會失敗
@@ -46,6 +48,8 @@ export type ShopApi = {
   clearTestOutfits(): Promise<void>;
   // 清掉今天的荷包蛋獎勵領取紀錄，之後新增紀錄可以再領一次每日獎勵
   resetTodayCoinGrants(): Promise<void>;
+  // 直接加 100 荷包蛋（首頁「測試」鈕）
+  grantTestCoins(): Promise<void>;
 };
 
 // 接 /api/v1；範例實作 api.sample.ts 只給測試用（src/test/setup.ts 預設替換成它）。

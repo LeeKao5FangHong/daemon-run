@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogFrameContext } from '@/components/dialogFrame';
+import { ApiError } from '@/lib/apiError';
 import { dismissToast, getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -43,6 +44,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   resetSampleCharacter();
   resetNewOutfits();
 });
@@ -416,21 +418,123 @@ describe('商店', () => {
     expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
   });
 
-  it('AC-SHOP-10：鹹酥雞有四種數量', async () => {
-    renderAt('/shop?tab=gem');
-    expect(await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ })).toHaveLength(4);
-  });
-
-  it('AC-SHOP-11：購買鹹酥雞後餘額增加（暫代付款）', async () => {
+  it('NFR-COM-08、AC-COIN-15：兌換失敗時說明並可重試，重試用同一個請求識別碼', async () => {
     const user = userEvent.setup();
     dismissToast();
+    const exchange = vi
+      .spyOn(shopApi, 'exchangeGems')
+      .mockRejectedValueOnce(new ApiError(409, 'insufficient_gems'));
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addCoins }));
+    await user.click(screen.getByRole('button', { name: shop.exchange.submit }));
+    const confirmDialog = screen.getByRole('dialog', { name: shop.exchange.confirmTitle });
+    const confirm = within(confirmDialog).getByRole('button', { name: shop.exchange.confirm });
+    await user.click(confirm);
+
+    expect(await within(confirmDialog).findByRole('alert')).toHaveTextContent(shop.exchange.failed);
+    expect(await shopApi.getWallet()).toMatchObject({ gemBalance: 12 });
+    await waitFor(() => expect(confirm).toBeEnabled());
+
+    await user.click(confirm);
+
+    await waitFor(() => expect(getToast()).toBe(shop.exchange.success));
+    expect(exchange).toHaveBeenCalledTimes(2);
+    const [first, second] = exchange.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    expect(await shopApi.getWallet()).toMatchObject({ gemBalance: 11 });
+  });
+
+  it('AC-SHOP-10 gem tab shows five packs', async () => {
     renderAt('/shop?tab=gem');
-    await user.click((await screen.findAllByRole('button', { name: /^購買 \d+ 個鹹酥雞$/ }))[0]);
-    // 先跳確認視窗，還沒確認前不入帳
-    expect((await shopApi.getWallet()).gemBalance).toBe(12);
-    await user.click(await screen.findByRole('button', { name: shop.gem.confirm.confirm }));
-    await waitFor(() => expect(getToast()).toBe(shop.success.title));
-    expect((await shopApi.getWallet()).gemBalance).toBe(15);
+    const panel = await screen.findByRole('tabpanel');
+
+    for (const gems of [30, 50, 100, 150, 300]) {
+      const buy = within(panel).getByRole('button', { name: `購買 ${gems} 個鹹酥雞` });
+      expect(buy.parentElement).toHaveTextContent(`NT$ ${gems}`);
+    }
+    expect(within(panel).getAllByRole('button', { name: /^購買 / })).toHaveLength(5);
+    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('FR-SHOP-01：按鹹酥雞旁的「+」進入購買鹹酥雞分頁', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addGems }));
+
+    expect(screen.getByRole('tab', { name: shop.tabs.gem })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '購買 30 個鹹酥雞' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/shop?tab=gem');
+  });
+
+  it('NFR-COM-06：分頁可用鍵盤切換', async () => {
+    const user = userEvent.setup();
+    renderAt('/shop');
+    const gemTab = await screen.findByRole('tab', { name: shop.tabs.gem });
+
+    gemTab.focus();
+    await user.keyboard('{Enter}');
+
+    expect(gemTab).toHaveAttribute('aria-selected', 'true');
+    screen.getByRole('tab', { name: shop.tabs.outfit }).focus();
+    await user.keyboard(' ');
+    expect(screen.getByRole('tab', { name: shop.tabs.outfit })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('FR-SHOP-07：確認購買後以表單 POST 把綠界付款欄位送到付款頁', async () => {
+    const user = userEvent.setup();
+    const buyGems = vi.spyOn(shopApi, 'buyGems').mockResolvedValue({
+      orderId: '11111111-1111-4111-8111-111111111111',
+      action: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5',
+      fields: { MerchantID: '3002607', TotalAmount: '30', CheckMacValue: 'ABC' },
+    });
+    const submitted: HTMLFormElement[] = [];
+    vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (
+      this: HTMLFormElement,
+    ) {
+      submitted.push(this);
+    });
+    renderAt('/shop?tab=gem');
+
+    await user.click(await screen.findByRole('button', { name: '購買 30 個鹹酥雞' }));
+    await user.click(screen.getByRole('button', { name: shop.gem.confirm.confirm }));
+
+    await waitFor(() => expect(submitted).toHaveLength(1));
+    expect(buyGems).toHaveBeenCalledWith({ gems: 30 });
+    const [form] = submitted;
+    expect(form.method).toBe('post');
+    expect(form.action).toBe('https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5');
+    const fields = Object.fromEntries(
+      Array.from(form.querySelectorAll('input'), (input) => [input.name, input.value]),
+    );
+    expect(fields).toEqual({ MerchantID: '3002607', TotalAmount: '30', CheckMacValue: 'ABC' });
+    expect(form.querySelectorAll('input[type="hidden"]')).toHaveLength(3);
+    // 按上一頁回來時用來說明未完成付款
+    expect(sessionStorage.getItem('gemOrder:pending')).toBe('11111111-1111-4111-8111-111111111111');
+  });
+
+  it('NFR-COM-08：建立訂單失敗時說明並可重試，不前往付款頁', async () => {
+    const user = userEvent.setup();
+    const buyGems = vi.spyOn(shopApi, 'buyGems').mockRejectedValueOnce(new Error('network'));
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    renderAt('/shop?tab=gem');
+
+    await user.click(await screen.findByRole('button', { name: '購買 50 個鹹酥雞' }));
+    await user.click(screen.getByRole('button', { name: shop.gem.confirm.confirm }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(shop.gem.failed);
+    expect(submit).not.toHaveBeenCalled();
+    buyGems.mockResolvedValueOnce({ orderId: 'x', action: 'https://pay.example/', fields: {} });
+    await user.click(screen.getByRole('button', { name: shop.gem.confirm.confirm }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   });
 
   it('AC-SHOP-02：類別篩選只顯示該類商品', async () => {
@@ -440,6 +544,49 @@ describe('商店', () => {
     await user.click(screen.getByRole('button', { name: shop.filters.face }));
     expect(screen.queryByText('棒球帽')).not.toBeInTheDocument();
     expect(screen.getByText('圓框眼鏡')).toBeInTheDocument();
+  });
+
+  it('AC-SHOP-02：六個類別都排在同一列，放不下的可以左右捲', async () => {
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    for (const key of ['color', 'face', 'hat', 'accessory', 'sock', 'special'] as const) {
+      expect(screen.getByRole('button', { name: shop.filters[key] })).toBeInTheDocument();
+    }
+  });
+
+  it('AC-SHOP-02：類別兩端箭頭依捲動位置啟用，按下去捲一整頁', async () => {
+    const user = userEvent.setup();
+    const scrollBy = vi.fn();
+    Element.prototype.scrollBy = scrollBy;
+    const sizes = { scrollWidth: 400, clientWidth: 200 };
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(
+      () => sizes.scrollWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+      () => sizes.clientWidth,
+    );
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    const prev = screen.getByRole('button', { name: shop.prevFilters });
+    const next = screen.getByRole('button', { name: shop.nextFilters });
+    // 一開始在最左邊：只能往右
+    expect(prev).toBeDisabled();
+    expect(next).toBeEnabled();
+
+    await user.click(next);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: 176 }));
+
+    // 滑到最右邊（用手滑也一樣會更新）：只能往左
+    const list = screen.getByRole('group', { name: shop.filterLabel })
+      .firstElementChild as HTMLElement;
+    list.scrollLeft = 200;
+    fireEvent.scroll(list);
+    expect(prev).toBeEnabled();
+    expect(next).toBeDisabled();
+    await user.click(prev);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: -176 }));
+    vi.restoreAllMocks();
+    delete (Element.prototype as { scrollBy?: unknown }).scrollBy;
   });
 
   it('AC-SHOP-02：擁有狀態與類別可一起篩選，顏色類顯示顏色卡片', async () => {
@@ -595,5 +742,124 @@ describe('商店', () => {
     await waitFor(() => expect(getToast()).toBe(shop.success.title));
     expect(buy).toHaveBeenCalledTimes(1);
     expect((await shopApi.getWallet()).coinBalance).toBe(1190);
+  });
+});
+
+const resultDialog = () => screen.findByRole('dialog');
+
+describe('購買鹹酥雞的付款結果', () => {
+  const ORDER_ID = '11111111-1111-4111-8111-111111111111';
+  const result = shop.gem.result;
+  const order = (status: 'pending' | 'paid' | 'failed') => ({
+    id: ORDER_ID,
+    gems: 30 as const,
+    amountTwd: 30,
+    status,
+    createdAt: 0,
+    paidAt: status === 'paid' ? 1 : null,
+  });
+  const withOrder = (status: 'pending' | 'paid' | 'failed', gemBalance: number) =>
+    resetSampleCharacter({ wallet: { coinBalance: 1280, gemBalance }, gemOrders: [order(status)] });
+
+  it('AC-SHOP-11 completed payment credits gems：返回後彈窗顯示購買完成與 42 個', async () => {
+    withOrder('paid', 42);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.done.title);
+    expect(dialog).toHaveTextContent(result.done.description(30, 42));
+  });
+
+  it('AC-SHOP-18 notification arrives after return：先顯示處理中且無失敗，入帳後改為購買完成', async () => {
+    withOrder('pending', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.processing.title);
+    expect(screen.queryByText(result.failed.title)).not.toBeInTheDocument();
+
+    withOrder('paid', 42);
+    await waitFor(() => expect(dialog).toHaveTextContent(result.done.description(30, 42)), {
+      timeout: 3000,
+    });
+  });
+
+  it('AC-SHOP-18：入帳後等新的餘額取得才改為購買完成，不先顯示舊餘額', async () => {
+    withOrder('pending', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.processing.title);
+
+    // 入帳後重新取得餘額的請求先卡住
+    let releaseWallet: (() => void) | undefined;
+    vi.spyOn(shopApi, 'getWallet').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseWallet = () => resolve({ coinBalance: 1280, gemBalance: 42 });
+        }),
+    );
+    const getOrder = vi.spyOn(shopApi, 'getGemOrder');
+    withOrder('paid', 42);
+    await waitFor(
+      async () => expect((await getOrder.mock.results.at(-1)?.value)?.status).toBe('paid'),
+      { timeout: 3000 },
+    );
+
+    expect(dialog).not.toHaveTextContent(result.done.description(30, 12));
+    expect(dialog).toHaveTextContent(result.processing.title);
+    releaseWallet?.();
+    await waitFor(() => expect(dialog).toHaveTextContent(result.done.description(30, 42)));
+  });
+
+  it('AC-SHOP-12 canceled payment does not credit gems：按上一頁回來彈窗說明未完成付款，鹹酥雞仍為 12', async () => {
+    withOrder('pending', 12);
+    sessionStorage.setItem('gemOrder:pending', ORDER_ID);
+    renderAt('/shop?tab=gem');
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.notCompleted.title);
+    expect(screen.getByRole('group', { name: shop.balanceLabel })).toHaveTextContent(
+      `${shop.currency.gem}12`,
+    );
+    expect(sessionStorage.getItem('gemOrder:pending')).toBeNull();
+  });
+
+  it('AC-SHOP-12：按上一頁回來只查一次訂單，不重複查詢', async () => {
+    withOrder('pending', 12);
+    sessionStorage.setItem('gemOrder:pending', ORDER_ID);
+    const getOrder = vi.spyOn(shopApi, 'getGemOrder');
+    renderAt('/shop?tab=gem');
+
+    expect(await resultDialog()).toHaveTextContent(result.notCompleted.title);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(getOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-SHOP-08：從綠界的返回商店（result=back）回來也說明未完成付款', async () => {
+    withOrder('pending', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=back`);
+
+    expect(await resultDialog()).toHaveTextContent(result.notCompleted.title);
+  });
+
+  it('FR-SHOP-08：付款失敗時彈窗說明沒有扣款', async () => {
+    withOrder('failed', 12);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    const dialog = await resultDialog();
+    expect(dialog).toHaveTextContent(result.failed.title);
+    expect(dialog).toHaveTextContent(result.failed.description);
+  });
+
+  it('FR-SHOP-08：按確定關閉彈窗並移除網址上的訂單參數', async () => {
+    const user = userEvent.setup();
+    withOrder('paid', 42);
+    renderAt(`/shop?tab=gem&order=${ORDER_ID}&result=done`);
+
+    await resultDialog();
+    await user.click(screen.getByRole('button', { name: result.ok }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/shop\?tab=gem$/);
   });
 });

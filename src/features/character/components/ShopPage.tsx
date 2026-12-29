@@ -24,11 +24,15 @@ import { WalletBar } from './WalletBar';
 
 const text = zhTW.shop;
 
-type ShopTab = 'outfit' | 'gem';
-// 畫面由左到右：購買儲值幣、購買服飾（預設選取的是靠右的購買服飾）
+// 購買鹹酥雞（#216）已上線
+type ShopTab = 'gem' | 'outfit';
+// 畫面由左到右：購買鹹酥雞、購買服飾（預設選取的是靠右的購買服飾）
 const TABS: readonly ShopTab[] = ['gem', 'outfit'];
 
-// 商店（FR-SHOP-01..08）：頂端是餘額，兩個分頁「購買服飾」「購買儲值幣」；餘額旁的「+」進入購買儲值幣、用鹹酥雞換荷包蛋
+// 分頁放在網址的 tab 參數：從綠界付款頁回來時直接回到購買鹹酥雞（design.md「返回商店的網址與結果區分」）
+const tabOf = (value: string | null): ShopTab => (value === 'gem' ? 'gem' : 'outfit');
+
+// 商店（FR-SHOP-01..08）：頂端是餘額，兩個分頁「購買服飾」「購買鹹酥雞」；鹹酥雞旁的「+」進入購買鹹酥雞、荷包蛋旁的「+」用鹹酥雞換荷包蛋
 export function ShopPage() {
   useBgm('shop');
   const [params, setParams] = useSearchParams();
@@ -77,8 +81,10 @@ export function ShopPage() {
     );
   };
 
-  const tab: ShopTab = params.get('tab') === 'gem' ? 'gem' : 'outfit';
-  const setTab = (next: ShopTab) => setParams({ tab: next }, { replace: true });
+  const tab = tabOf(params.get('tab'));
+  // 切換分頁時一併清掉付款結果的參數（order、result）
+  const selectTab = (key: ShopTab) =>
+    setParams(key === 'outfit' ? {} : { tab: key }, { replace: true });
 
   const open = (item: AccessoryEntry | ColorEntry) => {
     purchase.reset();
@@ -147,7 +153,7 @@ export function ShopPage() {
         {!isInDialog && (
           <WalletBar
             wallet={wallet.data}
-            onAddGems={() => setTab('gem')}
+            onAddGems={() => selectTab('gem')}
             onAddCoins={openExchange}
           />
         )}
@@ -160,8 +166,8 @@ export function ShopPage() {
               id={`shop-tab-${key}`}
               aria-selected={key === tab}
               aria-controls="shop-panel"
-              onClick={() => setTab(key)}
               className={tabClass(key === tab)}
+              onClick={() => selectTab(key)}
             >
               {text.tabs[key]}
             </button>
@@ -171,13 +177,13 @@ export function ShopPage() {
           role="tabpanel"
           id="shop-panel"
           aria-labelledby={`shop-tab-${tab}`}
-          // 兩個分頁的內容框同高，切換時版面不跳動
-          className={`${TABPANEL_CLASS} h-[32.5rem] overflow-y-auto max-lg:h-[35.25rem]`}
+          // 高度跟著內容走（容納目前所有內容，不再固定高度、不用捲動）
+          className={TABPANEL_CLASS}
         >
-          {tab === 'outfit' ? (
-            <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
-          ) : (
+          {tab === 'gem' ? (
             <ShopGemTab />
+          ) : (
+            <ShopOutfitTab items={items.data} colors={colors.data} onBuy={open} />
           )}
         </div>
         {isExchanging && (
@@ -209,13 +215,15 @@ export function ShopPage() {
       title={text.title}
       backFallback="/character"
       isCard
-      isCentered
+      // 底部不留白：內容貼著頁面下緣，不會多出一段空白讓頁面能滑動
+      isBottomFlush
+      isEvenCardPadding
       isCreamInDialog
       action={
         isInDialog && wallet.data ? (
           <WalletBar
             wallet={wallet.data}
-            onAddGems={() => setTab('gem')}
+            onAddGems={() => selectTab('gem')}
             onAddCoins={openExchange}
           />
         ) : undefined

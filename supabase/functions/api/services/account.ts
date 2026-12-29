@@ -256,6 +256,14 @@ export async function cancelAccountDeletion(db: SupabaseClient): Promise<{ cance
 
 /** FR-NOTI-04：帳號安全通知固定開啟，App 內與 Email 都寄 */
 const ACCOUNT_SECURITY_PREF = { enabled: true, channels: ['in_app', 'email'] } as const;
+// 購買鹹酥雞通知不可關（FR-NOTI-12）：在入帳時寫入，不看這份設定；存與讀都固定為開
+const GEM_PURCHASE_PREF = { enabled: true, channels: ['in_app'] } as const;
+
+// 不可關的類型：讀取與儲存時一律蓋成開啟
+const lockedTypePrefs = () => ({
+  account_security: { ...ACCOUNT_SECURITY_PREF, channels: [...ACCOUNT_SECURITY_PREF.channels] },
+  gem_purchase: { ...GEM_PURCHASE_PREF, channels: [...GEM_PURCHASE_PREF.channels] },
+});
 
 interface NotificationPrefsRow {
   type_prefs: NotificationPrefs['typePrefs'];
@@ -284,7 +292,7 @@ function toPrefs(row: NotificationPrefsRow | null): NotificationPrefs {
     typePrefs: {
       ...defaultTypePrefs(),
       ...row?.type_prefs,
-      account_security: { ...ACCOUNT_SECURITY_PREF, channels: [...ACCOUNT_SECURITY_PREF.channels] },
+      ...lockedTypePrefs(),
     },
     // 沒有存過設定時用預設值；存過且為 null 表示沒有勿擾時段
     ...(row
@@ -304,7 +312,7 @@ export async function getNotificationPrefs(session: SessionInfo): Promise<Notifi
   return toPrefs(data);
 }
 
-/** 儲存通知設定（FR-NOTI-04、05、AC-NOTI-05）：帳號安全通知一律存成開啟 */
+/** 儲存通知設定（FR-NOTI-04、05、AC-NOTI-05、18）：帳號安全與購買鹹酥雞通知一律存成開啟 */
 export async function saveNotificationPrefs(
   session: SessionInfo,
   prefs: NotificationPrefs,
@@ -316,7 +324,7 @@ export async function saveNotificationPrefs(
     .from('notification_prefs')
     .upsert({
       user_id: session.userId,
-      type_prefs: { ...prefs.typePrefs, account_security: ACCOUNT_SECURITY_PREF },
+      type_prefs: { ...prefs.typePrefs, ...lockedTypePrefs() },
       quiet_start: prefs.quietStart,
       quiet_end: prefs.quietEnd,
       workout_reminders: prefs.workoutReminders,

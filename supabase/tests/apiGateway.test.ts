@@ -1,7 +1,7 @@
 // 9.2：/api/v1 的登入檢查、Cookie 換新與跨站請求防護（spec api-gateway）
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { callApi, cookieHeader } from './helpers/api.ts';
+import { callApi, captcha, cookieHeader } from './helpers/api.ts';
 import { insertProfile, insertRecord } from './helpers/fixtures.ts';
 import { createAdminClient, createTestUser, type TestUser } from './helpers/testUser.ts';
 
@@ -22,7 +22,7 @@ const csrf = { 'X-Requested-With': 'daemon-run' };
 /** 以帳密經由 API 登入，回傳瀏覽器會帶的 Cookie */
 async function logInCookies(): Promise<Record<string, string>> {
   const response = await callApi('POST /auth/login', {
-    body: { email: user.email, password: user.password },
+    body: { email: user.email, password: user.password, ...captcha },
     headers: csrf,
   });
   expect(response.status).toBe(200);
@@ -52,12 +52,17 @@ describe('api gateway', () => {
 
   it('login sets HttpOnly, Secure cookies that frontend JavaScript cannot read', async () => {
     const response = await callApi('POST /auth/login', {
-      body: { email: user.email, password: user.password },
+      body: { email: user.email, password: user.password, ...captcha },
       headers: csrf,
     });
 
     const cookies = response.headers.getSetCookie();
-    expect(cookies).toHaveLength(2);
+    // 登入的兩個 Cookie，加上新裝置通知用來辨識瀏覽器的 dr_device（#40）
+    expect(cookies.map((cookie) => cookie.split('=')[0]).toSorted()).toEqual([
+      'dr_access',
+      'dr_device',
+      'dr_refresh',
+    ]);
     for (const cookie of cookies) {
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/Secure/);

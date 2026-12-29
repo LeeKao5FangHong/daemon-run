@@ -5,12 +5,13 @@ import type {
   AccessoryEntry,
   CharacterLook,
   ColorEntry,
+  GemOrder,
   PurchaseItemInput,
   SaveLookInput,
   UnlockRule,
   Wallet,
 } from './types';
-import { DAILY_REWARD_COINS, EGGS_PER_GEM, WEEKLY_REWARD_COINS } from './types';
+import { DAILY_REWARD_COINS, EGGS_PER_GEM } from './types';
 
 // 範例資料：只給測試用（src/test/setup.ts 預設把 characterApi、shopApi 換成這裡），存在記憶體。
 // 目錄照 coins.md「道具取得方式與價格」，與 migration 20261223030000_create_character_system.sql 相同
@@ -19,7 +20,14 @@ const unlock = (metric: UnlockRule['metric'], threshold: number): UnlockRule => 
   threshold,
 });
 
-type AccessorySeed = Omit<AccessoryEntry, 'isOwned' | 'progress'>;
+// 2026 聖誕活動期間（coins.md「活動款」）
+const CHRISTMAS_2026 = { eventStart: '2026-12-01', eventEnd: '2027-01-31' } as const;
+
+type AccessorySeed = Omit<
+  AccessoryEntry,
+  'isOwned' | 'progress' | 'eventStart' | 'eventEnd' | 'isEventActive'
+> &
+  Partial<Pick<AccessoryEntry, 'eventStart' | 'eventEnd'>>;
 const ACCESSORIES: AccessorySeed[] = [
   {
     id: 'cap',
@@ -156,6 +164,81 @@ const ACCESSORIES: AccessorySeed[] = [
     unlockRule: unlock('activity_count', 50),
     sortOrder: 3,
   },
+  {
+    id: 'rubber-duck',
+    name: '洗澡小鴨',
+    category: 'hat',
+    acquire: 'basic',
+    price: 90,
+    unlockRule: null,
+    sortOrder: 9,
+  },
+  {
+    id: 'fried-egg',
+    name: '煎蛋',
+    category: 'hat',
+    acquire: 'goal',
+    price: 200,
+    unlockRule: unlock('coin_earned_total', 500),
+    sortOrder: 10,
+  },
+  {
+    id: 'santa-hat',
+    name: '聖誕帽',
+    category: 'hat',
+    acquire: 'event',
+    price: 150,
+    unlockRule: unlock('event_activity_count', 5),
+    ...CHRISTMAS_2026,
+    sortOrder: 11,
+  },
+  {
+    id: 'swirl-glasses',
+    name: '圈圈眼鏡',
+    category: 'face',
+    acquire: 'basic',
+    price: 60,
+    unlockRule: null,
+    sortOrder: 5,
+  },
+  {
+    id: 'red-nose',
+    name: '紅鼻子',
+    category: 'special',
+    acquire: 'goal',
+    price: 200,
+    unlockRule: unlock('winter_activity_count', 15),
+    sortOrder: 1,
+  },
+  {
+    id: 'reindeer-antlers',
+    name: '馴鹿角',
+    category: 'accessory',
+    acquire: 'event',
+    price: 200,
+    unlockRule: unlock('event_activity_count', 10),
+    ...CHRISTMAS_2026,
+    sortOrder: 4,
+  },
+  {
+    id: 'red-stripe-socks',
+    name: '白底紅條紋襪子',
+    category: 'sock',
+    acquire: 'basic',
+    price: 60,
+    unlockRule: null,
+    sortOrder: 1,
+  },
+  {
+    id: 'christmas-socks',
+    name: '聖誕襪',
+    category: 'sock',
+    acquire: 'event',
+    price: 250,
+    unlockRule: unlock('event_goal_met_count', 10),
+    ...CHRISTMAS_2026,
+    sortOrder: 2,
+  },
 ];
 
 type ColorSeed = Omit<ColorEntry, 'isOwned' | 'progress'>;
@@ -223,15 +306,26 @@ type SampleState = {
   wallet: Wallet;
   // 處理過的請求識別碼：重送同一個請求不重複扣款（NFR-SHOP-02）
   requestIds: string[];
+  // 鹹酥雞訂單：範例版不會真的付款，訂單一直是待付款；測試用 resetSampleCharacter 放入其他狀態
+  gemOrders: GemOrder[];
 };
 
 // 墨鏡與「陽光黃」是展示用：AC-SHOP-03 需要一件已擁有的物品
 const initialState = (): SampleState => ({
-  look: { colorId: 'default', faceId: null, hatId: null, accessoryId: null, updatedAt: 0 },
+  look: {
+    colorId: 'default',
+    faceId: null,
+    hatId: null,
+    accessoryId: null,
+    sockId: null,
+    specialId: null,
+    updatedAt: 0,
+  },
   ownedColorIds: ['sun'],
   ownedAccessoryIds: ['sunglasses'],
   wallet: { coinBalance: 1280, gemBalance: 12 },
   requestIds: [],
+  gemOrders: [],
 });
 
 let state: SampleState = initialState();
@@ -252,6 +346,9 @@ const progressOf = (rule: UnlockRule | null) => (rule ? (SAMPLE_PROGRESS[rule.me
 const accessoryEntries = (): AccessoryEntry[] =>
   ACCESSORIES.map((item) => ({
     ...item,
+    eventStart: item.eventStart ?? null,
+    eventEnd: item.eventEnd ?? null,
+    isEventActive: item.acquire === 'event',
     progress: progressOf(item.unlockRule),
     isOwned: state.ownedAccessoryIds.includes(item.id),
   }));
@@ -280,7 +377,9 @@ export const sampleCharacterApi: CharacterApi = {
       !color?.isOwned ||
       !isWearable(input.faceId, 'face') ||
       !isWearable(input.hatId, 'hat') ||
-      !isWearable(input.accessoryId, 'accessory')
+      !isWearable(input.accessoryId, 'accessory') ||
+      !isWearable(input.sockId, 'sock') ||
+      !isWearable(input.specialId, 'special')
     ) {
       return Promise.reject(new CharacterError('not_owned'));
     }
@@ -324,19 +423,6 @@ export const sampleShopApi: ShopApi = {
       requestIds: [...state.requestIds, requestId],
     };
     return Promise.resolve({ wallet: copy(state.wallet), itemKind, itemId });
-  },
-
-  claimWeeklyReward(weekStart) {
-    const requestId = `weekly:${weekStart}`;
-    const isGranted = !state.requestIds.includes(requestId);
-    if (isGranted) {
-      state = {
-        ...state,
-        wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + WEEKLY_REWARD_COINS },
-        requestIds: [...state.requestIds, requestId],
-      };
-    }
-    return Promise.resolve({ wallet: copy(state.wallet), isGranted });
   },
 
   claimDailyReward(day) {
@@ -398,14 +484,27 @@ export const sampleShopApi: ShopApi = {
     return Promise.resolve();
   },
 
-  buyGems({ gems, requestId }) {
-    if (!state.requestIds.includes(requestId)) {
-      state = {
-        ...state,
-        wallet: { ...state.wallet, gemBalance: state.wallet.gemBalance + gems },
-        requestIds: [...state.requestIds, requestId],
-      };
-    }
-    return Promise.resolve({ wallet: copy(state.wallet) });
+  grantTestCoins() {
+    state = { ...state, wallet: { ...state.wallet, coinBalance: state.wallet.coinBalance + 100 } };
+    return Promise.resolve();
+  },
+
+  // 範例版沒有綠界：建立待付款訂單，表單送到空白頁
+  buyGems({ gems }) {
+    const order: GemOrder = {
+      id: crypto.randomUUID(),
+      gems,
+      amountTwd: gems,
+      status: 'pending',
+      createdAt: Date.now(),
+      paidAt: null,
+    };
+    state = { ...state, gemOrders: [...state.gemOrders, order] };
+    return Promise.resolve({ orderId: order.id, action: 'about:blank', fields: {} });
+  },
+
+  getGemOrder(id) {
+    const order = state.gemOrders.find((item) => item.id === id);
+    return order ? Promise.resolve({ ...order }) : Promise.reject(new CharacterError('not_found'));
   },
 };

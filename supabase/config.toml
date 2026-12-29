@@ -475,6 +475,14 @@ pass = "env(RESEND_API_KEY)"
 admin_email = "noreply@daemon-run.app"
 sender_name = "daemon run"
 
+# Google 登入（#253）：dev 專案已在雲端開啟，這裡補進 config.toml，推送才不會把它關掉。
+# client_id 是公開值；secret 只放環境變數 SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET（GitHub secret 或 .env.cloud.local）。
+# 只設在 dev：本機 supabase start 沒有這個金鑰，開啟會啟動失敗。
+[remotes.dev.auth.external.google]
+enabled = true
+client_id = "12202053298-vd6b00lln1gb8bql08lc7avb63orakdc.apps.googleusercontent.com"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
 # 驗證用專案（npm run dev -- --mode verify、test:db -- --mode verify）
 [remotes.verify]
 project_id = "qsccqyhvgoxvnzhtsonk"

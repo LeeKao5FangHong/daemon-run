@@ -61,7 +61,7 @@ describe('目錄與預設', () => {
     expect(wallet.body).toEqual({ coinBalance: 0, gemBalance: 0 });
   });
 
-  it('目錄有 coins.md 的 15 件配件與 6 種顏色，預設色已擁有', async () => {
+  it('目錄有 coins.md 的 23 件配件與 6 種顏色，預設色已擁有', async () => {
     const accessories = await callApi<{ items: { id: string }[] }>('GET /character/accessories', {
       user,
     });
@@ -70,7 +70,7 @@ describe('目錄與預設', () => {
       { user },
     );
 
-    expect(accessories.body.items).toHaveLength(15);
+    expect(accessories.body.items).toHaveLength(23);
     expect(colors.body.items.map((color) => color.id)).toEqual([
       'default',
       'sky',

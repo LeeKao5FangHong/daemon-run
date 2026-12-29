@@ -22,7 +22,7 @@ status: draft
 | 檔案                                         | 涵蓋內容                                                  | 編號範圍                                        | 相依                                   | 何時讀               |
 | -------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------- | -------------------------------------- | -------------------- |
 | [01-member/README.md](01-member/README.md)   | 模組概述、User、UserSession、DailyGoalChange、WeeklyGoalChange、參數、MVP  | —                                               | shared/data-conventions                | 做任何會員功能前     |
-| [01-member/auth.md](01-member/auth.md)       | 註冊、登入、信箱驗證、忘記密碼                            | FR-AUTH-01..15、NFR-AUTH-01..06、AC-AUTH-01..20 | 01-member/README                       | 做註冊、登入、驗證信 |
+| [01-member/auth.md](01-member/auth.md)       | 註冊、登入、信箱驗證、忘記密碼、機器人驗證、寄信額度      | FR-AUTH-01..15、NFR-AUTH-01..07、AC-AUTH-01..22 | 01-member/README                       | 做註冊、登入、驗證信 |
 | [01-member/profile.md](01-member/profile.md) | 個人資料、體重、時區、單位、預設活動、每日目標、每週目標  | FR-PROF-01..08、NFR-PROF-01、AC-PROF-01..12     | 01-member/README、02-activity/calories | 做個人資料或偏好設定 |
 | [01-member/account.md](01-member/account.md) | 修改密碼、刪除帳號（30 天待刪除期）、資料匯出（第二階段） | FR-ACC-01..05、NFR-ACC-01..04、AC-ACC-01..05    | 01-member/README                       | 做帳號設定           |
 
@@ -54,7 +54,7 @@ status: draft
 
 | 檔案                                                               | 涵蓋內容                                                           | 編號範圍                                        | 相依             | 何時讀         |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------- | ---------------- | -------------- |
-| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、勿擾時段、每週摘要、Notification、NotificationPref、KnownDevice | FR-NOTI-01..10、NFR-NOTI-01..05、AC-NOTI-01..14 | 01-member/README | 做通知或通知信 |
+| [05-notification/notification.md](05-notification/notification.md) | 通知類型、通知中心、信箱、帳號安全通知、購買鹹酥雞通知、勿擾時段、每週摘要、Notification、NotificationPref、KnownDevice | FR-NOTI-01..12、NFR-NOTI-01..05、AC-NOTI-01..18 | 01-member/README | 做通知或通知信 |
 
 ## 06 徽章
 
@@ -68,7 +68,7 @@ status: draft
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------- | ---------------------------- |
 | [07-character/README.md](07-character/README.md)       | 模組概述、造型、配件、錢包、流水、訂單資料模型、初始物品、參數、待討論                                                | —                                                     | 01-member/README、shared/data-conventions | 做任何角色或商店功能前   |
 | [07-character/character.md](07-character/character.md) | 我的角色、換顏色、四類配件、造型套用範圍與動畫                                                                        | FR-CHAR-01..15、NFR-CHAR-01..03、AC-CHAR-01..14       | 07-character/README、06-badge         | 做我的角色、衣櫃、吉祥物畫面 |
-| [07-character/shop.md](07-character/shop.md)           | 商店、購買服飾、購買鹹酥雞、兩種幣的交易規則                                                                          | FR-SHOP-01..14、NFR-SHOP-01..05、AC-SHOP-01..15       | 07-character/README、character、coins | 做商店、餘額、金流           |
+| [07-character/shop.md](07-character/shop.md)           | 商店、購買服飾、購買鹹酥雞、兩種幣的交易規則                                                                          | FR-SHOP-01..18、NFR-SHOP-01..05、AC-SHOP-01..21       | 07-character/README、character、coins | 做商店、餘額、金流           |
 | [07-character/coins.md](07-character/coins.md)         | 荷包蛋取得規則（運動獎勵、目標獎勵、每週目標獎勵）、每日目標生效時間、鹹酥雞兌換、道具取得方式與價格、活動款、CoinGrant            | FR-COIN-01..29、NFR-COIN-01..04、AC-COIN-01..58       | 07-character/README、01-member/profile | 做荷包蛋、兌換、道具價格與條件 |
 
 ## 08 聲音
@@ -88,7 +88,7 @@ status: draft
 | 檔案                                                     | 涵蓋內容                   | 編號範圍       | 相依               | 何時讀                      |
 | -------------------------------------------------------- | -------------------------- | -------------- | ------------------ | --------------------------- |
 | [shared/README.md](shared/README.md)                     | 共用檔案目錄               | —              | —                  | 找共用規範時                |
-| [shared/nfr-common.md](shared/nfr-common.md)             | 共用非功能需求與功能頁對照 | NFR-COM-01..12 | —                  | 功能頁引用 NFR-COM-xx 時    |
+| [shared/nfr-common.md](shared/nfr-common.md)             | 共用非功能需求與功能頁對照 | NFR-COM-01..13 | —                  | 功能頁引用 NFR-COM-xx 時    |
 | [shared/glossary.md](shared/glossary.md)                 | 詞彙表                     | —              | —                  | 不確定名詞或程式名稱時      |
 | [shared/data-conventions.md](shared/data-conventions.md) | 單位、實體關聯、ParamSet   | —              | —                  | 設計資料表、API、計算邏輯時 |
 | [shared/api-errors.md](shared/api-errors.md)             | API 錯誤代碼               | —              | shared/nfr-common  | 做 API 或處理錯誤訊息時     |

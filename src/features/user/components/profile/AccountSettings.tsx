@@ -22,6 +22,7 @@ import { ConfirmPasswordDialog } from '../account/ConfirmPasswordDialog';
 import { DeleteAccountDialog } from '../account/DeleteAccountDialog';
 import { showDeletionScheduledNotice } from '../account/deletionDate';
 import { LogoutDialog } from '../auth/LogoutDialog';
+import { AccessKeySection } from '../account/AccessKeySection';
 
 const text = zhTW.user.account;
 
@@ -41,6 +42,7 @@ export function AccountSettings() {
   // 沒有登入狀態時（測試）當作一般的信箱密碼帳號
   const hasPassword = user?.hasPassword ?? true;
   const isGoogleLinked = user?.googleLinked ?? false;
+  const accountHeadingId = useId();
   const [message, setMessage] = useState<string>();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const dismiss = useCallback(() => setMessage(undefined), []);
@@ -49,22 +51,38 @@ export function AccountSettings() {
     <>
       <div className="@container">
         <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
-          <TextField
-            label={text.email}
-            type="email"
-            value={email}
-            readOnly
-            disabled
-            className="max-w-none"
-          />
-          <div className="flex min-h-12 items-center gap-3">
-            <img src={googleLogo} alt="" className="size-5" />
-            <span className="text-body font-bold">{text.google}</span>
-            <span className="text-small text-muted">
-              {isGoogleLinked ? text.connected : text.notConnected}
-            </span>
-          </div>
-          {hasPassword && <PasswordSection onError={setMessage} />}
+          <section
+            aria-labelledby={accountHeadingId}
+            className="flex flex-col gap-4 @xl:col-span-2"
+          >
+            <SectionTitle
+              as="h3"
+              id={accountHeadingId}
+              isMobileOnly
+              className="text-body font-bold"
+            >
+              {text.accountSection}
+            </SectionTitle>
+            <div className="grid gap-4 @xl:grid-cols-2 @xl:items-end">
+              <TextField
+                label={text.email}
+                type="email"
+                value={email}
+                readOnly
+                disabled
+                className="max-w-none"
+              />
+              <div className="flex min-h-12 items-center gap-3">
+                <img src={googleLogo} alt="" className="size-5" />
+                <span className="text-body font-bold">{text.google}</span>
+                <span className="text-small text-muted">
+                  {isGoogleLinked ? text.connected : text.notConnected}
+                </span>
+              </div>
+            </div>
+            {hasPassword && <PasswordSection onError={setMessage} />}
+          </section>
+          <AccessKeySection onError={setMessage} />
           <DeleteSection hasPassword={hasPassword} />
           <Button
             variant="white"
@@ -107,10 +125,7 @@ function PasswordSection({ onError }: { onError: (message: string) => void }) {
   };
 
   return (
-    <section
-      aria-label={text.changePassword}
-      className="flex flex-col gap-4 border-t border-line pt-4 @xl:col-span-2"
-    >
+    <section aria-label={text.changePassword} className="flex flex-col gap-4 @xl:col-span-2">
       <ChangePasswordForm
         // 取消編輯時丟掉沒送出的輸入
         key={`${formKey}${isEditing}`}

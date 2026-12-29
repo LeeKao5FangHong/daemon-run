@@ -39,6 +39,8 @@ beforeEach(() => {
       faceId: null,
       hatId: 'cap',
       accessoryId: null,
+      sockId: null,
+      specialId: null,
       updatedAt: 0,
     },
     ownedAccessoryIds: ['cap'],

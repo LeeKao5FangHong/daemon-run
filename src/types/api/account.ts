@@ -114,7 +114,7 @@ export const notificationTypePrefSchema = z.object({
 export const notificationPrefsSchema = z.object({
   typePrefs: z
     .partialRecord(notificationTypeSchema, notificationTypePrefSchema)
-    .describe('沒有列出的類型用預設值；account_security 固定開啟（FR-NOTI-04）'),
+    .describe('沒有列出的類型用預設值；account_security、gem_purchase 固定開啟（FR-NOTI-04）'),
   quietStart: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)

@@ -39,6 +39,10 @@ const designRoutes = [
   'post /activities/import-gpx',
   'patch /activities/{id}',
   'post /activities/{id}/{action}',
+  'get /me/access-keys',
+  'post /me/access-keys',
+  'get /me/access-keys/{id}/logs',
+  'delete /me/access-keys/{id}',
   'get /tags',
   'post /tags',
   'delete /tags/{id}',
@@ -55,6 +59,12 @@ const designRoutes = [
   'post /friends/invite',
   'delete /friends/invite',
   'post /friends/redeem',
+  'get /friends/uid',
+  'post /friends/uid/lookup',
+  'post /friends/requests',
+  'get /friends/requests',
+  'post /friends/requests/{id}/accept',
+  'delete /friends/requests/{id}',
   'get /friends/me/display',
   'put /friends/me/display',
   'get /friends/me/stats',
@@ -73,6 +83,11 @@ const designRoutes = [
   'get /wallet',
   'get /wallet/grants',
   'post /shop/purchases',
+  'post /gem-orders',
+  'get /gem-orders/{id}',
+  'post /payments/ecpay/notify',
+  'post /payments/ecpay/return',
+  'post /shop/exchanges',
   'get /openapi.json',
 ];
 
@@ -93,6 +108,8 @@ async function openApiDocument() {
       sendPasswordResetCode: async () => undefined,
     },
     email: { send: async () => undefined },
+    captcha: { verify: async () => false },
+    rateLimits: { read: 1, write: 1, heavy: 1 },
   });
   const response = await app.request('/api/v1/openapi.json');
   return (await response.json()) as {

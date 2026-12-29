@@ -1,4 +1,5 @@
-// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額與發放紀錄、購買（#142）。
+// /api/v1/character、/wallet、/shop：角色造型、顏色與配件目錄、荷包蛋餘額與發放紀錄、購買（#142）、
+// 鹹酥雞兌換（#266）。
 import { createRoute } from '@hono/zod-openapi';
 
 import {
@@ -7,6 +8,8 @@ import {
   coinGrantListQuerySchema,
   coinGrantListResponseSchema,
   colorListResponseSchema,
+  exchangeRequestSchema,
+  exchangeResponseSchema,
   purchaseRequestSchema,
   purchaseResponseSchema,
   saveLookRequestSchema,
@@ -15,6 +18,7 @@ import {
 import type { ApiDeps } from '../deps.ts';
 import { createRouter, errorResponses, jsonBody, jsonResponse, signedIn } from '../openapi.ts';
 import {
+  exchangeGems,
   getLook,
   getWallet,
   listAccessories,
@@ -133,7 +137,8 @@ export function registerCharacterRoutes(deps: ApiDeps) {
       summary: '某一天的荷包蛋發放紀錄',
       description: [
         '指定日期（紀錄的 localDate）本人得到的運動獎勵與目標獎勵（FR-COIN-01、02），同一天同一種最多一筆（NFR-COIN-01）。',
-        '荷包蛋在新增紀錄時發放，首頁用它判斷今天的目標獎勵發了沒：目標獎勵要當天合計達到 10 分鐘加上每日目標，與首頁的「已達成」不同（FR-COIN-06）。',
+        '每週目標獎勵（FR-COIN-28）列在那一週的週一，同一週最多一筆。',
+        '荷包蛋在新增紀錄時發放，首頁用它判斷今天的目標獎勵、本週的每週目標獎勵發了沒：目標獎勵要當天合計達到 10 分鐘加上每日目標，與首頁的「已達成」不同（FR-COIN-06）。',
       ].join('\n\n'),
       security: signedIn,
       middleware: [auth] as const,
@@ -175,6 +180,31 @@ export function registerCharacterRoutes(deps: ApiDeps) {
     async (c) => {
       const { userId } = c.get('session');
       return c.json(await purchaseItem(deps.admin, userId, c.req.valid('json')), 200);
+    },
+  );
+
+  router.openapi(
+    createRoute({
+      method: 'post',
+      path: '/shop/exchanges',
+      tags: shopTags,
+      summary: '鹹酥雞兌換荷包蛋',
+      description: [
+        '用鹹酥雞換荷包蛋，只能單向；匯率 1:1 由後端決定。數量為 1 個以上的整數，不超過鹹酥雞餘額（FR-COIN-09、NFR-COIN-04）。',
+        '扣鹹酥雞、加荷包蛋與兩筆流水（reason 都是 exchange，refId 都是 requestId）在同一個交易寫入；同一個 requestId 重送時回傳目前餘額，只兌換一次（NFR-COIN-03）。同一個 requestId 換了數量或用在別的操作回傳 conflict。',
+        '鹹酥雞不足回傳 insufficient_gems，餘額不變。兌換來的荷包蛋不算進煎蛋的累計（FR-COIN-27）。',
+      ].join('\n\n'),
+      security: signedIn,
+      middleware: [auth] as const,
+      request: { body: jsonBody(exchangeRequestSchema) },
+      responses: {
+        200: jsonResponse(exchangeResponseSchema, '兌換後的餘額'),
+        ...errorResponses('unauthorized', 'invalid_request', 'insufficient_gems', 'conflict'),
+      },
+    }),
+    async (c) => {
+      const { userId } = c.get('session');
+      return c.json(await exchangeGems(deps.admin, userId, c.req.valid('json')), 200);
     },
   );
 

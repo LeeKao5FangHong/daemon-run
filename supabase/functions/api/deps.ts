@@ -2,10 +2,18 @@
 // Edge Function 從 Deno.env 建立；test:db 從 process.env 建立，走同一段程式。
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import { ecpayConfigOf, type EcpayConfig } from '../_shared/ecpay.ts';
 import { createEmailSender, type EmailSender } from '../_shared/email/sender.ts';
 import { dispatchPendingEmails, supabaseEmailQueue } from '../_shared/emailDispatch.ts';
 import { EndpointError } from '../_shared/errors.ts';
+import {
+  runAccessKeyExpiryReminders,
+  supabaseAccessKeyExpiryStore,
+} from '../_shared/accessKeyExpiry.ts';
 import { runWeeklySummaries, supabaseWeeklySummaryStore } from '../_shared/weeklySummary.ts';
+import { runWorkoutReminders } from '../_shared/workoutReminder.ts';
+import { hostnamesOf, turnstileVerifier, type CaptchaVerifier } from './captcha.ts';
+import { DEFAULT_RATE_LIMITS, type RateLimits } from './rateLimit.ts';
 
 export interface ApiDeps {
   url: string;
@@ -22,8 +30,17 @@ export interface ApiDeps {
    * test:db 換成記錄呼叫的版本。
    */
   email: EmailSender;
-  /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕 */
+  /**
+   * 機器人驗證（NFR-AUTH-07）：正式環境以 TURNSTILE_SECRET_KEY 向 Cloudflare Turnstile 確認；
+   * test:db 換成不連外網的假實作。
+   */
+  captcha: CaptchaVerifier;
+  /** 登入後 API 每分鐘的上限（NFR-COM-13）；test:db 的共用 app 調高，避免其他測試被擋 */
+  rateLimits: RateLimits;
+  /** 前端網址（APP_URL），通知信的按鈕連到這裡；沒設定時信中不放按鈕。綠界付款後也回到這裡 */
   appUrl?: string;
+  /** 綠界全方位金流設定（ECPAY_*，#216）；缺少時不能建立鹹酥雞訂單 */
+  ecpay?: EcpayConfig;
   /**
    * 新版 secret API key（sb_secret_ 開頭）。有設定時，呼叫 Supabase Auth 改用它並帶上使用者 IP（Sb-Forwarded-For），
    * 讓 Auth 的頻率限制依使用者 IP 計算，而不是全站共用 Edge Function 的 IP（design.md「Auth 頻率限制依使用者 IP 計算」）。
@@ -51,6 +68,9 @@ export interface JobsConfig {
   /** 沒有 RESEND_API_KEY 或 APP_URL 時為 undefined：寄件佇列不跑，每週摘要照常建立 App 內通知 */
   dispatchEmails?: () => Promise<{ sent: number; failed: number }>;
   runWeeklySummaries(): Promise<{ created: number; emailLimited: number }>;
+  runWorkoutReminders(): Promise<{ created: number }>;
+  /** 個人存取金鑰到期前 3 天的 App 內提醒（#252） */
+  runAccessKeyExpiryReminders(): Promise<{ created: number }>;
 }
 
 /**
@@ -74,6 +94,9 @@ export function createJobs(
         }
       : {}),
     runWeeklySummaries: () => runWeeklySummaries(supabaseWeeklySummaryStore(admin), Date.now()),
+    runWorkoutReminders: () => runWorkoutReminders(admin, Date.now()),
+    runAccessKeyExpiryReminders: () =>
+      runAccessKeyExpiryReminders(supabaseAccessKeyExpiryStore(admin), Date.now()),
   };
 }
 
@@ -140,6 +163,12 @@ export function createDeps(env: { get(name: string): string | undefined }): ApiD
     admin,
     email,
     appUrl,
+    captcha: turnstileVerifier({
+      secret: env.get('TURNSTILE_SECRET_KEY'),
+      hostnames: hostnamesOf(env.get('TURNSTILE_HOSTNAMES')),
+    }),
+    rateLimits: DEFAULT_RATE_LIMITS,
+    ecpay: ecpayConfigOf(env),
     secretKey: authSecretKey(env),
     testEndpoints: env.get('ENABLE_TEST_ENDPOINTS') === 'true',
     jobs: createJobs(env, { admin, email, appUrl }),

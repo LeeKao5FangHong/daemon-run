@@ -5,6 +5,7 @@ import { CardShowcase } from './CardShowcase';
 import { DialogShowcase } from './DialogShowcase';
 import { FormShowcase } from './FormShowcase';
 import { IconShowcase } from './IconShowcase';
+import { MascotMotionShowcase } from './MascotMotionShowcase';
 import { NotifySettingsShowcase } from './NotifySettingsShowcase';
 import { StateShowcase } from './StateShowcase';
 
@@ -20,6 +21,7 @@ export function ComponentShowcasePage() {
       <StateShowcase />
       <ActivityShowcase />
       <BadgeEarnedShowcase />
+      <MascotMotionShowcase />
       <IconShowcase />
     </div>
   );

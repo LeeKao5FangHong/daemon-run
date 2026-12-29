@@ -12,10 +12,17 @@ export { MyCharacterPage } from './components/MyCharacterPage';
 export { ShopPage } from './components/ShopPage';
 export { WardrobePage } from './components/WardrobePage';
 export { useNewOutfits } from './newOutfitStore';
+// 元件展示頁要直接穿上指定配件看動畫
+export { accessoryPart } from './accessoryArt';
 export { useMascotLookOf } from './hooks/useMascotLookOf';
 export { WornItems } from './components/WornItems';
 export { CharacterStage } from './components/CharacterStage';
-export { useWeeklyReward } from './hooks/useWeeklyReward';
 export { useDailyGoalRewarded } from './hooks/useDailyGoalRewarded';
+export { useWeeklyGoalRewarded } from './hooks/useWeeklyGoalRewarded';
 export { DailyRewardDialog } from './components/DailyRewardDialog';
-export { useClearTestOwned, useGrantTestOutfit, useResetDailyReward } from './hooks/useTestTools';
+export {
+  useClearTestOwned,
+  useGrantTestCoins,
+  useGrantTestOutfit,
+  useResetDailyReward,
+} from './hooks/useTestTools';

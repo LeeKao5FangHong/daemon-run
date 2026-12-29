@@ -14,12 +14,12 @@ export const INVITE_VALID_MS = 30 * 60 * 1000;
 export const INVITE_CODE_LENGTH = 8;
 /** 邀請碼可用字元：排除 0、O、1、I、L */
 export const INVITE_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** 好友 UID：9 碼數字，每人固定一組（加好友改版） */
+export const FRIEND_UID_LENGTH = 9;
 /** 好友人數上限（暫定） */
 export const MAX_FRIENDS = 50;
 /** 好友備註最多 20 字（暫定，以 Unicode 字元計） */
 export const MAX_REMARK_LENGTH = 20;
-/** 提示小窗自動收起的時間（暫定） */
-export const NUDGE_TOAST_MS = 5000;
 
 /** 展示項目：可以顯示或隱藏、可以排順序（吉祥物頭像與名稱固定顯示，不在其中） */
 export const displayKeySchema = z.enum([
@@ -83,6 +83,8 @@ export const friendLookSchema = z.object({
   faceId: z.string().nullable(),
   hatId: z.string().nullable(),
   accessoryId: z.string().nullable(),
+  sockId: z.string().nullable().default(null),
+  specialId: z.string().nullable().default(null),
 });
 export type FriendLook = z.infer<typeof friendLookSchema>;
 
@@ -128,13 +130,58 @@ export const inviteSchema = z.object({
 });
 export type Invite = z.infer<typeof inviteSchema>;
 
+/** 我的好友 UID */
+export const friendUidResponseSchema = z.object({ uid: z.string().length(FRIEND_UID_LENGTH) });
+export type FriendUidResponse = z.infer<typeof friendUidResponseSchema>;
+
+export const friendUidRequestSchema = z.object({
+  uid: z.string().trim().min(1).max(64).describe('對方的 UID；不分大小寫'),
+});
+
+/** 用 UID 找到的人：預覽暱稱與造型，確認後才送出邀請 */
+export const uidPreviewSchema = z.object({ name: z.string(), look: friendLookSchema });
+export type UidPreview = z.infer<typeof uidPreviewSchema>;
+
+/**
+ * 我和對方目前的關係：none 可以送邀請；friend 已是好友；requested 我已送出邀請、等對方同意；
+ * incoming 對方已經邀請我（再送邀請會直接成為好友）
+ */
+export const uidRelationSchema = z.enum(['none', 'friend', 'requested', 'incoming']);
+export type UidRelation = z.infer<typeof uidRelationSchema>;
+
+export const uidLookupResponseSchema = z.object({
+  preview: uidPreviewSchema,
+  relation: uidRelationSchema,
+});
+export type UidLookup = z.infer<typeof uidLookupResponseSchema>;
+
+/** requested 邀請已送出；friends 對方先邀請了我，所以直接成為好友 */
+export const sendRequestResponseSchema = z.object({ result: z.enum(['requested', 'friends']) });
+export type SendRequestResult = z.infer<typeof sendRequestResponseSchema>['result'];
+
+/** 收到的好友邀請 */
+export const friendRequestSchema = z.object({
+  id: uuidSchema,
+  fromName: z.string(),
+  fromLook: friendLookSchema,
+  createdAt: epochMsSchema,
+});
+export type FriendRequest = z.infer<typeof friendRequestSchema>;
+export const friendRequestListResponseSchema = z.object({ items: z.array(friendRequestSchema) });
+
 /** 使用邀請碼失敗的原因；對使用者一律顯示同一句，不說明是哪一種（FR-FRND-03） */
 export type RedeemFailure = 'invalid' | 'self' | 'already_friend' | 'blocked_by_me' | 'full';
 
 export type NudgeResult = 'sent' | 'already_nudged';
 
 /** 被提醒時收到的資料，提示小窗用 */
-export type IncomingNudge = { id: string; fromName: string; fromLook: FriendLook };
+export type IncomingNudge = {
+  id: string;
+  fromName: string;
+  /** 我替對方取的備註；沒有是 null，小窗顯示成「名稱（備註）」 */
+  fromRemark: string | null;
+  fromLook: FriendLook;
+};
 
 // ───────────────────────── /api/v1/friends 端點的請求與回應（#228） ─────────────────────────
 
@@ -156,6 +203,7 @@ export const nudgeResponseSchema = z.object({ result: z.enum(['sent', 'already_n
 export const incomingNudgeSchema = z.object({
   id: uuidSchema,
   fromName: z.string(),
+  fromRemark: z.string().nullable(),
   fromLook: friendLookSchema,
 });
 export const incomingNudgesResponseSchema = z.object({ items: z.array(incomingNudgeSchema) });

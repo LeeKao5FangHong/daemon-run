@@ -70,6 +70,28 @@
 - verify 只有一個：重設前先確認上面多出來的 migration 都已合併或所屬 PR 已關閉；重設了別人還在用的 verify 時，到對方 PR 留言。
 - 本機 Supabase：`npx supabase start -x studio,logflare,vector,imgproxy,realtime,supavisor`，再 `npx supabase functions serve api`。第一次要下載數 GB 的 image；`supabase/.temp/rest-version` 等檔案指定的版本找不到 image 時，移走該檔案改用 CLI 內建版本。不用時 `npx supabase stop`。
 
+## 本機測試綠界付款
+
+綠界的付款結果通知只送到 80／443 port 的公開網址，`localhost` 收不到。本機測試時用 Cloudflare 的 quick tunnel（`cloudflared`，不需要帳號）把前端開發伺服器開成公開的 HTTPS 網址；綠界的通知經 Vite 的 `/api` 轉發到本機 Supabase 的 `api` 函式。
+
+```
+瀏覽器 / 綠界 → https://<隨機>.trycloudflare.com → cloudflared → Vite (5173) ─┬─ 前端
+                                                                            └─ /api → 本機 Supabase
+```
+
+1. 啟動本機 Supabase（上一節），並照上一節產生 `.env.localdb.local`。
+2. 前端：`npm run dev -- --mode localdb --host`。`vite.config.ts` 已允許 `.trycloudflare.com` 的請求。`--host` 讓 Docker 容器連得到（直接安裝 `cloudflared` 時不用加）；它也會讓同一個區網的電腦連得到，只在測試時用。
+3. 開 tunnel，兩種方式擇一，輸出中會印出 `https://<隨機>.trycloudflare.com`：
+   - 直接安裝：`winget install --id Cloudflare.cloudflared`，再執行 `cloudflared tunnel --url http://localhost:5173`
+   - Docker：`docker run -d --name ecpay-tunnel cloudflare/cloudflared:2026.12.2 tunnel --no-autoupdate --url http://host.docker.internal:5173`，網址用 `docker logs ecpay-tunnel` 查。容器裡的 `localhost` 是容器自己，所以改連 `host.docker.internal`
+4. 函式的環境變數：把 `supabase/functions/.env.local.example` 複製成 `supabase/functions/.env.local`，`APP_URL` 填 tunnel 網址、`ECPAY_CALLBACK_BASE_URL` 填 tunnel 網址加 `/api`；綠界的測試特店已預填。
+5. 函式：`npx supabase functions serve api --env-file supabase/functions/.env.local`。
+6. 從 tunnel 網址（不是 `localhost:5173`）開前端並登入，否則從綠界回來時是另一個網域，沒有登入 Cookie。
+
+- quick tunnel 每次啟動網址都不同：要改 `supabase/functions/.env.local` 的兩個網址並重啟函式。
+- tunnel 開著時，拿到網址的人都能連到你的開發伺服器：測完關掉（`docker rm -f ecpay-tunnel` 或在終端機按 Ctrl+C）。
+- 綠界測試後台 <https://vendor-stage.ecpay.com.tw>（帳號、密碼見範例檔註解）可查訂單、模擬付款（一般訂單查詢 → 全方位金流訂單）；測試信用卡 `4311-9522-2222-2222`，3D 驗證簡訊碼固定為 `1234`。
+
 ## 更新雲端專案
 
 PR 合併進 `dev` 後，GitHub Actions 的 **Deploy dev**（`.github/workflows/deploy-dev.yml`）自動把 dev 專案更新成和 `dev` 一致。不要從自己的工作資料夾手動推送。
@@ -84,7 +106,9 @@ dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration�
 
 所以 workflow 推送 Auth 設定前會檢查：`config diff` 的每一項差異，如果雲端的值和**上一次成功部署的** `config.toml` 也不一樣，代表有人在 workflow 以外改過雲端，workflow 停下來、什麼都不推。只有這次合併改到的設定項目才會推送。沒有成功部署過的紀錄時，任何差異都會停。
 
-### 寄信金鑰
+### 寄信金鑰與 Google 登入密鑰
+
+`[remotes.dev.auth.external.google]` 的密鑰同理寫成 `env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)`，推送時要有這個值；`push-config.mjs` 與 workflow 都會在缺值時停止。本機 `supabase start` 不會讀 `[remotes.dev]`，不需要這個值。
 
 `config.toml` 的 SMTP 密碼寫成 `env(RESEND_API_KEY)` 時，`config push` 要有這個值，否則會把雲端的寄信密碼清空，而且 `config diff` 看不出密碼的差異（API 會遮蔽憑證）。workflow 在 `config.toml` 用到它、卻沒有設定 secret 時會停下來。
 
@@ -92,10 +116,11 @@ dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration�
 
 在 **Settings → Secrets and variables → Actions → Repository secrets** 設定，不進版控、不貼在 issue 或 PR：
 
-| Secret                  | 內容                                                | 什麼時候需要                                |
-| ----------------------- | --------------------------------------------------- | ------------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN` | Supabase 帳號的 access token（能管理 dev 專案）     | 一開始                                      |
-| `RESEND_API_KEY`        | Resend 的 API key（`re_` 開頭），與雲端寄信用同一把 | `config.toml` 用到 `env(RESEND_API_KEY)` 前 |
+| Secret                                 | 內容                                                              | 什麼時候需要                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`                | Supabase 帳號的 access token（能管理 dev 專案）                   | 一開始                                                                                                  |
+| `RESEND_API_KEY`                       | Resend 的 API key（`re_` 開頭），與雲端寄信用同一把               | `config.toml` 用到 `env(RESEND_API_KEY)` 前                                                             |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` | Google Cloud 的 OAuth 用戶端密鑰，與 dev 專案 Google 登入用同一把 | `config.toml` 用到 `env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)` 前（缺了 workflow 會停止，不會清空密鑰） |
 
 ### workflow 失敗時
 
@@ -183,10 +208,11 @@ node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 
 每週摘要與每週摘要信由 pg_cron 經 pg_net 呼叫 `api` 函式的內部路由（`supabase/migrations/20261223090000_schedule_notification_jobs.sql`）。帳號安全信不經排程，在操作當下直接寄出：
 
-| 排程                           | 時間       | 呼叫                                          |
-| ------------------------------ | ---------- | --------------------------------------------- |
-| `dispatch-notification-emails` | 每 5 分鐘  | `POST /api/v1/internal/jobs/dispatch-emails`  |
-| `create-weekly-summaries`      | 每小時整點 | `POST /api/v1/internal/jobs/weekly-summaries` |
+| 排程                           | 時間              | 呼叫                                           |
+| ------------------------------ | ----------------- | ---------------------------------------------- |
+| `dispatch-notification-emails` | 每 5 分鐘         | `POST /api/v1/internal/jobs/dispatch-emails`   |
+| `create-weekly-summaries`      | 每小時整點        | `POST /api/v1/internal/jobs/weekly-summaries`  |
+| `remind-access-key-expiry`     | 每天 01:00（UTC） | `POST /api/v1/internal/jobs/access-key-expiry` |
 
 內部路由不列在 Swagger UI，要帶 `Authorization: Bearer <JOBS_SECRET>`。每個專案（dev、驗證用、本機）都要設定一次，否則排程照常執行但不送出請求、也不會寄信：
 
@@ -200,6 +226,24 @@ node .claude/skills/cloud-update/scripts/push-config.mjs qsccqyhvgoxvnzhtsonk .
 4. 確認：`select jobname, schedule from cron.job;` 看得到兩個排程；`select * from net._http_response order by created desc limit 5;` 看最近的呼叫結果。
 
 Resend 免費方案每天 100 封與驗證信共用，每週摘要信 24 小時最多 70 封（`WEEKLY_SUMMARY_EMAIL_DAILY_LIMIT`），超過的人只收 App 內摘要，函式 log 會出現 `weekly summary email limit reached`；常出現時評估升級方案。
+
+### 機器人驗證（Cloudflare Turnstile）
+
+註冊、重寄驗證信、登入、申請忘記密碼驗證碼要先通過 Turnstile（NFR-AUTH-07）。`api` 函式向 Turnstile 確認前端送來的 `captchaToken`，不使用 Supabase Auth 內建的 `[auth.captcha]`（會擋到確認目前密碼與重設密碼後自動登入，見 215-abuse-protection design.md）。
+
+| Secret                 | 內容                                                                                                                        | 沒設定時                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `TURNSTILE_SECRET_KEY` | dev 專案：widget 的 secret key。verify 專案與本機：Cloudflare 測試 secret `1x0000000000000000000000000000000AA`（永遠通過） | 四個 API 一律回 `captcha_failed`，函式日誌記錄原因 |
+| `TURNSTILE_HOSTNAMES`  | 選填，逗號分隔的網域，例如 `beta.daemon-run.app`；有設定時 Turnstile 回報的網域要在清單內                                   | 不檢查網域                                         |
+
+- 設定方式同上：`npx supabase secrets set TURNSTILE_SECRET_KEY=... --project-ref <ref>`；本機寫在 `supabase/functions` 的環境檔。secret 不進 repo、不貼在 issue 或 PR。
+- 前端的 site key 是公開值，寫在 `src/components/TurnstileWidget.tsx`：正式建置用 widget 的 site key，`npm run dev` 用 Cloudflare 測試 site key（只配得上測試 secret）。要在本機用真正的 widget 時，設定 `VITE_TURNSTILE_SITE_KEY` 覆寫。
+- widget 的網域清單要包含前端網址（目前是 `beta.daemon-run.app`）。
+- `test:db` 用不連外網的假驗證器，測試帶 `supabase/tests/helpers/api.ts` 的 `captcha`。
+
+### 登入後 API 的頻率限制
+
+登入後的 API 依使用者每分鐘計次（NFR-COM-13，暫定：讀取 120、一般寫入 30、GPX 匯入與 GPS 上傳 10），超過回 429 `rate_limited` 並帶 `Retry-After`。次數存在 `public.api_request_counts`（只有 service role 讀寫），由 `consume_api_quota` 計算；計次失敗時放行。`test:db` 的共用 app 把上限調高，頻率限制自己的測試在 `supabase/tests/rateLimit.test.ts`。
 
 ### Auth 頻率限制與 secret key
 
@@ -256,7 +300,7 @@ Google 登入由 `api` 函式處理（`/api/v1/auth/google/start`、`/callback`�
 ### 轉發
 
 - 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
-- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數。
+- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數（Turnstile 的 site key 寫在程式裡，見「機器人驗證」）。
 
   Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 

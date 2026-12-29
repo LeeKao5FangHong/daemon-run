@@ -11,9 +11,9 @@ import {
   HomeShopButton,
   HomeShopTile,
   useDailyGoalRewarded,
-  useWeeklyReward,
+  useWeeklyGoalRewarded,
 } from '@/features/character';
-import { HomeFriendButton } from '@/features/friend';
+import { HomeFriendButton, HomeFriendTile } from '@/features/friend';
 import { BadgeIcon } from '@/components/icons/BadgeIcon';
 import { BellIcon } from '@/components/icons/BellIcon';
 import { CalendarIcon } from '@/components/icons/CalendarIcon';
@@ -54,7 +54,7 @@ const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
 const CARD_CLASS = 'block rounded-card border-2 border-primary bg-surface p-4 shadow-card';
 const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whitespace-nowrap ${CARD_CLASS} px-1 lg:flex lg:flex-col lg:items-center lg:justify-center`;
-// 今日運動目標的「已領取」標籤
+// 今日運動目標與本週運動進度的「已領取」標籤
 const CLAIMED_CLASS = 'rounded-full bg-sky px-3 text-[1rem] leading-6 font-bold text-ink';
 // 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）
 const CLAIMED_OFFSET = 'ml-2.5';
@@ -105,8 +105,8 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   // 格數為每週目標；達成天數超過目標時多的天數也顯示（FR-HOME-05）
   const markCount = Math.max(weeklyGoalCount, days.length);
   const isWeekDone = days.length >= weeklyGoalCount;
-  // 週獎勵：本週有紀錄的天數達到本週生效的每週目標就領，一週只發一次
-  useWeeklyReward(mondayOf(today), isWeekDone);
+  // 後端發了本週的每週目標獎勵才標「已領取」：只算新增時在 7 天內的紀錄，和「已完成」可能不同（FR-COIN-28、29）
+  const isWeeklyRewardClaimed = useWeeklyGoalRewarded(mondayOf(today), isWeekDone);
   // 離開首頁就重設，下次回來再等一次獎勵視窗
   useEffect(() => () => setHomeSettled(false), []);
 
@@ -139,14 +139,18 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
       <div className="row-start-1 flex flex-col justify-end gap-4 pt-18 pb-4 lg:col-start-1 lg:p-0">
         {/* -mb-4 抵掉群組間距，讓角色的腳貼著下方卡片 */}
         <div className="-mb-4 flex items-end justify-between gap-3">
-          <div className="min-w-0 pb-4 lg:pb-16.5">
+          <div className="relative min-w-0 pb-4 lg:pb-16.5">
             <h2 className="text-title leading-[calc(1em+4px)] tracking-[2px] whitespace-pre-line wrap-break-word max-lg:relative max-lg:-top-11.25 max-lg:left-[18px] lg:text-h1 lg:leading-[calc(1em+4px)]">
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {/* 沒設定每日目標時，鼓勵文字改放在今日卡片裡 */}
-            {activities.length === 0 && !isGoalUnset && (
-              <p className="mt-4 text-body">{copy.empty}</p>
+            {/* 本週還沒有紀錄時接在招呼語下面（FR-HOME-01）。手機版不佔版面（招呼語維持原位置），貼在招呼語正下方並在逗號換行 */}
+            {activities.length === 0 && (
+              <p className="text-body text-ink/70 max-lg:absolute max-lg:top-full max-lg:left-[18px] max-lg:mt-[-3.3rem] max-lg:w-[calc(100%+4rem)] lg:mt-4">
+                {copy.empty.slice(0, copy.empty.indexOf('，') + 1)}
+                <br className="lg:hidden" />
+                {copy.empty.slice(copy.empty.indexOf('，') + 1)}
+              </p>
             )}
           </div>
           <Mascot className="relative z-10 -mb-0.5 h-32 shrink-0" />
@@ -187,11 +191,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
           {/* 有無目標兩種版面的下半部同高（16 + 數字 36.4 + 間距 8 + 進度條 12 px），卡片大小才不會跳動 */}
           <div className="flex min-h-[calc(1rem+1.75rem*1.3+0.5rem+0.75rem)] flex-col justify-end">
             {isGoalUnset ? (
-              // 沒設定目標：沒有進度條，今日時數靠右、字放大；今日還沒運動（0）時改顯示鼓勵文字
-              <p
-                className={`text-right font-bold ${done === 0 ? 'text-[1.25rem]' : 'text-[2.5rem] leading-none'}`}
-              >
-                {done === 0 ? copy.empty : `${done} ${copy.unit}`}
+              // 沒設定目標：沒有進度條，今日時數靠右、字放大
+              <p className="text-right text-[2.5rem] leading-none font-bold">
+                {`${done} ${copy.unit}`}
               </p>
             ) : (
               <>
@@ -245,7 +247,10 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <CalendarIcon className="size-5 [&_*]:stroke-3" />
               {copy.weekTitle}
             </span>
-            {/* 規格沒有每週獎勵，所以本週卡片不標「已領取」 */}
+            {/* 規格沒有，文字暫定（同今日運動目標）：後端已發本週的每週目標獎勵才標示，離標題固定距離 */}
+            {isWeekDone && isWeeklyRewardClaimed && (
+              <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
+            )}
             <span className="ml-auto flex items-center gap-2">
               {isWeekDone && <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>}
               {copy.weekCount(days.length, weeklyGoalCount)}
@@ -278,7 +283,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   ) : (
                     <span className="mx-auto mb-1 flex size-12 items-center justify-center">
                       {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
-                      <Icon className={to === '/profile' ? 'size-10' : 'size-12'} />
+                      <Icon
+                        className={`${to === '/profile' ? 'size-10' : 'size-12'} ${to === '/friends' ? '**:[stroke-width:1.22]' : ''}`}
+                      />
                     </span>
                   )}
                   {/* 有還沒看過的徽章：圖示上色，按鈕右上角加紅色「!」（不蓋住圖示）；進過徽章列表後恢復 */}
@@ -300,6 +307,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   {/* 手機版沒有設定捷徑（設定在選單），原本的位置放「我的角色」 */}
                   {isSettings ? (
                     !isDesktop && <HomeCharacterTile className={`${TILE_CLASS} relative`} />
+                  ) : to === '/friends' ? (
+                    // 手機版的「好友」：有待處理的好友申請時右上角顯示「!」
+                    <HomeFriendTile className={`${TILE_CLASS} relative`} />
                   ) : (
                     <Link
                       to={to}

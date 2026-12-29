@@ -22,6 +22,8 @@ describe('httpCharacterApi', () => {
       faceId: null,
       hatId: null,
       accessoryId: null,
+      sockId: null,
+      specialId: null,
       updatedAt: null,
     });
 
@@ -32,8 +34,15 @@ describe('httpCharacterApi', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/character/look');
   });
 
-  it('儲存造型用 PUT 送出四個欄位', async () => {
-    const look = { colorId: 'sky', faceId: null, hatId: 'cap', accessoryId: 'scarf' };
+  it('儲存造型用 PUT 送出五個欄位', async () => {
+    const look = {
+      colorId: 'sky',
+      faceId: null,
+      hatId: 'cap',
+      accessoryId: 'scarf',
+      sockId: 'red-stripe-socks',
+      specialId: null,
+    };
     const fetchMock = respond({ ...look, updatedAt: 1797825927480 });
 
     await httpCharacterApi.saveLook(look);
@@ -53,6 +62,8 @@ describe('httpCharacterApi', () => {
         faceId: null,
         hatId: 'crown',
         accessoryId: null,
+        sockId: null,
+        specialId: null,
       }),
     ).rejects.toMatchObject({ code: 'item_not_owned' });
   });
@@ -115,15 +126,6 @@ describe('httpShopApi', () => {
     expect(error).toMatchObject({ code: 'insufficient_coins', status: 409 });
   });
 
-  it('每週達標獎勵沒有後端，不發放', async () => {
-    respond({ coinBalance: 20, gemBalance: 0 });
-
-    await expect(httpShopApi.claimWeeklyReward('2026-12-21')).resolves.toEqual({
-      wallet: { coinBalance: 20, gemBalance: 0 },
-      isGranted: false,
-    });
-  });
-
   it('某一天的荷包蛋發放紀錄：帶日期查詢，回傳運動獎勵與目標獎勵', async () => {
     const fetchMock = respond({
       items: [
@@ -137,5 +139,83 @@ describe('httpShopApi', () => {
       { type: 'daily_goal', amount: 5 },
     ]);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/wallet/grants?date=2026-12-23');
+  });
+
+  it('FR-COIN-28 週一的發放紀錄包含那一週的每週目標獎勵', async () => {
+    respond({
+      items: [
+        { type: 'activity', amount: 10 },
+        { type: 'weekly_goal', amount: 10 },
+      ],
+    });
+
+    await expect(httpShopApi.getCoinGrants('2026-12-21')).resolves.toEqual([
+      { type: 'activity', amount: 10 },
+      { type: 'weekly_goal', amount: 10 },
+    ]);
+  });
+
+  it('AC-COIN-14 兌換送出數量與請求識別碼，回傳兌換後的餘額', async () => {
+    const fetchMock = respond({ wallet: { coinBalance: 60, gemBalance: 10 } });
+
+    const result = await httpShopApi.exchangeGems({ gems: 40, requestId: REQUEST_ID });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/shop/exchanges');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ gems: 40, requestId: REQUEST_ID });
+    expect(result).toEqual({ wallet: { coinBalance: 60, gemBalance: 10 } });
+  });
+
+  it('AC-COIN-15 鹹酥雞不足時丟出 insufficient_gems', async () => {
+    respond({ error: { code: 'insufficient_gems' } }, 409);
+
+    const error = await httpShopApi
+      .exchangeGems({ gems: 40, requestId: REQUEST_ID })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: 'insufficient_gems', status: 409 });
+  });
+});
+
+describe('httpShopApi 鹹酥雞訂單（#216）', () => {
+  it('FR-SHOP-07 buyGems 以 POST /gem-orders 送出方案，回傳綠界付款表單', async () => {
+    const order = {
+      orderId: '11111111-1111-4111-8111-111111111111',
+      action: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5',
+      fields: { MerchantID: '3002607', CheckMacValue: 'ABC' },
+    };
+    const fetchMock = respond(order, 201);
+
+    await expect(httpShopApi.buyGems({ gems: 30 })).resolves.toEqual(order);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/gem-orders');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ gems: 30 });
+  });
+
+  it('綠界設定缺少時丟出 payment_unavailable', async () => {
+    respond({ error: { code: 'payment_unavailable' } }, 503);
+
+    await expect(httpShopApi.buyGems({ gems: 30 })).rejects.toMatchObject({
+      code: 'payment_unavailable',
+    });
+  });
+
+  it('getGemOrder 讀取訂單狀態', async () => {
+    const order = {
+      id: '11111111-1111-4111-8111-111111111111',
+      gems: 30,
+      amountTwd: 30,
+      status: 'paid',
+      createdAt: 1797825927480,
+      paidAt: 1797825987480,
+    };
+    const fetchMock = respond(order);
+
+    await expect(httpShopApi.getGemOrder(order.id)).resolves.toEqual(order);
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/v1/gem-orders/${order.id}`);
   });
 });
