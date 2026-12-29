@@ -16,6 +16,8 @@ const USER = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: false,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 afterEach(() => {

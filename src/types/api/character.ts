@@ -121,7 +121,7 @@ export type AccessoryListResponse = z.infer<typeof accessoryListResponseSchema>;
 
 export const walletSchema = z.object({
   coinBalance: z.number().int().describe('荷包蛋'),
-  gemBalance: z.number().int().describe('鹹酥雞（第一階段固定為 0）'),
+  gemBalance: z.number().int().describe('鹹酥雞'),
 });
 export type WalletResponse = z.infer<typeof walletSchema>;
 
@@ -138,6 +138,58 @@ export const purchaseResponseSchema = z.object({
   itemId: itemIdSchema,
 });
 export type PurchaseResponse = z.infer<typeof purchaseResponseSchema>;
+
+// ---------- 鹹酥雞訂單（#216） ----------
+
+export const gemPackSchema = z
+  .union([z.literal(30), z.literal(50), z.literal(100), z.literal(150), z.literal(300)])
+  .describe('鹹酥雞方案：30、50、100、150、300 個（1 元 = 1 個，FR-SHOP-07）');
+
+export const createGemOrderRequestSchema = z.object({ gems: gemPackSchema });
+export type CreateGemOrderRequest = z.infer<typeof createGemOrderRequestSchema>;
+
+export const createGemOrderResponseSchema = z.object({
+  orderId: uuidSchema,
+  action: z.url().describe('綠界付款頁網址：前端以表單 POST 導向這裡'),
+  fields: z
+    .record(z.string(), z.string())
+    .describe('表單欄位（含 CheckMacValue），逐一放進 hidden input 送出'),
+});
+export type CreateGemOrderResponse = z.infer<typeof createGemOrderResponseSchema>;
+
+export const gemOrderStatusSchema = z
+  .enum(['pending', 'paid', 'failed', 'canceled', 'refunded'])
+  .describe('待付款、已付款、付款失敗、已取消、已退款');
+
+export const gemOrderSchema = z.object({
+  id: uuidSchema,
+  gems: gemPackSchema,
+  amountTwd: z.number().int().describe('新台幣'),
+  status: gemOrderStatusSchema,
+  createdAt: epochMsSchema,
+  paidAt: epochMsSchema.nullable(),
+});
+export type GemOrderResponse = z.infer<typeof gemOrderSchema>;
+// ---------- 鹹酥雞兌換（#266） ----------
+
+// PostgreSQL integer 的上限：超過時資料庫無法轉型；實際上限是鹹酥雞餘額，由後端判定
+const MAX_INTEGER = 2_147_483_647;
+
+export const exchangeRequestSchema = z.object({
+  gems: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INTEGER)
+    .describe('要兌換的鹹酥雞數量：1 個以上，不超過鹹酥雞餘額（FR-COIN-09）'),
+  requestId: uuidSchema.describe(
+    '兌換編號：同一個請求重送只兌換一次（NFR-COIN-03），也寫進兩筆流水的 refId',
+  ),
+});
+export type ExchangeRequest = z.infer<typeof exchangeRequestSchema>;
+
+export const exchangeResponseSchema = z.object({ wallet: walletSchema });
+export type ExchangeResponse = z.infer<typeof exchangeResponseSchema>;
 
 // ---------- 運動獎勵 ----------
 

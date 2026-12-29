@@ -19,6 +19,8 @@ const USER = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: false,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 const PROFILE = {
@@ -108,7 +110,12 @@ it('AC-AUTH-14 完成設定後進入首頁並跳出「加到主畫面」', async
     timezone: getBrowserTimeZone(),
   });
   expect(await screen.findByText('首頁')).toBeInTheDocument();
-  expect(queryClient.getQueryData(authKeys.session())).toEqual({ ...USER, hasProfile: true });
+  expect(queryClient.getQueryData(authKeys.session())).toEqual({
+    ...USER,
+    hasProfile: true,
+    hasPassword: true,
+    googleLinked: false,
+  });
   const dialog = screen.getByRole('dialog', { name: '加到主畫面' });
   expect(dialog).toBeInTheDocument();
 

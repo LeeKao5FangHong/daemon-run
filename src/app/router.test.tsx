@@ -20,6 +20,8 @@ const USER: CurrentUser = {
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 // 首頁要讀個人資料（暱稱、目標、時區）
@@ -86,7 +88,12 @@ it('未登入開啟紀錄頁時導向登入頁', async () => {
 });
 
 it('FR-AUTH-13 已登入但還沒建立角色時導向建立角色', async () => {
-  const router = renderAt('/', { ...USER, hasProfile: false });
+  const router = renderAt('/', {
+    ...USER,
+    hasProfile: false,
+    hasPassword: true,
+    googleLinked: false,
+  });
 
   expect(
     await screen.findByRole(

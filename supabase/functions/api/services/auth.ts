@@ -4,6 +4,7 @@ import type { AuthError, Session, User } from '@supabase/supabase-js';
 
 import { notifyAccountSecurity } from '../../_shared/accountSecurity.ts';
 import { EndpointError } from '../../_shared/errors.ts';
+import { captchaActions, type CaptchaAction } from '../../../../src/types/api/auth.ts';
 import type {
   ChangePasswordRequest,
   CurrentUser,
@@ -13,7 +14,7 @@ import type {
 } from '../../../../src/types/api/auth.ts';
 import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
-import { hasProfile } from './account.ts';
+import { hasProfile, signInMethods } from './account.ts';
 import { deviceLabelOf } from './devices.ts';
 
 export interface SignedIn {
@@ -21,15 +22,21 @@ export interface SignedIn {
   session: Session;
 }
 
-export function toCurrentUser(
+/** 回給前端的目前使用者：帳號資料加上有沒有建立角色、有沒有密碼、有沒有連 Google */
+export async function currentUserOf(
+  deps: ApiDeps,
   user: Pick<User, 'id' | 'email' | 'email_confirmed_at'>,
-  profileExists: boolean,
-): CurrentUser {
+): Promise<CurrentUser> {
+  const [profileExists, methods] = await Promise.all([
+    hasProfile(deps.admin, user.id),
+    signInMethods(deps, user.id),
+  ]);
   return {
     id: user.id,
     email: user.email ?? '',
     emailVerified: Boolean(user.email_confirmed_at),
     hasProfile: profileExists,
+    ...methods,
   };
 }
 
@@ -52,11 +59,26 @@ async function emailStatus(deps: ApiDeps, email: string): Promise<EmailStatus> {
 }
 
 /**
+ * 機器人驗證（NFR-AUTH-07、AC-AUTH-21）：放在每個操作最前面，沒通過時不查鎖定、不呼叫 Supabase Auth、不寄信
+ * （215-abuse-protection design.md「Turnstile 驗證由 api 函式向 siteverify 確認」）。
+ */
+async function requireCaptcha(
+  deps: ApiDeps,
+  token: string | undefined,
+  action: CaptchaAction,
+): Promise<void> {
+  if (!(await deps.captcha.verify(token, action, deps.clientIp))) {
+    throw new EndpointError('captcha_failed');
+  }
+}
+
+/**
  * 註冊第一步（FR-AUTH-01、03、04、AC-AUTH-03、05）：建立未驗證的帳號並寄驗證信，不登入、不建立 profiles。
  * 已驗證的信箱回傳 email_taken；未驗證的信箱刪掉舊帳號後重建（design.md「用 service role 函式查信箱狀態，
  * 決定 email_taken 或取代未驗證帳號」）。
  */
 export async function signUp(deps: ApiDeps, input: SignupRequest): Promise<void> {
+  await requireCaptcha(deps, input.captchaToken, captchaActions.signup);
   const email = input.email.trim();
   const current = await emailStatus(deps, email);
   if (current.status === 'verified') throw new EndpointError('email_taken');
@@ -74,7 +96,12 @@ export async function signUp(deps: ApiDeps, input: SignupRequest): Promise<void>
 }
 
 /** 重寄驗證信（FR-AUTH-03）：只寄給未驗證的帳號；回應一律相同 */
-export async function resendSignup(deps: ApiDeps, email: string): Promise<void> {
+export async function resendSignup(
+  deps: ApiDeps,
+  email: string,
+  captchaToken: string | undefined,
+): Promise<void> {
+  await requireCaptcha(deps, captchaToken, captchaActions.resendSignup);
   const current = await emailStatus(deps, email.trim());
   if (current.status !== 'unverified') return;
   await deps.mail.resendSignup(email.trim(), deps.clientIp, deps.requestOrigin);
@@ -92,7 +119,7 @@ export async function verifyEmail(deps: ApiDeps, tokenHash: string): Promise<Sig
   if (error?.status === 429) throw new EndpointError('rate_limited');
   if (error || !data.user || !data.session) throw new EndpointError('verification_link_invalid');
   return {
-    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    user: await currentUserOf(deps, data.user),
     session: data.session,
   };
 }
@@ -103,7 +130,11 @@ export async function verifyEmail(deps: ApiDeps, tokenHash: string): Promise<Sig
  * 信箱未驗證的帳號用正確密碼登入回傳 email_not_verified，不計入失敗次數
  * （design.md「未驗證信箱登入回傳 email_not_verified」）。
  */
-export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): Promise<SignedIn> {
+export async function logIn(
+  deps: ApiDeps,
+  { email, password, captchaToken }: LoginRequest,
+): Promise<SignedIn> {
+  await requireCaptcha(deps, captchaToken, captchaActions.login);
   const hash = await emailHash(email);
   const { data: lockedUntil, error: lockError } = await deps.admin.rpc('login_locked_until', {
     p_email_hash: hash,
@@ -130,7 +161,7 @@ export async function logIn(deps: ApiDeps, { email, password }: LoginRequest): P
   });
   if (clearError) throw clearError;
   return {
-    user: toCurrentUser(data.user, await hasProfile(deps.admin, data.user.id)),
+    user: await currentUserOf(deps, data.user),
     session: data.session,
   };
 }
@@ -155,7 +186,12 @@ export async function logOut(deps: ApiDeps, session: SessionInfo): Promise<void>
  * 兩次申請須間隔 60 秒，對任何 Email 都一樣計算，所以 rate_limited 不透露帳號是否存在
  * （design.md「忘記密碼用 Supabase 的 recovery OTP，次數與間隔在 API 計數」）。
  */
-export async function requestPasswordResetCode(deps: ApiDeps, email: string): Promise<void> {
+export async function requestPasswordResetCode(
+  deps: ApiDeps,
+  email: string,
+  captchaToken: string | undefined,
+): Promise<void> {
+  await requireCaptcha(deps, captchaToken, captchaActions.forgotPassword);
   const { data: allowed, error } = await deps.admin.rpc('request_password_reset_code', {
     p_email_hash: await emailHash(email),
   });

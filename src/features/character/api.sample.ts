@@ -5,6 +5,7 @@ import type {
   AccessoryEntry,
   CharacterLook,
   ColorEntry,
+  GemOrder,
   PurchaseItemInput,
   SaveLookInput,
   UnlockRule,
@@ -305,6 +306,8 @@ type SampleState = {
   wallet: Wallet;
   // 處理過的請求識別碼：重送同一個請求不重複扣款（NFR-SHOP-02）
   requestIds: string[];
+  // 鹹酥雞訂單：範例版不會真的付款，訂單一直是待付款；測試用 resetSampleCharacter 放入其他狀態
+  gemOrders: GemOrder[];
 };
 
 // 墨鏡與「陽光黃」是展示用：AC-SHOP-03 需要一件已擁有的物品
@@ -322,6 +325,7 @@ const initialState = (): SampleState => ({
   ownedAccessoryIds: ['sunglasses'],
   wallet: { coinBalance: 1280, gemBalance: 12 },
   requestIds: [],
+  gemOrders: [],
 });
 
 let state: SampleState = initialState();
@@ -485,14 +489,22 @@ export const sampleShopApi: ShopApi = {
     return Promise.resolve();
   },
 
-  buyGems({ gems, requestId }) {
-    if (!state.requestIds.includes(requestId)) {
-      state = {
-        ...state,
-        wallet: { ...state.wallet, gemBalance: state.wallet.gemBalance + gems },
-        requestIds: [...state.requestIds, requestId],
-      };
-    }
-    return Promise.resolve({ wallet: copy(state.wallet) });
+  // 範例版沒有綠界：建立待付款訂單，表單送到空白頁
+  buyGems({ gems }) {
+    const order: GemOrder = {
+      id: crypto.randomUUID(),
+      gems,
+      amountTwd: gems,
+      status: 'pending',
+      createdAt: Date.now(),
+      paidAt: null,
+    };
+    state = { ...state, gemOrders: [...state.gemOrders, order] };
+    return Promise.resolve({ orderId: order.id, action: 'about:blank', fields: {} });
+  },
+
+  getGemOrder(id) {
+    const order = state.gemOrders.find((item) => item.id === id);
+    return order ? Promise.resolve({ ...order }) : Promise.reject(new CharacterError('not_found'));
   },
 };

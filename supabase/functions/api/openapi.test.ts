@@ -15,6 +15,8 @@ const designRoutes = [
   'post /auth/login',
   'post /auth/logout',
   'get /auth/session',
+  'get /auth/google/start',
+  'get /auth/google/callback',
   'post /auth/password/forgot',
   'post /auth/password/verify',
   'post /auth/password/reset',
@@ -81,6 +83,11 @@ const designRoutes = [
   'get /wallet',
   'get /wallet/grants',
   'post /shop/purchases',
+  'post /gem-orders',
+  'get /gem-orders/{id}',
+  'post /payments/ecpay/notify',
+  'post /payments/ecpay/return',
+  'post /shop/exchanges',
   'get /openapi.json',
 ];
 
@@ -101,6 +108,8 @@ async function openApiDocument() {
       sendPasswordResetCode: async () => undefined,
     },
     email: { send: async () => undefined },
+    captcha: { verify: async () => false },
+    rateLimits: { read: 1, write: 1, heavy: 1 },
   });
   const response = await app.request('/api/v1/openapi.json');
   return (await response.json()) as {

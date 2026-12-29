@@ -6,11 +6,13 @@ import {
   characterLookSchema,
   coinGrantListResponseSchema,
   colorListResponseSchema,
+  exchangeResponseSchema,
   purchaseResponseSchema,
 } from '../../../../src/types/api/character.ts';
 import { EndpointError } from '../../_shared/errors.ts';
 import {
   DEFAULT_LOOK,
+  exchangeGems,
   getLook,
   getWallet,
   listAccessories,
@@ -376,5 +378,51 @@ describe('purchaseItem', () => {
     await expect(
       purchaseItem(admin, USER, { ...request, itemKind: 'color', itemId: 'default' }),
     ).rejects.toMatchObject({ code: 'not_found', status: 404 });
+  });
+});
+
+describe('exchangeGems', () => {
+  const request = { gems: 40, requestId: REQUEST };
+
+  it('AC-COIN-14 兌換成功時回傳兌換後的餘額', async () => {
+    const { admin, rpc } = fakeRpc({ coinBalance: 60, gemBalance: 10 });
+
+    const result = await exchangeGems(admin, USER, request);
+
+    expect(exchangeResponseSchema.parse(result)).toEqual({
+      wallet: { coinBalance: 60, gemBalance: 10 },
+    });
+    expect(rpc).toHaveBeenCalledWith('exchange_gems', {
+      p_user_id: USER,
+      p_gems: 40,
+      p_request_id: REQUEST,
+    });
+  });
+
+  it('AC-COIN-15 鹹酥雞不足時回傳 insufficient_gems', async () => {
+    const { admin } = fakeRpc({ error: 'insufficient_gems' });
+
+    const error = await exchangeGems(admin, USER, request).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(EndpointError);
+    expect(error).toMatchObject({ code: 'insufficient_gems', status: 409 });
+  });
+
+  it('NFR-COIN-03 同一個請求識別碼換了數量時回傳 conflict', async () => {
+    const { admin } = fakeRpc({ error: 'conflict' });
+
+    await expect(exchangeGems(admin, USER, request)).rejects.toMatchObject({
+      code: 'conflict',
+      status: 409,
+    });
+  });
+
+  it('資料庫判定數量不對時回傳 invalid_request', async () => {
+    const { admin } = fakeRpc({ error: 'invalid_request' });
+
+    await expect(exchangeGems(admin, USER, request)).rejects.toMatchObject({
+      code: 'invalid_request',
+      status: 400,
+    });
   });
 });

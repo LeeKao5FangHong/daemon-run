@@ -469,10 +469,24 @@ export const zhTW = {
       priceTwd: (amount: number) => `NT$ ${amount}`,
       buy: '購買',
       buying: '處理中',
-      // 金流服務尚未選定：只做畫面與流程，直接入帳（暫定）
-      placeholderNote: '付款服務尚未開通，目前購買不會收費，鹹酥雞會直接入帳（測試用）',
       confirm: { title: '確認購買？', confirm: '確認購買', cancel: '取消' },
-      failed: '儲值失敗，請稍後再試',
+      failed: '無法前往付款頁，請稍後再試',
+      // 從綠界回到商店後的結果彈窗（FR-SHOP-08）
+      result: {
+        done: {
+          title: '購買完成',
+          description: (gems: number, balance: number) =>
+            `已購買 ${gems} 個鹹酥雞，目前共 ${balance} 個`,
+        },
+        processing: {
+          title: '處理中',
+          description: '正在確認付款結果，完成後會自動更新',
+          slow: '付款結果還在確認中，完成後會在通知中心通知你',
+        },
+        failed: { title: '付款失敗', description: '沒有扣款，可以重新購買' },
+        notCompleted: { title: '未完成付款', description: '這筆訂單沒有付款，鹹酥雞沒有變動' },
+        ok: '確定',
+      },
     },
     loadFailedTitle: '商店載入失敗',
   },
@@ -577,6 +591,7 @@ export const zhTW = {
       workout_reminder: { title: '運動提醒', description: '在你設定的星期與時間提醒你運動' },
       weekly_summary: { title: '每週摘要', description: '每週一 08:00，上週有運動才發' },
       account_security: { title: '帳號安全', description: '新裝置登入、密碼變更、帳號待刪除' },
+      gem_purchase: { title: '購買鹹酥雞', description: '鹹酥雞付款成功或失敗時' },
     },
     workoutReminder: {
       title: '提醒設定',
@@ -600,6 +615,7 @@ export const zhTW = {
     channels: { in_app: 'App 內', email: '信箱' },
     channelLine: (names: string) => `管道：${names}`,
     accountSecurityNote: '帳號安全通知一定會寄到信箱，無法關閉',
+    gemPurchaseNote: '付款結果一定會留在通知中心，無法關閉',
     quietHours: '勿擾時段',
     quietHoursDescription: '這段時間的通知會延到結束後才送',
     quietHoursSheetDescription: '這段時間的提醒會延到結束後才送',
@@ -1570,7 +1586,8 @@ export const zhTW = {
       accountSection: '帳號',
       email: '信箱',
       google: 'Google',
-      notConnected: '未連接',
+      connected: '已連接',
+      notConnected: '尚未連接',
       changePassword: '修改密碼',
       editPassword: '編輯密碼',
       enterCurrentPassword: '輸入目前密碼',
@@ -1594,6 +1611,10 @@ export const zhTW = {
       confirmPasswordTitle: '請輸入密碼',
       confirmPasswordDescription: '為了確認是你本人，請再輸入一次密碼',
       password: '密碼',
+      confirmGoogleTitle: '請用 Google 確認',
+      confirmGoogleDescription: '你的帳號沒有設定密碼，請再用 Google 登入一次，確認是你本人',
+      confirmWithGoogle: '用 Google 確認',
+      googleConfirmFailed: 'Google 確認失敗，帳號沒有變更，請再試一次',
       confirmDelete: '確認刪除',
       wrongPassword: '密碼錯誤',
       deletionScheduled: (month: number, day: number) => `帳號將於 ${month} 月 ${day} 日刪除`,
@@ -1695,6 +1716,8 @@ export const zhTW = {
     // 註冊、忘記密碼共用的一般錯誤，暫定（NFR-COM-08）
     errors: {
       rateLimited: '操作太頻繁，請稍後再試',
+      // NFR-AUTH-07：機器人驗證沒通過或缺少驗證結果（AC-AUTH-21）
+      captchaFailed: '請重新完成驗證',
       failed: '發生錯誤，請稍後再試',
     },
     fields: {
@@ -1733,6 +1756,8 @@ export const zhTW = {
       // 依設計稿 29_Register_Duplicate
       emailTakenDescription: '這個信箱已經建立過帳號，要直接登入嗎？',
       haveAccount: '已有帳號？',
+      otherMethods: '其他註冊方式',
+      google: '使用 Google 註冊',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
     },
@@ -1751,11 +1776,12 @@ export const zhTW = {
       forgotPassword: '忘記密碼？',
       noAccount: '還沒有帳號？',
       register: '立即註冊',
-      // 設計稿 03_Login 的其他登入方式；Google 登入是後續（FR-AUTH-12），先只放按鈕
+      // 設計稿 03_Login 的其他登入方式
       otherMethods: '其他登入方式',
       google: '使用 Google 登入',
-      // 暫定
-      googleComingSoon: 'Google 登入即將開放',
+      // FR-AUTH-19、AC-AUTH-26：取消或失敗都用同一句，不說明原因
+      googleFailed: 'Google 登入失敗，請再試一次',
+      // 帳號設定的 Google 連接按鈕還沒接上（之後改成顯示連接狀態，FR-AUTH-12）
     },
     // 依設計稿 24_Forgot_Password；「手機或」依規格拿掉（只做信箱）
     forgotPassword: {

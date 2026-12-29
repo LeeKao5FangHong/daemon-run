@@ -6,15 +6,26 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/apiError';
 import { authService } from '@/lib/auth';
+import { TEST_CAPTCHA_TOKEN, turnstileDouble } from '@/test/turnstileDouble';
+
+import { startGoogleSignIn } from '@/features/user/googleSignIn';
 
 import { AuthProvider } from './AuthProvider';
 import { LoginPage } from './LoginPage';
+
+vi.mock('@/features/user/googleSignIn', () => ({
+  GOOGLE_FAILED_PARAM: 'google',
+  GOOGLE_FAILED_VALUE: 'failed',
+  startGoogleSignIn: vi.fn(),
+}));
 
 const USER = {
   id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
   email: 'ming@example.com',
   emailVerified: true,
   hasProfile: true,
+  hasPassword: true,
+  googleLinked: false,
 };
 
 beforeEach(() => {
@@ -58,7 +69,11 @@ it('AC-AUTH-07 正確帳密登入後進入首頁', async () => {
   await submit(USER.email, 'abcd1234');
 
   expect(await screen.findByText('首頁內容')).toBeInTheDocument();
-  expect(login).toHaveBeenCalledWith({ email: USER.email, password: 'abcd1234' });
+  expect(login).toHaveBeenCalledWith({
+    email: USER.email,
+    password: 'abcd1234',
+    captchaToken: TEST_CAPTCHA_TOKEN,
+  });
 });
 
 it('登入後回到原本要去的頁面', async () => {
@@ -92,7 +107,7 @@ it('FR-AUTH-03 信箱未驗證時提示到信箱驗證，並可重寄驗證信',
 
   await userEvent.click(screen.getByRole('button', { name: '沒收到驗證信？' }));
 
-  expect(resend).toHaveBeenCalledWith(USER.email);
+  expect(resend).toHaveBeenCalledWith(USER.email, TEST_CAPTCHA_TOKEN);
   expect(await screen.findByText('驗證信已重寄')).toBeInTheDocument();
 });
 
@@ -108,7 +123,12 @@ it('依設計稿提供「忘記密碼？」與「立即註冊」連結', async (
 });
 
 it('FR-AUTH-13 未建立角色的帳號登入後進入建立角色', async () => {
-  vi.spyOn(authService, 'login').mockResolvedValue({ ...USER, hasProfile: false });
+  vi.spyOn(authService, 'login').mockResolvedValue({
+    ...USER,
+    hasProfile: false,
+    hasPassword: true,
+    googleLinked: false,
+  });
   renderLogin({ pathname: '/login', state: { from: { pathname: '/history' } } });
 
   await submit(USER.email, 'abcd1234');
@@ -155,12 +175,67 @@ it('NFR-COM-08 網路錯誤時以一般用語說明，不顯示錯誤碼', async
   expect(screen.queryByText(/network/)).not.toBeInTheDocument();
 });
 
-it('FR-AUTH-12 Google 登入是後續功能，按下只提示即將開放', async () => {
+it('FR-AUTH-12 按「使用 Google 登入」導向後端的 Google 登入', async () => {
   const user = userEvent.setup();
   renderLogin();
 
   await user.click(await screen.findByRole('button', { name: '使用 Google 登入' }));
 
-  expect(await screen.findByText('Google 登入即將開放')).toBeInTheDocument();
+  expect(startGoogleSignIn).toHaveBeenCalledOnce();
   expect(screen.getByText('其他登入方式')).toBeInTheDocument();
+});
+
+it('AC-AUTH-26 Google 登入取消或失敗導回登入頁時顯示提示，且仍是未登入', async () => {
+  renderLogin('/login?google=failed');
+
+  expect(await screen.findByText('Google 登入失敗，請再試一次')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '登入' })).toBeInTheDocument();
+});
+
+// NFR-AUTH-07：登入與重寄驗證信要先通過機器人驗證（215-abuse-protection）
+it('AC-AUTH-21 a failed bot check asks the visitor to verify again：還沒有驗證結果時不送出', async () => {
+  turnstileDouble.mode = 'none';
+  const login = vi.spyOn(authService, 'login').mockResolvedValue(USER);
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('請重新完成驗證')).toBeInTheDocument();
+  expect(login).not.toHaveBeenCalled();
+  expect(turnstileDouble.resets).toContain('login');
+});
+
+it('AC-AUTH-21 a failed bot check asks the visitor to verify again：API 回 captcha_failed', async () => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(400, 'captcha_failed'));
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('請重新完成驗證')).toBeInTheDocument();
+  expect(screen.queryByText('captcha_failed')).not.toBeInTheDocument();
+  // 帳密沒有錯，欄位不標成帳密錯誤
+  expect(screen.queryByText('信箱或密碼錯誤，請再試一次')).not.toBeInTheDocument();
+  expect(turnstileDouble.resets).toContain('login');
+});
+
+it('AC-AUTH-21 a failed bot check asks the visitor to verify again：重寄驗證信沒通過', async () => {
+  vi.spyOn(authService, 'login').mockRejectedValue(new ApiError(403, 'email_not_verified'));
+  vi.spyOn(authService, 'resendSignup').mockRejectedValue(new ApiError(400, 'captcha_failed'));
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+  await userEvent.click(await screen.findByRole('button', { name: '沒收到驗證信？' }));
+
+  expect(await screen.findByText('請重新完成驗證')).toBeInTheDocument();
+  expect(turnstileDouble.resets).toContain('resend_signup');
+});
+
+it('AC-AUTH-22 a passed bot check keeps the existing flow', async () => {
+  const login = vi.spyOn(authService, 'login').mockResolvedValue(USER);
+  renderLogin();
+
+  await submit(USER.email, 'abcd1234');
+
+  expect(await screen.findByText('首頁內容')).toBeInTheDocument();
+  expect(login).toHaveBeenCalledWith(expect.objectContaining({ captchaToken: TEST_CAPTCHA_TOKEN }));
 });

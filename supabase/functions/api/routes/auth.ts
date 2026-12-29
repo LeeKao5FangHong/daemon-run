@@ -21,7 +21,6 @@ import {
   noContent,
   signedIn,
 } from '../openapi.ts';
-import { hasProfile } from '../services/account.ts';
 import {
   logIn,
   logOut,
@@ -29,7 +28,7 @@ import {
   resendSignup,
   resetPassword,
   signUp,
-  toCurrentUser,
+  currentUserOf,
   verifyEmail,
   verifyResetCode,
 } from '../services/auth.ts';
@@ -63,7 +62,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
       request: { body: jsonBody(signupRequestSchema) },
       responses: {
         202: jsonResponse(signupResponseSchema, '已寄出驗證信'),
-        ...errorResponses('invalid_request', 'email_taken', 'rate_limited'),
+        ...errorResponses('invalid_request', 'captcha_failed', 'email_taken', 'rate_limited'),
       },
     }),
     async (c) => {
@@ -81,10 +80,14 @@ export function registerAuthRoutes(deps: ApiDeps) {
       summary: '重寄驗證信',
       description: '只寄給未驗證的帳號；任何信箱都回傳 204（FR-AUTH-03）。',
       request: { body: jsonBody(resendSignupRequestSchema) },
-      responses: { 204: noContent, ...errorResponses('invalid_request', 'rate_limited') },
+      responses: {
+        204: noContent,
+        ...errorResponses('invalid_request', 'captcha_failed', 'rate_limited'),
+      },
     }),
     async (c) => {
-      await resendSignup(requestDeps(deps, c), c.req.valid('json').email);
+      const { email, captchaToken } = c.req.valid('json');
+      await resendSignup(requestDeps(deps, c), email, captchaToken);
       return c.body(null, 204);
     },
   );
@@ -133,6 +136,7 @@ export function registerAuthRoutes(deps: ApiDeps) {
         200: jsonResponse(currentUserSchema, '已登入'),
         ...errorResponses(
           'invalid_request',
+          'captcha_failed',
           'invalid_credentials',
           'email_not_verified',
           'account_locked',
@@ -193,14 +197,11 @@ export function registerAuthRoutes(deps: ApiDeps) {
     async (c) => {
       const session = c.get('session');
       return c.json(
-        toCurrentUser(
-          {
-            id: session.userId,
-            email: session.email,
-            email_confirmed_at: session.emailVerified ? 'verified' : undefined,
-          },
-          await hasProfile(deps.admin, session.userId),
-        ),
+        await currentUserOf(deps, {
+          id: session.userId,
+          email: session.email,
+          email_confirmed_at: session.emailVerified ? 'verified' : undefined,
+        }),
         200,
       );
     },
@@ -215,10 +216,14 @@ export function registerAuthRoutes(deps: ApiDeps) {
       description:
         '不論 Email 是否已註冊都回傳 204；只有已註冊者收到 6 位數驗證碼。同一 Email 兩次申請須間隔 60 秒（FR-AUTH-09、NFR-AUTH-02、AC-AUTH-16）。',
       request: { body: jsonBody(forgotPasswordRequestSchema) },
-      responses: { 204: noContent, ...errorResponses('invalid_request', 'rate_limited') },
+      responses: {
+        204: noContent,
+        ...errorResponses('invalid_request', 'captcha_failed', 'rate_limited'),
+      },
     }),
     async (c) => {
-      await requestPasswordResetCode(requestDeps(deps, c), c.req.valid('json').email);
+      const { email, captchaToken } = c.req.valid('json');
+      await requestPasswordResetCode(requestDeps(deps, c), email, captchaToken);
       return c.body(null, 204);
     },
   );

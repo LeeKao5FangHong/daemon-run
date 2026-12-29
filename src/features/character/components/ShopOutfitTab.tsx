@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CloseIcon } from '@/components/icons/CloseIcon';
 import { ChevronRightIcon } from '@/components/icons/ChevronRightIcon';
 import { SearchIcon } from '@/components/icons/SearchIcon';
 import { Switch } from '@/components/Switch';
+import { prefersStillness } from '@/lib/motion';
 import { zhTW } from '@/locales/zh-TW';
 
 import type { AccessoryCategory, AccessoryEntry, ColorEntry } from '../types';
@@ -14,7 +15,6 @@ const text = zhTW.shop;
 type Ownership = 'all' | 'unowned';
 const OWNERSHIPS: readonly Ownership[] = ['all', 'unowned'];
 type Category = 'color' | AccessoryCategory;
-const FILTER_PAGE_SIZE = 4;
 const CATEGORIES: readonly Category[] = ['color', 'face', 'hat', 'accessory', 'sock', 'special'];
 // 排序時顏色放在配件後面：預設畫面先看到可以買的服飾
 const SORT_ORDER: readonly Category[] = ['face', 'hat', 'accessory', 'sock', 'special', 'color'];
@@ -40,7 +40,7 @@ function Chip({ isSelected, onClick, children }: ChipProps) {
   );
 }
 
-// 類別篩選一次最多顯示四個選項，左右箭頭翻頁；翻到頭的那一側箭頭變灰
+// 類別篩選左右兩端的箭頭；捲到頭的那一側箭頭變灰
 function PageArrow({
   direction,
   isDisabled,
@@ -63,6 +63,57 @@ function PageArrow({
   );
 }
 
+// 類別篩選：所有類別排成一列，寬度放得下幾個就看到幾個；可以左右滑，也可以按兩端箭頭捲一整頁
+function CategoryScroller({ children }: { children: ReactNode }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ canPrev: false, canNext: false });
+
+  const updateEdges = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const canPrev = list.scrollLeft > 1;
+    const canNext = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+    setEdges((old) =>
+      old.canPrev === canPrev && old.canNext === canNext ? old : { canPrev, canNext },
+    );
+  }, []);
+
+  useEffect(() => {
+    updateEdges();
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    // 螢幕寬度（例如平板轉向）改變時，重新判斷兩端箭頭
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [updateEdges]);
+
+  const scrollPage = (direction: -1 | 1) =>
+    listRef.current?.scrollBy({
+      left: direction * (listRef.current.clientWidth - 24),
+      behavior: prefersStillness() ? 'auto' : 'smooth',
+    });
+
+  return (
+    <>
+      <PageArrow direction="prev" isDisabled={!edges.canPrev} onClick={() => scrollPage(-1)} />
+      <fieldset
+        aria-label={text.filterLabel}
+        className="m-0 min-w-0 flex-1 border-0 p-0 lg:w-60 lg:flex-none"
+      >
+        <div
+          ref={listRef}
+          onScroll={updateEdges}
+          className="flex snap-x snap-proximity scroll-px-0.5 gap-1 overflow-x-auto overscroll-x-contain px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {children}
+        </div>
+      </fieldset>
+      <PageArrow direction="next" isDisabled={!edges.canNext} onClick={() => scrollPage(1)} />
+    </>
+  );
+}
+
 type ShopOutfitTabProps = {
   items: readonly AccessoryEntry[];
   colors: readonly ColorEntry[];
@@ -76,7 +127,6 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
   const [category, setCategory] = useState<Category | null>(null);
   const [keyword, setKeyword] = useState('');
   const [hideOwned, setHideOwned] = useState(false);
-  const [filterPage, setFilterPage] = useState(0);
   const trimmed = keyword.trim().toLowerCase();
   const shown = [...items, ...colors]
     .filter((item) => !item.isOwned || (ownership === 'all' && !hideOwned))
@@ -92,7 +142,7 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 手機：搜尋一行／擁有狀態與最右的開關一行／類別整條一行（左右箭頭固定在兩端，每頁最多四個選項）。
+      {/* 手機：搜尋一行／擁有狀態與最右的開關一行／類別整條一行（左右箭頭固定在兩端，選項可左右滑，放不下的往旁邊捲）。
           電腦：搜尋與開關一行／擁有狀態靠左、類別靠右同一行（類別區固定寬度，箭頭位置不隨頁面移動） */}
       <div className="grid grid-cols-[1fr_auto] items-center gap-2 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         {/* 搜尋框樣式同徽章成就：白色圓角、淺陰影、聚焦時綠框；有字時右邊多一個清除鈕 */}
@@ -139,33 +189,18 @@ export function ShopOutfitTab({ items, colors, onBuy }: ShopOutfitTabProps) {
           ))}
         </fieldset>
         <div className="col-span-full row-start-3 flex min-w-0 items-center gap-1 lg:col-span-2 lg:col-start-2 lg:row-start-2 lg:justify-end">
-          <PageArrow
-            direction="prev"
-            isDisabled={filterPage === 0}
-            onClick={() => setFilterPage(filterPage - 1)}
-          />
-          <fieldset
-            aria-label={text.filterLabel}
-            className="m-0 flex min-w-0 flex-1 gap-1 border-0 p-0 py-1 lg:w-60 lg:flex-none"
-          >
-            {CATEGORIES.slice(
-              filterPage * FILTER_PAGE_SIZE,
-              (filterPage + 1) * FILTER_PAGE_SIZE,
-            ).map((key) => (
-              <Chip
-                key={key}
-                isSelected={key === category}
-                onClick={() => setCategory(key === category ? null : key)}
-              >
-                {text.filters[key]}
-              </Chip>
+          <CategoryScroller>
+            {CATEGORIES.map((key) => (
+              <div key={key} className="flex-none snap-start">
+                <Chip
+                  isSelected={key === category}
+                  onClick={() => setCategory(key === category ? null : key)}
+                >
+                  {text.filters[key]}
+                </Chip>
+              </div>
             ))}
-          </fieldset>
-          <PageArrow
-            direction="next"
-            isDisabled={(filterPage + 1) * FILTER_PAGE_SIZE >= CATEGORIES.length}
-            onClick={() => setFilterPage(filterPage + 1)}
-          />
+          </CategoryScroller>
         </div>
       </div>
       {shown.length === 0 ? (

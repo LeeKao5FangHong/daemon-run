@@ -30,6 +30,8 @@ it('已登入時開啟 / 顯示首頁', async () => {
     email: 'ming@example.com',
     emailVerified: true,
     hasProfile: true,
+    hasPassword: true,
+    googleLinked: false,
   });
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(HOME_PROFILE);
   render(<App />);

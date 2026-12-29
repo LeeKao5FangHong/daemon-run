@@ -10,8 +10,10 @@ import { registerAccessKeyRoutes } from './routes/accessKeys.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
+import { registerGoogleAuthRoutes } from './routes/googleAuth.ts';
 import { registerFriendRoutes } from './routes/friends.ts';
 import { registerCharacterRoutes } from './routes/character.ts';
+import { registerGemOrderRoutes } from './routes/gemOrders.ts';
 import { registerJobRoutes } from './routes/jobs.ts';
 import { registerNotificationRoutes } from './routes/notifications.ts';
 import { registerTagRoutes } from './routes/tags.ts';
@@ -35,6 +37,7 @@ export function createApp(deps: ApiDeps) {
           : { remainingAttempts: error.remainingAttempts }),
         ...(error.shortfall === undefined ? {} : { shortfall: error.shortfall }),
       };
+      if (error.retryAfterSec !== undefined) c.header('Retry-After', String(error.retryAfterSec));
       return c.json({ error: body }, error.status as 400);
     }
     if (error instanceof ZodError) return c.json({ error: { code: 'invalid_request' } }, 400);
@@ -57,6 +60,7 @@ export function createApp(deps: ApiDeps) {
   });
 
   app.route('/', registerAuthRoutes(deps));
+  app.route('/', registerGoogleAuthRoutes(deps));
   app.route('/', registerAccountRoutes(deps));
   app.route('/', registerAccessKeyRoutes(deps));
   app.route('/', registerActivityRoutes(deps));
@@ -66,6 +70,7 @@ export function createApp(deps: ApiDeps) {
   app.route('/', registerJobRoutes(deps));
   app.route('/', registerFriendRoutes(deps));
   app.route('/', registerCharacterRoutes(deps));
+  app.route('/', registerGemOrderRoutes(deps));
   if (deps.testEndpoints) app.route('/', registerTestToolRoutes(deps));
 
   app.doc31('/openapi.json', {
@@ -80,6 +85,7 @@ export function createApp(deps: ApiDeps) {
         '- 時間點一律是 epoch 毫秒（UTC）；日期是使用者時區的 YYYY-MM-DD。',
         '- 用 Cookie 登入時，POST、PUT、PATCH、DELETE 要帶 `X-Requested-With: daemon-run`。',
         '- 個人存取金鑰（`Authorization: Bearer drk_...`）只能 GET 運動紀錄、趨勢與標籤；其他方法與端點回傳 access_key_forbidden；每把金鑰每分鐘最多 60 次，超過回傳 rate_limited。',
+        '- 登入後的 API 依使用者每分鐘限制次數（讀取 120、一般寫入 30、GPX 匯入與 GPS 上傳 10），超過時回 429 rate_limited 並帶 Retry-After（秒）。',
         '- v1 內只做相容的變更；不相容的變更會開 /api/v2。',
       ].join('\n'),
     },
