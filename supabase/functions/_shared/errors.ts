@@ -33,6 +33,8 @@ export const endpointErrorStatus = {
   item_not_owned: 403,
   already_owned: 409,
   insufficient_coins: 409,
+  // 沒有密碼的帳號做敏感操作前，要先在 5 分鐘內重新用 Google 登入確認（FR-ACC-14）
+  reauth_required: 403,
   // 鹹酥雞付款（#216）：綠界設定缺少，暫時不能建立訂單
   payment_unavailable: 503,
   // 鹹酥雞兌換荷包蛋（#266）：鹹酥雞不足

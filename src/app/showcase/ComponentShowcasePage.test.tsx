@@ -22,6 +22,8 @@ it('從選單切換到元件展示頁，看得到各區塊', async () => {
     email: 'ming@example.com',
     emailVerified: true,
     hasProfile: true,
+    hasPassword: true,
+    googleLinked: false,
   });
   // 首頁要讀個人資料（暱稱、目標、時區）
   vi.spyOn(userApi, 'getProfile').mockResolvedValue({

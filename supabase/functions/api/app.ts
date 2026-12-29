@@ -10,6 +10,7 @@ import { registerAccessKeyRoutes } from './routes/accessKeys.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
+import { registerGoogleAuthRoutes } from './routes/googleAuth.ts';
 import { registerFriendRoutes } from './routes/friends.ts';
 import { registerCharacterRoutes } from './routes/character.ts';
 import { registerGemOrderRoutes } from './routes/gemOrders.ts';
@@ -59,6 +60,7 @@ export function createApp(deps: ApiDeps) {
   });
 
   app.route('/', registerAuthRoutes(deps));
+  app.route('/', registerGoogleAuthRoutes(deps));
   app.route('/', registerAccountRoutes(deps));
   app.route('/', registerAccessKeyRoutes(deps));
   app.route('/', registerActivityRoutes(deps));

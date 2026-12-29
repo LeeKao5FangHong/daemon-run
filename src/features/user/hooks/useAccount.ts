@@ -16,7 +16,7 @@ export function useAccount() {
 
   // 後端已登出所有裝置；前端同登出一樣清掉登入狀態與快取（AC-ACC-03）
   const requestDeletion = useMutation({
-    mutationFn: (password: string) => accountApi.requestDeletion(password),
+    mutationFn: (password?: string) => accountApi.requestDeletion(password),
     onSuccess: () => clearSignedInData(queryClient),
   });
 

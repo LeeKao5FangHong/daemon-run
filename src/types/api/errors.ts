@@ -35,6 +35,7 @@ export const errorCodeSchema = z.enum([
   'item_not_owned',
   'already_owned',
   'insufficient_coins',
+  'reauth_required',
   'payment_unavailable',
   // 鹹酥雞兌換荷包蛋：鹹酥雞不足（07-character/coins.md FR-COIN-09）
   'insufficient_gems',
