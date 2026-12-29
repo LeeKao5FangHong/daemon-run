@@ -50,7 +50,8 @@ export function HomeFriendTile({ className }: { className: string }) {
   return (
     <Link to="/friends" data-sfx="button" className={className}>
       <span className="mx-auto mb-1 flex size-12 items-center justify-center">
-        <UserIcon className="size-12" />
+        {/* 線條和其他捷徑一致（畫面上約 2.7px）：這個圖示的畫布是 22，size-12 會偏粗，所以調細 */}
+        <UserIcon className="size-12 **:[stroke-width:1.22]" />
       </span>
       {zhTW.menu.friends}
       {hasRequests && <FriendRequestAlert />}
