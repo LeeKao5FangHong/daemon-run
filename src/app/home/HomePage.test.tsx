@@ -410,7 +410,7 @@ describe('首頁（#68）', () => {
     // 本週的查詢有日期下限，回空；沒有日期條件的「有沒有任何紀錄」查詢回一筆較早的
     getActivities.mockImplementation((filters) =>
       Promise.resolve({
-        items: filters.fromDay === null ? [record('2026-01-05', { type: 'cycling' })] : [],
+        items: filters.fromDay === null ? [record('2026-01-05', { type: 'ride' })] : [],
         nextCursor: null,
       }),
     );
