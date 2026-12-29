@@ -62,6 +62,8 @@ function appWith(options: FakeOptions = {}) {
     admin,
     mail: { signUp: vi.fn(), resendSignup: vi.fn(), sendPasswordResetCode: vi.fn() },
     email: { send: vi.fn() },
+    captcha: { verify: async () => false },
+    rateLimits: { read: 1, write: 1, heavy: 1 },
   };
   return { app: createApp(deps), calls };
 }
