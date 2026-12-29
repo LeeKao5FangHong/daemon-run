@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogFrameContext } from '@/components/dialogFrame';
+import { ApiError } from '@/lib/apiError';
 import { dismissToast, getToast } from '@/lib/toastStore';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -415,6 +416,32 @@ describe('商店', () => {
 
     await waitFor(() => expect(getToast()).toBe(shop.exchange.success));
     expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
+  });
+
+  it('NFR-COM-08、AC-COIN-15：兌換失敗時說明並可重試，重試用同一個請求識別碼', async () => {
+    const user = userEvent.setup();
+    dismissToast();
+    const exchange = vi
+      .spyOn(shopApi, 'exchangeGems')
+      .mockRejectedValueOnce(new ApiError(409, 'insufficient_gems'));
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addCoins }));
+    await user.click(screen.getByRole('button', { name: shop.exchange.submit }));
+    const confirmDialog = screen.getByRole('dialog', { name: shop.exchange.confirmTitle });
+    const confirm = within(confirmDialog).getByRole('button', { name: shop.exchange.confirm });
+    await user.click(confirm);
+
+    expect(await within(confirmDialog).findByRole('alert')).toHaveTextContent(shop.exchange.failed);
+    expect(await shopApi.getWallet()).toMatchObject({ gemBalance: 12 });
+    await waitFor(() => expect(confirm).toBeEnabled());
+
+    await user.click(confirm);
+
+    await waitFor(() => expect(getToast()).toBe(shop.exchange.success));
+    expect(exchange).toHaveBeenCalledTimes(2);
+    const [first, second] = exchange.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    expect(await shopApi.getWallet()).toMatchObject({ gemBalance: 11 });
   });
 
   it('AC-SHOP-10 gem tab shows five packs', async () => {

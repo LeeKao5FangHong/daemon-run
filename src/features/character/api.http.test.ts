@@ -154,6 +154,29 @@ describe('httpShopApi', () => {
       { type: 'weekly_goal', amount: 10 },
     ]);
   });
+
+  it('AC-COIN-14 兌換送出數量與請求識別碼，回傳兌換後的餘額', async () => {
+    const fetchMock = respond({ wallet: { coinBalance: 60, gemBalance: 10 } });
+
+    const result = await httpShopApi.exchangeGems({ gems: 40, requestId: REQUEST_ID });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/shop/exchanges');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ gems: 40, requestId: REQUEST_ID });
+    expect(result).toEqual({ wallet: { coinBalance: 60, gemBalance: 10 } });
+  });
+
+  it('AC-COIN-15 鹹酥雞不足時丟出 insufficient_gems', async () => {
+    respond({ error: { code: 'insufficient_gems' } }, 409);
+
+    const error = await httpShopApi
+      .exchangeGems({ gems: 40, requestId: REQUEST_ID })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: 'insufficient_gems', status: 409 });
+  });
 });
 
 describe('httpShopApi 鹹酥雞訂單（#216）', () => {

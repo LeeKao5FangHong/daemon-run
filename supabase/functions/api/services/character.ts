@@ -11,6 +11,8 @@ import {
   type CharacterLookResponse,
   type CoinGrantItem,
   type CoinGrantListResponse,
+  type ExchangeRequest,
+  type ExchangeResponse,
   type ColorListResponse,
   type PurchaseRequest,
   type PurchaseResponse,
@@ -311,4 +313,24 @@ export async function purchaseItem(
     itemKind: request.itemKind,
     itemId: request.itemId,
   };
+}
+
+type ExchangeResult =
+  WalletResponse | { error: 'invalid_request' | 'insufficient_gems' | 'conflict' };
+
+/** 鹹酥雞換荷包蛋：匯率、餘額與重送由資料庫函式 exchange_gems 在同一個交易判定（FR-COIN-09、NFR-COIN-03、04） */
+export async function exchangeGems(
+  admin: SupabaseClient,
+  userId: string,
+  request: ExchangeRequest,
+): Promise<ExchangeResponse> {
+  const { data, error } = await admin.rpc('exchange_gems', {
+    p_user_id: userId,
+    p_gems: request.gems,
+    p_request_id: request.requestId,
+  });
+  if (error) throw error;
+  const result = data as ExchangeResult;
+  if ('error' in result) throw new EndpointError(result.error);
+  return { wallet: { coinBalance: result.coinBalance, gemBalance: result.gemBalance } };
 }

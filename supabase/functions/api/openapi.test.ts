@@ -85,6 +85,7 @@ const designRoutes = [
   'get /gem-orders/{id}',
   'post /payments/ecpay/notify',
   'post /payments/ecpay/return',
+  'post /shop/exchanges',
   'get /openapi.json',
 ];
 
