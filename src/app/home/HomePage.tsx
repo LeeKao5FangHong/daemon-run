@@ -58,6 +58,12 @@ const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whit
 const CLAIMED_CLASS = 'rounded-full bg-sky px-3 text-[1rem] leading-6 font-bold text-ink';
 // 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）
 const CLAIMED_OFFSET = 'ml-2.5';
+// 捷徑圖示的線條粗細統一為畫面上約 2.7px（運動紀錄、總覽、商店的粗細）：
+// 通知、設定的畫布是 24，放大後會偏粗，所以調細（通知 size-12：1.33；設定 size-10：1.6）
+const TILE_ICON_STROKE: Record<string, string> = {
+  '/notifications': '**:[stroke-width:1.33]',
+  '/profile': '**:[stroke-width:1.6]',
+};
 const LINKS = [
   { to: '/history', label: copy.links.records, Icon: NotebookIcon },
   { to: '/trends', label: copy.links.overview, Icon: ChartIcon },
@@ -286,7 +292,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                   ) : (
                     <span className="mx-auto mb-1 flex size-12 items-center justify-center">
                       {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
-                      <Icon className={to === '/profile' ? 'size-10' : 'size-12'} />
+                      <Icon
+                        className={`${to === '/profile' ? 'size-10' : 'size-12'} ${TILE_ICON_STROKE[to] ?? ''}`}
+                      />
                     </span>
                   )}
                   {/* 有還沒看過的徽章：圖示上色，按鈕右上角加紅色「!」（不蓋住圖示）；進過徽章列表後恢復 */}
