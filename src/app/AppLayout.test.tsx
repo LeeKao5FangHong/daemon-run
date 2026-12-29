@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { notifyApi } from '@/features/notify/api';
 import { userApi } from '@/features/user/api';
 import { zhTW } from '@/locales/zh-TW';
 import type { Profile } from '@/types/api/account';
@@ -41,7 +42,47 @@ async function menuLinks() {
   return within(screen.getByRole('dialog', { name: zhTW.nav.menu })).getAllByRole('link');
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  vi.restoreAllMocks();
+  cleanup();
+});
+
+describe('鈴鐺的通知視窗', () => {
+  it('好友通知和通知頁一樣顯示好友頭像（視窗也在通知圖示的提供範圍內）', async () => {
+    vi.spyOn(notifyApi, 'getNotifications').mockResolvedValue({
+      items: [
+        {
+          id: 'n1',
+          type: 'friend_nudge',
+          title: '好友提醒',
+          body: '小愛 提醒你去運動！',
+          link: null,
+          createdAt: Date.now(),
+          readAt: null,
+          icon: {
+            kind: 'friend',
+            friendId: 'f1',
+            look: {
+              colorId: 'default',
+              faceId: null,
+              hatId: null,
+              accessoryId: null,
+              sockId: null,
+              specialId: null,
+            },
+          },
+        },
+      ],
+      nextCursor: null,
+      unreadCount: 1,
+    });
+    renderAt('/history');
+    await userEvent.click(screen.getByRole('link', { name: new RegExp(zhTW.nav.notifications) }));
+    const popup = await screen.findByRole('dialog', { name: zhTW.nav.notifications });
+    await within(popup).findByText('好友提醒');
+    expect(popup.querySelector('[data-icon="friend"]')).not.toBeNull();
+  });
+});
 
 describe('NFR-COM-05 手機版頁首的通知與選單按鈕', () => {
   it.each(['/history', '/history/deleted', '/history/a1'])('%s 手機版有通知與選單按鈕', (url) => {
