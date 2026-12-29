@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -440,6 +440,49 @@ describe('商店', () => {
     await user.click(screen.getByRole('button', { name: shop.filters.face }));
     expect(screen.queryByText('棒球帽')).not.toBeInTheDocument();
     expect(screen.getByText('圓框眼鏡')).toBeInTheDocument();
+  });
+
+  it('AC-SHOP-02：六個類別都排在同一列，放不下的可以左右捲', async () => {
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    for (const key of ['color', 'face', 'hat', 'accessory', 'sock', 'special'] as const) {
+      expect(screen.getByRole('button', { name: shop.filters[key] })).toBeInTheDocument();
+    }
+  });
+
+  it('AC-SHOP-02：類別兩端箭頭依捲動位置啟用，按下去捲一整頁', async () => {
+    const user = userEvent.setup();
+    const scrollBy = vi.fn();
+    Element.prototype.scrollBy = scrollBy;
+    const sizes = { scrollWidth: 400, clientWidth: 200 };
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(
+      () => sizes.scrollWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+      () => sizes.clientWidth,
+    );
+    renderAt('/shop');
+    await screen.findByText('棒球帽');
+    const prev = screen.getByRole('button', { name: shop.prevFilters });
+    const next = screen.getByRole('button', { name: shop.nextFilters });
+    // 一開始在最左邊：只能往右
+    expect(prev).toBeDisabled();
+    expect(next).toBeEnabled();
+
+    await user.click(next);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: 176 }));
+
+    // 滑到最右邊（用手滑也一樣會更新）：只能往左
+    const list = screen.getByRole('group', { name: shop.filterLabel })
+      .firstElementChild as HTMLElement;
+    list.scrollLeft = 200;
+    fireEvent.scroll(list);
+    expect(prev).toBeEnabled();
+    expect(next).toBeDisabled();
+    await user.click(prev);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: -176 }));
+    vi.restoreAllMocks();
+    delete (Element.prototype as { scrollBy?: unknown }).scrollBy;
   });
 
   it('AC-SHOP-02：擁有狀態與類別可一起篩選，顏色類顯示顏色卡片', async () => {
