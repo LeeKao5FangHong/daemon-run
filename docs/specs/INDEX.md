@@ -88,7 +88,7 @@ status: draft
 | 檔案                                                     | 涵蓋內容                   | 編號範圍       | 相依               | 何時讀                      |
 | -------------------------------------------------------- | -------------------------- | -------------- | ------------------ | --------------------------- |
 | [shared/README.md](shared/README.md)                     | 共用檔案目錄               | —              | —                  | 找共用規範時                |
-| [shared/nfr-common.md](shared/nfr-common.md)             | 共用非功能需求與功能頁對照 | NFR-COM-01..13 | —                  | 功能頁引用 NFR-COM-xx 時    |
+| [shared/nfr-common.md](shared/nfr-common.md)             | 共用非功能需求與功能頁對照 | NFR-COM-01..14 | —                  | 功能頁引用 NFR-COM-xx 時    |
 | [shared/glossary.md](shared/glossary.md)                 | 詞彙表                     | —              | —                  | 不確定名詞或程式名稱時      |
 | [shared/data-conventions.md](shared/data-conventions.md) | 單位、實體關聯、ParamSet   | —              | —                  | 設計資料表、API、計算邏輯時 |
 | [shared/api-errors.md](shared/api-errors.md)             | API 錯誤代碼               | —              | shared/nfr-common  | 做 API 或處理錯誤訊息時     |
