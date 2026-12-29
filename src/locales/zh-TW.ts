@@ -1647,8 +1647,8 @@ export const zhTW = {
       logsShow: '使用紀錄',
       logsHide: '收合',
       logsToggleLabel: (name: string) => `金鑰 ${name} 的使用紀錄`,
-      logsHint:
-        '最近 100 次呼叫，只記時間、路徑與結果，不記內容。看到不是你的呼叫，請撤銷這把金鑰。',
+      logsHint: '最近 100 次呼叫，只記時間、路徑與結果，不記內容。',
+      logsWarning: '看到不是你的呼叫，請撤銷這把金鑰。',
       logsEmpty: '還沒有使用紀錄',
       logsFailed: '讀取使用紀錄失敗，請稍後再試',
       logResult: {

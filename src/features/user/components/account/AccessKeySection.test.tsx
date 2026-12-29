@@ -172,10 +172,23 @@ it('使用紀錄預設收合；展開才讀，顯示時間、路徑、結果與�
 
   await user.click(screen.getByRole('button', { name: '金鑰 筆電 MCP 的使用紀錄' }));
 
-  expect(await screen.findByText('GET /tags')).toBeInTheDocument();
-  expect(screen.getByText('成功（200）')).toBeInTheDocument();
+  // 展開後提示文字分成兩段：說明不換行，警告粗體
+  expect(
+    await screen.findByText('最近 100 次呼叫，只記時間、路徑與結果，不記內容。'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('看到不是你的呼叫，請撤銷這把金鑰。')).toHaveClass('font-bold');
+  // 撤銷鈕和使用紀錄在不同層：使用紀錄展開不會改變撤銷鈕所在那一列的高度
+  const revoke = screen.getByRole('button', { name: '撤銷金鑰 筆電 MCP' });
+  // 方法粗體、路徑一般字重
+  const getMethod = await screen.findByText('GET');
+  expect(getMethod).toHaveClass('font-bold');
+  expect(revoke.parentElement).not.toContainElement(getMethod);
+  expect(screen.getAllByText('/tags')).toHaveLength(2);
+  // 成功綠字、失敗紅字
+  expect(screen.getByText('成功（200）')).toHaveClass('text-green-deep');
+  expect(screen.getByText('被擋下（403）')).toHaveClass('text-error');
   expect(screen.getByText('203.0.113.x')).toBeInTheDocument();
-  expect(screen.getByText('POST /tags')).toBeInTheDocument();
+  expect(screen.getByText('POST')).toHaveClass('font-bold');
   expect(screen.getByText('被擋下（403）')).toBeInTheDocument();
   expect(listLogs).toHaveBeenCalledWith(KEY.id);
 
