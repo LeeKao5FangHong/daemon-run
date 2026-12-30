@@ -34,6 +34,7 @@ import {
   VerifyEmailPage,
   WelcomePage,
 } from '@/features/user';
+import { isTestToolsEnabled } from '@/lib/testTools';
 
 import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
@@ -89,8 +90,8 @@ export const routes: RouteObject[] = [
           { path: '/profile', element: <ProfilePage /> },
         ],
       },
-      // 元件展示是開發用，不需要帳號
-      { path: '/components', element: <ComponentShowcaseRoute /> },
+      // 元件展示是開發用，不需要帳號；測試功能關閉時沒有這個網址（NFR-COM-14）
+      ...(isTestToolsEnabled ? [{ path: '/components', element: <ComponentShowcaseRoute /> }] : []),
     ],
   },
   // 登入、註冊、忘記密碼頁共用滿版背景
