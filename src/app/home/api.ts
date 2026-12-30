@@ -40,3 +40,19 @@ export async function loadWeekActivities(timeZone: string, now: number): Promise
   } while (cursor);
   return items;
 }
+
+/**
+ * 使用者有沒有任何一筆紀錄（不管日期、運動類型，隱藏的也算）。
+ * 首頁的鼓勵文字只在完全沒有紀錄時顯示，所以只讀第一頁、看有沒有項目
+ */
+export async function loadHasAnyActivity(): Promise<boolean> {
+  const page = await activityApi.getActivities({
+    ...NO_FILTERS,
+    includeHidden: true,
+    fromDay: null,
+    toDay: null,
+    sort: 'default',
+    cursor: null,
+  });
+  return page.items.length > 0;
+}

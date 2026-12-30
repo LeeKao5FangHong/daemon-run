@@ -336,7 +336,12 @@ export function AppLayout() {
           />
         )}
         {isLogoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
-        {isNotifyOpen && <NotificationPopup onClose={() => setNotifyOpen(false)} />}
+        {/* 跳窗裡的通知也要顯示好友頭像與徽章圖，所以同樣放進 NotificationVisualsContext */}
+        {isNotifyOpen && (
+          <NotificationVisualsContext value={notificationVisuals}>
+            <NotificationPopup onClose={() => setNotifyOpen(false)} />
+          </NotificationVisualsContext>
+        )}
         {isCalendarOpen && <MoodCalendarDialog onClose={() => setCalendarOpen(false)} />}
         {/* 放在版面上，換頁後提示仍看得到 */}
         <ToastHost />

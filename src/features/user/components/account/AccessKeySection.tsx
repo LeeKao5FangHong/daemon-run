@@ -6,6 +6,7 @@ import { Dialog } from '@/components/Dialog';
 import { FieldError } from '@/components/FieldError';
 import { AlertIcon } from '@/components/icons/AlertIcon';
 import { CopyIcon } from '@/components/icons/CopyIcon';
+import { TriangleDownIcon } from '@/components/icons/TriangleDownIcon';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SelectField } from '@/components/SelectField';
 import { TextField } from '@/components/TextField';
@@ -204,54 +205,14 @@ export function AccessKeySection({ onError }: { onError: (message: string) => vo
           {keys.map((key) => {
             const isExpired = key.expiresAt !== null && key.expiresAt <= now;
             return (
-              <li key={key.id} className="relative rounded-input border border-line p-3">
-                {/* 撤銷鈕在卡片右側垂直置中；內容右邊留出按鈕的位置 */}
-                <div className="flex flex-col gap-2 pr-24 @xl:pr-36">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate font-bold">{key.name}</span>
-                    <span className="font-mono text-small text-muted">{key.prefix}…</span>
-                    <span className="text-small text-muted">
-                      {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
-                    </span>
-                    {/* 手機版三項各一行；電腦版維持同一行，用「·」隔開 */}
-                    <div className="flex flex-col text-small text-muted @xl:block">
-                      <span>{text.createdAt(formatDate(key.createdAt))}</span>
-                      <span aria-hidden="true" className="hidden @xl:inline">
-                        {' · '}
-                      </span>
-                      <span>
-                        {key.expiresAt === null
-                          ? text.neverExpires
-                          : isExpired
-                            ? text.expired
-                            : text.expiresAt(formatDate(key.expiresAt))}
-                      </span>
-                      <span aria-hidden="true" className="hidden @xl:inline">
-                        {' · '}
-                      </span>
-                      <span>
-                        {key.lastUsedAt === null
-                          ? text.neverUsed
-                          : text.lastUsedAt(formatDate(key.lastUsedAt))}
-                      </span>
-                    </div>
-                  </div>
-                  <AccessKeyLogs
-                    keyId={key.id}
-                    keyName={key.name}
-                    formatDateTime={formatDateTime}
-                  />
-                </div>
-                <Button
-                  variant="danger"
-                  size="pill"
-                  className="absolute top-1/2 right-3 w-20! -translate-y-1/2 @xl:w-31!"
-                  aria-label={text.revokeLabel(key.name)}
-                  onClick={() => setToRevoke(key)}
-                >
-                  {text.revoke}
-                </Button>
-              </li>
+              <AccessKeyCard
+                key={key.id}
+                item={key}
+                isExpired={isExpired}
+                formatDate={formatDate}
+                formatDateTime={formatDateTime}
+                onRevoke={() => setToRevoke(key)}
+              />
             );
           })}
         </ul>
@@ -301,62 +262,148 @@ const resultLabel = (status: number) =>
           ? text.logResult.rateLimited
           : text.logResult.failed;
 
-// 一把金鑰最近的呼叫（#251）：展開才讀；只有時間、方法與路徑、結果與遮蔽後的來源
-function AccessKeyLogs({
-  keyId,
-  keyName,
+// 一把金鑰的卡片（#247、#251）：撤銷鈕固定在「收合時」卡片內容的垂直中心，
+// 展開的使用紀錄放在這一列下面，不影響撤銷鈕的位置
+function AccessKeyCard({
+  item: key,
+  isExpired,
+  formatDate,
   formatDateTime,
+  onRevoke,
 }: {
-  keyId: string;
-  keyName: string;
+  item: AccessKey;
+  isExpired: boolean;
+  formatDate: (epochMs: number) => string;
   formatDateTime: (epochMs: number) => string;
+  onRevoke: () => void;
 }) {
   const panelId = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const { logs, isLoading, error } = useAccessKeyLogs(keyId, isOpen);
 
   return (
-    <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        aria-label={text.logsToggleLabel(keyName)}
-        onClick={() => setIsOpen((open) => !open)}
-        className="focus-ring self-start text-small font-bold text-primary underline"
-      >
-        {isOpen ? text.logsHide : text.logsShow}
-      </button>
-      <div id={panelId} hidden={!isOpen}>
-        {isOpen &&
-          (isLoading ? null : error ? (
-            <p role="alert" className="text-small text-error">
-              {text.logsFailed}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <p className="text-small text-muted">{text.logsHint}</p>
-              {logs && logs.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-small">
-                  {logs.map((log: AccessKeyLog, index) => (
-                    <li key={`${log.at}-${index}`} className="flex flex-col @xl:flex-row @xl:gap-2">
-                      <span className="text-muted">{formatDateTime(log.at)}</span>
-                      <span className="font-mono break-all">
-                        {log.method} {log.path}
-                      </span>
-                      <span className={log.status >= 400 ? 'font-bold text-error' : ''}>
-                        {resultLabel(log.status)}（{log.status}）
-                      </span>
-                      {log.ipHint && <span className="font-mono text-muted">{log.ipHint}</span>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-small text-muted">{text.logsEmpty}</p>
-              )}
+    <li className="flex flex-col gap-2 rounded-input border border-line p-3">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="truncate font-bold">{key.name}</span>
+            <span className="font-mono text-small text-muted">{key.prefix}…</span>
+            <span className="text-small text-muted">
+              {text.scopesOf(key.scopes.map((scope) => text.scopeLabels[scope]).join('、'))}
+            </span>
+            {/* 手機版三項各一行；電腦版維持同一行，用「·」隔開 */}
+            <div className="flex flex-col text-small text-muted @xl:block">
+              <span>{text.createdAt(formatDate(key.createdAt))}</span>
+              <span aria-hidden="true" className="hidden @xl:inline">
+                {' · '}
+              </span>
+              <span>
+                {key.expiresAt === null
+                  ? text.neverExpires
+                  : isExpired
+                    ? text.expired
+                    : text.expiresAt(formatDate(key.expiresAt))}
+              </span>
+              <span aria-hidden="true" className="hidden @xl:inline">
+                {' · '}
+              </span>
+              <span>
+                {key.lastUsedAt === null
+                  ? text.neverUsed
+                  : text.lastUsedAt(formatDate(key.lastUsedAt))}
+              </span>
             </div>
-          ))}
+          </div>
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={panelId}
+            aria-label={text.logsToggleLabel(key.name)}
+            onClick={() => setIsOpen((open) => !open)}
+            className="focus-ring flex items-center gap-1 self-start text-small font-bold text-primary underline"
+          >
+            {isOpen ? text.logsHide : text.logsShow}
+            {isOpen && <TriangleDownIcon aria-hidden="true" className="size-4" />}
+          </button>
+        </div>
+        <Button
+          variant="danger"
+          size="pill"
+          className="w-20! shrink-0 @xl:w-31!"
+          aria-label={text.revokeLabel(key.name)}
+          onClick={onRevoke}
+        >
+          {text.revoke}
+        </Button>
       </div>
+      <div id={panelId} hidden={!isOpen}>
+        {isOpen && <AccessKeyLogs keyId={key.id} formatDateTime={formatDateTime} />}
+      </div>
+    </li>
+  );
+}
+
+// 一把金鑰最近的呼叫：展開才讀；只有時間、方法與路徑、結果與遮蔽後的來源
+function AccessKeyLogs({
+  keyId,
+  formatDateTime,
+}: {
+  keyId: string;
+  formatDateTime: (epochMs: number) => string;
+}) {
+  const { logs, isLoading, error } = useAccessKeyLogs(keyId, true);
+
+  return isLoading ? null : error ? (
+    <p role="alert" className="text-small text-error">
+      {text.logsFailed}
+    </p>
+  ) : (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1 text-small text-muted">
+        {/* 手機版這一句不換行：字級縮小到整句放得進卡片 */}
+        <p className="text-[0.75rem] whitespace-nowrap @xl:text-small">{text.logsHint}</p>
+        <p className="flex items-start gap-1 font-bold">
+          <AlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {text.logsWarning}
+        </p>
+      </div>
+      {logs && logs.length > 0 ? (
+        <ul className="flex flex-col text-small">
+          {logs.map((log: AccessKeyLog, index) => (
+            <li
+              key={`${log.at}-${index}`}
+              className="flex flex-col border-b border-line py-2 first:pt-0 last:border-b-0 last:pb-0 @xl:flex-row @xl:gap-2"
+            >
+              {/* 手機版日期與下一行（方法）之間空 8 px */}
+              <span className="mb-2 text-muted @xl:mb-0 @xl:w-44 @xl:shrink-0">
+                {formatDateTime(log.at)}
+              </span>
+              {/* 方法與路徑靠左、結果靠右，同一行 */}
+              <span className="flex items-start justify-between gap-3 @xl:flex-1">
+                <span className="min-w-0 font-mono break-all">
+                  <b className="font-bold">{log.method}</b> {log.path}
+                </span>
+                <span
+                  className={`shrink-0 whitespace-nowrap ${
+                    log.status >= 400
+                      ? 'font-bold text-error'
+                      : log.status < 300
+                        ? 'font-bold text-green-deep'
+                        : ''
+                  }`}
+                >
+                  {resultLabel(log.status)}（{log.status}）
+                </span>
+              </span>
+              {/* 電腦版 IP 欄固定寬度並靠右，沒有 IP 的那筆結果也對齊 */}
+              <span className="font-mono text-muted @xl:w-28 @xl:shrink-0 @xl:text-right">
+                {log.ipHint}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-small text-muted">{text.logsEmpty}</p>
+      )}
     </div>
   );
 }

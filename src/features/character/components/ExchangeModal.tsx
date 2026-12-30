@@ -20,7 +20,7 @@ type ExchangeModalProps = {
   onCancel: () => void;
 };
 
-// 用鹹酥雞換荷包蛋：預設 1 個，可逐一增減或直接跳到最小、最大值（規格沒有兌換，暫定）
+// 用鹹酥雞換荷包蛋：預設 1 個，可逐一增減、直接跳到最小、最大值，或直接輸入數字（規格沒有兌換，暫定）
 export function ExchangeModal({
   gemBalance,
   isPending,
@@ -28,11 +28,18 @@ export function ExchangeModal({
   onConfirm,
   onCancel,
 }: ExchangeModalProps) {
-  const [picked, setPicked] = useState(1);
+  // 數量用文字存：輸入時可以暫時清空，不會一刪就跳回 1
+  const [draft, setDraft] = useState('1');
   const [isConfirming, setConfirming] = useState(false);
   const canExchange = gemBalance >= 1;
   const max = Math.max(gemBalance, 1);
-  const gems = Math.min(picked, max);
+  const gems = Math.min(draft === '' ? 0 : Number(draft), max);
+  const setGems = (next: number) => setDraft(String(next));
+  // 只留數字、去掉開頭的 0；超過最大值就停在最大值，下方換算馬上跟著變
+  const typeGems = (value: string) => {
+    const digits = value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    setDraft(digits !== '' && Number(digits) > max ? String(max) : digits);
+  };
 
   const steps = [
     { label: text.min, symbol: '<<', next: 1, isDisabled: gems <= 1 },
@@ -46,7 +53,7 @@ export function ExchangeModal({
       type="button"
       aria-label={label}
       disabled={isDisabled}
-      onClick={() => setPicked(next)}
+      onClick={() => setGems(next)}
       className="focus-ring press-bounce flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-surface text-button font-bold disabled:cursor-not-allowed disabled:opacity-40 night:text-white"
     >
       {symbol}
@@ -90,7 +97,18 @@ export function ExchangeModal({
             {/* 第二行：調整數量 */}
             <div className="flex items-center justify-center gap-1.5">
               {steps.slice(0, 2).map(stepButton)}
-              <output className="min-w-16 text-title font-bold tabular-nums">{gems}</output>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                aria-label={text.amount}
+                value={draft === '' ? '' : String(gems)}
+                onChange={(event) => typeGems(event.target.value)}
+                // 離開輸入框時，空白或 0 回到最小值 1
+                onBlur={() => gems < 1 && setGems(1)}
+                className="focus-ring h-10 w-20 rounded-full border-2 border-primary bg-surface text-center text-title font-bold tabular-nums night:text-white"
+              />
               {steps.slice(2).map(stepButton)}
             </div>
             <p className="text-muted/70">{summary}</p>
@@ -109,7 +127,7 @@ export function ExchangeModal({
         <Button
           size="dialog"
           variant="primary"
-          disabled={!canExchange}
+          disabled={!canExchange || gems < 1}
           onClick={() => setConfirming(true)}
         >
           {text.submit}

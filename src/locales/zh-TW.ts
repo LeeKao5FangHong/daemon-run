@@ -92,7 +92,6 @@ export const zhTW = {
     weekTitle: '本週運動進度',
     // 每週目標是天數（FR-HOME-05）
     weekCount: (done: number, goal: number) => `${done} / ${goal} 天`,
-    weekDone: '已完成',
     achieved: '已達成',
     mood: { happy: '開心', neutral: '普通', sad: '難過' },
     empty: '還沒有運動紀錄，從今天開始吧！',
@@ -403,6 +402,7 @@ export const zhTW = {
       // 兩段分開：畫面上各自接自己的圖示
       summary: (gems: number, eggs: number) =>
         [`將使用 ${gems} 個鹹酥雞`, `換 ${eggs} 個荷包蛋`] as const,
+      amount: '兌換數量',
       min: '最小數量',
       decrease: '減少',
       increase: '增加',
@@ -1668,8 +1668,8 @@ export const zhTW = {
       logsShow: '使用紀錄',
       logsHide: '收合',
       logsToggleLabel: (name: string) => `金鑰 ${name} 的使用紀錄`,
-      logsHint:
-        '最近 100 次呼叫，只記時間、路徑與結果，不記內容。看到不是你的呼叫，請撤銷這把金鑰。',
+      logsHint: '最近 100 次呼叫，只記時間、路徑與結果，不記內容。',
+      logsWarning: '看到不是你的呼叫，請撤銷這把金鑰。',
       logsEmpty: '還沒有使用紀錄',
       logsFailed: '讀取使用紀錄失敗，請稍後再試',
       logResult: {

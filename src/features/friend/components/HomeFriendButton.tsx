@@ -35,7 +35,8 @@ export function HomeFriendButton({ className = '' }: { className?: string }) {
       data-sfx="button"
       className={`focus-ring press-bounce relative flex min-h-18 min-w-0 items-center gap-2 rounded-3xl border-2 border-primary bg-surface px-4 py-3 text-left text-ink shadow-card night:text-white ${className}`}
     >
-      <UserIcon className="size-8 shrink-0" />
+      {/* 線條粗細和「我的角色」「商店」一致（畫面上約 2.7px）：這個圖示的畫布是 22，縮到 size-8 會偏粗，所以調細 */}
+      <UserIcon className="size-8 shrink-0 **:[stroke-width:1.83]" />
       <span className="flex-1 truncate text-title font-bold">{zhTW.menu.friends}</span>
       <ChevronRightIcon className="size-6 shrink-0" />
       {hasRequests && <FriendRequestAlert />}
@@ -49,7 +50,8 @@ export function HomeFriendTile({ className }: { className: string }) {
   return (
     <Link to="/friends" data-sfx="button" className={className}>
       <span className="mx-auto mb-1 flex size-12 items-center justify-center">
-        <UserIcon className="size-12" />
+        {/* 線條和其他捷徑一致（畫面上約 2.7px）：這個圖示的畫布是 22，size-12 會偏粗，所以調細 */}
+        <UserIcon className="size-12 **:[stroke-width:1.22]" />
       </span>
       {zhTW.menu.friends}
       {hasRequests && <FriendRequestAlert />}

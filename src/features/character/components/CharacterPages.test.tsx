@@ -418,6 +418,38 @@ describe('商店', () => {
     expect(await shopApi.getWallet()).toEqual({ coinBalance: 1291, gemBalance: 1 });
   });
 
+  it('兌換鹹酥雞可以直接輸入數量：只收數字、超過持有數停在最大值，下方換算立即更新', async () => {
+    const user = userEvent.setup();
+    dismissToast();
+    renderAt('/shop');
+    await user.click(await screen.findByRole('button', { name: shop.addCoins }));
+    const dialog = screen.getByRole('dialog', { name: shop.exchange.title });
+    const input = screen.getByRole('textbox', { name: shop.exchange.amount });
+    expect(input).toHaveValue('1');
+
+    // 清空、輸入 5：文字與符號不收，換算馬上變成 5 換 5
+    await user.clear(input);
+    await user.type(input, '5a-.');
+    expect(input).toHaveValue('5');
+    expect(dialog).toHaveTextContent(shop.exchange.summary(5, 5).join(''));
+
+    // 超過持有的 12 個：停在 12，加號跟著停用
+    await user.type(input, '9');
+    expect(input).toHaveValue('12');
+    expect(dialog).toHaveTextContent(shop.exchange.summary(12, 12).join(''));
+    expect(screen.getByRole('button', { name: shop.exchange.increase })).toBeDisabled();
+
+    // 輸入框和按鈕共用同一個數量；清空或 0 時不能兌換，離開輸入框回到 1
+    await user.click(screen.getByRole('button', { name: shop.exchange.decrease }));
+    expect(input).toHaveValue('11');
+    await user.clear(input);
+    expect(screen.getByRole('button', { name: shop.exchange.submit })).toBeDisabled();
+    await user.tab();
+    expect(input).toHaveValue('1');
+    expect(dialog).toHaveTextContent(shop.exchange.summary(1, 1).join(''));
+    expect(screen.getByRole('button', { name: shop.exchange.submit })).toBeEnabled();
+  });
+
   it('NFR-COM-08、AC-COIN-15：兌換失敗時說明並可重試，重試用同一個請求識別碼', async () => {
     const user = userEvent.setup();
     dismissToast();

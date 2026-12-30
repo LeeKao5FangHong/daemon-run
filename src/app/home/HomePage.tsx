@@ -48,7 +48,7 @@ import {
   type AchievedDay,
   type HomeActivity,
 } from './progress';
-import { useHomeActivities } from './useHomeActivities';
+import { useHasAnyActivity, useHomeActivities } from './useHomeActivities';
 
 const copy = zhTW.home;
 const MOOD_ICONS = { happy: MoodHappyIcon, neutral: MoodOkIcon, sad: MoodSadIcon };
@@ -58,6 +58,12 @@ const TILE_CLASS = `focus-ring press-bounce text-center text-body font-bold whit
 const CLAIMED_CLASS = 'rounded-full bg-sky px-3 text-[1rem] leading-6 font-bold text-ink';
 // 離標題的距離（含 flex 的 0.5rem 間距共 1.125rem）
 const CLAIMED_OFFSET = 'ml-2.5';
+// 捷徑圖示的線條粗細統一為畫面上約 2.7px（運動紀錄、總覽、商店的粗細）：
+// 通知、設定的畫布是 24，放大後會偏粗，所以調細（通知 size-12：1.33；設定 size-10：1.6）
+const TILE_ICON_STROKE: Record<string, string> = {
+  '/notifications': '**:[stroke-width:1.33]',
+  '/profile': '**:[stroke-width:1.6]',
+};
 const LINKS = [
   { to: '/history', label: copy.links.records, Icon: NotebookIcon },
   { to: '/trends', label: copy.links.overview, Icon: ChartIcon },
@@ -94,6 +100,9 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
   const [settingsSection, setSettingsSection] = useState<'goal'>();
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const hasNewBadge = useNewBadges().unseenIds.length > 0;
+  // 本週有紀錄就一定有紀錄；本週沒有時再問有沒有任何紀錄，讀到「沒有」才顯示鼓勵文字（讀取中不顯示，免得閃一下）
+  const hasAnyActivity = useHasAnyActivity(activities.length === 0);
+  const hasNoRecords = activities.length === 0 && hasAnyActivity.data === false;
   // 目標一律用目前生效的值；待生效的修改不影響首頁（FR-PROF-08）
   const { nickname, dailyGoalMinutes: goal, weeklyGoalCount } = profile;
   const isGoalUnset = goal === null;
@@ -144,8 +153,8 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <span className="block max-lg:relative max-lg:-top-4">{hello}</span>
               {rest.join('\n')}
             </h2>
-            {/* 本週還沒有紀錄時接在招呼語下面（FR-HOME-01）。手機版不佔版面（招呼語維持原位置），貼在招呼語正下方並在逗號換行 */}
-            {activities.length === 0 && (
+            {/* 完全沒有任何紀錄（不分日期與運動類型）時接在招呼語下面（FR-HOME-01）。手機版不佔版面（招呼語維持原位置），貼在招呼語正下方並在逗號換行 */}
+            {hasNoRecords && (
               <p className="text-body text-ink/70 max-lg:absolute max-lg:top-full max-lg:left-[18px] max-lg:mt-[-3.3rem] max-lg:w-[calc(100%+4rem)] lg:mt-4">
                 {copy.empty.slice(0, copy.empty.indexOf('，') + 1)}
                 <br className="lg:hidden" />
@@ -252,7 +261,6 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
               <span className={`${CLAIMED_CLASS} ${CLAIMED_OFFSET}`}>{copy.rewardClaimed}</span>
             )}
             <span className="ml-auto flex items-center gap-2">
-              {isWeekDone && <span className="rounded-full bg-lime px-3">{copy.weekDone}</span>}
               {copy.weekCount(days.length, weeklyGoalCount)}
             </span>
           </span>
@@ -284,7 +292,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                     <span className="mx-auto mb-1 flex size-12 items-center justify-center">
                       {/* 齒輪線條佔滿畫布，看起來比其他圖示大，另外縮小；外框高度不變，文字才對齊 */}
                       <Icon
-                        className={`${to === '/profile' ? 'size-10' : 'size-12'} ${to === '/friends' ? '**:[stroke-width:1.22]' : ''}`}
+                        className={`${to === '/profile' ? 'size-10' : 'size-12'} ${TILE_ICON_STROKE[to] ?? ''}`}
                       />
                     </span>
                   )}
