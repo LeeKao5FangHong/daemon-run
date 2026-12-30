@@ -1,9 +1,22 @@
 /// <reference types="vitest/config" />
+import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+// 打包後多一份 404.html，內容和 index.html 相同（#281）。Vercel 找不到檔案、也沒有符合的 rewrites 時
+// 用它回應並帶 404 狀態碼；App 載入後由路由顯示找不到頁面
+function notFoundPage(): Plugin {
+  return {
+    name: 'not-found-page',
+    apply: 'build',
+    async writeBundle({ dir = 'dist' }) {
+      await copyFile(path.join(dir, 'index.html'), path.join(dir, '404.html'));
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -11,7 +24,7 @@ export default defineConfig(({ mode }) => {
   const { API_PROXY_TARGET } = loadEnv(mode, process.cwd(), '');
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), notFoundPage()],
     server: {
       // 本機測綠界付款時用 Cloudflare quick tunnel 把開發伺服器開成公開網址（supabase/README.md
       // 「本機測試綠界付款」）。Vite 預設擋下 Host 不是 localhost 的請求，只影響開發伺服器

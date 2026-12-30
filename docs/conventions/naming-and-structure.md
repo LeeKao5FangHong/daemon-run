@@ -8,7 +8,7 @@
 src/
 ├─ app/                  # 進入點與全域設定
 │  ├─ App.tsx
-│  ├─ router.tsx         # 所有路由集中在這裡
+│  ├─ router.tsx         # 所有路由集中在這裡；新增頁面時 vercel.json 也要加
 │  └─ providers.tsx      # AuthProvider、QueryClientProvider 等
 ├─ features/             # 依模組分資料夾，名稱用模組代碼
 │  ├─ user/

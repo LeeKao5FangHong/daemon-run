@@ -43,7 +43,8 @@ import { HomePage } from './home/HomePage';
 import { NotFoundPage } from './NotFoundPage';
 import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 
-// 所有路由集中在這裡。
+// 所有路由集中在這裡。新增、改名或刪除頁面時，vercel.json 的 rewrites 也要一起改，
+// 否則直接開啟那一頁會回 404 狀態碼（#281，src/test/vercelConfig.test.ts 會檢查）。
 // 登入相關的網址與守門見 28-email-auth design.md「第 5 組依 #70 的 API 串接」
 export const routes: RouteObject[] = [
   {

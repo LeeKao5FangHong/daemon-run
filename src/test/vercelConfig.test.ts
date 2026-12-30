@@ -1,4 +1,7 @@
+import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
+
+import { routes } from '@/app/router';
 
 import robotsTxt from '../../public/robots.txt?raw';
 import vercelJson from '../../vercel.json?raw';
@@ -10,9 +13,14 @@ type VercelConfig = { headers: HeaderRule[]; rewrites: Rewrite[] };
 
 const config = JSON.parse(vercelJson) as VercelConfig;
 
-// Vercel 的 source 是 path-to-regexp，這裡用到的 (.*) 與 (?!...) 都能直接當正規表示式比對
+// Vercel 的 source 是 path-to-regexp。(.*) 與 (?!...) 能直接當正規表示式；
+// 頁面規則另外用到 :參數（一段網址）與 {/}?（結尾可有可無的 /），先換成正規表示式的寫法
 function matches(source: string, urlPath: string) {
-  return new RegExp(`^${source}$`).test(urlPath);
+  const pattern = source
+    .replaceAll('{/}?', '/?')
+    .replace(/:\w+\*/g, '.*')
+    .replace(/:\w+/g, '[^/]+');
+  return new RegExp(`^${pattern}$`).test(urlPath);
 }
 
 // 同一個網址命中多條規則時，同名標頭會重複，所以每個標頭名稱只能由一條規則提供
@@ -87,10 +95,48 @@ describe('#215 robots.txt', () => {
   });
 
   it('單頁應用程式的轉址不會吃掉 /api/，robots.txt 放在 public 由部署平台當檔案服務', () => {
-    const spa = config.rewrites.find((rewrite) => rewrite.destination === '/index.html');
-    expect(spa).toBeDefined();
     // Vercel 先找檔案再套用轉址（與現有的圖示、音效相同），這裡只確認檔案存在、API 不被轉走
-    expect(matches(spa!.source, '/api/v1/activities')).toBe(false);
+    expect(destinationOf('/api/v1/activities')).toContain('/functions/v1/api/');
     expect(robotsTxt.length).toBeGreaterThan(0);
+  });
+});
+
+// 依序找第一條符合的轉址；都不符合時 Vercel 用 404.html 回應，狀態碼是 404
+const destinationOf = (urlPath: string) =>
+  config.rewrites.find(({ source }) => matches(source, urlPath))?.destination;
+
+const pathsOf = (list: RouteObject[]): string[] =>
+  list.flatMap(({ path, children }) => [...(path ? [path] : []), ...pathsOf(children ?? [])]);
+
+// 不需要規則的路由：首頁就是 index.html 這個檔案；* 是找不到頁面；元件展示是測試功能，正式站要回 404（NFR-COM-14）
+const PATHS_WITHOUT_REWRITE = ['/', '*', '/components'];
+
+describe('#281 不存在的網址回 404 狀態碼', () => {
+  const pagePaths = pathsOf(routes).filter((path) => !PATHS_WITHOUT_REWRITE.includes(path));
+
+  it('vercel.json 的頁面規則和 router.tsx 的路由一致（新增、改名或刪除頁面時兩邊都要改）', () => {
+    const sources = config.rewrites
+      .filter(({ destination }) => destination === '/index.html')
+      .map(({ source }) => source);
+    expect(sources.toSorted()).toEqual(pagePaths.map((path) => `${path}{/}?`).toSorted());
+  });
+
+  it.each(pagePaths)('%s 直接開啟時由 App 處理，結尾多一個 / 也一樣', (path) => {
+    const urlPath = path.replace(/:\w+/g, 'abc-123');
+    expect(destinationOf(urlPath)).toBe('/index.html');
+    expect(destinationOf(`${urlPath}/`)).toBe('/index.html');
+  });
+
+  it.each([
+    '/not-exist',
+    '/a/b/c',
+    '/history/abc/def',
+    '/historyx',
+    '/assets/not-exist.js',
+    '/not-exist.png',
+    '/api-docs/nope',
+    '/components',
+  ])('%s 沒有符合的規則', (urlPath) => {
+    expect(destinationOf(urlPath)).toBeUndefined();
   });
 });
