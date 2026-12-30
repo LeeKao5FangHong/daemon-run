@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { activityApi } from '@/features/history/api';
 import { userApi, type Profile } from '@/features/user/api';
+import { ApiError } from '@/lib/apiError';
 import { authService, type CurrentUser } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
@@ -40,10 +42,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderAt(path: string, user: CurrentUser | null) {
+function renderAt(path: string, user: CurrentUser | null, initialEntries = [path]) {
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(user);
   vi.spyOn(userApi, 'getProfile').mockResolvedValue(HOME_PROFILE);
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const router = createMemoryRouter(routes, { initialEntries });
   render(
     <Providers>
       <RouterProvider router={router} />
@@ -160,6 +162,155 @@ describe('找不到頁面（404）', () => {
 
     await screen.findByRole('heading', { name: zhTW.notFound.title }, { timeout: SLOW_RENDER_MS });
     await click.click(screen.getByRole('button', { name: zhTW.notFound.backHome }));
+    expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+const OTHER_USER: CurrentUser = {
+  ...USER,
+  id: '0b7e4d52-3c1f-4f0a-8a66-9d2c5e7f1a34',
+  email: 'mei@example.com',
+};
+
+async function findHeading(name: string) {
+  return screen.findByRole('heading', { name }, { timeout: SLOW_RENDER_MS });
+}
+
+async function logout() {
+  await userEvent.click(
+    await screen.findByRole('button', { name: zhTW.nav.openMenu }, { timeout: SLOW_RENDER_MS }),
+  );
+  const menu = screen.getByRole('dialog', { name: zhTW.nav.menu });
+  await userEvent.click(within(menu).getByRole('button', { name: zhTW.menu.logout }));
+  const dialog = await screen.findByRole('dialog', { name: zhTW.auth.logout.confirmTitle });
+  await userEvent.click(within(dialog).getByRole('button', { name: zhTW.auth.logout.label }));
+}
+
+// 在登入頁送出表單
+async function signIn(user: CurrentUser) {
+  vi.spyOn(authService, 'login').mockResolvedValue(user);
+  await userEvent.type(await screen.findByLabelText('信箱'), user.email);
+  await userEvent.type(screen.getByLabelText('密碼'), 'abcd1234');
+  await userEvent.click(screen.getByRole('button', { name: '登入' }));
+}
+
+function renderSignedIn(path: string) {
+  vi.spyOn(authService, 'logout').mockResolvedValue();
+  // 上一頁也是要登入才能看的頁面
+  return renderAt(path, USER, ['/trends', path]);
+}
+
+// 用真的路由與 AuthGuard：登出後的導向是兩邊一起決定的，只測 LogoutDialog 看不出來
+describe('登出後回到歡迎畫面', () => {
+  it.each(['/', '/history', '/badges', '/profile'])(
+    'AC-AUTH-10 從 %s 登出後回到歡迎畫面，按上一頁也看不到紀錄',
+    async (path) => {
+      const router = renderSignedIn(path);
+      await logout();
+
+      expect(await findHeading(zhTW.auth.welcome.title)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/welcome');
+      expect(router.state.location.state).toBeNull();
+
+      await act(() => router.navigate(-1));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
+      expect(await findHeading(zhTW.auth.welcome.title)).toBeInTheDocument();
+      expect(router.state.location.state).toBeNull();
+      expect(screen.queryByRole('button', { name: zhTW.nav.openMenu })).not.toBeInTheDocument();
+    },
+  );
+
+  it('AC-AUTH-10 登出後換另一個帳號登入進到首頁，不會回到前一個人的頁面', async () => {
+    const router = renderSignedIn('/history');
+    await logout();
+    await userEvent.click(await screen.findByRole('button', { name: '開始' }));
+    await userEvent.click(await screen.findByRole('button', { name: '登入' }));
+    await signIn(OTHER_USER);
+
+    expect(
+      await screen.findByRole(
+        'link',
+        { name: zhTW.home.links.overview },
+        { timeout: SLOW_RENDER_MS },
+      ),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('AC-ACC-02 登出後再登入，之後登入失效仍導到登入頁並記住原頁面', async () => {
+    const router = renderSignedIn('/history');
+    await logout();
+    await userEvent.click(await screen.findByRole('button', { name: '開始' }));
+    await userEvent.click(await screen.findByRole('button', { name: '登入' }));
+    await signIn(OTHER_USER);
+    await screen.findByRole(
+      'link',
+      { name: zhTW.home.links.overview },
+      { timeout: SLOW_RENDER_MS },
+    );
+
+    // 其他裝置改了密碼，這個裝置下次讀紀錄時回未登入
+    vi.spyOn(activityApi, 'getActivities').mockRejectedValue(new ApiError(401, 'unauthorized'));
+    await act(() => router.navigate('/history'));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'), {
+      timeout: SLOW_RENDER_MS,
+    });
+    expect(router.state.location.state).toMatchObject({ from: { pathname: '/history' } });
+  });
+});
+
+function setDesktop(isDesktop: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: isDesktop && query === '(min-width: 1024px)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+}
+
+// 這兩個網址是「回首頁並開視窗」，未登入時也要和其他頁面一樣先登入（auth.md「開啟 App」第 3 點）
+describe('直接開會開視窗的網址', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it.each([
+    { path: '/mood-calendar', isDesktop: false, dialog: zhTW.menu.mood },
+    { path: '/mood-calendar', isDesktop: true, dialog: zhTW.menu.mood },
+    { path: '/profile', isDesktop: true, dialog: zhTW.menu.settings },
+  ])(
+    'FR-AUTH-14 未登入開 $path 先到登入頁，登入後開啟視窗（電腦版：$isDesktop）',
+    async ({ path, isDesktop, dialog }) => {
+      setDesktop(isDesktop);
+      const router = renderAt(path, null);
+
+      expect(await findHeading(zhTW.auth.login.title)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/login');
+      expect(router.state.location.state).toMatchObject({ from: { pathname: path } });
+
+      await signIn(USER);
+
+      expect(
+        await screen.findByRole('dialog', { name: dialog }, { timeout: SLOW_RENDER_MS }),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/');
+    },
+  );
+
+  it.each([
+    { path: '/mood-calendar', dialog: zhTW.menu.mood },
+    { path: '/profile', dialog: zhTW.menu.settings },
+  ])('已登入時在電腦版開 $path 直接回首頁並開啟視窗', async ({ path, dialog }) => {
+    setDesktop(true);
+    const router = renderAt(path, USER);
+
+    expect(
+      await screen.findByRole('dialog', { name: dialog }, { timeout: SLOW_RENDER_MS }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 });

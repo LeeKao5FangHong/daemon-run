@@ -57,7 +57,7 @@ function renderApp(queryClient: QueryClient) {
   return router;
 }
 
-it('AC-AUTH-10 登出後回到登入頁，按上一頁也看不到紀錄', async () => {
+it('AC-AUTH-10 登出後回到歡迎畫面，按上一頁也看不到紀錄', async () => {
   vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(USER);
   vi.spyOn(authService, 'logout').mockResolvedValue();
   const queryClient = new QueryClient();
@@ -65,12 +65,12 @@ it('AC-AUTH-10 登出後回到登入頁，按上一頁也看不到紀錄', async
   const router = renderApp(queryClient);
 
   await userEvent.click(await screen.findByRole('button', { name: '登出' }));
-  expect(await screen.findByText('登入頁')).toBeInTheDocument();
+  expect(await screen.findByText('歡迎頁')).toBeInTheDocument();
   expect(queryClient.getQueryData(['activities', 'list'])).toBeUndefined();
 
   await router.navigate(-1);
 
-  // 上一頁是首頁，但未登入會被 AuthGuard 導到歡迎畫面（FR-AUTH-14）
+  // 上一頁是首頁，但已登出，會被 AuthGuard 導到歡迎畫面
   await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
   expect(screen.queryByText('首頁內容')).not.toBeInTheDocument();
 });

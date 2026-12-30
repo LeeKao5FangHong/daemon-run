@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProfilePage } from '@/features/user/components/profile/ProfilePage';
+import { authService } from '@/lib/auth';
 import { zhTW } from '@/locales/zh-TW';
 
 import { AppLayout } from './AppLayout';
@@ -15,6 +16,15 @@ const listeners = new Set<() => void>();
 const original = window.matchMedia;
 
 beforeEach(() => {
+  // 登入後才會把 /profile 換成視窗
+  vi.spyOn(authService, 'getCurrentUser').mockResolvedValue({
+    id: '6f1c2a4e-8b7d-4c3a-9e2f-1a2b3c4d5e6f',
+    email: 'ming@example.com',
+    emailVerified: true,
+    hasProfile: true,
+    hasPassword: true,
+    googleLinked: false,
+  });
   window.matchMedia = vi.fn((query: string) => ({
     matches: query === '(min-width: 1024px)' && isDesktop,
     media: query,
@@ -72,7 +82,8 @@ describe('設定：電腦版是視窗，較窄時是頁面', () => {
     expect(popup()).not.toBeInTheDocument();
 
     await resize(true);
-    expect(popup()).toBeInTheDocument();
+    // 確認已登入後才會換成視窗
+    expect(await screen.findByRole('dialog', { name: zhTW.menu.settings })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
 
     await resize(false);
