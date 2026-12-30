@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type * as LegalModule from '@/lib/legal';
 import { loadLegalVersions } from '@/lib/legal';
 import type { LegalFile } from '@/lib/legalMarkdown';
 import { currentVersion, type LegalDocument } from '@/types/legal';
@@ -11,7 +12,7 @@ import { currentVersion, type LegalDocument } from '@/types/legal';
 import { LegalPage } from './LegalPage';
 
 vi.mock('@/lib/legal', async (importActual) => {
-  const actual = await importActual<typeof import('@/lib/legal')>();
+  const actual = await importActual<typeof LegalModule>();
   return { ...actual, loadLegalVersions: vi.fn(actual.loadLegalVersions) };
 });
 

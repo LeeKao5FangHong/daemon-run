@@ -78,10 +78,10 @@ export function AccountSettings() {
           </section>
           <AccessKeySection onError={setMessage} />
           {/* 隨時可以重看條款（FR-CONS-10） */}
-          <p className="flex justify-center gap-6 border-t border-line pt-4 text-body @xl:col-span-2">
+          <div className="flex justify-center gap-6 border-t border-line pt-4 text-body @xl:col-span-2">
             <LegalLink document="privacy" />
             <LegalLink document="terms" />
-          </p>
+          </div>
           <DeleteSection hasPassword={hasPassword} />
           <Button
             variant="white"

@@ -119,6 +119,13 @@ export function RegisterPage() {
               onChangeEmail={() => setIsEmailTaken(false)}
               footer={
                 <div className="flex w-full flex-col items-center gap-3">
+                  {/* 真正的同意在第二步「建立角色」（FR-AUTH-22、23） */}
+                  <div className="text-small">
+                    {text.register.legalBefore}
+                    <LegalLink document="privacy" className="mx-1" />
+                    {text.register.legalBetween}
+                    <LegalLink document="terms" className="mx-1" />
+                  </div>
                   <p className="flex w-full items-center gap-3 text-small font-bold before:h-0.5 before:flex-1 before:bg-primary after:h-0.5 after:flex-1 after:bg-primary">
                     {text.register.otherMethods}
                   </p>
@@ -131,13 +138,6 @@ export function RegisterPage() {
                     >
                       {text.login.submit}
                     </Link>
-                  </p>
-                  {/* 真正的同意在第二步「建立角色」（FR-AUTH-22、23） */}
-                  <p className="text-small">
-                    {text.register.legalBefore}
-                    <LegalLink document="privacy" className="mx-1" />
-                    {text.register.legalBetween}
-                    <LegalLink document="terms" className="mx-1" />
                   </p>
                 </div>
               }

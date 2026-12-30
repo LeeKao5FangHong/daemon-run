@@ -59,7 +59,7 @@ export function ConsentPage({ documents }: { documents: readonly LegalDocument[]
           <DeleteAccountButton
             hasPassword={user?.hasPassword ?? true}
             renderTrigger={(open) => (
-              <button type="button" className={`${TEXT_BUTTON} text-error`} onClick={open}>
+              <button type="button" className={TEXT_BUTTON} onClick={open}>
                 {zhTW.user.account.deleteAccount}
               </button>
             )}
