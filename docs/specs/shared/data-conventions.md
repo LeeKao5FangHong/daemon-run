@@ -18,7 +18,8 @@ status: draft
 
 ## 實體關聯
 
-- User 1→N Activity、UserSession、Notification、UserBadge、Tag；User 1→1 NotificationPref。
+- User 1→N Activity、UserSession、Notification、UserBadge、Tag、UserConsent；User 1→1 NotificationPref。
+- UserConsent N→1 LegalDocument，以（document, version）對應；LegalDocument 是 repo 裡的檔案，不在資料庫。
 - Activity 1→N TrackPoint、Segment、EffortSnapshot、ActivityEdit；EffortSnapshot N→1 ParamSet。
 - Activity N↔N Tag，經由 ActivityTag 對應。
 - DailySummary 以（userId, localDate）彙總。

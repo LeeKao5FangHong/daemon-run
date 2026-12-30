@@ -34,6 +34,7 @@ API 失敗時回傳 HTTP 狀態碼與 `{ "error": { "code": string } }`。前端
 | email_taken         | 409  | 註冊第一步送出的信箱已有帳號                                       | FR-AUTH-04、AC-AUTH-03  |
 | invalid_password    | 401  | 修改密碼或刪除帳號時，目前密碼輸入錯誤                             | NFR-ACC-01              |
 | captcha_failed      | 400  | 註冊、重寄驗證信、登入或申請忘記密碼驗證碼時，缺少機器人驗證結果或驗證沒通過；不寄信、不計入登入鎖定次數 | NFR-AUTH-07、AC-AUTH-21 |
+| terms_outdated      | 409  | 送出同意的條款版本不是目前版本；不記錄同意                         | FR-CONS-09、AC-CONS-10  |
 | reset_link_invalid  | 410  | 重設密碼連結已過期或已使用。忘記密碼改為驗證碼後由新的代碼取代，見下方「待補」 | FR-AUTH-09              |
 
 ## 共用
