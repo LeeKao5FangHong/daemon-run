@@ -11,4 +11,4 @@
 ## 3. 檢查
 
 - [x] 3.1 `npm run lint`、`npm run format:check`、`npm run typecheck`、`npm run build` 與完整 `npx vitest run` 沒有新增失敗 [after: 1.1, 1.2, 1.3, 2.1]
-- [ ] 3.2 部署到 PR 預覽站後，不存在的網址與檔案回 404 且畫面是 App 的找不到頁面，每個頁面回 200，`/api/`、`/api-docs/index.html` 與安全標頭不變。驗證：對預覽站逐一請求並記錄狀態碼 [after: 3.1]
+- [x] 3.2 部署到 PR 預覽站後，不存在的網址與檔案回 404 且畫面是 App 的找不到頁面，每個頁面回 200，`/api/`、`/api-docs/index.html` 與安全標頭不變。驗證：對預覽站逐一請求並記錄狀態碼。結果：PR #282 的預覽站檢查 78 個網址都符合預期，標頭不變；例外是 `/api-docs/` 底下不存在的網址，狀態碼是 404，但 Vercel 對 `/api` 開頭的網址不用 `404.html`，回的是它自己的純文字訊息 [after: 3.1]
