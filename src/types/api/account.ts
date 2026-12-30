@@ -9,6 +9,7 @@ import {
   unitSystemSchema,
 } from '../enums.ts';
 import { epochMsSchema, localDateSchema, nicknameSchema } from './common.ts';
+import { consentInputSchema } from './consents.ts';
 
 /** FR-AUTH-05、AC-PROF-03：體重 20–200 kg */
 export const weightKgSchema = z.number().min(20).max(200).describe('體重（kg），20–200');
@@ -84,6 +85,11 @@ export const createProfileRequestSchema = z.object({
   heightCm: heightCmSchema,
   weightKg: weightKgSchema,
   timezone: z.string().min(1).describe('IANA 時區名稱，前端自動帶入'),
+  consents: z
+    .array(consentInputSchema)
+    .max(3)
+    .optional()
+    .describe('勾選同意的條款與版本（FR-AUTH-23）；沒帶時照樣建立，之後由同意畫面補問'),
 });
 export type CreateProfileRequest = z.infer<typeof createProfileRequestSchema>;
 

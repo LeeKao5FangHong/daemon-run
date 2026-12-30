@@ -1025,6 +1025,9 @@ export const zhTW = {
     allow: '允許定位',
     later: '稍後再說',
     deniedTitle: '無法使用 GPS 紀錄',
+    // 不同意定位資料說明（AC-REC-35），暫定
+    declinedText:
+      '你沒有同意使用定位資料\n可以只計時，或改用手動輸入\n之後想使用時，按左上角返回再允許定位',
     deniedText:
       '你尚未開啟定位權限\n請到瀏覽器設定的「隱私權和安全性 ＞ 網站設定」\n在「權限」找到「位置」\n改成允許網站查看你的位置，再重新整理頁面\n也可以只計時，或改用手動輸入',
     stableTitle: 'GPS 訊號穩定',
@@ -1719,6 +1722,8 @@ export const zhTW = {
       // NFR-AUTH-07：機器人驗證沒通過或缺少驗證結果（AC-AUTH-21）
       captchaFailed: '請重新完成驗證',
       failed: '發生錯誤，請稍後再試',
+      // AC-CONS-10
+      termsOutdated: '條款已更新，請重新整理後再看一次',
     },
     fields: {
       email: '信箱',
@@ -1760,6 +1765,9 @@ export const zhTW = {
       google: '使用 Google 註冊',
       goToLogin: '前往登入',
       changeEmail: '換一個信箱',
+      // 條款連結的前後文字（FR-AUTH-22），沒有設計稿，暫定
+      legalBefore: '註冊前請先閱讀',
+      legalBetween: '與',
     },
     login: {
       // 依設計稿 03_Login、23_Login_Error
@@ -1880,5 +1888,24 @@ export const zhTW = {
       bannerClose: '關閉提示',
       gotIt: '知道了',
     },
+  },
+  // 條款與同意（01-member/consent.md）；沒有設計稿，文字暫定
+  legal: {
+    names: { privacy: '隱私權政策', terms: '服務條款', location: '定位資料說明' },
+    version: (version: string) => `版本：${version}`,
+    versions: '所有版本',
+    currentVersion: '目前版本',
+    oldVersion: '這是舊版',
+    seeCurrent: '看目前版本',
+    close: '關閉',
+    consentGroup: '條款同意',
+    agreePrefix: '我已閱讀並同意',
+    agreeTo: (name: string) => `我已閱讀並同意${name}`,
+    consentTitle: '請確認條款',
+    consentText: '繼續使用前\n請閱讀並同意以下內容',
+    agreeAndContinue: '同意並繼續',
+    declineHint: '不同意的話，可以登出或刪除帳號',
+    agree: '同意',
+    decline: '不同意',
   },
 } as const;

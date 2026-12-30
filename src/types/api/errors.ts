@@ -43,6 +43,8 @@ export const errorCodeSchema = z.enum([
   'access_key_forbidden',
   'access_key_limit_reached',
   'captcha_failed',
+  // 送出同意的條款不是目前版本（01-member/consent.md FR-CONS-09）
+  'terms_outdated',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

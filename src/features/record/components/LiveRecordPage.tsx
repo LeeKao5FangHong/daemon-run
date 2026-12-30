@@ -13,6 +13,7 @@ import { useBgm } from '@/hooks/useBgm';
 import { useGoBack } from '@/hooks/useGoBack';
 import { preloadSfx } from '@/lib/sfxPlayer';
 import { showToast } from '@/lib/toastStore';
+import { useNeedsLocationConsent } from '@/features/user';
 import { isGpsOff as isGpsDisabled } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
 import type { ActivityType } from '@/types/activity';
@@ -131,10 +132,14 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
   const [step, setStep] = useState<'ready' | 'countdown'>('ready');
   // 定位畫面的結果決定提示內容；只計時不顯示距離等數據
   const { state: entryState } = useLocation();
-  const [gps] = useState(() =>
-    // 設定裡關掉 GPS 時，直接進這一頁也只計時；進行中的紀錄不受影響
-    restored ? 'stable' : isGpsDisabled() ? 'off' : gpsStateSchema.safeParse(entryState).data?.gps,
-  );
+  const needsConsent = useNeedsLocationConsent();
+  const [gps] = useState(() => {
+    // 進行中的紀錄不受設定影響
+    if (restored) return 'stable';
+    // 設定裡關掉 GPS，或還沒同意定位資料說明（FR-REC-26）時，直接進這一頁也只計時
+    if (isGpsDisabled() || needsConsent) return 'off';
+    return gpsStateSchema.safeParse(entryState).data?.gps;
+  });
   const isGpsOff = gps === 'off';
   // 倒數中的數字：3、2、1，0 是 START
   const [countdown, setCountdown] = useState(3);

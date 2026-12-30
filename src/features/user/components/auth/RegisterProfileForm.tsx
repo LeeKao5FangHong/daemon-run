@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { SelectField } from '@/components/SelectField';
@@ -9,6 +10,9 @@ import { registerProfileSchema, type RegisterProfileFormValues } from '@/feature
 import { getBrowserTimeZone } from '@/lib/timezone';
 import { zhTW } from '@/locales/zh-TW';
 import { genderSchema } from '@/types/enums';
+import { ACCOUNT_DOCUMENTS, type LegalDocument } from '@/types/legal';
+
+import { ConsentCheckboxes } from '../consent/ConsentCheckboxes';
 
 type RegisterProfileFormProps = {
   onSubmit: (values: RegisterProfileFormValues & { timezone: string }) => void;
@@ -21,7 +25,7 @@ const GENDER_OPTIONS = genderSchema.options.map((gender) => ({
 }));
 
 // 註冊第二步「建立角色」：性別、身高、體重皆必填，時區由瀏覽器自動帶入（FR-AUTH-02、05）。
-// 新帳號還沒有單位偏好，體重一律以 kg 輸入。
+// 新帳號還沒有單位偏好，體重一律以 kg 輸入。兩份條款都勾選才能送出，信箱與 Google 註冊都走這裡（FR-AUTH-23）。
 export function RegisterProfileForm({ onSubmit, isSubmitting = false }: RegisterProfileFormProps) {
   const {
     control,
@@ -32,6 +36,8 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
     resolver: zodResolver(registerProfileSchema),
     mode: 'onTouched',
   });
+  const [agreed, setAgreed] = useState<LegalDocument[]>([]);
+  const isAgreed = ACCOUNT_DOCUMENTS.every((document) => agreed.includes(document));
 
   return (
     <form
@@ -78,11 +84,12 @@ export function RegisterProfileForm({ onSubmit, isSubmitting = false }: Register
             />
           )}
         />
+        <ConsentCheckboxes documents={ACCOUNT_DOCUMENTS} agreed={agreed} onChange={setAgreed} />
       </div>
       <SubmitButton
         size="xl"
         className="shrink-0 max-md:mt-auto"
-        disabled={!isValid}
+        disabled={!isValid || !isAgreed}
         isSubmitting={isSubmitting}
       >
         {zhTW.auth.profile.submit}

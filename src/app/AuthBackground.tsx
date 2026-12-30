@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import { BrandMark } from '@/components/BrandMark';
@@ -11,7 +12,8 @@ const hasLoginMusic = (pathname: string) =>
 
 // 登入、註冊、忘記密碼頁的滿版背景（設計稿 03–05、24–31）：和首頁相同的天空、雲與地景，
 // 固定在內容後面。AuthLayout 本身沒有背景色
-export function AuthBackground() {
+// 直接包住內容時用 children（條款同意畫面），沒給就顯示子路由
+export function AuthBackground({ children }: { children?: ReactNode }) {
   const { pathname } = useLocation();
   // 放在共用版面：登入與註冊之間切換時不重新開始
   useBgm(hasLoginMusic(pathname) ? 'login' : null);
@@ -30,7 +32,7 @@ export function AuthBackground() {
       <div className="fixed top-3 left-6 z-10 hidden lg:block">
         <BrandMark />
       </div>
-      <Outlet />
+      {children ?? <Outlet />}
     </>
   );
 }

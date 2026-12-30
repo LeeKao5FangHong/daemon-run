@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 import { nicknameSchema } from './common.ts';
+import { pendingConsentsSchema } from './consents.ts';
 
 /** FR-AUTH-05：密碼至少 8 碼，且包含英文與數字 */
 export const passwordSchema = z
@@ -23,6 +24,11 @@ export const currentUserSchema = z.object({
       'false 時是只用 Google 登入的帳號：不顯示修改密碼，刪除帳號改用 Google 重新確認（FR-ACC-14）',
     ),
   googleLinked: z.boolean().describe('帳號設定顯示 Google 已連接（FR-AUTH-17）'),
+  pendingConsents: pendingConsentsSchema
+    .optional()
+    .describe(
+      '還需要同意的條款（FR-CONS-05、08）。選填是為了前端比後端先部署的幾分鐘內仍能登入，沒有時視為空陣列',
+    ),
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 

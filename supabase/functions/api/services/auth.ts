@@ -15,6 +15,7 @@ import type {
 import { createAuthClient, verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
 import { hasProfile, signInMethods } from './account.ts';
+import { pendingConsentsOf } from './consents.ts';
 import { deviceLabelOf } from './devices.ts';
 
 export interface SignedIn {
@@ -22,14 +23,15 @@ export interface SignedIn {
   session: Session;
 }
 
-/** 回給前端的目前使用者：帳號資料加上有沒有建立角色、有沒有密碼、有沒有連 Google */
+/** 回給前端的目前使用者：帳號資料加上有沒有建立角色、有沒有密碼、有沒有連 Google、還要同意哪些條款 */
 export async function currentUserOf(
   deps: ApiDeps,
   user: Pick<User, 'id' | 'email' | 'email_confirmed_at'>,
 ): Promise<CurrentUser> {
-  const [profileExists, methods] = await Promise.all([
+  const [profileExists, methods, pendingConsents] = await Promise.all([
     hasProfile(deps.admin, user.id),
     signInMethods(deps, user.id),
+    pendingConsentsOf(deps.admin, user.id),
   ]);
   return {
     id: user.id,
@@ -37,6 +39,7 @@ export async function currentUserOf(
     emailVerified: Boolean(user.email_confirmed_at),
     hasProfile: profileExists,
     ...methods,
+    pendingConsents,
   };
 }
 

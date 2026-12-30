@@ -6,6 +6,7 @@ import { SectionTitle } from '@/components/SectionTitle';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Switch } from '@/components/Switch';
 import { Toast } from '@/components/Toast';
+import { useNeedsLocationConsent } from '@/features/user/hooks/useConsent';
 import { useProfile } from '@/features/user/hooks/useProfile';
 import { useLocationPermission } from '@/hooks/useLocationPermission';
 import { setGps, setGpsNeverAsked, useGpsNeverAsked, useGpsOff } from '@/lib/gps';
@@ -16,6 +17,8 @@ import { zhTW } from '@/locales/zh-TW';
 import type { UpdateProfileRequest } from '@/types/api/account';
 import { activityTypeSchema, unitSystemSchema } from '@/types/enums';
 
+import { LegalLink } from '../consent/LegalLink';
+import { LocationConsentDialog } from '../consent/LocationConsentDialog';
 import { SoundSettings } from './SoundSettings';
 
 const text = zhTW.user.personal;
@@ -41,14 +44,23 @@ export function PersonalSettings() {
   const isGpsOff = useGpsOff();
   const isNeverAsked = useGpsNeverAsked();
   const { permission, request } = useLocationPermission();
+  // 帳號還沒同意定位資料說明時顯示為關，打開前先取得同意（FR-PROF-09）
+  const needsConsent = useNeedsLocationConsent();
+  const [isAskingConsent, setAskingConsent] = useState(false);
   // 使用者開著、瀏覽器也沒擋才顯示為開；查不到權限時照使用者的選擇
-  const isGpsOn = !isGpsOff && (permission === 'granted' || permission === 'unknown');
+  const isGpsOn =
+    !needsConsent && !isGpsOff && (permission === 'granted' || permission === 'unknown');
 
+  const turnOnGps = () => {
+    setGps(true);
+    // 重新開啟就回到預設的「詢問」，下次關閉不沿用之前的「一律不」（FR-PROF-10）
+    setGpsNeverAsked(false);
+    if (permission !== 'granted') request();
+  };
   const changeGps = (isOn: boolean) => {
-    setGps(isOn);
-    // 重新開啟就回到預設的「詢問」，下次關閉不沿用之前的「一律不」
-    if (isOn) setGpsNeverAsked(false);
-    if (isOn && permission !== 'granted') request();
+    if (!isOn) setGps(false);
+    else if (needsConsent) setAskingConsent(true);
+    else turnOnGps();
   };
 
   return (
@@ -88,6 +100,20 @@ export function PersonalSettings() {
             </>
           )}
         </p>
+        <LegalLink document="location" className="self-start text-small" />
+        {isAskingConsent && (
+          <LocationConsentDialog
+            onAgreed={() => {
+              setAskingConsent(false);
+              turnOnGps();
+            }}
+            onDecline={() => {
+              setAskingConsent(false);
+              setGps(false);
+            }}
+            onClose={() => setAskingConsent(false)}
+          />
+        )}
         <Divider />
         <Switch
           label={text.moreOptionsAutoOpen}

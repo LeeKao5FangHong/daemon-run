@@ -46,13 +46,19 @@ export function registerAccountRoutes(deps: ApiDeps) {
       tags,
       summary: '建立角色',
       description:
-        '註冊第二步：信箱驗證後填性別、身高、體重，時區由前端自動帶入；暱稱沿用第一步（FR-AUTH-02、05、13）。已建立過回傳 conflict。',
+        '註冊第二步：信箱驗證後填性別、身高、體重，時區由前端自動帶入；暱稱沿用第一步（FR-AUTH-02、05、13）。consents 帶勾選同意的條款（FR-AUTH-23），不是目前版本時不建立、回傳 terms_outdated。已建立過回傳 conflict。',
       security: signedIn,
       middleware: [auth] as const,
       request: { body: jsonBody(createProfileRequestSchema) },
       responses: {
         201: jsonResponse(profileSchema, '建立的個人資料'),
-        ...errorResponses('unauthorized', 'invalid_request', 'email_not_verified', 'conflict'),
+        ...errorResponses(
+          'unauthorized',
+          'invalid_request',
+          'email_not_verified',
+          'conflict',
+          'terms_outdated',
+        ),
       },
     }),
     async (c) =>

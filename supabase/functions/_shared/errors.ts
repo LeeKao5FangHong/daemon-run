@@ -44,6 +44,8 @@ export const endpointErrorStatus = {
   access_key_limit_reached: 409,
   /** 機器人驗證沒通過或缺少驗證結果（NFR-AUTH-07、AC-AUTH-21） */
   captcha_failed: 400,
+  /** 送出同意的條款不是目前版本（FR-CONS-09） */
+  terms_outdated: 409,
 } as const;
 
 export type EndpointErrorCode = keyof typeof endpointErrorStatus;

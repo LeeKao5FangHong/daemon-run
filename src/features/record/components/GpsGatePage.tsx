@@ -11,6 +11,7 @@ import { ChartIcon } from '@/components/icons/ChartIcon';
 import { GpsIcon } from '@/components/icons/GpsIcon';
 import { LocationPinIcon } from '@/components/icons/LocationPinIcon';
 import { ShieldIcon } from '@/components/icons/ShieldIcon';
+import { LocationConsentDialog, useNeedsLocationConsent } from '@/features/user';
 import { useGoBack } from '@/hooks/useGoBack';
 import { isGpsNeverAsked, isGpsOff, setGps } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
@@ -48,16 +49,22 @@ function Heading({ title, text }: { title: string; text: string }) {
 
 // 開始運動前的定位流程（Penpot 32–35）：允許後向瀏覽器要定位，第一個點的水平精度決定
 // 訊號穩定或精度不足；被拒時說明如何開啟，並提供只計時與手動輸入（FR-REC-12）。
+// 帳號還沒同意定位資料說明時，先取得同意才向瀏覽器要定位（FR-REC-26）。
 export function GpsGatePage() {
   const navigate = useNavigate();
   const { search, state } = useLocation();
   const [source] = useState(() => getLocationSource(search));
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const goHome = useGoBack('/');
+  const needsConsent = useNeedsLocationConsent();
+  const [isAskingConsent, setAskingConsent] = useState(false);
+  // 停在「無法使用 GPS」是因為不同意，不是瀏覽器沒開權限
+  const [isDeclined, setDeclined] = useState(false);
   // 從選擇運動按上一頁回來時直接重新定位；其他情況先查權限，查不了才直接問
   const [step, setStep] = useState<Step>(() => {
     // 設定裡關掉 GPS：瀏覽器就算已經允許也要重新問，按了允許才讀定位
-    if (isGpsOff()) return 'permission';
+    // 還沒同意定位資料說明也一樣，同意前不讀定位
+    if (isGpsOff() || needsConsent) return 'permission';
     if ((state as { relocate?: boolean } | null)?.relocate) return 'locating';
     return navigator.permissions ? 'checking' : 'permission';
   });
@@ -101,7 +108,10 @@ export function GpsGatePage() {
         // 精度不足的畫面等使用者自己選，不自動跳
         setStep((current) => (current !== 'locating' ? current : isGood ? 'stable' : 'weak'));
       },
-      () => setStep('denied'),
+      () => {
+        setDeclined(false);
+        setStep('denied');
+      },
     );
   }, [isWatching, source]);
 
@@ -110,6 +120,12 @@ export function GpsGatePage() {
   const choose = async (gps?: GpsState['gps']) => {
     await navigate({ search }, { replace: true, state: { relocate: gps !== 'off' } });
     await navigate('/workout/select', { state: gps ? { gps } : null });
+  };
+
+  const startLocating = () => {
+    setGps(true);
+    setDeclined(false);
+    setStep('locating');
   };
 
   if (isSkipped) return <Navigate to="/workout/select" replace state={{ gps: 'off' }} />;
@@ -134,10 +150,7 @@ export function GpsGatePage() {
         </ul>
         <button
           type="button"
-          onClick={() => {
-            setGps(true);
-            setStep('locating');
-          }}
+          onClick={() => (needsConsent ? setAskingConsent(true) : startLocating())}
           className={`${BIG_BUTTON} mt-12 bg-lime`}
         >
           {copy.allow}
@@ -161,7 +174,7 @@ export function GpsGatePage() {
             className="absolute h-1.5 w-23 rotate-45 rounded-sm bg-primary"
           />
         </span>
-        <Heading title={copy.deniedTitle} text={copy.deniedText} />
+        <Heading title={copy.deniedTitle} text={isDeclined ? copy.declinedText : copy.deniedText} />
         {/* 只計時：結束時到建立紀錄頁補距離（#78 的流程） */}
         <button
           type="button"
@@ -219,6 +232,21 @@ export function GpsGatePage() {
           onWait={() => setStep('locating')}
           onStart={() => void choose()}
           onContinue={() => void choose('stable')}
+        />
+      )}
+      {isAskingConsent && (
+        <LocationConsentDialog
+          onAgreed={() => {
+            setAskingConsent(false);
+            startLocating();
+          }}
+          onDecline={() => {
+            setAskingConsent(false);
+            setDeclined(true);
+            setGps(false);
+            setStep('denied');
+          }}
+          onClose={() => setAskingConsent(false)}
         />
       )}
       <Dialog

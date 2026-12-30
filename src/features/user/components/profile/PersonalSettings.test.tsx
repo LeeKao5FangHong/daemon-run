@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/apiError';
 import { isDark } from '@/lib/theme';
+import { signedInWrapper } from '@/test/consentFixture';
 import type { Profile } from '@/types/api/account';
+import { currentVersion } from '@/types/legal';
 
 import { userApi } from '../../api';
+import { consentApi } from '../../consentApi';
 import { useUnits } from '../../hooks/useUnits';
 
 import { PersonalSettings } from './PersonalSettings';
@@ -153,7 +156,7 @@ it('GPS 開著時「一律不／詢問」停用；關掉後可選，記在這個
   expect(localStorage.getItem('daemon-run:gps-never-ask')).toBe('true');
 });
 
-it('GPS 開關重新打開後，切換回到預設的「詢問」', async () => {
+it('AC-PROF-16 GPS 開關重新打開後，切換回到預設的「詢問」', async () => {
   renderSettings();
   const gps = () => screen.getByRole('switch', { name: '運動時使用 GPS' });
 
@@ -208,4 +211,93 @@ it('NFR-COM-08 載入失敗顯示重試按鈕，按下後重新讀取', async ()
 
   expect(await screen.findByRole('radio', { name: '公制' })).toBeChecked();
   expect(getProfile).toHaveBeenCalledTimes(2);
+});
+
+describe('定位資料同意（FR-PROF-09）', () => {
+  const gps = () => screen.getByRole('switch', { name: '運動時使用 GPS' });
+  const dialog = () => screen.queryByRole('dialog', { name: '定位資料說明' });
+  const agreeButton = () => within(dialog()!).getByRole('button', { name: '同意' });
+  const getCurrentPosition = vi.fn();
+
+  function renderSignedIn(state: PermissionState, isAgreed = false) {
+    const status = {
+      state,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: () => Promise.resolve(status) },
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    const { Wrapper } = signedInWrapper(isAgreed ? [] : ['location']);
+    return render(<PersonalSettings />, { wrapper: Wrapper });
+  }
+
+  beforeEach(() => {
+    getCurrentPosition.mockReset();
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'permissions');
+    Reflect.deleteProperty(navigator, 'geolocation');
+  });
+
+  it('AC-PROF-13 開關原本為關；同意後才由瀏覽器詢問權限，允許後為開', async () => {
+    const agree = vi.spyOn(consentApi, 'agree').mockResolvedValue({ pendingConsents: [] });
+    getCurrentPosition.mockImplementation((onSuccess: () => void) => onSuccess());
+    const user = userEvent.setup();
+    renderSignedIn('prompt');
+    expect(gps()).not.toBeChecked();
+
+    await user.click(gps());
+    await waitFor(() => expect(agreeButton()).toBeEnabled());
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await user.click(agreeButton());
+
+    await waitFor(() => expect(gps()).toBeChecked());
+    expect(agree).toHaveBeenCalledWith([
+      { document: 'location', version: currentVersion('location') },
+    ]);
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(dialog()).not.toBeInTheDocument();
+  });
+
+  it('AC-PROF-14 瀏覽器已允許但按「不同意」：維持關閉，沒有讀定位也沒有同意紀錄', async () => {
+    const agree = vi.spyOn(consentApi, 'agree');
+    const user = userEvent.setup();
+    renderSignedIn('granted');
+
+    await user.click(gps());
+    await user.click(within(dialog()!).getByRole('button', { name: '不同意' }));
+
+    expect(dialog()).not.toBeInTheDocument();
+    expect(gps()).not.toBeChecked();
+    expect(localStorage.getItem('daemon-run:gps')).toBe('off');
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(agree).not.toHaveBeenCalled();
+  });
+
+  it('AC-PROF-15 同意過：關閉再打開不再跳出彈窗', async () => {
+    const user = userEvent.setup();
+    renderSignedIn('granted', true);
+    await waitFor(() => expect(gps()).toBeChecked());
+
+    await user.click(gps());
+    expect(gps()).not.toBeChecked();
+    await user.click(gps());
+    expect(gps()).toBeChecked();
+    expect(dialog()).not.toBeInTheDocument();
+  });
+
+  it('AC-CONS-13 GPS 開關旁可以重看定位資料說明', async () => {
+    const user = userEvent.setup();
+    renderSignedIn('granted', true);
+    await user.click(screen.getByRole('button', { name: '定位資料說明' }));
+    expect(
+      await within(dialog()!).findByRole('heading', { name: '什麼時候讀取' }),
+    ).toBeInTheDocument();
+  });
 });

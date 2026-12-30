@@ -17,6 +17,8 @@ type PopupDialogProps = {
   headerAction?: ReactNode;
   // 中心壓在視窗下邊框上的按鈕
   bottomAction?: ReactNode;
+  // 固定在視窗下方、不跟著內容捲動的區塊（例如按鈕）
+  footer?: ReactNode;
   // 點視窗外的空白處也關閉
   closeOnBackdrop?: boolean;
   // 高度跟著內容，不固定
@@ -40,6 +42,7 @@ export function PopupDialog({
   widthClass,
   headerAction,
   bottomAction,
+  footer,
   isFit = false,
   isWide = false,
   closeOnBackdrop = false,
@@ -106,6 +109,8 @@ export function PopupDialog({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
+        // 疊在其他視窗上時只關自己
+        event.stopPropagation();
         onClose();
       }}
       className={`m-auto ${isFit ? 'max-h-[min(40rem,85dvh)]' : 'h-[min(40rem,85dvh)]'} ${bottomAction ? 'overflow-visible' : 'overflow-hidden'} ${isWide ? 'w-180' : 'w-120'} max-w-[calc(100vw-2rem)] rounded-dialog border-2 border-primary bg-cream p-0 text-primary shadow-dialog backdrop:bg-overlay/45 ${ENTER_CLASS}`}
@@ -127,6 +132,9 @@ export function PopupDialog({
         >
           {children}
         </div>
+        {footer && (
+          <div className="shrink-0 border-t-2 border-primary/10 px-6 pt-4 pb-5">{footer}</div>
+        )}
       </div>
       {bottomAction && (
         // -1px：定位基準在 2px 框線內側，往外移到框線中央
