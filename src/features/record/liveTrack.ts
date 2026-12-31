@@ -33,14 +33,15 @@ const EARTH_RADIUS_M = 6_371_008.8;
 const round = (value: number | null, digits: number) =>
   value === null ? null : Number(value.toFixed(digits));
 // 上傳 API 只收小於 1000 的精度與速度（#81 的 gpsTrackSchema）；基地台定位的誤差可能超過，
-// 封頂在 999.9，這些點本來就精度不足（> 50 m）
+// 封頂在 999.9，這些點本來就精度不足（> 50 m）。負數是裝置表示「無效」，當作沒有提供
 const MAX_ACCURACY_M = 999.9;
-const capped = (value: number | null) => (value === null ? null : Math.min(value, MAX_ACCURACY_M));
+const capped = (value: number | null) =>
+  value === null || value < 0 ? null : Math.min(value, MAX_ACCURACY_M);
 
-// NFR-REC-06：經緯度 7 位小數，高度、精度 1 位，速度 2 位
+// NFR-REC-06：經緯度 7 位小數，高度、精度 1 位，速度 2 位；時間取整數毫秒
 export function roundFix(fix: GeoFix): GeoFix {
   return {
-    t: fix.t,
+    t: Math.round(fix.t),
     lat: Number(fix.lat.toFixed(7)),
     lon: Number(fix.lon.toFixed(7)),
     altM: round(fix.altM, 1),
@@ -70,9 +71,10 @@ export function addFix(track: LiveTrack, raw: GeoFix): LiveTrack {
   const fix = roundFix(raw);
   const points = [...track.points, fix];
 
-  if (isPoor(fix)) return { ...track, points, legEnd: null };
-
   const leg = track.legEnd;
+  // 精度差，或晚到的舊定位點（時間比上一點早）：不計距離，下一點也不和它相連
+  if (isPoor(fix) || (leg && fix.t < leg.t)) return { ...track, points, legEnd: null };
+
   const step = leg ? distanceBetween(leg, fix) : 0;
 
   // 速度：裝置提供的優先，否則由上一點推算
@@ -116,15 +118,17 @@ export function checkLimits(track: LiveTrack, startedAt: number, nowT: number): 
   return null;
 }
 
-// 上傳用的欄式軌跡（shared/import-mapping.md）
+// 上傳用的欄式軌跡（shared/import-mapping.md）。手機偶爾會晚送較舊的定位點，後端只收時間不倒退的軌跡，
+// 有一點不符合就整筆拒收，所以在這裡依時間排好；舊版存下的暫存重送時也會經過這裡
 export function toUploadTrack(points: GeoFix[]) {
+  const sorted = points.map(roundFix).toSorted((a, b) => a.t - b.t);
   return {
-    t: points.map((point) => point.t),
-    lat: points.map((point) => point.lat),
-    lon: points.map((point) => point.lon),
-    altM: points.map((point) => point.altM),
-    hAccM: points.map((point) => point.hAccM),
-    vAccM: points.map((point) => point.vAccM),
-    speedMps: points.map((point) => point.speedMps),
+    t: sorted.map((point) => point.t),
+    lat: sorted.map((point) => point.lat),
+    lon: sorted.map((point) => point.lon),
+    altM: sorted.map((point) => point.altM),
+    hAccM: sorted.map((point) => point.hAccM),
+    vAccM: sorted.map((point) => point.vAccM),
+    speedMps: sorted.map((point) => point.speedMps),
   };
 }

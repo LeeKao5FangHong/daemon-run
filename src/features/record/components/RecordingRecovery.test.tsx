@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/apiError';
 import { zhTW } from '@/locales/zh-TW';
+import { gpsTrackSchema } from '@/types/api/activities';
 
 import { recordingApi } from '../api';
 import { recordingStore } from '../store';
@@ -102,6 +103,24 @@ describe('App 啟動時處理手機暫存', () => {
     await flush();
     expect(await recordingStore.list()).toEqual([]);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('AC-REC-26 暫存的定位點時間倒退時，重送的軌跡符合後端格式並上傳成功', async () => {
+    await recordingStore.save(meta('a', 'ended'));
+    await recordingStore.appendChunk('a', 0, [point(T0), point(T0 + 2 * MIN), point(T0 + MIN)]);
+    await recordingStore.appendChunk('a', 3, [point(T0 + 20 * MIN)]);
+    const upload = vi
+      .spyOn(recordingApi, 'uploadGpsActivity')
+      .mockImplementation(async ({ track }) => {
+        if (!gpsTrackSchema.safeParse(track).success) throw new ApiError(400, 'invalid_request');
+        return CREATED;
+      });
+
+    renderApp();
+    await flush();
+
+    expect(upload.mock.calls[0][0].track.t).toEqual([T0, T0 + MIN, T0 + 2 * MIN, T0 + 20 * MIN]);
+    expect(await recordingStore.list()).toEqual([]);
   });
 
   it('重送仍失敗時保留暫存並可再試', async () => {

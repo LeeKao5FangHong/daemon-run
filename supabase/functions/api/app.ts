@@ -6,6 +6,7 @@ import { ZodError } from 'zod';
 
 import { EndpointError } from '../_shared/errors.ts';
 import type { ApiDeps } from './deps.ts';
+import { invalidRequest } from './openapi.ts';
 import { registerAccessKeyRoutes } from './routes/accessKeys.ts';
 import { registerAccountRoutes } from './routes/account.ts';
 import { registerActivityRoutes } from './routes/activities.ts';
@@ -40,7 +41,7 @@ export function createApp(deps: ApiDeps) {
       if (error.retryAfterSec !== undefined) c.header('Retry-After', String(error.retryAfterSec));
       return c.json({ error: body }, error.status as 400);
     }
-    if (error instanceof ZodError) return c.json({ error: { code: 'invalid_request' } }, 400);
+    if (error instanceof ZodError) return invalidRequest(c, error);
     console.error(error);
     return c.json({ error: { code: 'unknown' } }, 500);
   });
