@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -24,7 +25,11 @@ function renderRegister() {
     ],
     { initialEntries: ['/register'] },
   );
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return router;
 }
 
@@ -172,4 +177,25 @@ it('AC-AUTH-22 a passed bot check keeps the existing flow', async () => {
   expect(signup).toHaveBeenCalledWith(
     expect.objectContaining({ captchaToken: TEST_CAPTCHA_TOKEN }),
   );
+});
+
+it('AC-AUTH-29 條款以彈窗開啟，關閉後已填的欄位還在', async () => {
+  const user = userEvent.setup();
+  renderRegister();
+  await user.type(screen.getByLabelText('暱稱'), '阿明');
+  await user.type(screen.getByLabelText('信箱'), 'ming@example.com');
+
+  for (const [name, section] of [
+    ['隱私權政策', '我們蒐集的資料'],
+    ['服務條款', '運動安全'],
+  ] as const) {
+    await user.click(screen.getByRole('button', { name }));
+    const dialog = screen.getByRole('dialog', { name });
+    expect(await within(dialog).findByRole('heading', { name: section })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '關閉' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  }
+
+  expect(screen.getByLabelText('暱稱')).toHaveValue('阿明');
+  expect(screen.getByLabelText('信箱')).toHaveValue('ming@example.com');
 });

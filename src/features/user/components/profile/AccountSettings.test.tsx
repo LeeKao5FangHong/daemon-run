@@ -345,3 +345,19 @@ it('AC-ACC-25 回來時後端說已超過 5 分鐘：帳號不變，顯示提示
   await waitFor(() => expect(getToast()).toBe('Google 確認失敗，帳號沒有變更，請再試一次'));
   expect(router.state.location.pathname).toBe('/profile');
 });
+
+it('AC-CONS-13 帳號設定可以重看隱私權政策與服務條款', async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await openAccount(user);
+
+  for (const [name, section] of [
+    ['隱私權政策', '我們蒐集的資料'],
+    ['服務條款', '運動安全'],
+  ] as const) {
+    await user.click(screen.getByRole('button', { name }));
+    const dialog = screen.getByRole('dialog', { name });
+    expect(await within(dialog).findByRole('heading', { name: section })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '關閉' }));
+  }
+});

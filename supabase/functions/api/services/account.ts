@@ -14,6 +14,7 @@ import type {
 } from '../../../../src/types/api/account.ts';
 import { verifyPassword, type ApiDeps } from '../deps.ts';
 import type { SessionInfo } from '../session.ts';
+import { recordConsents } from './consents.ts';
 import { toEpochMsOrNull } from './convert.ts';
 import { hasRecentGoogleAuth } from './googleReauth.ts';
 import { resolveGoals, type GoalChangeRows } from './goals.ts';
@@ -117,6 +118,7 @@ export async function signInMethods(
  * 建立角色（FR-AUTH-02、05、13、AC-AUTH-04、14）：信箱已驗證才能建立，暱稱沿用註冊第一步存在
  * user metadata 的值。前端角色沒有 profiles 的 insert 權限，所以用 service role 寫入
  * （design.md「建立角色由 API 以 service role 寫入，前端角色不能直接新增 profiles」）。
+ * 有帶 consents 時先記錄同意再建立（FR-AUTH-23）：版本過期就不建立；建立失敗重送時同意紀錄不會重複。
  */
 export async function createProfile(
   deps: ApiDeps,
@@ -139,6 +141,8 @@ export async function createProfile(
   if (typeof nickname !== 'string' || nickname.trim() === '') {
     throw new EndpointError('invalid_request');
   }
+
+  if (input.consents?.length) await recordConsents(deps.admin, session.userId, input.consents);
 
   const { error } = await deps.admin.from('profiles').insert({
     id: session.userId,

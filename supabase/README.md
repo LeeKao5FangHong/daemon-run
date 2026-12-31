@@ -55,6 +55,20 @@
 
 注意：Supabase 預設會把 public schema 新函式的執行權限給 anon 與 authenticated。只給後台用的函式要明確 `revoke ... from public, anon, authenticated`。
 
+## 條款改版
+
+隱私權政策、服務條款與定位資料說明的規則見 [consent.md](../docs/specs/01-member/consent.md)。做法和 migration 相同：一版一個檔案，已合併到 `dev` 的檔案不再修改。
+
+1. 在 `src/legal/<privacy|terms|location>/` 新增 `<YYYYMMDD>_<英文描述>.md`，從上一版複製後修改。日期用預計合併的那一天，要比上一版晚。
+2. 檔頭寫 `version`（與檔名相同的日期，`YYYY-MM-DD`）、`summary`（變更摘要，會顯示在公開網頁）、`requiresConsent`。蒐集的資料、用途、提供的對象或使用者的權利義務有變動時寫 `true`，所有帳號下次進入 App（定位資料說明是下次使用 GPS）都要重新同意；只改文字時寫 `false`。
+3. 在 `src/types/legal.ts` 的 `LEGAL_VERSIONS` 最後面加上同一個版本。後端讀不到 Markdown，靠這份清單判斷。
+4. 執行 `node scripts/check-legal.mjs`。PR 檢查跑同一支，修改、改名或刪除已發布的版本會不通過。
+5. 合併後 workflow 會部署 `api`。前端先上線的幾分鐘內，送出同意會出現「條款已更新，請重新整理後再看一次」，部署完就正常。
+
+正文只能用 `##`、`###` 標題、段落、`- ` 清單與連結。新增或移除外部服務時，隱私權政策和 [nfr-common.md](../docs/specs/shared/nfr-common.md)「外部服務」要一起改。
+
+同意紀錄在 `public.user_consents`，只能新增；連 service role 也沒有修改與刪除的權限，帳號刪除時由外鍵一併刪除。
+
 ## 在本機測試 PR
 
 `npm run dev` 預設轉到 dev 專案，只有已合併的 migration 與函式。PR 有改後端時，依改動選後端（Claude Code：`/pr-local-test <PR 編號>`；Codex：`$pr-local-test`，會照下表自動處理）：

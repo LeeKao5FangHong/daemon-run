@@ -25,6 +25,7 @@ import {
   AuthGuard,
   EntryPage,
   ForgotPasswordPage,
+  LegalPage,
   LoginPage,
   ProfilePage,
   RegisterPage,
@@ -35,9 +36,13 @@ import {
   WelcomePage,
 } from '@/features/user';
 
+import { LEGAL_PATHS } from '@/lib/legal';
+import { legalDocumentSchema } from '@/types/legal';
+
 import { ActivityDetailRoute } from './ActivityDetailRoute';
 import { AppLayout } from './AppLayout';
 import { AuthBackground } from './AuthBackground';
+import { ConsentGate } from './ConsentGate';
 import { HistoryShell } from './HistoryShell';
 import { HomePage } from './home/HomePage';
 import { NotFoundPage } from './NotFoundPage';
@@ -47,7 +52,12 @@ import { ComponentShowcaseRoute } from './showcase/ComponentShowcaseRoute';
 // 登入相關的網址與守門見 28-email-auth design.md「第 5 組依 #70 的 API 串接」
 export const routes: RouteObject[] = [
   {
-    element: <AppLayout />,
+    // 有需要同意的條款時先顯示同意畫面（FR-CONS-05）
+    element: (
+      <ConsentGate>
+        <AppLayout />
+      </ConsentGate>
+    ),
     children: [
       {
         // 要登入且建立角色才能看；未登入導向登入頁，還沒建立角色導向建立角色（AC-AUTH-10、FR-AUTH-13）
@@ -116,6 +126,13 @@ export const routes: RouteObject[] = [
       { path: '/register/verified', element: <VerifyEmailPage /> },
       // 每週摘要信的退訂連結免登入（NFR-NOTI-04），不守門
       { path: '/unsubscribe', element: <UnsubscribeResultPage /> },
+      // 條款的公開網頁與舊版，登入前後都看得到（FR-CONS-01、03）
+      ...legalDocumentSchema.options.flatMap((document) =>
+        [LEGAL_PATHS[document], `${LEGAL_PATHS[document]}/:version`].map((path) => ({
+          path,
+          element: <LegalPage document={document} />,
+        })),
+      ),
       // 註冊第二步：已登入但還沒建立角色
       {
         element: <AuthGuard require="needsProfile" />,

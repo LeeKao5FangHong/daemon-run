@@ -24,6 +24,7 @@ const designRoutes = [
   'post /me/profile',
   'get /me/profile',
   'patch /me/profile',
+  'post /me/consents',
   'post /me/deletion',
   'delete /me/deletion',
   'get /me/notification-prefs',

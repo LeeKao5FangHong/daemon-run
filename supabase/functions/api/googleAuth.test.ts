@@ -27,7 +27,11 @@ function fakeAdmin({ hasProfile = false }: FakeOptions = {}) {
   const admin = {
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: hasProfile ? { id: 'u1' } : null }) }),
+        eq: () => ({
+          maybeSingle: async () => ({ data: hasProfile ? { id: 'u1' } : null }),
+          // 同意紀錄：都還沒同意過（FR-CONS-08）
+          returns: async () => ({ data: [], error: null }),
+        }),
       }),
     }),
     rpc: async (name: string, args: unknown) => {
@@ -353,6 +357,7 @@ describe('currentUserOf', () => {
       hasProfile: true,
       hasPassword: false,
       googleLinked: true,
+      pendingConsents: ['privacy', 'terms', 'location'],
     });
   });
 });

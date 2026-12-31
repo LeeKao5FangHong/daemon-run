@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { zhTW } from '@/locales/zh-TW';
+import { signedInWrapper } from '@/test/consentFixture';
+import type { LegalDocument } from '@/types/legal';
 
 import { recordingApi } from '../api';
 import type { GeoFix } from '../geo/locationSource';
@@ -20,12 +22,14 @@ vi.mock('@/features/user', async (importOriginal) => ({
 // GPS 模式用測試用的假定位來源（#82）
 const geo = vi.hoisted(() => ({
   emit: (_fix: GeoFix) => undefined as void,
+  watch: undefined as unknown as ReturnType<typeof vi.fn>,
 }));
 vi.mock('../geo/getLocationSource', async () => {
   const { fakeLocationSource } = await import('../geo/fakeLocationSource');
   const fake = fakeLocationSource();
   geo.emit = fake.emit;
-  return { getLocationSource: () => fake.source };
+  geo.watch = vi.fn(fake.source.watch);
+  return { getLocationSource: () => ({ ...fake.source, watch: geo.watch }) };
 });
 const fixAt = (t: number, lat: number): GeoFix => ({
   t,
@@ -489,5 +493,27 @@ describe('計時中頁面', () => {
     expect(screen.queryByText(copy.shortTitle)).not.toBeInTheDocument();
     advance(MINUTE);
     expect(screen.getByRole('timer')).toHaveTextContent('00:01:00');
+  });
+});
+
+describe('沒有同意定位資料說明', () => {
+  it.each([
+    ['AC-REC-35 還沒同意時直接開啟計時頁：不讀定位，只計時', ['location'], 0],
+    ['同意過：照常讀定位', [], 1],
+  ] as [string, LegalDocument[], number][])('%s', (_name, pending, watchCount) => {
+    geo.watch.mockClear();
+    const { Wrapper } = signedInWrapper(pending);
+    const router = createMemoryRouter(
+      [{ path: '/workout/live/:activityType', element: <LiveRecordPage /> }],
+      { initialEntries: [{ pathname: '/workout/live/run', state: { gps: 'stable' } }] },
+    );
+    render(
+      <Wrapper>
+        <RouterProvider router={router} />
+      </Wrapper>,
+    );
+    click(zhTW.home.start);
+    countDown();
+    expect(geo.watch).toHaveBeenCalledTimes(watchCount);
   });
 });
