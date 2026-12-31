@@ -106,3 +106,31 @@ jobs:
 
       - name: functions deploy api
         run: npx supabase functions deploy api --use-api --remote="$PROJECT_REF" --yes
+
+  # 失敗時在造成這次部署的 PR 留言，避免沒人發現而一路累積（issue #274）
+  notify-failure:
+    name: comment on failed deploy
+    needs: deploy
+    if: failure() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Comment on the merged PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '.[] | select(.merged_at != null and .base.ref == "dev") | .number')
+          if [ -z "$prs" ]; then
+            echo "::warning::找不到 $GITHUB_SHA 對應的 PR，沒有留言"
+            exit 0
+          fi
+          body="⚠️ 這個 PR 合併後 [Deploy dev 失敗了]($RUN_URL)，dev 專案可能還沒更新，或只更新了一部分。修好之前，後面合併的後端改動也可能上不去。
+
+          請合併的人看停在哪一步，處理方式見 [supabase/README.md「workflow 失敗時」]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/dev/supabase/README.md#workflow-失敗時)。"
+          for pr in $prs; do
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "$body"
+          done

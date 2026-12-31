@@ -1,0 +1,55 @@
+# migration 檢查：issue #274。job 名稱會被分支保護引用，改名要同步改 GitHub 設定。
+# 不能加 paths 篩選：被略過的 workflow 不會回報結果，設成必要檢查後沒改 migration 的 PR 會一直等。
+name: Migration Check
+
+on:
+  pull_request:
+    branches: [dev]
+    # labeled／unlabeled：加上或拿掉 migration-exception 後重新檢查；edited：改了目標分支
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  order:
+    name: migration order
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      # 取出的是 PR 合併進 dev 之後的樣子；要有完整歷史才能和最新的 dev 比較
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test .github/scripts/test-migration-order.mjs
+      - name: Check migration order
+        id: check
+        run: node .github/scripts/check-migration-order.mjs origin/dev
+        env:
+          ALLOW_EDIT: ${{ contains(github.event.pull_request.labels.*.name, 'migration-exception') }}
+
+  # 在 runner 的暫時資料庫從頭套用全部 migration 與 seed.sql，不連任何雲端專案，也不需要 secret
+  apply:
+    name: migration apply
+    needs: order
+    # 順序不對時也跑，一次看到全部問題；沒改到 migration 時略過（略過視為通過）
+    if: ${{ !cancelled() && needs.order.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply all migrations to an empty database
+        run: npx supabase db start

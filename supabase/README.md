@@ -49,9 +49,24 @@
 
    要確認能從頭建立時，重設驗證用專案（會清空資料）：`npx supabase db reset --remote --yes`
 
-3. PR 合併進 `dev` 後，workflow 會自動推到 dev 專案；合併的人確認 workflow 成功（見「更新雲端專案」）。
+3. 開 PR 後，**Migration Check** 會檢查順序，並在暫時的空資料庫從頭套用一次（見下方「Migration Check」）。
+4. PR 合併進 `dev` 後，workflow 會自動推到 dev 專案；合併的人確認 workflow 成功（見「更新雲端專案」）。
 
 已推到 dev 專案的 migration 不要再修改，要改就新增一個 migration。
+
+### Migration Check
+
+`db push` 只會套用比 dev 專案最後一支更晚的 migration，太早的會讓整個 Deploy dev 停下來。所以目標是 `dev` 的 PR 會檢查（`.github/workflows/migration-check.yml`）：
+
+| 檢查              | 擋下的情況                                                                                         | 處理方式                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `migration order` | 新 migration 的時間戳比 `dev` 最後一支早，或版本號重複（常見於別的 PR 先合併）                     | 用 `git mv` 改成更晚的時間戳；有好幾支時維持原本的先後 |
+| `migration order` | 修改、改名或刪除 `dev` 已有的 migration                                                            | 還原，改成新增一支 migration                           |
+| `migration apply` | 從頭套用全部 migration 與 `seed.sql` 時出錯；只有改到 migration 的 PR 會跑，測不出和既有資料的衝突 | 看 log 裡的 SQL 錯誤，修正這個 PR 的 migration         |
+
+- 已推到驗證用專案的 migration 改時間戳後，驗證用專案會留下舊版本的紀錄，要重設才能再推。
+- 已合併但**還沒套用到 dev 專案**的 migration 有錯（Deploy dev 停在它）時，可以直接修改原檔：先用 `/cloud-update` 的比對確認它還在待套用清單，再加上 PR 標籤 `migration-exception`。標籤不會放行新增 migration 的順序錯誤。
+- 不要為了讓部署通過就在 workflow 加 `--include-all`：太早的 migration 會照樣套用，可能用舊的函式定義蓋掉新的。
 
 注意：Supabase 預設會把 public schema 新函式的執行權限給 anon 與 authenticated。只給後台用的函式要明確 `revoke ... from public, anon, authenticated`。
 
@@ -123,6 +138,8 @@ dev 專案只放已合併進 `dev` 的東西。PR 要在雲端測試 migration�
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` | Google Cloud 的 OAuth 用戶端密鑰，與 dev 專案 Google 登入用同一把 | `config.toml` 用到 `env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)` 前（缺了 workflow 會停止，不會清空密鑰） |
 
 ### workflow 失敗時
+
+合併觸發的部署失敗時，workflow 會在那個 PR 留言；手動重跑失敗不留言。
 
 1. 在 Actions 打開失敗的 run，看停在哪一步、錯誤訊息是什麼。`config diff` 會列出預期外的項目和雲端、設定兩邊的值。
 2. 依原因處理：

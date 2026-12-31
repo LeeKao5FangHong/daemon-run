@@ -122,6 +122,7 @@ hotfix/40-login-crash
 - **Branches → Branch protection（`main`、`dev`）**
   - Require a pull request before merging，Required approvals：4
   - Require status checks to pass（加入 CI 後設定）
+  - `dev` 的必要檢查包含 `migration order`、`migration apply`，並開啟 Require branches to be up to date before merging：別的 PR 先合併後，要更新分支、重新檢查 migration 的順序才能合併
   - 禁止直接 push、禁止 force push
 - **General → Default branch**：改為 `dev`。PR 預設開到 `dev`，而且 `Closes #23` 只有在合併進預設分支時才會自動關閉 issue。
 - **General → Pull Requests**
