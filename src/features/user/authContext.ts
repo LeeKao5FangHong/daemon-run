@@ -8,6 +8,8 @@ export type AuthStatus = 'loading' | 'signedIn' | 'signedOut';
 export type AuthContextValue = {
   user: CurrentUser | null;
   status: AuthStatus;
+  // 使用者自己按了登出，而且還沒再登入；登入失效與刪除帳號不算（AC-AUTH-10）
+  hasLoggedOut: boolean;
   login: (input: LoginRequest) => Promise<CurrentUser>;
   logout: () => Promise<void>;
 };

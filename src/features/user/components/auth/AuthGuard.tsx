@@ -21,7 +21,7 @@ type AuthGuardProps = {
 
 // 用在路由的 element，通過時顯示子路由（auth.md 元件表）
 export function AuthGuard({ require, children }: AuthGuardProps) {
-  const { status, user } = useAuth();
+  const { status, user, hasLoggedOut } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') return <LoadingState />;
@@ -34,8 +34,9 @@ export function AuthGuard({ require, children }: AuthGuardProps) {
   }
 
   if (status === 'signedOut') {
-    // 開啟 App（首頁）先看歡迎畫面；直接開其他網址才去登入頁（FR-AUTH-14）
-    if (location.pathname === '/') return <Navigate to={WELCOME_PATH} replace />;
+    // 開啟 App（首頁）先看歡迎畫面；直接開其他網址才去登入頁（FR-AUTH-14）。
+    // 自己登出後一律回歡迎畫面，也不記原頁面，換帳號登入才不會回到前一個人的頁面（AC-AUTH-10）
+    if (hasLoggedOut || location.pathname === '/') return <Navigate to={WELCOME_PATH} replace />;
     // 記住原本要去的頁面，登入後回到那裡
     return <Navigate to={LOGIN_PATH} replace state={{ from: location }} />;
   }

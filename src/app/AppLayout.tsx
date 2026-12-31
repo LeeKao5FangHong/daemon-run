@@ -135,8 +135,11 @@ export function AppLayout() {
   // 選單頭像旁的名稱（Penpot 65）；等級與進度條已決定先不做
   const { profile } = useProfile();
   const openSettings = isDesktop ? () => setSettings('all') : undefined;
+  const { user, status } = useAuth();
+  // 下面兩個網址會換成首頁並開視窗；確認已登入才換，否則 AuthGuard 會當成開啟首頁而不是導到登入頁（FR-AUTH-14）
+  const isSignedIn = status === 'signedIn';
   // 「設定」在電腦版是視窗、較窄時是一頁：電腦版開到 /profile（含把視窗拉寬）就回首頁並開視窗
-  const isProfileRoute = isDesktop && pathname === '/profile';
+  const isProfileRoute = isSignedIn && isDesktop && pathname === '/profile';
   const section = new URLSearchParams(search).get('section');
   const routeSettings =
     section === 'profile' || section === 'goal' || section === 'notify' ? section : 'all';
@@ -145,7 +148,7 @@ export function AppLayout() {
     if (isProfileRoute) void navigate('/', { replace: true });
   }, [isProfileRoute, navigate]);
   // 運動心情日曆是視窗，不是一頁：直接進網址時回首頁並開啟
-  const isCalendarRoute = pathname === '/mood-calendar';
+  const isCalendarRoute = isSignedIn && pathname === '/mood-calendar';
   if (isCalendarRoute && !isCalendarOpen) setCalendarOpen(true);
   useEffect(() => {
     if (isCalendarRoute) void navigate('/', { replace: true });
@@ -195,7 +198,7 @@ export function AppLayout() {
       : undefined;
 
   // 入口引導（FR-EDIT-15～18）：最近刪除在列表頁（手機、桌機各一種樣子），編修紀錄只在手機版詳情頁
-  const userId = useAuth().user?.id;
+  const userId = user?.id;
   // 首頁音樂放在共用版面：換到其他頁面時接續，不重新開始（FR-SND-02）
   useBgm(userId && !hasOwnMusic(pathname) ? 'login' : null);
   // 導覽測試播放中不另外跳入口引導

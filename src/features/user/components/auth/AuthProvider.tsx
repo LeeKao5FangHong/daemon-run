@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/features/user/authContext';
 import { authKeys } from '@/features/user/queryKeys';
@@ -30,16 +30,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [queryClient],
   );
 
+  const [hasLoggedOut, setHasLoggedOut] = useState(false);
   const logout = useCallback(async () => {
     await authService.logout();
+    // 先記下是自己登出再清登入狀態，AuthGuard 看到未登入時才知道要回歡迎畫面
+    setHasLoggedOut(true);
     clearSignedInData(queryClient);
   }, [queryClient]);
 
   const user = data ?? null;
+  // 有人登入後（登入頁、驗證信）重新計算，之後登入失效才會導到登入頁
+  const [previousUser, setPreviousUser] = useState(user);
+  if (user !== previousUser) {
+    setPreviousUser(user);
+    if (user) setHasLoggedOut(false);
+  }
   const status: AuthStatus = isPending ? 'loading' : user ? 'signedIn' : 'signedOut';
   const value = useMemo<AuthContextValue>(
-    () => ({ user, status, login, logout }),
-    [user, status, login, logout],
+    () => ({ user, status, hasLoggedOut, login, logout }),
+    [user, status, hasLoggedOut, login, logout],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;
