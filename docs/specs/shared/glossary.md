@@ -93,6 +93,10 @@ status: draft
 | 已知裝置     | KnownDevice                   | 登入過的瀏覽器，以長期 Cookie 識別；不認得的登入發新裝置通知 |
 | 每週摘要     | weekly_summary                | 每週一寄出上週的運動摘要                  |
 | 取消訂閱     | unsubscribe                   | 通知信中免登入的一鍵退訂                  |
+| 條款         | LegalDocument                 | 隱私權政策（privacy）、服務條款（terms）、定位資料說明（location）三份文件 |
+| 條款版本     | version（YYYY-MM-DD）         | 條款某一版的生效日；一版一個檔案，發布後不修改 |
+| 需要重新同意 | requiresConsent               | 這一版發布後，曾同意舊版的帳號要重新同意  |
+| 同意紀錄     | UserConsent                   | 哪個帳號在何時同意了哪份條款的哪一版      |
 
 ## 徽章
 

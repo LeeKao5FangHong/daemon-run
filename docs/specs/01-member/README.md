@@ -2,7 +2,7 @@
 id: member
 title: 01 會員（模組概述、資料模型、參數）
 module: member
-covers: [User, UserSession, DailyGoalChange, WeeklyGoalChange]
+covers: [User, UserSession, DailyGoalChange, WeeklyGoalChange, LegalDocument, UserConsent]
 depends_on: [../shared/data-conventions.md]
 status: draft
 ---
@@ -16,6 +16,7 @@ status: draft
 - [註冊與登入](auth.md)
 - [個人資料與偏好](profile.md)
 - [帳號管理](account.md)
+- [條款與同意](consent.md)
 
 ## 資料模型
 
@@ -45,7 +46,29 @@ status: draft
 
 **WeeklyGoalChange**（每週目標變更紀錄）：id、userId、weeklyGoalCount、effectiveFrom（生效週的週一，使用者時區的日期 YYYY-MM-DD）、createdAt。帳號沒有任何一筆時（仍是預設 1），第一次修改的 effectiveFrom 為本週一；之後的修改為下週一。判斷某一週時，取 effectiveFrom 不晚於該週週一的最新一筆；沒有任何一筆時用預設值 1（FR-TRD-06）。
 
-兩種變更紀錄在生效前再修改時，以最後一筆為準。effectiveFrom 在未來的那一筆就是設定頁顯示的待生效新值（FR-PROF-08）。
+**LegalDocument**（條款的一個版本，存成 repo 裡的檔案，不存資料庫；規則見 [條款與同意](consent.md)）
+
+| 欄位            | 型別                                | 說明                                             |
+| --------------- | ----------------------------------- | ------------------------------------------------ |
+| document        | enum：privacy / terms / location    | 隱私權政策、服務條款、定位資料說明               |
+| version         | string（YYYY-MM-DD）                | 生效日，與檔名的日期相同；同一份文件內不重複     |
+| summary         | string                              | 這一版的變更摘要                                 |
+| requiresConsent | boolean                             | 曾同意舊版的帳號是否需要重新同意；第一版一律為 true |
+| body            | string（Markdown）                  | 正文，只用標題、段落、清單與連結                 |
+
+**UserConsent**（同意紀錄）
+
+| 欄位     | 型別                             | 說明                                       |
+| -------- | -------------------------------- | ------------------------------------------ |
+| id       | string（UUID）                   |                                            |
+| userId   | string                           |                                            |
+| document | enum：privacy / terms / location |                                            |
+| version  | string（YYYY-MM-DD）             | 同意當下的目前版本                         |
+| agreedAt | number（epoch ms）               | 由後端產生                                 |
+
+（userId, document, version）不重複。只新增、不修改；隨帳號永久刪除（暫定）。
+
+兩種目標變更紀錄在生效前再修改時，以最後一筆為準。effectiveFrom 在未來的那一筆就是設定頁顯示的待生效新值（FR-PROF-08）。
 
 
 用 Google 建立的帳號沒有密碼（passwordHash 為空），直到使用者用忘記密碼設定；Google 的身分存在 Supabase Auth 的 identities，不另建欄位。
@@ -67,4 +90,4 @@ status: draft
 
 | MVP                                                | 後續版本                               |
 | -------------------------------------------------- | -------------------------------------- |
-| 信箱註冊登入、Google 登入、忘記密碼、個人資料、偏好、刪除帳號 | Apple 登入、裝置管理、資料匯出 |
+| 信箱註冊登入、Google 登入、忘記密碼、個人資料、偏好、刪除帳號、條款與同意 | Apple 登入、裝置管理、資料匯出 |
