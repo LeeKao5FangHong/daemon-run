@@ -1,6 +1,6 @@
 // 不連網路的 api 測試：OpenAPI 文件、錯誤格式、跨站請求防護。
 import { createClient } from '@supabase/supabase-js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { computeCheckMacValue, type EcpayConfig } from '../_shared/ecpay.ts';
 import { EndpointError, endpointErrorStatus } from '../_shared/errors.ts';
@@ -23,6 +23,8 @@ const offlineDeps: ApiDeps = {
 };
 
 const app = createApp(offlineDeps);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('api app', () => {
   it('serves an OpenAPI 3.1 document generated from src/types/api', async () => {
@@ -71,6 +73,22 @@ describe('api app', () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: { code: 'invalid_request' } });
+  });
+
+  it('logs which field failed validation without logging what the user sent', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'daemon-run', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@example.com' }),
+    });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = JSON.stringify(warn.mock.calls[0]);
+    expect(line).toContain('POST /api/v1/auth/login');
+    expect(line).toContain('password');
+    expect(line).not.toContain('a@example.com');
   });
 });
 

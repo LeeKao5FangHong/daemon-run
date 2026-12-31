@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { gpsTrackSchema } from '@/types/api/activities';
+
 import type { GeoFix } from './geo/locationSource';
 import {
   addFix,
@@ -90,6 +92,18 @@ describe('距離與爬升', () => {
       fix(T0 + 3 * MIN, 25.007),
     ]);
     expect(Math.round(track.distanceM)).toBe(111);
+  });
+
+  it('晚到的舊定位點不計距離，下一點也不和它相連', () => {
+    const track = feed(emptyTrack(), [
+      fix(T0, 25),
+      fix(T0 + MIN, 25.001),
+      fix(T0 + 1000, 25),
+      fix(T0 + 2 * MIN, 25.002),
+      fix(T0 + 3 * MIN, 25.003),
+    ]);
+    expect(Math.round(track.distanceM)).toBe(222);
+    expect(track.points).toHaveLength(5);
   });
 
   it('AC-REC-15 裝置沒有提供高度時爬升為 null', () => {
@@ -190,5 +204,35 @@ describe('上傳格式', () => {
       vAccM: [null, null],
       speedMps: [null, null],
     });
+  });
+
+  // 後端要求 t 不遞減、為整數，精度與速度不為負；有一點不符合就整筆拒收，紀錄永遠寫不進去
+  it('FR-REC-16 定位點晚到、時間倒退時，依時間排好再上傳', () => {
+    const track = toUploadTrack([
+      fix(T0, 25),
+      fix(T0 + 2000, 25.002),
+      fix(T0 + 1000, 25.001),
+      fix(T0 + 3000, 25.003),
+    ]);
+    expect(track.t).toEqual([T0, T0 + 1000, T0 + 2000, T0 + 3000]);
+    expect(track.lat).toEqual([25, 25.001, 25.002, 25.003]);
+    expect(gpsTrackSchema.safeParse(track).success).toBe(true);
+  });
+
+  it('時間相同的點維持收到的順序', () => {
+    const track = toUploadTrack([fix(T0, 25), fix(T0 + 1000, 25.001), fix(T0 + 1000, 25.002)]);
+    expect(track.lat).toEqual([25, 25.001, 25.002]);
+  });
+
+  it('時間有小數時取整數；精度或速度為負時視為沒有提供', () => {
+    const track = toUploadTrack([
+      fix(T0 + 0.4, 25),
+      fix(T0 + 1000.6, 25.001, { hAccM: -1, vAccM: -1, speedMps: -1 }),
+    ]);
+    expect(track.t).toEqual([T0, T0 + 1001]);
+    expect(track.hAccM).toEqual([5, null]);
+    expect(track.vAccM).toEqual([null, null]);
+    expect(track.speedMps).toEqual([null, null]);
+    expect(gpsTrackSchema.safeParse(track).success).toBe(true);
   });
 });
