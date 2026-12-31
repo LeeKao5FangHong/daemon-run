@@ -39,7 +39,7 @@
 | `commitlint.config.mjs`               | Commit 訊息檢查規則（專案初始化後安裝，見 commit.md） |
 | `.github/ISSUE_TEMPLATE/`             | Issue 表單：新功能、錯誤修正、設計、其他工作、Epic    |
 | `.github/pull_request_template.md`    | PR 描述範本與檢查清單                                 |
-| `vercel.json`                         | Vercel 轉發 `/api/` 到 Supabase、前端路由回傳首頁     |
+| `vercel.json`                         | Vercel 轉發 `/api/` 與前端頁面，其他網址回 404        |
 | `.claude/settings.json`               | Claude Code 專案設定；掛上擋下機敏檔案的 hook         |
 
 ### 機敏檔案

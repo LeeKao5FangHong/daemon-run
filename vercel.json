@@ -39,9 +39,36 @@
       "source": "/api/:path*",
       "destination": "https://xxvzvihyaqmjwamtwdwa.supabase.co/functions/v1/api/:path*"
     },
-    {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/history{/}?", "destination": "/index.html" },
+    { "source": "/history/:activityId{/}?", "destination": "/index.html" },
+    { "source": "/record/new{/}?", "destination": "/index.html" },
+    { "source": "/workout/gps{/}?", "destination": "/index.html" },
+    { "source": "/workout/select{/}?", "destination": "/index.html" },
+    { "source": "/workout/live/:activityType{/}?", "destination": "/index.html" },
+    { "source": "/trends{/}?", "destination": "/index.html" },
+    { "source": "/badges{/}?", "destination": "/index.html" },
+    { "source": "/character{/}?", "destination": "/index.html" },
+    { "source": "/character/wardrobe{/}?", "destination": "/index.html" },
+    { "source": "/shop{/}?", "destination": "/index.html" },
+    { "source": "/friends{/}?", "destination": "/index.html" },
+    { "source": "/friends/add{/}?", "destination": "/index.html" },
+    { "source": "/friends/blocked{/}?", "destination": "/index.html" },
+    { "source": "/friends/me{/}?", "destination": "/index.html" },
+    { "source": "/friends/:friendId{/}?", "destination": "/index.html" },
+    { "source": "/mood-calendar{/}?", "destination": "/index.html" },
+    { "source": "/history/deleted{/}?", "destination": "/index.html" },
+    { "source": "/notifications{/}?", "destination": "/index.html" },
+    { "source": "/notifications/settings{/}?", "destination": "/index.html" },
+    { "source": "/profile{/}?", "destination": "/index.html" },
+    { "source": "/welcome{/}?", "destination": "/index.html" },
+    { "source": "/welcome/entry{/}?", "destination": "/index.html" },
+    { "source": "/login{/}?", "destination": "/index.html" },
+    { "source": "/register{/}?", "destination": "/index.html" },
+    { "source": "/forgot-password{/}?", "destination": "/index.html" },
+    { "source": "/forgot-password/verify{/}?", "destination": "/index.html" },
+    { "source": "/forgot-password/reset{/}?", "destination": "/index.html" },
+    { "source": "/register/verified{/}?", "destination": "/index.html" },
+    { "source": "/unsubscribe{/}?", "destination": "/index.html" },
+    { "source": "/register/profile{/}?", "destination": "/index.html" }
   ]
 }
