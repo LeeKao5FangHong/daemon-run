@@ -12,6 +12,7 @@ import { useAuth } from '@/features/user';
 import { useBgm } from '@/hooks/useBgm';
 import { useGoBack } from '@/hooks/useGoBack';
 import { preloadSfx } from '@/lib/sfxPlayer';
+import { isTestToolsEnabled } from '@/lib/testTools';
 import { showToast } from '@/lib/toastStore';
 import { isGpsOff as isGpsDisabled } from '@/lib/gps';
 import { zhTW } from '@/locales/zh-TW';
@@ -93,7 +94,7 @@ function useLeaveWarning(isActive: boolean, abandon: () => Promise<void>) {
   }, [isActive]);
 }
 
-// 測試用的時段切換（所有環境都顯示，暫定）；null 是照目前時間
+// 測試用的時段切換（只在開放測試功能的環境顯示，NFR-COM-14）；null 是照目前時間
 const TEST_PERIODS = [null, 'day', 'dusk', 'night'] as const;
 const TEST_PERIOD_LABELS = { auto: '自動', day: '白天', dusk: '傍晚', night: '晚上' };
 const TEST_BUTTON =
@@ -464,7 +465,7 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           </p>
         </div>
       )}
-      {!isGate && (
+      {isTestToolsEnabled && !isGate && (
         <button
           type="button"
           onClick={() =>
@@ -475,8 +476,8 @@ function LiveSession({ activityType, restored }: LiveSessionProps) {
           測試時段：{TEST_PERIOD_LABELS[testPeriod ?? 'auto']}
         </button>
       )}
-      {/* 測試用（所有環境都顯示，暫定）：不用真的等 10 分鐘就能測結算流程 */}
-      {isStarted && !result && !upload && (
+      {/* 測試用（只在開放測試功能的環境顯示，NFR-COM-14）：不用真的等 10 分鐘就能測結算流程 */}
+      {isTestToolsEnabled && isStarted && !result && !upload && (
         <button
           type="button"
           onClick={() => {

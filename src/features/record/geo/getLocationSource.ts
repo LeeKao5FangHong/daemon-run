@@ -1,10 +1,10 @@
+import { isTestToolsEnabled } from '@/lib/testTools';
+
 import { browserLocationSource } from './browserLocationSource';
 import { gpxReplaySource } from './gpxReplaySource';
 import type { LocationSource } from './locationSource';
 
-// GPX 重播只在開發與 Demo 環境開放（VITE_ENABLE_GPS_REPLAY=true），正式版不會載入檔案
-const isReplayEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_GPS_REPLAY === 'true';
-
+// GPX 重播只在開放測試功能的環境可用（NFR-COM-14），正式版不會載入檔案
 const REPLAY_FILES = import.meta.glob<string>('./replay/*.gpx', {
   query: '?raw',
   import: 'default',
@@ -17,7 +17,7 @@ const STORAGE_KEY = 'daemon-run:gps-replay';
 // 網址的 ?replay=<檔名>&speed=<倍數> 指定重播檔與速度，例如 /workout/gps?replay=sample-run&speed=10。
 // 定位、選運動、計時是不同頁面，參數記在 sessionStorage 跟著走；?replay=off 取消
 export function getReplayRequest(search: string): ReplayRequest | null {
-  if (!isReplayEnabled) return null;
+  if (!isTestToolsEnabled) return null;
   const params = new URLSearchParams(search);
   const name = params.get('replay');
   try {

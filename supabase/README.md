@@ -282,6 +282,27 @@ Google 登入由 `api` 函式處理（`/api/v1/auth/google/start`、`/callback`�
 | 授權畫面出現「存取權遭拒」                              | 同意畫面還在測試中，這個 Google 帳號不在 Test users                                  |
 | 授權後停在 Supabase 的錯誤頁                            | 網站網址不在 `additional_redirect_urls`（要含 `/**`）                                |
 
+## 測試功能的開關
+
+測試用的按鈕、頁面、網址參數與 API 只在開發與測試環境開放，正式環境看不到也用不到（NFR-COM-14）。前端、後端各有一個開關，**都是預設關閉，值為 `true` 才開**：
+
+| 開關                     | 控制的功能                                                                                                | 設定的地方                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `VITE_ENABLE_TEST_TOOLS` | 首頁「測試」鈕、計時畫面的「測試時段」與「＋10 分鐘」鈕、元件展示頁 `/components`、GPX 重播（`?replay=`） | 部署平台的環境變數；建置時寫進程式，改了要重新部署       |
+| `ENABLE_TEST_ENDPOINTS`  | 測試 API `/api/v1/test/*`（首頁「測試」鈕的部分項目會用到）                                               | Edge Function secret，用 `npx supabase secrets set` 設定 |
+
+各環境的設定：
+
+| 環境                        | `VITE_ENABLE_TEST_TOOLS` | `ENABLE_TEST_ENDPOINTS` |
+| --------------------------- | ------------------------ | ----------------------- |
+| 本機 `npm run dev`          | 不用設，一律開啟         | 看連到哪個後端          |
+| beta 與 PR 預覽站（Vercel） | `true`                   | dev 專案設 `true`       |
+| 正式站                      | **不可設定**             | **不可設定**            |
+
+- 新增測試功能時，前端用 `src/lib/testTools.ts` 的 `isTestToolsEnabled` 判斷，後端把路由放在 `routes/testTools.ts`，不要另外開開關。
+- 「＋10 分鐘」與 GPX 重播產生的紀錄，後端分不出是不是真的運動，所以只關後端的開關不夠。
+- 正式站上線前要確認：Vercel 的環境變數依環境（Production、Preview）設定，正式站沿用同一個 Vercel 專案時，不能留著 beta 的 `true`。上線後開啟 `/components` 應顯示找不到頁面，`/api/v1/openapi.json` 裡沒有 `/api/v1/test/` 開頭的路徑。
+
 ## 前端怎麼呼叫 API
 
 前端只呼叫同源的 `/api/v1/...`，透過 `src/lib/apiClient.ts`（見 `docs/conventions/react-patterns.md`「API 與資料取得」）。
@@ -300,7 +321,7 @@ Google 登入由 `api` 函式處理（`/api/v1/auth/google/start`、`/callback`�
 ### 轉發
 
 - 開發：`vite.config.ts` 把 `/api/` 轉到 `API_PROXY_TARGET` 的 `/functions/v1/api/`。
-- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 不需要設定任何環境變數（Turnstile 的 site key 寫在程式裡，見「機器人驗證」）。
+- Vercel（<https://beta.daemon-run.app>，部署 `dev` 分支；舊網址 daemon-run.vercel.app 停在 12 月初的版本，不要用）：根目錄的 `vercel.json` 把 `/api/` 轉到 dev 專案的 `/functions/v1/api/`，其他找不到檔案的路徑回傳 `index.html`，讓 React Router 處理。`public/` 裡的實體檔案（例如 `/api-docs/index.html`）優先回傳，不受影響。之後有正式專案時，改 `vercel.json` 的 project ref。Vercel 只需要設定一個環境變數 `VITE_ENABLE_TEST_TOOLS`（見「測試功能的開關」）；Turnstile 的 site key 寫在程式裡（見「機器人驗證」）。
 
   Vercel 轉發最多等 120 秒，GPX 大檔（約 30 秒）在範圍內；20 MB 的上傳能否經過 Vercel 轉發還沒實測。
 

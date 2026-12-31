@@ -32,6 +32,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { BadgeNewMark, useNewBadges } from '@/features/badge';
 import { MoodCalendarDialog } from '@/features/history';
 import { SettingsDialog, useProfile } from '@/features/user';
+import { isTestToolsEnabled } from '@/lib/testTools';
 import { setHomeSettled } from '@/lib/tourStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { zhTW } from '@/locales/zh-TW';
@@ -139,7 +140,7 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
         isReady
         onSettled={() => setHomeSettled(true)}
       />
-      {!isDesktop && (
+      {!isDesktop && isTestToolsEnabled && (
         <HomeTestButton
           isRound
           className="focus-ring press-bounce absolute top-3.5 left-0 z-30 flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-lime text-ink hover:shadow-hover"
@@ -344,11 +345,10 @@ function HomeContent({ profile, activities }: { profile: Profile; activities: Ho
                 </Fragment>
               );
             })}
-            {/* 手機版：最後一格是「商店」（測試鈕在左上角） */}
-            {isDesktop ? (
+            {/* 手機版：最後一格是「商店」（測試鈕在左上角）。電腦版：測試功能關閉時最後一格留空（NFR-COM-14） */}
+            {!isDesktop && <HomeShopTile className={`${TILE_CLASS} relative`} />}
+            {isDesktop && isTestToolsEnabled && (
               <HomeTestButton className={`${TILE_CLASS} cursor-pointer bg-lime!`} />
-            ) : (
-              <HomeShopTile className={`${TILE_CLASS} relative`} />
             )}
           </nav>
           {/* 我的角色、商店大按鈕（FR-CHAR-01）；桌機版放右欄，對齊本週運動進度下方 */}

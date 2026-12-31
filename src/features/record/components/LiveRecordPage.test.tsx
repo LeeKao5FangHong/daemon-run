@@ -17,6 +17,14 @@ vi.mock('@/features/user', async (importOriginal) => ({
   useAuth: () => ({ user: { id: USER_ID } }),
 }));
 
+// 測試功能的開關（NFR-COM-14）；預設開啟，和開發環境一樣
+const testTools = vi.hoisted(() => ({ isEnabled: true }));
+vi.mock('@/lib/testTools', () => ({
+  get isTestToolsEnabled() {
+    return testTools.isEnabled;
+  },
+}));
+
 // GPS 模式用測試用的假定位來源（#82）
 const geo = vi.hoisted(() => ({
   emit: (_fix: GeoFix) => undefined as void,
@@ -127,6 +135,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  testTools.isEnabled = true;
 });
 
 describe('計時中頁面', () => {
@@ -219,14 +228,14 @@ describe('計時中頁面', () => {
     expect(toggle).toHaveTextContent('自動');
   });
 
-  it('部署版（非開發環境）也顯示「測試時段」與「＋10 分鐘」鈕', () => {
-    vi.stubEnv('DEV', false);
+  it('NFR-COM-14 測試功能關閉時，沒有「測試時段」與「＋10 分鐘」鈕', () => {
+    testTools.isEnabled = false;
     renderEntry();
-    expect(screen.getByRole('button', { name: /測試時段/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /測試/ })).not.toBeInTheDocument();
     click(zhTW.home.start);
     countDown();
-    expect(screen.getByRole('button', { name: '測試：＋10 分鐘' })).toBeInTheDocument();
-    vi.unstubAllEnvs();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /測試/ })).not.toBeInTheDocument();
   });
 
   // 模擬超過一小時要重畫三千多次，和其他測試一起跑時會超過預設的 5 秒

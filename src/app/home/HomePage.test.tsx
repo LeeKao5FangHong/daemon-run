@@ -26,6 +26,14 @@ import { zhTW } from '@/locales/zh-TW';
 import { HomePage } from './HomePage';
 import { addDays, localToday, mondayOf } from './progress';
 
+// 測試功能的開關（NFR-COM-14）；預設開啟，和開發環境一樣
+const testTools = vi.hoisted(() => ({ isEnabled: true }));
+vi.mock('@/lib/testTools', () => ({
+  get isTestToolsEnabled() {
+    return testTools.isEnabled;
+  },
+}));
+
 const copy = zhTW.home;
 
 const PROFILE: Profile = {
@@ -142,7 +150,36 @@ describe('首頁（#68）', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     resetNewBadges();
+    testTools.isEnabled = true;
     cleanup();
+  });
+
+  it('NFR-COM-14 測試功能關閉時，手機版首頁沒有「測試」鈕，最後一格仍是「商店」', async () => {
+    testTools.isEnabled = false;
+    mockData();
+    renderPage();
+    const shortcuts = await screen.findByRole('navigation', { name: copy.shortcuts });
+
+    expect(screen.queryByRole('button', { name: zhTW.badge.testEarned })).not.toBeInTheDocument();
+    expect(shortcuts.children).toHaveLength(6);
+    expect(shortcuts.lastElementChild).toHaveTextContent(zhTW.menu.shop);
+  });
+
+  it('NFR-COM-14 測試功能關閉時，電腦版首頁沒有「測試」鈕，五個捷徑照常、最後一格留空', async () => {
+    asDesktop();
+    testTools.isEnabled = false;
+    mockData();
+    renderPage();
+    const shortcuts = await screen.findByRole('navigation', { name: copy.shortcuts });
+
+    expect(screen.queryByRole('button', { name: zhTW.badge.testEarned })).not.toBeInTheDocument();
+    expect(Array.from(shortcuts.children, (tile) => tile.textContent)).toEqual([
+      copy.links.records,
+      copy.links.overview,
+      copy.links.badges,
+      zhTW.nav.notifications,
+      copy.links.settings,
+    ]);
   });
 
   it('按首頁的「測試」看完獲得動畫後，徽章捷徑標示有新徽章', async () => {
